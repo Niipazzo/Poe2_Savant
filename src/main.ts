@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { normalize, openPreferences } from "./preferences";
 import { overlaySize, position, trayMenu } from "./desktop";
 
+import { openStorage } from "./storage";
+
 async function start() {
   const root = process.env.LOCALAPPDATA;
   if (!root) throw new Error("Local application data unavailable");
@@ -24,6 +26,13 @@ async function start() {
     return;
   }
   await app.whenReady();
+  const workerRoot = app.isPackaged
+    ? join(process.resourcesPath, "app.asar.unpacked", "dist")
+    : import.meta.dirname;
+  const storage = await openStorage(
+    join(home, "knowledge.sqlite"),
+    join(workerRoot, "storage-worker.js"),
+  );
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
   const webPreferences = {
@@ -45,6 +54,7 @@ async function start() {
     webPreferences,
   });
   let settings: BrowserWindow | undefined;
+  let storageClosed = false;
   let quitting = false;
   function restrict(win: BrowserWindow) {
     win.setMenu(null);
@@ -112,7 +122,22 @@ async function start() {
     settings.show();
     settings.focus();
   };
-  app.on("before-quit", () => {
+  app.on("before-quit", (event) => {
+    if (storageClosed) return;
+    event.preventDefault();
+    if (quitting) return;
+    void storage
+      .close()
+      .catch(() =>
+        dialog.showErrorBox(
+          "PoE2 Savant",
+          "Could not close local storage cleanly.",
+        ),
+      )
+      .finally(() => {
+        storageClosed = true;
+        app.quit();
+      });
     quitting = true;
   });
   app.on("will-quit", () => {

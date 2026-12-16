@@ -1,6 +1,6 @@
 import { it, expect, describe } from "vitest";
 import { _electron } from "playwright";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,6 +21,9 @@ describe("launch @smoke", () => {
           ),
         )
         .toEqual([[true, false]]);
+      expect(
+        (await stat(join(dir, "PoE2Savant", "knowledge.sqlite"))).size,
+      ).toBeGreaterThan(0);
     } finally {
       await app.close();
       await rm(dir, { recursive: true, force: true, maxRetries: 3 });
