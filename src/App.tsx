@@ -1,0 +1,210 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import type { Bridge } from "./preload";
+import type { Preferences } from "./preferences";
+import "./app.css";
+import emblem from "../assets/tray.png";
+
+declare global {
+  interface Window {
+    savant: Bridge;
+  }
+}
+const api = window.savant;
+function glyph(path: string) {
+  return function Icon({ size = 24 }: { size?: number }) {
+    return (
+      <svg
+        aria-hidden="true"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={path} />
+      </svg>
+    );
+  };
+}
+const Settings2 = glyph(
+  "M3 7h3m5 0h10M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 17h10m5 0h3m-8 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
+);
+const X = glyph("M6 6l12 12M6 18L18 6");
+const Scan = glyph(
+  "M3 7V5q0-2 2-2h2m10 0h2q2 0 2 2v2m0 10v2q0 2-2 2h-2M7 21H5q-2 0-2-2v-2",
+);
+const Eye = glyph(
+  "M2 12Q12 -3 22 12Q12 27 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+);
+const Check = glyph("M4 13l5 5L20 6");
+const ArrowUpLeft = glyph("M6 15V6h9M6 6l12 12");
+const ArrowUpRight = glyph("M9 6h9v9M18 6L6 18");
+const ArrowDownLeft = glyph("M6 9v9h9M6 18L18 6");
+const ArrowDownRight = glyph("M9 18h9V9M18 18L6 6");
+const corners = [
+  ["Top left", ArrowUpLeft],
+  ["Top right", ArrowUpRight],
+  ["Bottom left", ArrowDownLeft],
+  ["Bottom right", ArrowDownRight],
+] as const;
+
+function Brand() {
+  return (
+    <div className="brand">
+      <img src={emblem} alt="" />
+      PoE2 <b>Savant</b>
+    </div>
+  );
+}
+
+function Settings({
+  prefs,
+  update,
+}: {
+  prefs: Preferences;
+  update: (value: Preferences) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function save(value: Preferences) {
+    setBusy(true);
+    try {
+      const ok = await api.save(value);
+      setError(!ok);
+      if (ok) update(value);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="settings">
+      <Brand />
+      <h1>Overlay settings</h1>
+      <fieldset disabled={busy}>
+        <legend>Text size</legend>
+        <div className="sizes">
+          {(["Small", "Medium", "Large"] as const).map((size) => (
+            <button
+              key={size}
+              aria-pressed={size === prefs.size}
+              onClick={() => void save({ ...prefs, size })}
+            >
+              {size}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset disabled={busy}>
+        <legend>Screen corner</legend>
+        <div className="corners">
+          {corners.map(([corner, Icon]) => (
+            <button
+              key={corner}
+              aria-pressed={corner === prefs.corner}
+              onClick={() => void save({ ...prefs, corner })}
+            >
+              <Icon size={16} />
+              {corner}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <footer>
+        <span role="status">
+          {error ? (
+            "Could not save changes"
+          ) : busy ? (
+            "Saving…"
+          ) : (
+            <>
+              <Check size={15} /> Saved locally
+            </>
+          )}
+        </span>
+        <button className="preview" onClick={() => api.show()}>
+          <Eye size={16} />
+          Show overlay
+        </button>
+      </footer>
+    </main>
+  );
+}
+
+function Overlay({ prefs }: { prefs: Preferences }) {
+  return (
+    <main className={"overlay " + prefs.size}>
+      <header>
+        <Brand />
+        <button
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => api.settings()}
+        >
+          <Settings2 />
+        </button>
+        <button
+          aria-label="Hide overlay"
+          title="Hide overlay"
+          onClick={() => api.hide()}
+        >
+          <X />
+        </button>
+      </header>
+      <section>
+        <div className="seal">
+          <Scan />
+          <i />
+        </div>
+        <div>
+          <h1>Ready to inspect</h1>
+          <p>Item analysis coming soon</p>
+        </div>
+      </section>
+      <footer>
+        <span>
+          <i /> Desktop preview
+        </span>
+        <button onClick={() => api.settings()}>Settings</button>
+      </footer>
+    </main>
+  );
+}
+
+function App() {
+  const [prefs, setPrefs] = useState<Preferences>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let current = true;
+    const unsubscribe = api.subscribe((value) => {
+      current = false;
+      setPrefs(value);
+    });
+    api
+      .read()
+      .then((value) => {
+        if (current) setPrefs(value);
+      })
+      .catch(() => setError(true));
+    return () => {
+      current = false;
+      unsubscribe();
+    };
+  }, []);
+  if (error)
+    return <main role="alert">Preferences unavailable. Restart Savant.</main>;
+  if (!prefs) return null;
+  return location.hash === "#settings" ? (
+    <Settings prefs={prefs} update={setPrefs} />
+  ) : (
+    <Overlay prefs={prefs} />
+  );
+}
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);

@@ -1,0 +1,168 @@
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  screen,
+  Tray,
+} from "electron";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { normalize, openPreferences } from "./preferences";
+import { overlaySize, position, trayMenu } from "./desktop";
+
+async function start() {
+  const root = process.env.LOCALAPPDATA;
+  if (!root) throw new Error("Local application data unavailable");
+  const home = join(root, "PoE2Savant");
+  // Electron must know the profile before its ready event, including on first launch.
+  mkdirSync(home, { recursive: true });
+  app.setPath("userData", home);
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  await app.whenReady();
+  const prefs = openPreferences(join(home, "savant.sqlite"));
+  const icon = join(app.getAppPath(), "assets", "tray.png");
+  const webPreferences = {
+    preload: join(import.meta.dirname, "preload.cjs"),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+  };
+  const overlay = new BrowserWindow({
+    ...overlaySize(prefs.read().size),
+    icon,
+    frame: false,
+    transparent: true,
+    show: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    focusable: false,
+    webPreferences,
+  });
+  let settings: BrowserWindow | undefined;
+  let quitting = false;
+  function restrict(win: BrowserWindow) {
+    win.setMenu(null);
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    win.on("close", (e) => {
+      if (!quitting) {
+        e.preventDefault();
+        win.hide();
+      }
+    });
+  }
+  restrict(overlay);
+  const arrange = () => {
+    const value = prefs.read();
+    const size = overlaySize(value.size);
+    overlay.setBounds({
+      ...size,
+      ...position(screen.getPrimaryDisplay().workArea, size, value.corner),
+    });
+  };
+  const show = () => {
+    arrange();
+    overlay.showInactive();
+  };
+  const hide = () => overlay.hide();
+  const page = join(import.meta.dirname, "index.html");
+  const openSettings = () => {
+    if (!settings) {
+      const win = new BrowserWindow({
+        width: 448,
+        height: 436,
+        useContentSize: true,
+        icon,
+        title: "Savant preferences",
+        autoHideMenuBar: true,
+        resizable: false,
+        show: false,
+        backgroundColor: "#131719",
+        webPreferences,
+      });
+
+      settings = win;
+      restrict(win);
+      win.on("closed", () => {
+        settings = undefined;
+      });
+      void win
+        .loadFile(page, { hash: "settings" })
+        .then(() => {
+          if (!win.isDestroyed()) {
+            win.show();
+            win.focus();
+          }
+        })
+        .catch(() => {
+          if (!win.isDestroyed()) {
+            win.destroy();
+            dialog.showErrorBox("PoE2 Savant", "Could not open settings.");
+          }
+        });
+      return;
+    }
+    if (settings.isMinimized()) settings.restore();
+    settings.show();
+    settings.focus();
+  };
+  app.on("before-quit", () => {
+    quitting = true;
+  });
+  app.on("will-quit", () => {
+    prefs.close();
+  });
+  ipcMain.handle("preferences:read", () => prefs.read());
+  ipcMain.handle("preferences:save", (event, input: unknown) => {
+    if (
+      !settings ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      return false;
+    const value = normalize(input);
+    try {
+      prefs.save(value);
+    } catch {
+      dialog.showErrorBox(
+        "PoE2 Savant",
+        "Could not save your preferences. Check local storage and try again.",
+      );
+      return false;
+    }
+    arrange();
+    overlay.webContents.send("preferences:changed", value);
+    return true;
+  });
+  ipcMain.on("overlay:hide", hide);
+  ipcMain.on("overlay:show", show);
+  ipcMain.on("settings:open", openSettings);
+  screen.on("display-metrics-changed", arrange);
+  screen.on("display-removed", arrange);
+  app.on("second-instance", show);
+
+  await overlay.loadFile(page);
+  const tray = new Tray(icon);
+  tray.setToolTip("PoE2 Savant");
+  tray.setContextMenu(
+    Menu.buildFromTemplate(
+      trayMenu({ show, hide, settings: openSettings, quit: () => app.quit() }),
+    ),
+  );
+  tray.on("click", () => (overlay.isVisible() ? hide() : show()));
+  app.on("will-quit", () => tray.destroy());
+  show();
+}
+start().catch(() => {
+  dialog.showErrorBox(
+    "PoE2 Savant",
+    "Could not open the desktop app. Check your local data folder and use a compatible Savant version.",
+  );
+  app.exit(1);
+});

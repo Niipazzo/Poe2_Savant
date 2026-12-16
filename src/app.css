@@ -1,0 +1,227 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #e8e5db;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  user-select: none;
+}
+main {
+  height: 100vh;
+  background:
+    radial-gradient(ellipse at 12% 0%, #282829, transparent 58%), #121619;
+  display: flex;
+  flex-direction: column;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 5px;
+}
+button:hover {
+  background: #ffffff0d;
+  color: #ffe4ad;
+}
+button:focus-visible {
+  outline: 2px solid #ffdb96;
+  outline-offset: 2px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    600 16px Georgia,
+    serif;
+  letter-spacing: 0.7px;
+  flex: 1;
+}
+.brand img {
+  width: 26px;
+  margin-right: 4px;
+}
+.brand b {
+  color: #e5be7c;
+  font-weight: 500;
+}
+.overlay {
+  border: 1px solid #96784a;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  box-shadow: inset 0 0 0 3px #0f111388;
+}
+.Small {
+  font-size: 12px;
+}
+.Large {
+  font-size: 16px;
+}
+.overlay .brand {
+  font-size: 1.16em;
+}
+header,
+footer,
+footer span,
+section {
+  display: flex;
+  align-items: center;
+}
+header {
+  margin: 0 12px 0 18px;
+  height: 3.75em;
+  border-bottom: 1px solid #ffffff15;
+}
+header button {
+  width: 32px;
+  height: 32px;
+  color: #b9b8b2;
+}
+header svg {
+  width: 18px;
+}
+section {
+  flex: 1;
+  padding: 0 1.7em;
+  gap: 1.45em;
+  background: linear-gradient(100deg, #d49e4212, transparent);
+}
+.seal {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 3.2em;
+  height: 3.2em;
+  color: #e7c181;
+}
+.seal svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1;
+}
+.seal i,
+.seal i:after {
+  width: 1.2em;
+  height: 1.2em;
+  position: absolute;
+  transform: rotate(45deg);
+  border: 1px solid #dfb577;
+}
+.seal i:after {
+  content: "";
+  inset: 23%;
+  width: 54%;
+  height: 54%;
+  background: #dfb577;
+  transform: none;
+  border: 0;
+}
+h1 {
+  font:
+    normal 1.62em Georgia,
+    serif;
+  margin: 0;
+  color: #fff4de;
+}
+p {
+  margin: 0.44em 0 0;
+  color: #b6babd;
+  font-size: 0.96em;
+}
+footer {
+  justify-content: space-between;
+  border-top: 1px solid #ffffff14;
+}
+footer span {
+  gap: 8px;
+  color: #b4c0bf;
+  font-size: 13px;
+}
+.overlay footer {
+  height: 3.2em;
+  padding: 0 1.1em 0 1.55em;
+  background: #070a0d33;
+}
+.overlay footer span {
+  font-size: 0.86em;
+}
+.overlay footer i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #78ceaf;
+  box-shadow: 0 0 7px #78ceaf66;
+}
+.overlay footer button {
+  font-size: 0.94em;
+  color: #e5be7c;
+  padding: 6px;
+}
+.settings {
+  padding: 24px 28px;
+}
+.settings .brand {
+  flex: 0;
+}
+.settings h1 {
+  font-size: 27px;
+  margin: 17px 0 22px;
+}
+fieldset {
+  border: 0;
+  margin: 0 0 20px;
+  padding: 0;
+}
+legend {
+  font-weight: 600;
+  margin-bottom: 9px;
+  padding: 0;
+}
+.sizes,
+.corners {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.corners {
+  grid-template-columns: 1fr 1fr;
+}
+.settings button {
+  height: 39px;
+  border: 1px solid #ffffff25;
+  background: #ffffff04;
+}
+.settings button:hover {
+  border-color: #ad8952;
+}
+.settings button[aria-pressed="true"] {
+  color: #ffda99;
+  border-color: #deb574;
+  background: #b5843022;
+}
+.settings footer {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.settings footer span svg {
+  color: #78ceaf;
+}
+.settings button.preview {
+  background: #e5bf80;
+  color: #181919;
+  font-weight: 600;
+  padding: 0 16px;
+}
+.settings button.preview:hover {
+  background: #f6d79f;
+}
