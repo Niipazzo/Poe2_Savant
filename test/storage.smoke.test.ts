@@ -124,6 +124,14 @@ describe("knowledge @smoke", () => {
       await db.close();
     }
   });
+  it("preserves empty files owned by another application", async () => {
+    const db = new DatabaseSync(path);
+    db.exec("PRAGMA application_id=1234");
+    db.close();
+    const before = await readFile(path);
+    await expect(open()).rejects.toThrow();
+    expect(await readFile(path)).toEqual(before);
+  });
   it.each([0, 1, 2])(
     "refuses foreign schema %i without changing bytes",
     async (version) => {

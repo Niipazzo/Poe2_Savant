@@ -4,12 +4,15 @@ import { isRecord, type Knowledge, type Request } from "./records";
 
 function initialise(db: DatabaseSync) {
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
+  const applicationId = db
+    .prepare("PRAGMA application_id")
+    .get()?.application_id;
+  if (version === 1 && applicationId === 0x53564e54) return;
   if (
-    version === 1 &&
-    db.prepare("PRAGMA application_id").get()?.application_id === 0x53564e54
+    applicationId !== 0 ||
+    version !== 0 ||
+    db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get()
   )
-    return;
-  if (version !== 0 || db.prepare("SELECT 1 FROM sqlite_schema LIMIT 1").get())
     throw new Error("Unsupported knowledge schema");
   db.exec(`BEGIN;
 CREATE TABLE records(
