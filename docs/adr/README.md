@@ -1,0 +1,7 @@
+# Architecture decisions
+
+- [0001 — Tech selection](0001-tech-selection.md) · Accepted 2026-12-16 · Electron, React and TypeScript for Windows.
+- [0002 — Local persistence, executable portability and migration recovery](0002-local-persistence.md) · Accepted 2026-12-16 · Per-user Windows storage and pre-migration backups.
+- [0003 — SQLite persistence and backups](0003-sqlite.md) · Accepted 2026-12-16
+- [0004 — Modular application boundaries](0004-modules.md) · Accepted 2026-12-16
+- [0005 — Independent knowledge builder and imports](0005-knowledge-builder.md) · Accepted 2026-12-16

@@ -1,0 +1,7 @@
+# Yurops project profile — only non-default keys; see the kit's dox/claude/project-profile.md
+lane: automated
+merge:
+  target: master
+  human_review: false
+board:
+  kind: github

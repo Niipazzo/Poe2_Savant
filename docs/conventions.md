@@ -1,0 +1,42 @@
+# Conventions
+
+How code is structured, tested and committed in PoE2 Savant, and how open choices are settled.
+Seeded by the yurops kit's `setup-project` from `templates/docs/conventions.md`; this page belongs to
+the project now — edit it freely.
+
+## Dependencies
+
+Use TypeScript and npm for the Electron and React stack chosen in [ADR 0001](adr/0001-tech-selection.md). Explain new dependencies in the PR and commit package-lock.json with package.json.
+
+## Code
+
+Every code rule (principles, naming, architecture, errors, logging, async) is in
+[code-quality.md](code-quality.md), a stamped copy of the kit's quality bar, and its stack pack in
+`code-quality/` (`node.md`). Project-specific
+deviations go in [Project rules](#project-rules) below, never into the stamped page.
+
+## Tests
+
+- The minimum per change and the test kinds (unit, `Smoke`, `E2E`):
+  [code-quality.md#Tests — the minimum per change](code-quality.md) and
+  [code-quality/testing.md](code-quality/testing.md).
+- A change is done when the full build and the unit tests pass; the commands are in
+  `agent/test.md`.
+
+## Commits and branches
+
+Use one branch and PR per GitHub issue, with tests in the same PR. Use codex/<id>-<slug> for Codex branches. Never commit directly on master. Start commits with type(<id>): summary. Reference the issue with Refs #<id>. Honour required checks and repository rules.
+
+## Gaps
+
+Read `gaps/` and `nightshift/gaps/` when present. Pending decisions bind future work unless superseded by project docs. Record choices in `gaps/<id>.md` under `## Session <date>` using the GitHub issue number.
+
+`- [ ] G<n> (#<id>) Self-approved — <topic>: <chosen> (over: <alternative>; why: <reason>) → <docs/page.md#Heading>`
+
+For unresolved decisions, stop the affected work and report the options. Do the same for data loss, migrations, security, credentials, breaking public contracts or spending money.
+
+## Project rules
+
+- For routine choices above 90% confidence, take the recommended option and mark it Self-approved with a reason. Surface lower-confidence questions for a decision. Explicit approval gates remain in force.
+- Work test-first to make valuation and risk rules independently checkable.
+- Use GitHub Issues and target master. Automated delivery may merge eligible changes subject to approvals and required checks.

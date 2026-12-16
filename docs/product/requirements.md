@@ -1,0 +1,37 @@
+# Requirements
+
+## Milestones
+
+### M1 — Usable crafting assistant
+
+The player can launch Savant, inspect supported equipment, discover unfamiliar modifiers, evaluate an initial set of crafting strategies, provide missing price information and follow a crafting session through multiple inspections.
+
+The milestone remains useful without comprehensive automated market pricing or AI services.
+
+### M2 — Comprehensive crafting intelligence
+
+The player can evaluate advanced crafting mechanics, inspect modifier pools, compare branching strategies, understand probabilities and risks, review discovered modifiers and maintain crafting history.
+
+Comprehensive league coverage is the target. Missing or unverified mechanics remain explicitly visible.
+
+### M3 — Market and build intelligence
+
+The player receives evidence-based equipment valuations, build-specific demand information, improved craft targeting and historical profitability analysis.
+
+External data capabilities depend on permitted and reliable provider access.
+
+### M4 — Continuous knowledge acquisition
+
+The player can expand Savant through guides, transcripts, automated discovery and validated knowledge packages with configurable AI expenditure.
+
+### M5 — Market opportunity assistant
+
+The player can identify potentially underpriced equipment, receive alerts and evaluate purchasing opportunities using existing valuation and crafting capabilities.
+
+M1–M4 comprise the intended crafting intelligence product. M5 represents the subsequent trading expansion.
+
+## Requirements by area
+
+- [R1–R39 · Item inspection, modifiers and crafting](requirements-crafting.md)
+- [R40–R70 · Builds, markets, recommendations and crafting sessions](requirements-market.md)
+- [R71–R102 · Persistence, AI, overlay and market opportunities](requirements-platform.md)

@@ -1,0 +1,39 @@
+# Desktop overlay
+
+## Look and feel
+
+A compact, dark desktop overlay with strong typography, restrained game-inspired styling and clearly distinguishable verdicts.
+
+Verdicts use text and icons alongside colour.
+
+| Verdict | Presentation |
+|---|---|
+| Sell | Green |
+| Craft | Gold |
+| Vendor | Red |
+| Manual Review | Amber or blue with a review icon |
+
+The primary view prioritises the verdict, recommended next action, relevant financial values and confidence.
+
+Expanded views provide crafting strategy comparisons, modifier pools, item observations, build demand, market evidence and session history.
+
+Unknown modifier discoveries appear as unobtrusive notifications. Detailed review happens outside the normal inspection flow.
+
+The desktop application provides dedicated settings, knowledge management, market history and crafting session views.
+
+## Inspection
+
+A configurable hotkey evaluates the hovered item. Show the verdict, price range, confidence, data age and next action. Allow dismissal without disrupting gameplay. Keep settings available from the tray.
+
+## Verdicts
+
+| Verdict | When to show it |
+|---|---|
+| Sell | Immediate sale meets the trade threshold and is preferable. |
+| Craft | A strategy meets spending, profit, ROI and risk limits after accounting for a sale now. |
+| Vendor | Reliable evidence rules out both trading and crafting under the configured limits. |
+| Manual Review | Evidence cannot support a reliable recommendation. Explain what is missing. |
+
+## Details
+
+Expand to compare paths, outcomes, modifier values and listings. Label stale data and distinguish asking prices from completed sales. Show session spend and remaining budget. Require confirmation for ambiguous item identity.
