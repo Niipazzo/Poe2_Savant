@@ -1,0 +1,30 @@
+import { it, expect, describe } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openPreferences } from "../src/preferences";
+describe("SQLite @smoke", () => {
+  it("persists across reopen and leaves newer schemas untouched", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "savant-"));
+    const path = join(dir, "prefs.db");
+    try {
+      const store = openPreferences(path);
+      expect(store.read().size).toBe("Medium");
+      const prefs = { size: "Large", corner: "Bottom left" } as const;
+      store.save(prefs);
+      store.close();
+      const next = openPreferences(path);
+      expect(next.read()).toEqual(prefs);
+      next.close();
+      const db = new DatabaseSync(path);
+      db.exec("PRAGMA user_version=99");
+      db.close();
+      const before = await readFile(path);
+      expect(() => openPreferences(path)).toThrow(/unsupported/i);
+      expect(await readFile(path)).toEqual(before);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

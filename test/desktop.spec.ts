@@ -1,0 +1,80 @@
+import { test, expect, _electron } from "@playwright/test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
+  const dir = await mkdtemp(join(tmpdir(), "savant-ui-"));
+  const launch = () =>
+    _electron.launch({
+      args: ["."],
+      env: { ...process.env, LOCALAPPDATA: dir },
+    });
+  let app = await launch();
+  const overlay = async () => {
+    await expect
+      .poll(
+        () =>
+          app.windows().filter((w) => w.url().endsWith("index.html")).length,
+      )
+      .toBe(1);
+    const win = app.windows().find((w) => w.url().endsWith("index.html"));
+    if (!win) throw new Error("No preview");
+    await expect(win.getByText("Ready to inspect")).toBeVisible();
+    return win;
+  };
+  const bounds = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => !w.isFocusable())
+        ?.getBounds(),
+    );
+  try {
+    const page = await overlay();
+    const before = await bounds();
+    await page.screenshot({ path: info.outputPath("preview.png") });
+    await page.getByRole("button", { name: "Settings" }).last().click();
+    await expect
+      .poll(() => app.windows().some((w) => w.url().endsWith("#settings")))
+      .toBe(true);
+    const settings = app.windows().find((w) => w.url().endsWith("#settings"));
+    if (!settings) throw new Error("No settings window");
+    await expect(
+      settings.getByRole("button", { name: "Medium" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await settings.getByRole("button", { name: "Large" }).click();
+    await expect(page.locator("main")).toHaveCSS("font-size", "16px");
+    await settings.getByRole("button", { name: "Bottom left" }).click();
+    await expect.poll(bounds).toMatchObject({ width: 416 });
+    await expect.poll(async () => (await bounds())?.x).not.toBe(before?.x);
+    const after = await bounds();
+    await settings.screenshot({ path: info.outputPath("settings.png") });
+    await page.getByRole("button", { name: "Hide overlay" }).click();
+    const visible = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some(
+          (w) => !w.isFocusable() && w.isVisible(),
+        ),
+      );
+    await expect.poll(visible).toBe(false);
+    await settings.getByText("Show overlay").click();
+    await expect.poll(visible).toBe(true);
+    expect(
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => !w.isFocusable())
+          ?.isFocused(),
+      ),
+    ).toBe(false);
+    await app.close();
+    app = await launch();
+    await expect((await overlay()).locator("main")).toHaveCSS(
+      "font-size",
+      "16px",
+    );
+    await expect.poll(bounds).toEqual(after);
+  } finally {
+    await app.close();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

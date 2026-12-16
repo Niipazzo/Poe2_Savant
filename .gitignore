@@ -1,1 +1,8 @@
 .loop/
+node_modules/
+dist/
+release/
+coverage/
+.env*
+test-results/
+playwright-report/
