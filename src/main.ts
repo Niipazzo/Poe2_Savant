@@ -1,3 +1,5 @@
+import { loadPools } from "./poolStorage";
+import { resolvePool } from "./pools";
 import { assessMarket } from "./evaluation";
 import { limits } from "./financial";
 import type { Guidance } from "./strategies";
@@ -68,6 +70,7 @@ async function start() {
     join(workerRoot, "storage-worker.js"),
   );
   const book = await loadCatalogue(storage);
+  const pools = await loadPools(home, storage);
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
   const webPreferences = {
@@ -700,8 +703,16 @@ async function start() {
       lastSuccess = latest;
       publishLatest();
       const summary = analyse(result, book);
+      const scope = prefs.marketScope();
+      const preview =
+        !(scope.patch || result.patch) || !(scope.league || result.league);
+      const pool = resolvePool(pools, result, {
+        patch: scope.patch || result.patch || "1.0",
+        league: scope.league || result.league || (preview ? "General" : ""),
+      });
       const item = {
         ...result,
+        pool: { ...pool, preview },
         summary,
         ...(summary.base || result.category === "Boots"
           ? { guidance: guide(result, summary) }
@@ -713,6 +724,13 @@ async function start() {
         catalogueRevision +
         "\n" +
         JSON.stringify({
+          pool: {
+            context: pool.context,
+            revision: pool.revision,
+            preview,
+            candidates: pool.rows.length,
+            reason: pool.reason,
+          },
           base: summary.base,
           slots: summary.open,
           mods: summary.lines.map((l, i) => [
