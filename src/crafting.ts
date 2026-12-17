@@ -8,6 +8,7 @@ export const reference = {
   patch: "0.5.5",
   currency: "https://lockit.gg/poe2/crafting/",
   modifiers: "https://poe2db.tw/us/Boots_str",
+  data: "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data",
   catalogue: "Path of Building PoE2 · 732031f",
 } as const;
 const currencies = [

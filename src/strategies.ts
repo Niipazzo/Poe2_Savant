@@ -54,7 +54,7 @@ function evaluate(item: Equipment, summary: Summary): Decision {
     return {
       outcome: "progress",
       action: "regal",
-      reason: "Both magic targets met. Try once for 80+ life, then stop.",
+      reason: "Both magic targets met. The final roll targets 80+ life.",
     };
   if (speed && summary.open?.Suffix)
     return {
@@ -72,8 +72,59 @@ function evaluate(item: Equipment, summary: Summary): Decision {
     outcome: "failure",
     reason:
       !speed && !summary.open?.Prefix
-        ? "The prefix missed 30% movement speed. Save the next orb."
-        : "The suffix missed 30% elemental resistance. Save the next orb.",
+        ? "The prefix missed 30% movement speed. This route ends here."
+        : "The suffix missed 30% elemental resistance. This route ends here.",
+  };
+}
+function describeBoots(item: Equipment, summary: Summary) {
+  const slots = summary.open;
+  if (
+    item.category !== "Boots" ||
+    !slots ||
+    !summary.base ||
+    summary.locked ||
+    summary.lines.some((line) => line.conflict)
+  )
+    return null;
+  const stats = summary.lines.flatMap((line, i) => {
+    const roll = item.mods[i]?.values[0];
+    if (roll === undefined) return [];
+    if (line.group === "MovementVelocity") return [roll + "% movement speed"];
+    if (line.group?.endsWith("Resistance"))
+      return [
+        roll +
+          "% " +
+          line.group.replace("Resistance", "").toLowerCase() +
+          " resistance",
+      ];
+    return [];
+  });
+  const known = stats.length ? stats.join(" and ") + ". " : "";
+  const full = slots.Prefix + slots.Suffix === 0;
+  if (item.rarity === "Magic" && full && item.level < boots.minimumLevel)
+    return {
+      title: "Magic slots full",
+      reason:
+        known +
+        "Augmentation has no free slot. The 30% speed target requires item level 65. Regal keeps the existing prefix.",
+    };
+  if (item.rarity !== "Rare") return null;
+  if (full)
+    return {
+      title: "Rare · All slots filled",
+      reason:
+        known +
+        "All six affixes are occupied" +
+        (item.restrictions.includes("Desecrated")
+          ? ", including a desecrated modifier"
+          : "") +
+        ". Check the as-is value before replacing any modifier.",
+    };
+  return {
+    title: "Rare · Open affixes",
+    reason:
+      known +
+      "The beginner route ends at Rare. Check the value of the existing rolls before adding another affix.",
   };
 }
 export function guide(item: Equipment, summary: Summary) {
@@ -85,12 +136,17 @@ export function guide(item: Equipment, summary: Summary) {
       : item.level < boots.minimumLevel
         ? "30% movement speed requires item level 65 or higher."
         : null);
+  const context =
+    mismatch && (!item.patch || item.patch === reference.patch)
+      ? describeBoots(item, summary)
+      : null;
   const decision: Decision = mismatch
-    ? { outcome: "unknown", reason: mismatch }
+    ? { outcome: "unknown", reason: context?.reason ?? mismatch }
     : evaluate(item, summary);
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   return {
+    title: context?.title,
     reference,
     actions,
     issue,

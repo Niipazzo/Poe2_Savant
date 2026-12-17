@@ -317,3 +317,37 @@ legend {
   display: flex;
   gap: 0.45em;
 }
+.item a {
+  color: #9ed6c4;
+  text-underline-offset: 0.18em;
+}
+.item a:hover {
+  color: #ffda99;
+}
+@media (min-width: 600px) {
+  .inspection-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 1.55em;
+  }
+  .affixes {
+    border-left: 1px solid #ffffff19;
+    padding-left: 1.25em;
+  }
+  .affixes .mod {
+    padding: 0.38em 0;
+    line-height: 1.35;
+  }
+  .affixes .mod:first-child {
+    padding-top: 0;
+  }
+  .affixes .mod small {
+    line-height: 1.35;
+  }
+  .inspection-grid .pool:first-child {
+    margin-top: 0;
+  }
+  .inspection-grid .pool summary {
+    margin-top: 0.25em;
+  }
+}

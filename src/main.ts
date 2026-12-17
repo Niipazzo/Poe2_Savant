@@ -1,3 +1,4 @@
+import { reference } from "./crafting";
 import { guide } from "./strategies";
 import { discoveries, tracker } from "./discovery";
 import {
@@ -8,6 +9,7 @@ import {
   ipcMain,
   Menu,
   screen,
+  shell,
   Tray,
 } from "electron";
 import { mkdirSync } from "node:fs";
@@ -66,7 +68,19 @@ async function start() {
   let quitting = false;
   function restrict(win: BrowserWindow) {
     win.setMenu(null);
-    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (
+        win === overlay &&
+        [reference.currency, reference.modifiers, reference.data].some(
+          (source) => source === url,
+        )
+      ) {
+        void shell
+          .openExternal(url)
+          .catch(() => clipboard.writeText(url).catch(() => undefined));
+      }
+      return { action: "deny" };
+    });
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.on("close", (e) => {
       if (!quitting) {
@@ -80,8 +94,14 @@ async function start() {
   const arrange = () => {
     const value = prefs.read();
     const size = overlaySize(value.size);
-    if (expanded)
-      size.height = Math.min(440, screen.getPrimaryDisplay().workArea.height);
+    if (expanded) {
+      const area = screen.getPrimaryDisplay().workArea;
+      size.width = Math.min(size.width * 2, area.width);
+      size.height = Math.min(
+        Math.round(size.height * 3.65),
+        Math.max(area.height - 48, Math.min(area.height, 440)),
+      );
+    }
     overlay.setBounds({
       ...size,
       ...position(screen.getPrimaryDisplay().workArea, size, value.corner),

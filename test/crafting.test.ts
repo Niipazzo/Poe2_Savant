@@ -3,7 +3,14 @@ import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
 import { catalogue } from "../src/definitions";
 import { guide, compareStep } from "../src/strategies";
-import { route, normal, waystone } from "./item-samples";
+import {
+  route,
+  normal,
+  waystone,
+  sandals,
+  trail,
+  spanBoots,
+} from "./item-samples";
 function inspect(text: string) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("bad sample");
@@ -73,5 +80,23 @@ describe("manual boots route", () => {
       "unknown",
     );
     expect(compare(route.fast, route.pair.replace("70", "71"))).toBe("unknown");
+  });
+});
+describe("player boots", () => {
+  it.each([
+    [sandals, 0, "25% movement speed", "level 65"],
+    [trail, 0, "All six affixes", "desecrated"],
+    [spanBoots, 1, "30% movement speed", "30% cold resistance"],
+  ] as const)("explains usable evidence %#", (text, slots, first, second) => {
+    const item = parseItem(text);
+    if (item.status !== "Item") throw Error("bad scan");
+    expect(analyse(item, catalogue).open).toEqual({
+      Prefix: slots,
+      Suffix: slots,
+    });
+    const info = inspect(text);
+    expect(info.reason).toContain(first);
+    expect(info.reason).toContain(second);
+    expect(info.next).toBeNull();
   });
 });

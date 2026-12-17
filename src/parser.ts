@@ -119,6 +119,14 @@ export function parseItem(input: string) {
         line.match(
           /^\{ (Prefix|Suffix|Implicit|Enchant|Rune|Fractured|Scourge)\b/,
         )?.[1] ?? null;
+      const desecrated = line.match(
+        /^\{ Desecrated (Prefix|Suffix) Modifier\b/,
+      )?.[1];
+      if (desecrated) {
+        type = desecrated;
+        if (!restrictions.includes("Desecrated"))
+          restrictions.push("Desecrated");
+      }
       tier = Number(line.match(/Tier: (\d+)/)?.[1]) || null;
       const affix = line.match(/"([^"]+)"/)?.[1];
       if (affix && type === "Prefix" && base.startsWith(affix + " ")) {
