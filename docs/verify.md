@@ -24,6 +24,12 @@ On Windows 11 x64 use the Node version in `.nvmrc`. Run `npm ci`, then `npm star
 3. For live verification use an English PoE2 client. Save anything important from the clipboard first. Enable one shortcut. Hover each rarity and tap the shortcut once. Release Alt while hovering. Holding Alt for 1.5 seconds cancels the copy. Compare equipment class, name, base, requirements, level, modifiers, rolls, affix evidence and flags to the item. Missing evidence should stay unknown. Check focus, dismissal and local latency.
 4. Repeat on the same item, hold the key, hover empty space and switch away during copy. Check stale results disappear on failed inspections. There should be no game input outside PoE2, background reads, automatic retries or network requests. Check [GGG policy](https://www.pathofexile.com/developer/docs#policy) before changing this behaviour. Verify a fresh ownerless copy succeeds only for parseable English equipment. Reject an unchanged clipboard or a different owner process without reading text. Record client version and distribution for any mismatch.
 
+## Equipment catalogue (issue #4)
+
+1. Run `npx vitest run test/catalogue.test.ts test/storage.smoke.test.ts`. Check the [catalogue scope](catalogue.md) and confirm conflicting rows remain unchanged.
+2. Run `npm run test:e2e`. Inspect the ring screenshot. Expect two open prefixes, zero open suffixes, a single multi-line suffix and a warning about the reference range. Expand the modifier pool to see unknown eligibility.
+3. Inspect recognised boots with a movement speed prefix. Other movement speed tiers must be excluded. Verify that insufficient level, occupied sides, missing definitions and disputed ranges do not produce unsupported candidates.
+
 The following item checks apply as the corresponding features ship.
 
 ## What to check

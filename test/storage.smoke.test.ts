@@ -1,3 +1,4 @@
+import { loadCatalogue, catalogue } from "../src/definitions";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
@@ -78,6 +79,40 @@ describe("knowledge @smoke", () => {
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  it("reopens the catalogue without modifying the database or overwriting other entries", async () => {
+    const db = await open();
+    try {
+      await db.save(rows);
+      expect(await loadCatalogue(db)).toEqual(catalogue);
+      expect(await db.find("base", "Rough Greaves")).toHaveLength(1);
+      expect(await db.get("base", "b")).toEqual(rows[0]);
+    } finally {
+      await db.close();
+    }
+    const before = await readFile(path);
+    const next = await open();
+    try {
+      expect(await loadCatalogue(next)).toEqual(catalogue);
+    } finally {
+      await next.close();
+    }
+    expect((await readFile(path)).equals(before)).toBe(true);
+  });
+  it("keeps conflicting local definitions intact and out of the active revision", async () => {
+    const db = await open();
+    try {
+      await loadCatalogue(db);
+      const [base] = await db.find("base", "Rough Greaves");
+      if (base?.kind !== "base") throw new Error("Missing seed");
+      const conflict = { ...base, properties: { defence: "disputed" } };
+      await db.save([conflict]);
+      const active = await loadCatalogue(db);
+      expect(active.bases.some((b) => b.name === base.name)).toBe(false);
+      expect(await db.get("base", base.id)).toEqual(conflict);
+    } finally {
+      await db.close();
+    }
   });
   it("reopens all categories and looks up equipment and prices offline", async () => {
     const db = await open();

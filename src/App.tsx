@@ -198,6 +198,9 @@ const messages = {
   Language: "Only English item text is supported.",
   Unsupported: "This item is outside the supported equipment types.",
 };
+function readable(group: string) {
+  return group.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
 function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
@@ -216,6 +219,20 @@ function Details({ result }: { result: Inspection }) {
         · Level {result.level}
       </p>
       {!result.base && <p>Base unresolved</p>}
+      {result.summary && (
+        <div className="capacity">
+          <strong>{result.summary.defence ?? "Base outside catalogue"}</strong>
+          {result.summary.open ? (
+            <div>
+              Open slots · {result.summary.open.Prefix} prefix ·{" "}
+              {result.summary.open.Suffix} suffix
+            </div>
+          ) : (
+            <div>Open slots unknown</div>
+          )}
+          {result.summary.locked && <div>Modification restricted</div>}
+        </div>
+      )}
       {[
         ...result.properties,
         ...result.requirements,
@@ -223,15 +240,61 @@ function Details({ result }: { result: Inspection }) {
       ].map((line, i) => (
         <div key={i}>{line}</div>
       ))}
-      {result.mods.map((mod, i) => (
-        <div className="mod" key={i}>
-          <small>
-            {mod.type ?? "Unclassified"}
-            {mod.tier ? " · T" + mod.tier : ""}
-          </small>
-          {mod.text}
-        </div>
-      ))}
+      {result.mods.map((mod, i) => {
+        if (result.mods[i - 1]?.instance === mod.instance) return null;
+        const detail = result.summary?.lines[i];
+        return (
+          <div className="mod" key={i}>
+            <small>
+              {mod.type ?? detail?.side ?? "Unclassified"}
+              {mod.tier
+                ? " · T" + mod.tier
+                : detail?.group
+                  ? " · Tier unknown"
+                  : ""}
+            </small>
+            {result.mods
+              .filter((line) => line.instance === mod.instance)
+              .map((line, j) => (
+                <div key={j}>{line.text}</div>
+              ))}
+            {detail?.group ? (
+              <small>
+                {readable(detail.group)} · {detail.tags?.join(", ")}
+                <br />
+                Reference · level {detail.level}+ · {detail.ranges?.join(" / ")}
+                {detail.conflict && (
+                  <b className="disputed">Item differs from reference</b>
+                )}
+              </small>
+            ) : (
+              <small>Group and range unknown</small>
+            )}
+          </div>
+        );
+      })}
+      {result.summary && (
+        <details className="pool">
+          <summary>
+            Modifier pool ·{" "}
+            {result.summary.eligible === null
+              ? "Eligibility unknown"
+              : result.summary.eligible.length + " known candidates"}
+          </summary>
+          <div>Partial catalogue · Game patch unconfirmed</div>
+          {result.summary.blocked.length > 0 && (
+            <p>
+              Occupied groups ·{" "}
+              {result.summary.blocked.map(readable).join(", ")}
+            </p>
+          )}
+          {result.summary.candidates.map((c) => (
+            <div key={c.name}>
+              {c.side} · {c.name} · {readable(c.group)} · {c.ranges.join(" / ")}
+            </div>
+          ))}
+        </details>
+      )}
     </article>
   );
 }

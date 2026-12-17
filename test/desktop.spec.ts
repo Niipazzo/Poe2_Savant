@@ -1,3 +1,6 @@
+import { analyse } from "../src/catalogue";
+import { catalogue } from "../src/definitions";
+import type { Inspection } from "../src/parser";
 import { test, expect, _electron } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -108,13 +111,26 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       (await overlay()).getByText("Hover equipment and press Alt+E"),
     ).toBeVisible();
     const view = await overlay();
-    const send = (result: ReturnType<typeof parseItem>) =>
+    const send = (result: Inspection) =>
       app.evaluate(({ BrowserWindow }, message) => {
-        BrowserWindow.getAllWindows()
-          .find((w) => !w.isFocusable())
-          ?.webContents.send("inspection", message);
+        const preview = BrowserWindow.getAllWindows().find(
+          (w) => !w.isFocusable(),
+        );
+        if (!preview) throw new Error("Missing overlay");
+        if (message.status === "Item")
+          preview.setBounds({ y: 50, height: 440 });
+        preview.webContents.send("inspection", message);
       }, result);
-    await send(parseItem(rare));
+    const ring = parseItem(rare);
+    if (ring.status !== "Item") throw new Error("Missing ring");
+    await send({ ...ring, summary: analyse(ring, catalogue) });
+    await expect(
+      view.getByText("Open slots · 2 prefix · 0 suffix"),
+    ).toBeVisible();
+    await expect(
+      view.locator(".mod").getByText(/Light Radius And Mana Regeneration/),
+    ).toBeAttached();
+    await view.screenshot({ path: info.outputPath("catalogue.png") });
     await expect(
       view.getByRole("heading", { name: "Rune Loop" }),
     ).toBeVisible();

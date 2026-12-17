@@ -1,9 +1,11 @@
+import type { Summary } from "./catalogue";
 const equipment = new Set(
   "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms".split(
     "|",
   ),
 );
 type Modifier = {
+  instance: number;
   text: string;
   type: string | null;
   tier: number | null;
@@ -53,6 +55,7 @@ export function parseItem(input: string) {
     restrictions: string[] = [],
     mods: Modifier[] = [];
   let base = rarity === "Rare" ? other : name;
+  let header = 0;
   let evidence: string | null = null;
   let type: string | null = null;
   let tier: number | null = null;
@@ -86,6 +89,7 @@ export function parseItem(input: string) {
       continue;
     }
     if (line.startsWith("{") && line.endsWith("}")) {
+      header = i;
       evidence = line;
       type =
         line.match(
@@ -109,6 +113,7 @@ export function parseItem(input: string) {
     );
     if (!values.every(Number.isFinite)) return invalid;
     mods.push({
+      instance: evidence ? header : i,
       text: line,
       type: type ?? (line.endsWith("(implicit)") ? "Implicit" : null),
       tier,
@@ -131,7 +136,7 @@ export function parseItem(input: string) {
   };
 }
 export type Inspection =
-  | ReturnType<typeof parseItem>
+  | (ReturnType<typeof parseItem> & { summary?: Summary })
   | {
       status:
         | "Reading"
