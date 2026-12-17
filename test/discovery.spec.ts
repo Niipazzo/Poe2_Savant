@@ -293,6 +293,16 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         if (!restart) {
           expect(await header.boundingBox()).toEqual(original);
           expect(await switcher.boundingBox()).toEqual(button);
+          for (const name of ["Save observation", "Clear draft"]) {
+            const lines = await panel
+              .getByRole("button", { name })
+              .evaluate((button) => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                return range.getClientRects().length;
+              });
+            expect(lines).toBe(1);
+          }
           await panel.getByLabel("Value", { exact: true }).fill("75");
           await panel.getByText(/Market settings/).click();
           await expect(
