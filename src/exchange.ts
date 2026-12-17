@@ -6,10 +6,16 @@ const feedKey = (league: string) => "ggg:poe2:currency:" + league;
 const hour = 3600000;
 export function feedStatus(feed: Feed) {
   const checked = feed.checked ?? feed.at;
+  const retained =
+    feed.prices.length > 0 &&
+    feed.prices.every((p) => p.retainedAt !== undefined || p.legacy);
+  const quoteAt = retained
+    ? Math.max(...feed.prices.map((p) => p.retainedAt ?? feed.at))
+    : feed.at;
   return {
-    at: feed.at,
+    at: quoteAt,
     checked,
-    staleAt: checked + hour,
+    staleAt: retained ? 0 : checked + hour,
     next: feed.next,
     failed: feed.failed,
     league: feed.league,
@@ -156,7 +162,7 @@ async function importHour(
 ) {
   const groups = readMarkets(data, end),
     at = end * 1000;
-  if (old && old.at > at && !old.prices.every((p) => p.legacy))
+  if (old && old.at > at && (old.leagues || !old.prices.every((p) => p.legacy)))
     throw Error("Out of order hour");
   const leagues = [
     ...new Set([...(old?.leagues ?? []), ...groups.keys()]),

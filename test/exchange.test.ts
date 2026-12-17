@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { loadPrices, parseOverview } from "../src/exchange";
+import { feedStatus, loadPrices, parseOverview } from "../src/exchange";
 import { materials, exchangeLeague, ids } from "../src/prices";
 import type { Knowledge } from "../src/records";
 const hour = 3600000,
@@ -18,6 +18,17 @@ const pair = (
     volume_traded: { [prefix + a]: x, [prefix + b]: y },
   };
 };
+function memory() {
+  const rows = new Map<string, Knowledge>();
+  const db = {
+    get: (_kind: string, id: string) => Promise.resolve(rows.get(id)),
+    save: (batch: Knowledge[]) => {
+      for (const r of batch) rows.set(r.id, r);
+      return Promise.resolve();
+    },
+  };
+  return { db, rows };
+}
 const base = pair("ModValues", "AddModToRare", 2, 400);
 const snapshot = {
   next_change_id: 36000,
@@ -52,14 +63,7 @@ it.each([
   expect(() => parseOverview(input, 36000)).toThrow(),
 );
 it("only requests the preceding hour on demand, coalesces, retains old prices and honours throttling", async () => {
-  const saved = new Map<string, Knowledge>();
-  const db = {
-    get: (_kind: string, id: string) => Promise.resolve(saved.get(id)),
-    save: (rows: Knowledge[]) => {
-      for (const r of rows) saved.set(r.id, r);
-      return Promise.resolve();
-    },
-  };
+  const { db } = memory();
   const get = vi
     .fn()
     .mockResolvedValueOnce(Response.json(snapshot))
@@ -94,14 +98,7 @@ it("only requests the preceding hour on demand, coalesces, retains old prices an
 });
 
 it("retains unmapped IDs and exact volumes across sparse public hours without a Divine market", async () => {
-  const rows = new Map<string, Knowledge>();
-  const db = {
-    get: (_kind: string, id: string) => Promise.resolve(rows.get(id)),
-    save: (batch: Knowledge[]) => {
-      for (const r of batch) rows.set(r.id, r);
-      return Promise.resolve();
-    },
-  };
+  const { db, rows } = memory();
   const point = (i: number) => "Metadata/Items/Gems/Unknown" + i;
   const markets = Array.from({ length: 699 }, (_, i) => ({
     league: exchangeLeague,
@@ -142,4 +139,55 @@ it("retains unmapped IDs and exact volumes across sparse public hours without a 
   });
   expect(rows.get("poe2:36000000:" + exchangeLeague)).toBe(digest);
   expect(JSON.stringify([...rows.values()])).not.toContain("PL12345");
+});
+
+it("does not refresh old quote dates when a league has only zero volume", async () => {
+  const { db } = memory();
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(snapshot))
+    .mockResolvedValueOnce(
+      Response.json({
+        next_change_id: 39600,
+        markets: [pair("ModValues", "AddModToRare", 0, 0)],
+      }),
+    );
+  const run = loadPrices(db, get);
+  await run(now);
+  const saved = await run(now + hour);
+  expect(saved.pairs).toBe(1);
+  expect(saved.prices.find((p) => p.name === "Divine Orb")).toMatchObject({
+    retainedAt: now,
+    price: 200,
+  });
+  expect(feedStatus(saved)).toMatchObject({
+    at: now,
+    staleAt: 0,
+    failed: false,
+  });
+});
+
+it("replays one completed hour without duplicating a reversed pair or changing volumes", async () => {
+  const { db, rows } = memory();
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(snapshot))
+    .mockResolvedValueOnce(
+      Response.json({
+        ...snapshot,
+        markets: snapshot.markets.map((m) => ({
+          ...m,
+          market_pair: [...m.market_pair].reverse(),
+        })),
+      }),
+    );
+  const run = loadPrices(db, request);
+  const first = await run(now);
+  const raw = structuredClone(
+    [...rows.values()].filter((r) => r.kind === "digest"),
+  );
+  rows.set(first.id, { ...first, next: 0 });
+  await run(now);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect([...rows.values()].filter((r) => r.kind === "digest")).toEqual(raw);
 });

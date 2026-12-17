@@ -726,9 +726,11 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
           </div>
         );
       })}
-      {data.scope.unit === "Div" && stale && data.exchangeSource === "GGG" && (
-        <small>Stale prices · Using saved exchange rate</small>
-      )}
+      {data.scope.unit === "Div" &&
+        stale &&
+        data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) && (
+          <small>Stale prices · Using saved exchange rate</small>
+        )}
       {error && <p role="alert">{error}</p>}
       <div className="market-line">
         <button
@@ -838,12 +840,12 @@ export function MarketPanel({ direct }: { direct: number }) {
               </div>
               <div hidden={!item}>
                 {stale &&
-                  data.exchangeSource === "GGG" &&
+                  data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) &&
                   data.items.some(
                     (row) => row.currency !== data.scope.unit,
                   ) && (
                     <p role="status">
-                      Stale prices · Converted values use the saved GGG exchange
+                      Stale prices · Converted values use the saved exchange
                       rate.
                     </p>
                   )}
