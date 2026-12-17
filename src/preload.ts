@@ -1,3 +1,4 @@
+import type { Profiles } from "./financial";
 import type { RequestMarket } from "./prices";
 import type { MarketData } from "./market";
 import { contextBridge, ipcRenderer } from "electron";
@@ -17,6 +18,8 @@ const bridge = {
       ipcRenderer.off("estimate", receive);
     };
   },
+  financial: (profiles?: Profiles): Promise<Profiles> =>
+    ipcRenderer.invoke("financial", profiles) as Promise<Profiles>,
   market: (request: RequestMarket): Promise<MarketData> =>
     ipcRenderer.invoke("market", request) as Promise<MarketData>,
   distinct: (id: string): Promise<boolean> =>

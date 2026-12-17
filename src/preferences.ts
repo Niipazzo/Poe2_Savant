@@ -1,3 +1,4 @@
+import { initial, readProfiles } from "./financial";
 import { DatabaseSync } from "node:sqlite";
 
 export type Preferences = {
@@ -36,7 +37,25 @@ export function openPreferences(path: string) {
     db.exec(
       "CREATE TABLE IF NOT EXISTS market_display (id INTEGER PRIMARY KEY CHECK(id=1), league TEXT, patch TEXT, unit TEXT)",
     );
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS financial (id INTEGER PRIMARY KEY CHECK(id=1), profiles TEXT NOT NULL)",
+    );
     return {
+      profiles: () => {
+        const row = db
+          .prepare("SELECT profiles FROM financial WHERE id=1")
+          .get();
+        return row
+          ? readProfiles(JSON.parse(String(row.profiles)))
+          : structuredClone(initial);
+      },
+      saveProfiles: (input: unknown) => {
+        const profiles = readProfiles(input);
+        db.prepare("INSERT OR REPLACE INTO financial VALUES(1,?)").run(
+          JSON.stringify(profiles),
+        );
+        return profiles;
+      },
       marketScope: () => {
         const row = db
           .prepare("SELECT league,patch,unit FROM market_display WHERE id=1")

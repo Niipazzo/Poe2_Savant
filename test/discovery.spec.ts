@@ -229,6 +229,44 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         await panel
           .getByRole("button", { name: "Market", exact: true })
           .click();
+        await panel.getByRole("button", { name: "Risk profiles" }).click();
+        const profile = panel.getByRole("combobox", {
+          name: "Risk profile",
+          exact: true,
+        });
+        const limit = panel.getByRole("textbox", {
+          name: /^Maximum investment/,
+        });
+        const saveProfile = panel.getByRole("button", {
+          name: "Save and activate",
+        });
+        await expect(profile).toHaveValue("Balanced");
+        await expect(limit).toHaveValue(restart ? "77" : "150");
+        if (!restart) {
+          await limit.fill("-1");
+          await saveProfile.click();
+          await expect(panel.getByRole("alert")).toContainText("non-negative");
+          await limit.fill("77");
+          await saveProfile.click();
+          await profile.selectOption("Aggressive");
+          await expect(limit).toHaveValue("500");
+          await limit.fill("600");
+          await saveProfile.click();
+          await profile.selectOption("Balanced");
+          await expect(limit).toHaveValue("77");
+          await saveProfile.click();
+        } else {
+          await profile.selectOption("Aggressive");
+          await expect(limit).toHaveValue("600");
+          await panel
+            .getByRole("button", { name: "Reset Maximum investment" })
+            .click();
+          await expect(limit).toHaveValue("500");
+          await saveProfile.click();
+        }
+        await panel
+          .getByRole("button", { name: "Prices", exact: true })
+          .click();
         if (!restart) {
           await panel.getByRole("button", { name: "Bulk import" }).click();
           await expect(panel.getByLabel("Price rows")).toBeVisible();
@@ -255,6 +293,16 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         if (!restart) {
           expect(await header.boundingBox()).toEqual(original);
           expect(await switcher.boundingBox()).toEqual(button);
+          for (const name of ["Save observation", "Clear draft"]) {
+            const lines = await panel
+              .getByRole("button", { name })
+              .evaluate((button) => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                return range.getClientRects().length;
+              });
+            expect(lines).toBe(1);
+          }
           await panel.getByLabel("Value", { exact: true }).fill("75");
           await panel.getByText(/Market settings/).click();
           await expect(
@@ -289,6 +337,19 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             panel.getByText("0.3125 Div", { exact: true }),
           ).toBeVisible();
+          await panel.getByRole("button", { name: "Risk profiles" }).click();
+          await expect(limit).toHaveValue("500");
+          await expect(
+            panel.locator(".risk-row").filter({ has: limit }),
+          ).toContainText("2.08333333 Div");
+          await limit.fill("");
+          await expect(
+            panel.locator(".risk-row").filter({ has: limit }),
+          ).not.toContainText("Div");
+          await panel.getByRole("button", { name: "Discard" }).click();
+          await panel
+            .getByRole("button", { name: "Equipment", exact: true })
+            .click();
           await panel.getByLabel("League", { exact: true }).fill("Other");
           await panel.getByRole("button", { name: "Apply settings" }).click();
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);

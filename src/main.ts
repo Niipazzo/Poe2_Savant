@@ -204,6 +204,16 @@ async function start() {
         /* Local prices are optional. Never keep a stale estimate. */
       });
   }
+  ipcMain.handle("financial", (event, input: unknown) => {
+    if (
+      !settings ||
+      settings.isDestroyed() ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid settings request");
+    return input === undefined ? prefs.profiles() : prefs.saveProfiles(input);
+  });
   ipcMain.handle("market", async (event, input: unknown) => {
     if (
       !settings ||

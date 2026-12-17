@@ -1,4 +1,5 @@
-import { ninjaLeague } from "./prices";
+import { presets, type Limits, type Profile, type Profiles } from "./financial";
+import { convert, ninjaLeague } from "./prices";
 import { useEffect, useState } from "react";
 import type { MarketData } from "./market";
 import {
@@ -517,10 +518,165 @@ function Refresh({
     </div>
   );
 }
+const fields = [
+  ["trade", "Minimum trade value", "Ex"],
+  ["investment", "Maximum investment", "Ex"],
+  ["profit", "Minimum expected profit", "Ex"],
+  ["roi", "Minimum ROI", "%"],
+  ["loss", "Maximum loss probability", "%"],
+] as const;
+
+function divPreview(value: string, rate: number | null) {
+  try {
+    return money(convert(decimal(value), "Ex", "Div", rate), "Div");
+  } catch {
+    return null;
+  }
+}
+
+function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
+  const [saved, setSaved] = useState<Profiles>();
+  const [profile, select] = useState<Profile>("Balanced");
+  const [draft, setDraft] = useState<
+    Partial<Record<keyof Limits, string | null>>
+  >({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void window.savant.financial().then(
+      (p) => {
+        setSaved(p);
+        select(p.active);
+      },
+      () => setError("Couldn’t load financial preferences."),
+    );
+  }, []);
+  if (!saved) return error ? <p role="alert">{error}</p> : null;
+  const dirty = Object.keys(draft).length > 0;
+  const overrides = saved[profile];
+  function edit(key: keyof Limits, value: string | null) {
+    setDraft({ ...draft, [key]: value });
+    setError("");
+  }
+  async function save(p: Profiles) {
+    const changes = { ...overrides };
+    try {
+      for (const [key] of fields) {
+        const value = draft[key];
+        if (value === null) delete changes[key];
+        else if (value !== undefined) changes[key] = decimal(value);
+      }
+      if ((changes.loss ?? 0) > 100) throw Error();
+    } catch {
+      setError(
+        "Use non-negative numbers. Loss probability must be between 0 and 100%.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      setSaved(
+        await window.savant.financial({
+          ...p,
+          active: profile,
+          [profile]: changes,
+        }),
+      );
+      setDraft({});
+      setError("");
+    } catch {
+      setError("Couldn’t save financial preferences.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <fieldset disabled={busy}>
+      <div className="market-line">
+        <label>
+          Risk profile
+          <select
+            disabled={dirty}
+            value={profile}
+            onChange={(e) => {
+              select(e.target.value as Profile);
+              setError("");
+            }}
+          >
+            {Object.keys(presets).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <small>Active · {saved.active}</small>
+      </div>
+      {fields.map(([key, label, unit]) => {
+        const custom = draft[key] === undefined ? overrides[key] : draft[key];
+        const value = String(custom ?? presets[profile][key]);
+        const div =
+          unit === "Ex" &&
+          data.scope.unit === "Div" &&
+          divPreview(value, data.exchange);
+        return (
+          <div className="risk-row" key={key}>
+            <label htmlFor={key}>
+              {label} ({unit}){div && <small>{div}</small>}
+            </label>
+            <input
+              id={key}
+              inputMode="decimal"
+              value={value}
+              onChange={(e) => edit(key, e.target.value)}
+            />
+            <button
+              aria-label={"Reset " + label}
+              disabled={custom == null}
+              onClick={() => edit(key, null)}
+            >
+              Reset
+            </button>
+          </div>
+        );
+      })}
+      {data.scope.unit === "Div" &&
+        stale &&
+        data.exchangeSource === "poe.ninja" && (
+          <small>Stale prices · Using saved exchange rate</small>
+        )}
+      {error && <p role="alert">{error}</p>}
+      <div className="market-line">
+        <button
+          className="preview"
+          disabled={!dirty && profile === saved.active}
+          onClick={() => void save(saved)}
+        >
+          Save and activate
+        </button>
+        <button
+          disabled={!dirty}
+          onClick={() => {
+            setDraft({});
+            setError("");
+          }}
+        >
+          Discard
+        </button>
+      </div>
+      <p>
+        {dirty
+          ? "Save or discard edits before switching profiles."
+          : "Reset restores one preset value. Each profile keeps its own limits."}
+      </p>
+    </fieldset>
+  );
+}
+
 export function MarketPanel() {
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
-  const [item, setItem] = useState(false);
+  const [tab, setTab] = useState("Prices");
+  const item = tab === "Equipment";
+  const risk = tab === "Risk profiles";
   const [data, setData] = useState<MarketData>();
   const now = useMarketClock(data?.provider ?? null);
   const stale = !!data?.feed && (data.feed.failed || now >= data.feed.staleAt);
@@ -553,11 +709,17 @@ export function MarketPanel() {
       {data && (
         <fieldset disabled={busy}>
           <nav>
-            <button aria-pressed={!item} onClick={() => setItem(false)}>
+            <button
+              aria-pressed={tab === "Prices"}
+              onClick={() => setTab("Prices")}
+            >
               Prices
             </button>
-            <button aria-pressed={item} onClick={() => setItem(true)}>
+            <button aria-pressed={item} onClick={() => setTab("Equipment")}>
               Equipment
+            </button>
+            <button aria-pressed={risk} onClick={() => setTab("Risk profiles")}>
+              Risk profiles
             </button>
           </nav>
           <Display
@@ -566,7 +728,8 @@ export function MarketPanel() {
             scope={data.scope}
             send={send}
           />
-          <div hidden={item}>
+
+          <div hidden={item || risk}>
             <Refresh
               data={data}
               now={now}
@@ -590,6 +753,9 @@ export function MarketPanel() {
               data={data}
               send={send}
             />
+          </div>
+          <div hidden={!risk}>
+            <RiskProfiles data={data} stale={stale} />
           </div>
         </fieldset>
       )}
