@@ -230,9 +230,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           .getByRole("button", { name: "Market", exact: true })
           .click();
         await panel.getByRole("button", { name: "Risk profiles" }).click();
-        const profile = panel.getByLabel("Risk profile", { exact: true });
-        const limit = panel.getByLabel("Maximum investment (Ex)", {
+        const profile = panel.getByRole("combobox", {
+          name: "Risk profile",
           exact: true,
+        });
+        const limit = panel.getByRole("textbox", {
+          name: /^Maximum investment/,
         });
         const saveProfile = panel.getByRole("button", {
           name: "Save and activate",
@@ -240,6 +243,9 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         await expect(profile).toHaveValue("Balanced");
         await expect(limit).toHaveValue(restart ? "77" : "150");
         if (!restart) {
+          await limit.fill("-1");
+          await saveProfile.click();
+          await expect(panel.getByRole("alert")).toContainText("non-negative");
           await limit.fill("77");
           await saveProfile.click();
           await profile.selectOption("Aggressive");
@@ -321,6 +327,19 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             panel.getByText("0.3125 Div", { exact: true }),
           ).toBeVisible();
+          await panel.getByRole("button", { name: "Risk profiles" }).click();
+          await expect(limit).toHaveValue("500");
+          await expect(
+            panel.locator(".risk-row").filter({ has: limit }),
+          ).toContainText("2.08333333 Div");
+          await limit.fill("");
+          await expect(
+            panel.locator(".risk-row").filter({ has: limit }),
+          ).not.toContainText("Div");
+          await panel.getByRole("button", { name: "Discard" }).click();
+          await panel
+            .getByRole("button", { name: "Equipment", exact: true })
+            .click();
           await panel.getByLabel("League", { exact: true }).fill("Other");
           await panel.getByRole("button", { name: "Apply settings" }).click();
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);

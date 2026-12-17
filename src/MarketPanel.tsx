@@ -526,6 +526,14 @@ const fields = [
   ["loss", "Maximum loss probability", "%"],
 ] as const;
 
+function divPreview(value: string, rate: number | null) {
+  try {
+    return money(convert(decimal(value), "Ex", "Div", rate), "Div");
+  } catch {
+    return null;
+  }
+}
+
 function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
   const [saved, setSaved] = useState<Profiles>();
   const [profile, select] = useState<Profile>("Balanced");
@@ -605,19 +613,14 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
       {fields.map(([key, label, unit]) => {
         const custom = draft[key] === undefined ? overrides[key] : draft[key];
         const value = String(custom ?? presets[profile][key]);
-        const div = unit === "Ex" && data.scope.unit === "Div";
+        const div =
+          unit === "Ex" &&
+          data.scope.unit === "Div" &&
+          divPreview(value, data.exchange);
         return (
           <div className="risk-row" key={key}>
             <label htmlFor={key}>
-              {label} ({unit})
-              {div && (
-                <small>
-                  {money(
-                    convert(Number(value), "Ex", "Div", data.exchange),
-                    "Div",
-                  )}
-                </small>
-              )}
+              {label} ({unit}){div && <small>{div}</small>}
             </label>
             <input
               id={key}
@@ -725,9 +728,7 @@ export function MarketPanel() {
             scope={data.scope}
             send={send}
           />
-          <div hidden={!risk}>
-            <RiskProfiles data={data} stale={stale} />
-          </div>
+
           <div hidden={item || risk}>
             <Refresh
               data={data}
@@ -752,6 +753,9 @@ export function MarketPanel() {
               data={data}
               send={send}
             />
+          </div>
+          <div hidden={!risk}>
+            <RiskProfiles data={data} stale={stale} />
           </div>
         </fieldset>
       )}
