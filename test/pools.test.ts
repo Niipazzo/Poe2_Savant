@@ -87,3 +87,28 @@ it("does not turn a conflicting observation into a tier boundary", () => {
     reference.mods.find((m) => m.name === "of the Walrus")?.bounds,
   ).toEqual([[26, 30]]);
 });
+
+it("rejects contradictory stat descriptions or copied ranges", () => {
+  for (const text of [
+    "+30(20-40)% to Cold Resistance",
+    "+30% to Fire Resistance",
+  ]) {
+    const item = boots(65);
+    item.mods[0]!.text = text;
+    expect(resolvePool([reference], item, scope).rows).toEqual([]);
+  }
+});
+it("coalesces equivalent base variants but rejects ambiguous tag sets", () => {
+  const base = reference.bases.find((b) => b.name === "Rough Greaves")!;
+  expect(
+    resolvePool([{ ...reference, bases: [base, base] }], boots(65), scope).rows
+      .length,
+  ).toBeGreaterThan(0);
+  expect(
+    resolvePool(
+      [{ ...reference, bases: [base, { ...base, tags: ["boots", "other"] }] }],
+      boots(65),
+      scope,
+    ).rows,
+  ).toEqual([]);
+});

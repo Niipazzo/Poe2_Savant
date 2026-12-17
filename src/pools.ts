@@ -78,7 +78,14 @@ export const reference: Pool = {
       tags: m.tags,
       adds: [],
       rules: [["boots", true]],
-      lines: [m.pattern.replace("#", m.ranges[0]!.join("–"))],
+      lines: [
+        m.pattern.replace(
+          "#",
+          m.ranges[0]![0] === m.ranges[0]![1]
+            ? String(m.ranges[0]![0])
+            : "(" + m.ranges[0]!.join("-") + ")",
+        ),
+      ],
       bounds: m.ranges,
       weight: { kind: "unknown" },
     })),
@@ -97,6 +104,24 @@ function allowed(m: Tier, tags: Set<string>) {
   return m.rules.find(([key]) => tags.has(key))?.[1] === true;
 }
 function fits(t: Tier, lines: Equipment["mods"]) {
+  if (t.lines.length !== lines.length) return false;
+  const range = /\((-?\d+(?:\.\d+)?)[–-](-?\d+(?:\.\d+)?)\)/g;
+  const shape = (s: string) => s.replace(/\d+(?:\.\d+)?/g, "#");
+  for (const [i, l] of lines.entries()) {
+    const actual = l.text.replace(range, "");
+    const template = t.lines[i]!;
+    if (shape(actual) !== shape(template.replace(range, "#"))) return false;
+    const copied = [...l.text.matchAll(range)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+    const expected = [...template.matchAll(range)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]);
+    if (copied.length && JSON.stringify(copied) !== JSON.stringify(expected))
+      return false;
+  }
   const numbers = lines.flatMap((l) => l.values);
   return (
     t.bounds.length === numbers.length &&
@@ -134,7 +159,10 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
   const matches = book.bases.filter(
     (b) => b.name === item.base && b.category === item.category,
   );
-  if (matches.length !== 1) return empty("Unknown or ambiguous base.");
+  if (
+    new Set(matches.map((b) => JSON.stringify([...b.tags].sort()))).size !== 1
+  )
+    return empty("Unknown or ambiguous base.");
   const tags = new Set(matches[0]!.tags);
   const details = {
     revision: book.revision,
@@ -163,6 +191,7 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
   }
   if (item.rarity !== "Normal" && !groups.size)
     return stop("Explicit modifiers missing.");
+  const installed: Tier[] = [];
   for (const lines of groups.values()) {
     const first = lines[0]!;
     const name = first.evidence?.match(/"([^"]+)"/)?.[1];
@@ -184,8 +213,16 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
       mod.level > item.level
     )
       return stop("Conflicting evidence · " + name);
+    installed.push(mod);
     occupied.add(mod.group);
     for (const tag of mod.adds) tags.add(tag);
+  }
+  for (const mod of installed) {
+    const others = new Set(matches[0]!.tags);
+    for (const other of installed)
+      if (other !== mod) for (const tag of other.adds) others.add(tag);
+    if (!allowed(mod, others))
+      return stop("Conflicting modifier tags · " + mod.name);
   }
   const rows = book.mods
     .filter(
