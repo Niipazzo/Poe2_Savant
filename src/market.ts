@@ -176,9 +176,18 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         return [];
       return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
     });
-    const saved = await savedPrices(db);
+    const primary = await savedPrices(db);
+    const selected =
+      primary?.leagues?.includes(scope.league) &&
+      scope.league !== exchangeLeague
+        ? await savedPrices(db, scope.league)
+        : undefined;
+    const saved =
+      selected && primary
+        ? { ...selected, next: primary.next, failed: primary.failed }
+        : primary;
     const feed =
-      scope.league === exchangeLeague && !scope.patch ? saved : undefined;
+      scope.league === saved?.league && !scope.patch ? saved : undefined;
     const rates = [
       ...manual,
       ...(feed?.prices ?? []).map((r) => ({
@@ -234,7 +243,8 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
       rates,
       exchangeSource: rate?.source,
       provider: saved ? feedStatus(saved) : null,
-      feed: feed?.prices.length ? feedStatus(feed) : null,
+      feed:
+        feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };
   }
   return { save, read, estimate };

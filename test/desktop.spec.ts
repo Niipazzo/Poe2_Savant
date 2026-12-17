@@ -52,8 +52,22 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       "Alt+Q",
       "Alt+2",
     ]);
+    // Another running copy may own Alt+2. Verify the OS conflict independently.
+    await settings.getByRole("button", { name: "Off", exact: true }).click();
+    await expect(
+      settings.getByRole("button", { name: "Off", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const available = await app.evaluate(({ globalShortcut }) => {
+      if (!globalShortcut.register("Alt+2", () => undefined)) return false;
+      globalShortcut.unregister("Alt+2");
+      return true;
+    });
     for (const name of ["Alt+2", "Alt+E"]) {
       await settings.getByRole("button", { name }).click();
+      if (name === "Alt+2" && !available) {
+        await expect(settings.getByRole("alert")).toBeVisible();
+        continue;
+      }
       await expect(
         page.getByText("Hover equipment and press " + name),
       ).toBeVisible();

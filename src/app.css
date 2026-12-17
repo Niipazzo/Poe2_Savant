@@ -361,8 +361,7 @@ legend {
   }
 }
 .settings-nav,
-.market-line,
-.market nav {
+.market-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -378,19 +377,91 @@ legend {
   padding: 0 14px;
   height: 32px;
 }
-.settings-nav button {
-  min-width: 6.5em;
+.settings-nav {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  background: #14181b;
+  padding: 12px 0;
+  margin-top: -12px;
 }
+.settings-nav nav {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  background: #0f1215;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+}
+.settings-nav nav button {
+  border: 1px solid transparent;
+  background: transparent;
+  white-space: nowrap;
+  color: #c5c6c6;
+  height: 33px;
+  padding: 0 15px;
+}
+.settings-nav nav button[aria-pressed="true"] {
+  color: #ffda99;
+  background: #b5843026;
+  border-color: #deb57477;
+}
+.settings-nav nav button:hover {
+  color: #ffda99;
+  background: #ffffff0b;
+}
+.page-body:not([hidden]),
+.session-pane:not([hidden]),
+.rates-pane:not([hidden]) {
+  display: contents;
+}
+.profile-page {
+  width: min(100%, 620px);
+  margin: 0 auto;
+}
+.currency-page {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.75fr) minmax(350px, 1.25fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+.currency-page .bench-card {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: #826e4c #16191c;
+}
+.currency-list .quote b {
+  font-variant-numeric: tabular-nums;
+}
+.currency-list .quote small {
+  font-size: 12px;
+}
+@media (max-width: 850px) {
+  .settings-nav nav button {
+    padding: 0 9px;
+  }
+  .currency-page {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+}
+@media (max-width: 640px) {
+  .settings-nav {
+    flex-wrap: wrap;
+  }
+  .settings-nav nav {
+    flex-wrap: wrap;
+  }
+}
+
 .market fieldset {
   min-width: 0;
 }
-.market nav > button,
 .market-line > label:first-child {
   flex: 1;
 }
-.market nav > button {
-  height: 36px;
-}
+
 .market details {
   font-size: 13px;
   color: #c5c6c6;
@@ -544,7 +615,7 @@ legend {
   box-shadow: 0 6px 20px #0002;
 }
 .bench-grid > .bench-card,
-.bench-grid > fieldset {
+.session-pane > fieldset {
   max-height: 100%;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -652,7 +723,7 @@ legend {
     grid-template-columns: 1fr 1fr;
     min-height: auto;
   }
-  .bench-grid > fieldset:last-child {
+  .session-pane > fieldset:last-child {
     grid-column: 1/-1;
   }
 }
@@ -732,4 +803,10 @@ legend {
 }
 .overlay[data-expanded="false"] .discovery button {
   margin-top: 0;
+}
+
+.market .bench-card > fieldset > h2:first-child {
+  margin: 0 0 16px;
+  font: 600 19px Georgia;
+  color: #f1d3a1;
 }

@@ -1,5 +1,5 @@
 import { confidence, type Assessment, type Decision } from "./evaluation";
-import { MarketPanel } from "./MarketPanel";
+import { MarketPanel, type MarketPage } from "./MarketPanel";
 import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
@@ -127,31 +127,34 @@ function Settings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [direct, open] = useState(location.hash === "#workbench" ? 1 : 0);
-  const [market, setMarket] = useState(direct > 0);
-  useEffect(
-    () =>
-      api.onOpenBench(() => {
-        setMarket(true);
-        open((n) => n + 1);
-      }),
-    [],
+  const [page, setPage] = useState<"Overlay" | MarketPage>(
+    location.hash === "#workbench" ? "Market" : "Overlay",
   );
+  const [opened, markOpened] = useState(page !== "Overlay");
+  function navigate(next: typeof page) {
+    if (next !== "Overlay") markOpened(true);
+    setPage(next);
+  }
+  useEffect(() => api.onOpenBench(() => navigate("Market")), []);
+  const overlay = page === "Overlay";
   const navigation = (
     <div className="settings-nav">
       <Brand />
-      <button onClick={() => setMarket(!market)}>
-        {market ? "Overlay" : "Market"}
-      </button>
+      <nav aria-label="Workbench pages">
+        {(["Overlay", "Market", "Currencies", "Risk profiles"] as const).map(
+          (name) => (
+            <button
+              key={name}
+              aria-pressed={page === name}
+              onClick={() => navigate(name)}
+            >
+              {name}
+            </button>
+          ),
+        )}
+      </nav>
     </div>
   );
-  if (market)
-    return (
-      <main className="settings market">
-        {navigation}
-        <MarketPanel direct={direct} />
-      </main>
-    );
   async function save(value: Preferences) {
     setBusy(true);
     try {
@@ -165,56 +168,65 @@ function Settings({
     }
   }
   return (
-    <main className="settings">
+    <main className={overlay ? "settings" : "settings market"}>
       {navigation}
-      <h1>Overlay settings</h1>
-      <fieldset disabled={busy}>
-        <legend>Text size</legend>
-        <div className="sizes">
-          {(["Small", "Medium", "Large"] as const).map((size) => (
-            <button
-              key={size}
-              aria-pressed={size === prefs.size}
-              onClick={() => void save({ ...prefs, size })}
-            >
-              {size}
-            </button>
-          ))}
+      {opened && (
+        <div className="page-body" hidden={overlay}>
+          <MarketPanel page={page === "Overlay" ? "Market" : page} />
         </div>
-      </fieldset>
-      <fieldset disabled={busy}>
-        <legend>Screen corner</legend>
-        <div className="corners">
-          {corners.map(([corner, Icon]) => (
-            <button
-              key={corner}
-              aria-pressed={corner === prefs.corner}
-              onClick={() => void save({ ...prefs, corner })}
-            >
-              <Icon size={16} />
-              {corner}
+      )}
+      {overlay && (
+        <>
+          <h1>Overlay settings</h1>
+          <fieldset disabled={busy}>
+            <legend>Text size</legend>
+            <div className="sizes">
+              {(["Small", "Medium", "Large"] as const).map((size) => (
+                <button
+                  key={size}
+                  aria-pressed={size === prefs.size}
+                  onClick={() => void save({ ...prefs, size })}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Screen corner</legend>
+            <div className="corners">
+              {corners.map(([corner, Icon]) => (
+                <button
+                  key={corner}
+                  aria-pressed={corner === prefs.corner}
+                  onClick={() => void save({ ...prefs, corner })}
+                >
+                  <Icon size={16} />
+                  {corner}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <Shortcut />
+          <footer>
+            <span role="status" data-copy-error={error ? "" : undefined}>
+              {error ? (
+                "Could not save changes"
+              ) : busy ? (
+                "Saving…"
+              ) : (
+                <>
+                  <Check size={15} /> Saved locally
+                </>
+              )}
+            </span>
+            <button className="preview" onClick={() => api.show()}>
+              <Eye size={16} />
+              Show overlay
             </button>
-          ))}
-        </div>
-      </fieldset>
-      <Shortcut />
-      <footer>
-        <span role="status" data-copy-error={error ? "" : undefined}>
-          {error ? (
-            "Could not save changes"
-          ) : busy ? (
-            "Saving…"
-          ) : (
-            <>
-              <Check size={15} /> Saved locally
-            </>
-          )}
-        </span>
-        <button className="preview" onClick={() => api.show()}>
-          <Eye size={16} />
-          Show overlay
-        </button>
-      </footer>
+          </footer>
+        </>
+      )}
     </main>
   );
 }

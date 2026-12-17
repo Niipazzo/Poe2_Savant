@@ -1,6 +1,6 @@
 import { Workbench } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
-import { convert, exchangeLeague } from "./prices";
+import { currencyPrice, convert, exchangeLeague } from "./prices";
 import { useEffect, useState } from "react";
 import type { MarketData } from "./market";
 import {
@@ -60,7 +60,6 @@ function PriceEditor({
   data: MarketData;
   send: (r: RequestMarket) => Promise<boolean>;
 }) {
-  const [query, filter] = useState("");
   const [manual, edit] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [name, setName] = useState("Divine Orb");
@@ -80,15 +79,6 @@ function PriceEditor({
       warning = error instanceof Error ? error.message : "Invalid prices";
     }
   }
-  const rows = data.rates.filter(
-    (r, i, all) => all.findIndex((other) => other.name === r.name) === i,
-  );
-  if (data.feed)
-    rows.sort(
-      (a, b) =>
-        Number(b.name === "Divine Orb") - Number(a.name === "Divine Orb") ||
-        a.name.localeCompare(b.name),
-    );
   const save = async () => {
     if (
       await send({
@@ -185,6 +175,23 @@ function PriceEditor({
             : "Save price"}
         </button>
       </div>
+    </>
+  );
+}
+function PriceList({ data }: { data: MarketData }) {
+  const [query, filter] = useState("");
+  const rows = data.rates.filter(
+    (r, i, all) => all.findIndex((other) => other.name === r.name) === i,
+  );
+  if (data.feed)
+    rows.sort(
+      (a, b) =>
+        Number(b.name === "Divine Orb") - Number(a.name === "Divine Orb") ||
+        a.name.localeCompare(b.name),
+    );
+
+  return (
+    <div className="bench-card currency-list">
       <h2>Latest prices · {data.scope.unit}</h2>
       {rows.length > 5 && (
         <label>
@@ -211,10 +218,11 @@ function PriceEditor({
         .map((r) => (
           <div key={r.name} className="quote">
             <strong>{r.name}</strong>
-            <b>{money(data.costs[r.name] ?? null, data.scope.unit)}</b>
+            <b>{currencyPrice(data.costs[r.name] ?? null, data.scope.unit)}</b>
             <small>
-              {money(r.price, r.currency)} · {r.source} ·{" "}
-              {new Date(r.at).toLocaleString()}
+              {r.currency !== data.scope.unit &&
+                currencyPrice(r.price, r.currency) + " · "}
+              {r.source} · {new Date(r.at).toLocaleString()}
             </small>
           </div>
         ))}
@@ -223,13 +231,13 @@ function PriceEditor({
           <summary>Price history</summary>
           {data.rates.map((r, i) => (
             <div key={i}>
-              {r.name} · {money(r.price, r.currency)} · {r.source} ·{" "}
+              {r.name} · {currencyPrice(r.price, r.currency)} · {r.source} ·{" "}
               {new Date(r.at).toLocaleString()}
             </div>
           ))}
         </details>
       )}
-    </>
+    </div>
   );
 }
 
@@ -513,15 +521,49 @@ function Refresh({
 }) {
   const { provider, feed } = data;
   const waiting = provider && now < provider.next;
-  const saved = provider && provider.count > 0;
+  const saved = provider && (provider.count > 0 || !!provider.items);
   const stale =
     provider && (provider.legacy || provider.failed || now >= provider.staleAt);
   return (
     <div className="pool">
-      <strong>GGG · {exchangeLeague}</strong>
+      <strong>GGG · {provider?.league ?? exchangeLeague}</strong>
+      {provider?.leagues?.length ? (
+        <>
+          <label>
+            Saved exchange league
+            <select
+              disabled={locked}
+              value={feed?.league ?? ""}
+              onChange={(e) =>
+                void send({
+                  op: "scope",
+                  scope: { ...data.scope, league: e.target.value, patch: "" },
+                })
+              }
+            >
+              {!feed && (
+                <option disabled value="">
+                  Choose saved league
+                </option>
+              )}
+              {provider.leagues.map((league) => (
+                <option key={league}>{league}</option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {provider.items} items saved · {provider.pairs}{" "}
+            {provider.pairs === 1 ? "pair" : "pairs"} in snapshot
+          </p>
+          <small>
+            Switch locally without a patch filter. Refresh updates all public
+            leagues.
+          </small>
+        </>
+      ) : null}
       {saved ? (
         <p>
-          {stale ? "Stale prices" : "Saved locally"} · {provider.count}{" "}
+          {stale ? "Stale prices" : "Saved locally"} · {provider.count} priced
           currencies
           <br />
           {provider.legacy ? "Legacy poe.ninja snapshot" : "Hour ending"}{" "}
@@ -545,7 +587,7 @@ function Refresh({
           onClick={() =>
             void send({
               op: "scope",
-              scope: { ...data.scope, league: exchangeLeague, patch: "" },
+              scope: { ...data.scope, league: provider.league, patch: "" },
             })
           }
         >
@@ -692,9 +734,11 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
           </div>
         );
       })}
-      {data.scope.unit === "Div" && stale && data.exchangeSource === "GGG" && (
-        <small>Stale prices · Using saved exchange rate</small>
-      )}
+      {data.scope.unit === "Div" &&
+        stale &&
+        data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) && (
+          <small>Stale prices · Using saved exchange rate</small>
+        )}
       {error && <p role="alert">{error}</p>}
       <div className="market-line">
         <button
@@ -723,19 +767,16 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
   );
 }
 
-export function MarketPanel({ direct }: { direct: number }) {
+export type MarketPage = "Market" | "Currencies" | "Risk profiles";
+export function MarketPanel({ page }: { page: MarketPage }) {
   const [latest, setLatest] = useState<{ id: string; name: string } | null>(
     null,
   );
   useEffect(() => window.savant.onLatest(setLatest), []);
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
-  const [tab, setTab] = useState(direct ? "Equipment" : "Prices");
-  useEffect(() => {
-    if (direct) setTab("Equipment");
-  }, [direct]);
-  const item = tab === "Equipment";
-  const risk = tab === "Risk profiles";
+  const item = page === "Market";
+  const risk = page === "Risk profiles";
   const [data, setData] = useState<MarketData>();
   const now = useMarketClock(data?.provider ?? null);
   const stale = !!data?.feed && (data.feed.failed || now >= data.feed.staleAt);
@@ -759,8 +800,12 @@ export function MarketPanel({ direct }: { direct: number }) {
   }, []);
   return (
     <>
-      <h1>Crafting Workbench</h1>
-      <div className="bench-grid">
+      <h1>{item ? "Crafting Workbench" : page}</h1>
+      <div
+        className={
+          item ? "bench-grid" : risk ? "profile-page" : "currency-page"
+        }
+      >
         <div className="bench-card">
           {error && (
             <p role="alert">
@@ -769,25 +814,10 @@ export function MarketPanel({ direct }: { direct: number }) {
           )}
           {data && (
             <fieldset disabled={busy}>
-              <nav>
-                <button
-                  aria-pressed={tab === "Prices"}
-                  onClick={() => setTab("Prices")}
-                >
-                  Prices
-                </button>
-                <button aria-pressed={item} onClick={() => setTab("Equipment")}>
-                  Equipment
-                </button>
-                <button
-                  aria-pressed={risk}
-                  onClick={() => setTab("Risk profiles")}
-                >
-                  Risk profiles
-                </button>
-              </nav>
+              {item && <h2>Equipment</h2>}
+              {!item && !risk && <h2>Exchange &amp; manual prices</h2>}
               <Display
-                key={data.feed ? "exchange" : "local"}
+                key={data.feed?.league ?? "local"}
                 locked={priceDirty || itemDirty}
                 scope={data.scope}
                 send={send}
@@ -804,12 +834,12 @@ export function MarketPanel({ direct }: { direct: number }) {
               </div>
               <div hidden={!item}>
                 {stale &&
-                  data.exchangeSource === "GGG" &&
+                  data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) &&
                   data.items.some(
                     (row) => row.currency !== data.scope.unit,
                   ) && (
                     <p role="status">
-                      Stale prices · Converted values use the saved GGG exchange
+                      Stale prices · Converted values use the saved exchange
                       rate.
                     </p>
                   )}
@@ -827,7 +857,14 @@ export function MarketPanel({ direct }: { direct: number }) {
             </fieldset>
           )}
         </div>
-        <Workbench />
+        {data && (
+          <div className="rates-pane" hidden={item || risk}>
+            <PriceList data={data} />
+          </div>
+        )}
+        <div className="session-pane" hidden={!item}>
+          <Workbench />
+        </div>
       </div>
     </>
   );

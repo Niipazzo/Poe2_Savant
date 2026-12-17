@@ -55,7 +55,7 @@ globalThis.fetch=async()=>{
  if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
  const currency="Metadata/Items/Currency/Currency"
 const ex=currency+"AddModToRare"
-const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3]].map(([key,n])=>({league:"Conquerors of Wraeclast",market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
+const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3],["ModValues",100,"Standard"],["ModValues",5,"Private (PL12345)"]].map(([key,n,league="Conquerors of Wraeclast"])=>({league,market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
 }
 shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
@@ -258,7 +258,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         const panel = await windowReady;
         const header = panel.locator(".settings-nav");
         const original = await header.boundingBox();
-        const switcher = header.getByRole("button");
+        const switcher = header.getByRole("navigation");
         const button = await switcher.boundingBox();
         await panel
           .getByRole("button", { name: "Market", exact: true })
@@ -299,7 +299,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await saveProfile.click();
         }
         await panel
-          .getByRole("button", { name: "Prices", exact: true })
+          .getByRole("button", { name: "Currencies", exact: true })
           .click();
         if (!restart) {
           await panel.getByRole("button", { name: "Bulk import" }).click();
@@ -308,6 +308,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           expect(await switcher.boundingBox()).toEqual(button);
           const paste = panel.getByLabel("Price rows");
           await paste.fill("Divine Orb,240,Ex\nBad,1,Div");
+          await expect(panel.getByText("Latest inspection")).toBeHidden();
+          await header
+            .getByRole("button", { name: "Overlay", exact: true })
+            .click();
+          await header.getByRole("button", { name: "Currencies" }).click();
+          await expect(paste).toHaveValue("Divine Orb,240,Ex\nBad,1,Div");
           await panel.getByText(/Market settings/).click();
           await expect(
             panel.getByLabel("Patch", { exact: true }),
@@ -316,10 +322,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(panel.getByText(/Row 2 needs/)).toBeVisible();
           await paste.fill("Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div");
           await panel.getByRole("button", { name: "Import 2 prices" }).click();
-          await expect(panel.getByText("60 Ex", { exact: true })).toBeVisible();
+          await expect(
+            panel.getByText("60.00 Ex", { exact: true }),
+          ).toBeVisible();
         }
         await panel
-          .getByRole("button", { name: "Equipment", exact: true })
+          .getByRole("button", { name: "Market", exact: true })
           .click();
         await expect(
           panel.getByText("Rough Greaves", { exact: true }),
@@ -385,7 +393,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             await panel.getByText(/Market settings/).click();
           };
           await patch("0.5.5");
-          await click("Prices");
+          await click("Currencies");
           await click("Bulk import");
           await panel
             .getByLabel("Price rows")
@@ -393,7 +401,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
               "Essence of the Body,5,Ex\nGreater Essence of the Body,40,Ex",
             );
           await click("Import 2 prices");
-          await click("Equipment");
+          await click("Market");
           const observe = async (type: string, amount: string) => {
             await panel
               .getByRole("combobox", { name: "Observation" })
@@ -440,7 +448,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             route.hit +
               '\n{ Prefix Modifier "Beryl" }\n+12(10-14) to maximum Mana\n{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance\n{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance',
           );
-          await click("Equipment");
+          await click("Market");
           await click("Use latest scan");
           await expect(
             panel.getByText("Quiet Step", { exact: true }),
@@ -532,13 +540,13 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           ).not.toContainText("Div");
           await panel.getByRole("button", { name: "Discard" }).click();
           await panel
-            .getByRole("button", { name: "Equipment", exact: true })
+            .getByRole("button", { name: "Market", exact: true })
             .click();
           await panel.getByLabel("League", { exact: true }).fill("Other");
           await panel.getByRole("button", { name: "Apply settings" }).click();
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);
           await panel
-            .getByRole("button", { name: "Prices", exact: true })
+            .getByRole("button", { name: "Currencies", exact: true })
             .click();
           await panel.clock.install();
           expect(await requests()).toBe(0);
@@ -548,14 +556,26 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           });
           await expect(refresh).toBeDisabled();
           await expect(
-            panel.getByText("0.015 Div", { exact: true }),
+            panel.getByText("0.02 Div", { exact: true }),
+          ).toBeVisible();
+          expect(await requests()).toBe(1);
+          const leagues = panel.getByLabel("Saved exchange league");
+          await expect(leagues.locator("option")).toHaveCount(2);
+          await leagues.selectOption("Standard");
+          await expect(panel.getByText(/2 items saved · 1 pair/)).toBeVisible();
+          await expect(
+            panel.getByText("0.02 Div", { exact: true }),
+          ).toHaveCount(0);
+          await leagues.selectOption("Conquerors of Wraeclast");
+          await expect(
+            panel.getByText(/3 items saved · 2 pairs/),
           ).toBeVisible();
           expect(await requests()).toBe(1);
           await panel.clock.fastForward(3601000);
           await expect(refresh).toBeEnabled();
           await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
           await panel
-            .getByRole("button", { name: "Equipment", exact: true })
+            .getByRole("button", { name: "Market", exact: true })
             .click();
           await panel.getByLabel("Value", { exact: true }).fill("100");
           await panel
@@ -569,7 +589,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             panel.getByText(/Converted values use the saved/),
           ).toBeVisible();
           await panel
-            .getByRole("button", { name: "Prices", exact: true })
+            .getByRole("button", { name: "Currencies", exact: true })
             .click();
           await panel.evaluate(() => window.dispatchEvent(new Event("online")));
           await scan(route.start);
@@ -620,20 +640,20 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
       const next = offline.waitForEvent("window");
       await view.getByRole("button", { name: "Settings" }).last().click();
       const panel = await next;
-      await panel.getByRole("button", { name: "Market", exact: true }).click();
+      await panel
+        .getByRole("button", { name: "Currencies", exact: true })
+        .click();
       await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
-      await expect(panel.getByText("0.015 Div", { exact: true })).toBeVisible();
+      await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
       await expect(
         panel.getByRole("button", { name: "Refresh from GGG" }),
       ).toBeDisabled();
       await panel.getByText(/Market settings/).click();
       await panel.getByLabel("League", { exact: true }).fill("Other");
       await panel.getByRole("button", { name: "Apply settings" }).click();
-      await expect(panel.getByText("0.015 Div", { exact: true })).toHaveCount(
-        0,
-      );
+      await expect(panel.getByText("0.02 Div", { exact: true })).toHaveCount(0);
       await panel.getByRole("button", { name: "Use saved prices" }).click();
-      await expect(panel.getByText("0.015 Div", { exact: true })).toBeVisible();
+      await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
       expect(
         await offline.evaluate(
           () => Reflect.get(globalThis, "requests") as number,
@@ -659,6 +679,13 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
         const next = app.waitForEvent("window");
         await view.getByRole("button", { name: "Workbench" }).click();
         const panel = await next;
+        const overlayVisible = () =>
+          app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().some(
+              (w) => !w.isFocusable() && w.isVisible(),
+            ),
+          );
+        await expect.poll(overlayVisible).toBe(false);
         await expect(
           panel.getByRole("heading", { name: "Crafting Workbench" }),
         ).toBeVisible();
@@ -722,6 +749,19 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await click("Close session");
           await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
         }
+        expect(await overlayVisible()).toBe(false);
+        await app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()
+            .find((w) => w.isFocusable())
+            ?.close(),
+        );
+        await expect
+          .poll(() =>
+            app.evaluate(({ BrowserWindow }) =>
+              BrowserWindow.getAllWindows().some((w) => w.isVisible()),
+            ),
+          )
+          .toBe(false);
       } finally {
         await app.close();
       }
