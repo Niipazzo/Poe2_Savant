@@ -1,3 +1,4 @@
+import { ninjaLeague } from "./prices";
 import { useEffect, useState } from "react";
 import type { MarketData } from "./market";
 import {
@@ -52,6 +53,8 @@ function PriceEditor({
   data: MarketData;
   send: (r: RequestMarket) => Promise<boolean>;
 }) {
+  const [query, filter] = useState("");
+  const [manual, edit] = useState(false);
   const [bulk, setBulk] = useState(false);
   const [name, setName] = useState("Divine Orb");
   const [amount, setAmount] = useState("");
@@ -73,6 +76,12 @@ function PriceEditor({
   const rows = data.rates.filter(
     (r, i, all) => all.findIndex((other) => other.name === r.name) === i,
   );
+  if (data.feed)
+    rows.sort(
+      (a, b) =>
+        Number(b.name === "Divine Orb") - Number(a.name === "Divine Orb") ||
+        a.name.localeCompare(b.name),
+    );
   const save = async () => {
     if (
       await send({
@@ -87,93 +96,121 @@ function PriceEditor({
   };
   return (
     <>
-      <div className="market-line">
-        <h2>{bulk ? "Import prices" : "Unit price"}</h2>
-        <button
-          onClick={() => {
-            setAmount("");
-            setPaste("");
-            setBulk(!bulk);
-          }}
-        >
-          {bulk ? "Single price" : "Bulk import"}
+      {data.feed && (
+        <button onClick={() => edit(!manual)}>
+          {manual ? "Hide entry" : "Enter prices manually"}
         </button>
-      </div>
-      {bulk ? (
-        <>
-          <label>
-            Price rows
-            <textarea
-              rows={4}
-              placeholder={"Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div"}
-              value={paste}
-              onChange={(e) => setPaste(e.target.value)}
-            />
-          </label>
-          <p>
-            Paste name, unit price and Ex or Div. Use commas or tabs, one row
-            per material without headers. Quote Divine Orb in Ex.
-          </p>
-          <details>
-            <summary>Supported names</summary>
-            {materials.map((m) => (
-              <div key={m}>{m}</div>
-            ))}
-          </details>
-        </>
-      ) : (
-        <>
-          <label>
-            Currency or material
-            <select value={name} onChange={(e) => setName(e.target.value)}>
-              {materials.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
-          <div className="market-line">
+      )}
+      <div hidden={!!data.feed && !manual}>
+        <div className="market-line">
+          <h2>{bulk ? "Import prices" : "Unit price"}</h2>
+          <button
+            onClick={() => {
+              setAmount("");
+              setPaste("");
+              setBulk(!bulk);
+            }}
+          >
+            {bulk ? "Single price" : "Bulk import"}
+          </button>
+        </div>
+        {bulk ? (
+          <>
             <label>
-              Price for one
-              <input
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+              Price rows
+              <textarea
+                rows={4}
+                placeholder={"Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div"}
+                value={paste}
+                onChange={(e) => setPaste(e.target.value)}
               />
             </label>
-            {name === "Divine Orb" ? (
-              <b>Exalted Orbs</b>
-            ) : (
+            <p>
+              Paste name, unit price and Ex or Div. Use commas or tabs, one row
+              per material without headers. Quote Divine Orb in Ex.
+            </p>
+            <details>
+              <summary>Supported names</summary>
+              {materials.map((m) => (
+                <div key={m}>{m}</div>
+              ))}
+            </details>
+          </>
+        ) : (
+          <>
+            <label>
+              Currency or material
+              <select value={name} onChange={(e) => setName(e.target.value)}>
+                {materials.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <div className="market-line">
               <label>
-                Currency
-                <UnitSelect unit={currency} change={setCurrency} />
+                Price for one
+                <input
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
               </label>
-            )}
-          </div>
-        </>
-      )}
-      {warning && <p role="alert">{warning}</p>}
-      <button className="preview" disabled={!count} onClick={() => void save()}>
-        {bulk
-          ? "Import " + count + (count === 1 ? " price" : " prices")
-          : "Save price"}
-      </button>
+              {name === "Divine Orb" ? (
+                <b>Exalted Orbs</b>
+              ) : (
+                <label>
+                  Currency
+                  <UnitSelect unit={currency} change={setCurrency} />
+                </label>
+              )}
+            </div>
+          </>
+        )}
+        {warning && <p role="alert">{warning}</p>}
+        <button
+          className="preview"
+          disabled={!count}
+          onClick={() => void save()}
+        >
+          {bulk
+            ? "Import " + count + (count === 1 ? " price" : " prices")
+            : "Save price"}
+        </button>
+      </div>
       <h2>Latest prices · {data.scope.unit}</h2>
+      {rows.length > 5 && (
+        <label>
+          Find currency
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => filter(e.target.value)}
+            placeholder="Orb, regal, perfect…"
+          />
+        </label>
+      )}
       {!rows.length && (
         <p>
           No prices yet. Start with the price of one Divine Orb in Exalted Orbs.
         </p>
       )}
-      {rows.map((r) => (
-        <div key={r.name} className="quote">
-          <strong>{r.name}</strong>
-          <b>{money(data.costs[r.name] ?? null, data.scope.unit)}</b>
-          <small>
-            {money(r.price, r.currency)} · {r.source} ·{" "}
-            {new Date(r.at).toLocaleString()}
-          </small>
-        </div>
-      ))}
+      {rows
+        .filter(
+          (r) =>
+            rows.length <= 5 ||
+            r.name.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+        .map((r) => (
+          <div key={r.name} className="quote">
+            <strong>{r.name}</strong>
+            <b>{money(data.costs[r.name] ?? null, data.scope.unit)}</b>
+            <small>
+              {money(r.price, r.currency)} · {r.source} ·{" "}
+              {new Date(r.at).toLocaleString()}
+            </small>
+          </div>
+        ))}
       {data.rates.length > rows.length && (
         <details>
           <summary>Price history</summary>
@@ -433,11 +470,40 @@ export function MarketPanel() {
             </button>
           </nav>
           <Display
+            key={data.feed ? "exchange" : "local"}
             locked={priceDirty || itemDirty}
             scope={data.scope}
             send={send}
           />
           <div hidden={item}>
+            <div className="pool">
+              <strong>poe.ninja · {ninjaLeague}</strong>
+              <p>
+                {data.feed
+                  ? (data.feed.failed || Date.now() >= data.feed.next
+                      ? "Stale · "
+                      : "Checked · ") + new Date(data.feed.at).toLocaleString()
+                  : "Loads this league without a patch filter. Your saved observations stay separate."}
+              </p>
+              <button
+                className="preview"
+                disabled={priceDirty || itemDirty}
+                onClick={() => void send({ op: "ninja" })}
+              >
+                {busy
+                  ? "Loading…"
+                  : data.feed
+                    ? "Refresh from poe.ninja"
+                    : "Load from poe.ninja"}
+              </button>
+              {(priceDirty || itemDirty) && (
+                <small>Save or clear drafts to load this league.</small>
+              )}
+              {data.notice && <p role="status">{data.notice}</p>}
+              {data.feed && !data.notice && (
+                <small>{data.feed.count} currencies · Hourly cache</small>
+              )}
+            </div>
             <PriceEditor dirty={priceDraft} data={data} send={send} />
           </div>
           <div hidden={!item}>

@@ -1,3 +1,5 @@
+import { savedPrices } from "./ninja";
+import { ninjaLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
 import type { Equipment } from "./crafting";
 import type { openStorage } from "./storage";
@@ -161,7 +163,7 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
   async function read(scope: Scope, pin: Pin | null) {
     const same = (row: Knowledge) =>
       (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
-    const rates = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
+    const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
       if (r.kind !== "currency") return [];
       const [name, currency, ...rest] = r.pair.split("/");
       if (
@@ -174,6 +176,18 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         return [];
       return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
     });
+    const feed =
+      scope.league === ninjaLeague && !scope.patch
+        ? await savedPrices(db)
+        : undefined;
+    const rates = [
+      ...manual,
+      ...(feed?.prices ?? []).map((r) => ({
+        ...r,
+        source: "poe.ninja",
+        at: feed?.at ?? 0,
+      })),
+    ].sort((a, b) => b.at - a.at);
     const exchange = rates.find((r) => r.name === "Divine Orb")?.price ?? null;
     const costs: Record<string, number | null> = {
       "Exalted Orb": convert(1, "Ex", scope.unit, exchange),
@@ -205,10 +219,27 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         },
       ];
     });
-    return { pin, compatible, scope, items, values, costs, exchange, rates };
+    return {
+      pin,
+      compatible,
+      scope,
+      items,
+      values,
+      costs,
+      exchange,
+      rates,
+      feed: feed?.prices.length
+        ? {
+            at: feed.at,
+            next: feed.next,
+            failed: feed.failed,
+            count: feed.prices.length,
+          }
+        : null,
+    };
   }
   return { save, read, estimate };
 }
-export type MarketData = Awaited<
+export type MarketData = { notice?: string } & Awaited<
   ReturnType<ReturnType<typeof marketBook>["read"]>
 >;

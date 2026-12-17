@@ -42,8 +42,12 @@ export type Entry =
       currency: Unit;
       note: string;
     };
+export const ninjaLeague = "Conquerors of Wraeclast";
 export type RequestMarket =
-  { op: "pin" } | { op: "scope"; scope: Scope } | { op: "save"; entry: Entry };
+  | { op: "ninja" }
+  | { op: "pin" }
+  | { op: "scope"; scope: Scope }
+  | { op: "save"; entry: Entry };
 export type Price = { name: string; price: number; currency: Unit };
 export const isUnit = (value: unknown): value is Unit =>
   value === "Ex" || value === "Div";

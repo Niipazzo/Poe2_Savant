@@ -211,11 +211,18 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         const windowReady = app.waitForEvent("window");
         await view.getByRole("button", { name: "Settings" }).last().click();
         const panel = await windowReady;
+        const header = panel.locator(".settings-nav");
+        const original = await header.boundingBox();
+        const switcher = header.getByRole("button");
+        const button = await switcher.boundingBox();
         await panel
           .getByRole("button", { name: "Market", exact: true })
           .click();
         if (!restart) {
           await panel.getByRole("button", { name: "Bulk import" }).click();
+          await expect(panel.getByLabel("Price rows")).toBeVisible();
+          expect(await header.boundingBox()).toEqual(original);
+          expect(await switcher.boundingBox()).toEqual(button);
           const paste = panel.getByLabel("Price rows");
           await paste.fill("Divine Orb,240,Ex\nBad,1,Div");
           await panel.getByText(/Market settings/).click();
@@ -235,6 +242,8 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           panel.getByText("Rough Greaves", { exact: true }),
         ).toBeVisible();
         if (!restart) {
+          expect(await header.boundingBox()).toEqual(original);
+          expect(await switcher.boundingBox()).toEqual(button);
           await panel.getByLabel("Value", { exact: true }).fill("75");
           await panel.getByText(/Market settings/).click();
           await expect(

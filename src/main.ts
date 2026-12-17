@@ -1,3 +1,5 @@
+import { loadPrices } from "./ninja";
+import { ninjaLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
@@ -185,6 +187,7 @@ async function start() {
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
   const market = marketBook(storage);
+  const fetchCurrency = loadPrices(storage);
   let revision = 0;
   function refreshEstimate() {
     const token = ++revision;
@@ -212,6 +215,33 @@ async function start() {
       !("op" in input)
     )
       throw Error("Invalid market request");
+    if (input.op === "ninja") {
+      const requested = Date.now();
+      const feed = await fetchCurrency(requested);
+      if (quitting) throw Error("Closing");
+      if (feed.prices.length) {
+        prefs.setMarketScope({
+          league: ninjaLeague,
+          patch: "",
+          unit: prefs.marketScope().unit,
+        });
+        refreshEstimate();
+      }
+      const data = await market.read(prefs.marketScope(), pinned);
+      return {
+        ...data,
+        notice: feed.failed
+          ? "Refresh failed. " +
+            (feed.prices.length
+              ? "Showing saved prices. "
+              : "Previous market unchanged. ") +
+            "Retry after " +
+            new Date(feed.next).toLocaleString()
+          : feed.prices.length +
+            " prices · " +
+            (feed.at < requested ? "Local cache" : "Updated"),
+      };
+    }
     if (input.op === "pin") pinned = latest;
     else if (input.op === "scope" && "scope" in input)
       prefs.setMarketScope(readScope(input.scope));

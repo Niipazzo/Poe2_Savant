@@ -1,3 +1,5 @@
+import { loadPrices } from "../src/ninja";
+import { ninjaLeague } from "../src/prices";
 import { vi } from "vitest";
 import { marketBook, pinItem } from "../src/market";
 import { discoveries } from "../src/discovery";
@@ -332,6 +334,52 @@ describe("knowledge @smoke", () => {
       expect((await book.estimate(scope, pin))?.price).toBe(31);
     } finally {
       await after.close();
+    }
+  });
+  it("keeps the poe.ninja snapshot separate from manual quotes across restarts", async () => {
+    const scope = { league: ninjaLeague, patch: "", unit: "Ex" } as const;
+    const db = await open();
+    const get = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        core: { primary: "divine", rates: { exalted: 200 } },
+        items: [
+          { id: "divine", name: "Divine Orb" },
+          { id: "exalted", name: "Exalted Orb" },
+          { id: "aug", name: "Orb of Augmentation" },
+        ],
+        lines: [
+          { id: "divine", primaryValue: 1 },
+          { id: "exalted", primaryValue: 0.005 },
+          { id: "aug", primaryValue: 0.015 },
+        ],
+      }),
+    );
+    try {
+      await loadPrices(db, get)(10000);
+      await marketBook(db).save(scope, null, {
+        kind: "rates",
+        raw: "Chaos Orb,9,Ex",
+        source: "manual",
+      });
+    } finally {
+      await db.close();
+    }
+    const next = await open();
+    try {
+      await loadPrices(next, get)(12000);
+      expect(get).toHaveBeenCalledOnce();
+      const book = marketBook(next);
+      const data = await book.read(scope, null);
+      expect(data.costs["Orb of Augmentation"]).toBe(3);
+      expect(data.costs["Chaos Orb"]).toBe(9);
+      expect(
+        (await book.read({ ...scope, league: "Other" }, null)).rates,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, patch: "other" }, null)).rates,
+      ).toHaveLength(0);
+    } finally {
+      await next.close();
     }
   });
   it("reopens all categories and looks up equipment and prices offline", async () => {

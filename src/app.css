@@ -169,6 +169,9 @@ footer span {
 }
 .settings {
   padding: 24px 28px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: #826e4c #16191c;
 }
 .settings .brand {
   flex: 0;
@@ -369,9 +372,8 @@ legend {
   padding: 0 14px;
   height: 32px;
 }
-.market {
-  overflow: auto;
-  scrollbar-color: #826e4c #16191c;
+.settings-nav button {
+  min-width: 6.5em;
 }
 .market fieldset {
   min-width: 0;

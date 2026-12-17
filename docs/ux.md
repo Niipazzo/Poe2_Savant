@@ -21,6 +21,8 @@ Unknown modifier discoveries appear as unobtrusive notifications. Detailed revie
 
 The desktop application provides dedicated settings, knowledge management, market history and crafting session views.
 
+Reserve space for the vertical scrollbar in every settings view, even when the content fits. Shared controls must keep the same position and width when switching views or expanding a section. Show the scrollbar only when needed.
+
 ## Inspection
 
 A configurable hotkey evaluates the hovered item. Show the verdict, price range, confidence, data age and next action. Allow dismissal without disrupting gameplay. Keep settings available from the tray.
