@@ -144,7 +144,15 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
           Number(response.headers.get("content-length")) > 2000000
         )
           throw Error("Exchange unavailable");
-        const prices = parseOverview(await response.json());
+        const prices: Feed["prices"] = parseOverview(await response.json());
+        // A partial response must not erase a currency or give its old quote a new date.
+        if (old) {
+          const current = new Set(prices.map((price) => price.name));
+          for (const prior of old.prices) {
+            if (!current.has(prior.name))
+              prices.push({ ...prior, retainedAt: prior.retainedAt ?? old.at });
+          }
+        }
         row = {
           kind: "feed",
           id,

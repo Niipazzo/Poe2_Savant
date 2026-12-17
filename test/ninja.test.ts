@@ -86,7 +86,7 @@ describe("manual refresh boundaries", () => {
           clock.mockReturnValue(16000);
           return Promise.resolve(
             Response.json(snapshot, {
-              headers: { "Cache-Control": "public, max-age=7200" },
+              headers: { "Cache-Control": "public, Max-Age=7200" },
             }),
           );
         })
@@ -134,4 +134,35 @@ describe("manual refresh boundaries", () => {
     expect(result.prices).toEqual(first.prices);
     expect(result.at).toBe(1000);
   });
+});
+it("keeps a missing currency stale when the rest of the feed updates", async () => {
+  let stored: Feed | undefined;
+  const db = {
+    get: () => Promise.resolve(stored),
+    save: (rows: Feed[]) => {
+      stored = rows[0];
+      return Promise.resolve();
+    },
+  };
+  const large = {
+    ...snapshot,
+    items: [...snapshot.items, { id: "regal", name: "Regal Orb" }],
+    lines: [...snapshot.lines, { id: "regal", primaryValue: 0.25 }],
+  };
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(large))
+    .mockResolvedValueOnce(Response.json(snapshot))
+    .mockResolvedValueOnce(new Response(null, { status: 304 }));
+  const run = loadPrices(db, get);
+  await run(5000);
+  await run(3605000);
+  const updated = await run(7205000);
+  expect(updated.prices.find((r) => r.name === "Regal Orb")).toMatchObject({
+    retainedAt: 5000,
+    price: 0.25,
+  });
+  expect(
+    updated.prices.find((r) => r.name === "Orb of Augmentation"),
+  ).not.toHaveProperty("retainedAt");
 });

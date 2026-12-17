@@ -183,8 +183,9 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
       ...manual,
       ...(feed?.prices ?? []).map((r) => ({
         ...r,
-        source: "poe.ninja",
-        at: feed?.at ?? 0,
+        source:
+          r.retainedAt === undefined ? "poe.ninja" : "poe.ninja · Stale price",
+        at: r.retainedAt ?? feed?.at ?? 0,
       })),
     ].sort((a, b) => b.at - a.at);
     const rate = rates.find((r) => r.name === "Divine Orb");
