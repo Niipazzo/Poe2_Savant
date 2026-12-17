@@ -104,9 +104,12 @@ export function guide(item: Equipment, summary: Summary) {
       rarity: item.rarity,
       league: item.league,
       patch: item.patch,
-      fixed: item.mods
-        .filter((m) => ["Implicit", "Enchant", "Rune"].includes(m.type ?? ""))
-        .map((m) => [m.type, m.text].join("|"))
+      fixed: [
+        ...item.properties.filter((p) => /^(Sockets|Quality):/.test(p)),
+        ...item.mods
+          .filter((m) => ["Implicit", "Enchant", "Rune"].includes(m.type ?? ""))
+          .map((m) => [m.type, m.text].join("|")),
+      ]
         .sort()
         .join("\n"),
       mods: summary.lines

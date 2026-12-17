@@ -299,7 +299,7 @@ function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
         <p>
           Reference patch {reference.patch} ·{" "}
           {data.snapshot.patch
-            ? "provided in scan"
+            ? "Scanned patch " + data.snapshot.patch
             : "game version unconfirmed"}
         </p>
         <small>

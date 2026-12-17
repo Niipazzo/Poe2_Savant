@@ -128,6 +128,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           }
           await view.getByText("Actions and evidence").click();
           await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
+          await scan(route.start + "\nPatch: 9.0");
+          await expect(view.getByText("Unverified patch 9.0.")).toBeVisible();
+          await view.getByText("Actions and evidence").click();
+          await expect(
+            view.getByText("Reference patch 0.5.5 · Scanned patch 9.0"),
+          ).toBeVisible();
           await scan(waystone);
           await expect(view.getByText("Actions and evidence")).toHaveCount(0);
           await expect(

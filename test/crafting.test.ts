@@ -59,6 +59,14 @@ describe("manual boots route", () => {
     expect(compare(route.pair, route.hit)).toBe("success");
     expect(compare(route.pair, route.miss)).toBe("partial");
     expect(compare(route.start, route.weak)).toBe("failure");
+    for (const change of ["Sockets: S", "Quality: +10%"]) {
+      expect(
+        compare(
+          route.fast,
+          route.pair.replace("Item Level:", change + "\nItem Level:"),
+        ),
+      ).toBe("unknown");
+    }
     expect(compare(route.fast, route.fast)).toBe("unchanged");
     expect(compare(route.fast, route.hit)).toBe("unknown");
     expect(compare(route.pair, route.hit.replace("+35", "+34"))).toBe(
