@@ -1,3 +1,4 @@
+import { KnowledgePage } from "./KnowledgePage";
 import { weight } from "./pools";
 import { confidence, type Assessment, type Decision } from "./evaluation";
 import { MarketPanel, type MarketPage } from "./MarketPanel";
@@ -134,7 +135,7 @@ function Settings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [page, setPage] = useState<"Overlay" | MarketPage>(
+  const [page, setPage] = useState<"Overlay" | "Knowledge" | MarketPage>(
     location.hash === "#currencies"
       ? "Currencies"
       : location.hash === "#workbench"
@@ -143,7 +144,7 @@ function Settings({
   );
   const [opened, markOpened] = useState(page !== "Overlay");
   function navigate(next: typeof page) {
-    if (next !== "Overlay") markOpened(true);
+    if (next !== "Overlay" && next !== "Knowledge") markOpened(true);
     setPage(next);
     if (next === "Currencies")
       requestAnimationFrame(() =>
@@ -175,6 +176,14 @@ function Settings({
             </button>
           ),
         )}
+        {api.knowledge && (
+          <button
+            aria-pressed={page === "Knowledge"}
+            onClick={() => navigate("Knowledge")}
+          >
+            Knowledge
+          </button>
+        )}
       </nav>
     </div>
   );
@@ -193,9 +202,12 @@ function Settings({
   return (
     <main className={overlay ? "settings" : "settings market"}>
       {navigation}
+      {page === "Knowledge" && <KnowledgePage />}
       {opened && (
-        <div className="page-body" hidden={overlay}>
-          <MarketPanel page={page === "Overlay" ? "Market" : page} />
+        <div className="page-body" hidden={overlay || page === "Knowledge"}>
+          <MarketPanel
+            page={page === "Overlay" || page === "Knowledge" ? "Market" : page}
+          />
         </div>
       )}
       {overlay && (

@@ -981,3 +981,26 @@ legend {
 .pool small {
   color: #bac2ca;
 }
+
+.knowledge {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  flex: 1;
+}
+.knowledge .market-line {
+  justify-content: space-between;
+}
+.knowledge .version {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #ffffff22;
+}
+.knowledge .version b {
+  color: #ebc987;
+}
+.knowledge .event time {
+  color: #bac2ca;
+  margin-right: 12px;
+}
