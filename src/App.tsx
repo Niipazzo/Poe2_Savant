@@ -278,7 +278,7 @@ function Details({ result }: { result: Inspection }) {
       </section>
     );
   return (
-    <article className="item">
+    <article className="item" key={result.name}>
       <h1>{result.name}</h1>
       <p>
         {result.rarity} ·{" "}

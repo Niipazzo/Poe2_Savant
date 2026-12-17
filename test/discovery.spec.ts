@@ -105,11 +105,23 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             app.evaluate(({ BrowserWindow }) =>
               BrowserWindow.getAllWindows()[0]?.isVisible(),
             );
+          await app.evaluate(({ BrowserWindow }) => {
+            const win = BrowserWindow.getAllWindows()[0]!;
+            const transitions: string[] = [];
+            Reflect.set(globalThis, "transitions", transitions);
+            win.on("hide", () => transitions.push("hide"));
+            win.on("show", () => transitions.push("show"));
+          });
           await scan(waystone);
           await expect(
             view.getByText("4 new modifier lines recorded locally."),
           ).toBeVisible();
           await expect(view.getByText("Bleak Navigation")).toBeVisible();
+          expect(
+            await app.evaluate(
+              () => Reflect.get(globalThis, "transitions") as string[],
+            ),
+          ).toEqual([]);
           await toggle();
           await expect.poll(visible).toBe(false);
           await toggle();

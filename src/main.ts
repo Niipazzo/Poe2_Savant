@@ -221,8 +221,11 @@ async function start() {
     overlay,
     (result) => {
       if (quitting || overlay.isDestroyed()) return;
-      expanded = result.status === "Item";
       journal.reset();
+      // Keep the current view intact until the next result or error is ready.
+      if (result.status === "Reading") return;
+      const resize = expanded !== (result.status === "Item");
+      expanded = result.status === "Item";
       if (result.status === "Item") {
         const summary = analyse(result, book);
         const item = { ...result, summary };
@@ -238,8 +241,8 @@ async function start() {
           });
         } else overlay.webContents.send("inspection", item);
       } else overlay.webContents.send("inspection", result);
-      if (result.status === "Reading") hide();
-      else show();
+      if (!overlay.isVisible()) show();
+      else if (resize) arrange();
     },
     toggle,
   );
