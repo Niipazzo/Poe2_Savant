@@ -207,6 +207,12 @@ function PriceList({ data, now }: { data: MarketData; now: number }) {
           v.toLowerCase().includes(term),
         ),
     );
+  const divisorRate = latest.get("Divine Orb");
+  const isStale = (rate: MarketData["rates"][number]) =>
+    rate.source.includes("Stale") ||
+    now - rate.at >= 3600000 ||
+    (rate.source === "GGG" &&
+      (data.feed?.failed || now >= (data.feed?.staleAt ?? Infinity)));
   const converted = data.scope.unit === "Div";
   const divisor = data.quotes.find((q) => q.name === "Divine Orb");
   return (
@@ -247,13 +253,10 @@ function PriceList({ data, now }: { data: MarketData; now: number }) {
         const at = r?.at ?? data.snapshotAt;
         const stale =
           !!r &&
-          (r.source.includes("Stale") ||
-            now - r.at >= 3600000 ||
-            (r.source === "GGG" &&
-              (data.feed?.failed || now >= (data.feed?.staleAt ?? Infinity))) ||
-            (converted &&
-              r.currency === "Ex" &&
-              !!data.exchangeSource?.includes("Stale")));
+          (isStale(r) ||
+            (r.currency !== data.scope.unit &&
+              !!divisorRate &&
+              isStale(divisorRate)));
         const source =
           r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
         return (

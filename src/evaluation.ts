@@ -243,6 +243,10 @@ export function assessMarket(
       "Your latest price check conflicts with the sell-now estimate.",
     );
   const relevant = [row];
+  if (checked && checked.at >= row.at) relevant.push(checked);
+  const comparables = data.items.filter(
+    (r) => r.type === "Sale" || r.type === "Listing",
+  );
   if (decision.verdict === "Vendor") {
     if (!data.scope.patch && !g?.snapshot.patch)
       return check("Confirm the game patch before vendoring.");
@@ -258,7 +262,7 @@ export function assessMarket(
       return check(
         "Reconfirm the current sale value against independent evidence.",
       );
-    relevant.push(checked);
+    relevant.push(...comparables);
   }
   const rates: MarketData["rates"] = [];
   if (g?.next?.id === "regal") {
@@ -303,6 +307,18 @@ export function assessMarket(
       for (const item of relevant)
         if (item.currency === "Div" && div)
           values[item.type] = item.original * div;
+      const converted = (r: typeof row) =>
+        r.currency === "Div" && div ? r.original * div : r.converted;
+      if (
+        (checked &&
+          checked.at >= row.at &&
+          converted(checked) !== converted(row)) ||
+        (decision.verdict === "Vendor" &&
+          comparables.some((r) => (converted(r) ?? Infinity) >= policy.trade))
+      )
+        return check(
+          "Exchange paths disagree on the best action. Confirm prices in Currencies.",
+        );
       for (const a of options(body))
         for (const b of options(greater)) {
           const costs = { ...data.costs, [body]: a, [greater]: b };

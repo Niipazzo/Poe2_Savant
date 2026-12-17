@@ -402,7 +402,7 @@ describe("knowledge @smoke", () => {
           kind: "feed",
           id: "ggg:poe2:currency:" + exchangeLeague,
           league: exchangeLeague,
-          items: 4,
+          items: 5,
           at,
           next: at + 3600000,
           failed: false,
@@ -416,6 +416,8 @@ describe("knowledge @smoke", () => {
           league: exchangeLeague,
           pairs: [
             [ex, div, 20000, 100],
+            [ex, prefix + "RerollRare", 500, 50],
+            [div, prefix + "RerollRare", 2, 50],
             [ex, life, 5000, 1000],
             [life, div, 20, 10],
             [ex, greater, 400, 10],
@@ -451,6 +453,15 @@ describe("knowledge @smoke", () => {
         source: "manual",
       });
       expect((await verdict()).verdict).toBe("Craft");
+      await book.save(scope, pin, {
+        kind: "item",
+        id: pin.id,
+        type: "Checked",
+        value: "0.2",
+        currency: "Div",
+        note: "Independent check",
+      });
+      expect((await verdict()).reason).toContain("Exchange paths disagree");
       expect((await read()).quotes.find((q) => q.id === life)?.units).toBe(
         1020,
       );
