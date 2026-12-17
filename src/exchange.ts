@@ -6,11 +6,12 @@ const feedKey = (league: string) => "ggg:poe2:currency:" + league;
 const hour = 3600000;
 export function feedStatus(feed: Feed) {
   const checked = feed.checked ?? feed.at;
+  const marketPrices = feed.prices.filter((p) => p.name !== "Exalted Orb");
   const retained =
-    feed.prices.length > 0 &&
-    feed.prices.every((p) => p.retainedAt !== undefined || p.legacy);
+    marketPrices.length > 0 &&
+    marketPrices.every((p) => p.retainedAt !== undefined || p.legacy);
   const quoteAt = retained
-    ? Math.max(...feed.prices.map((p) => p.retainedAt ?? feed.at))
+    ? Math.max(...marketPrices.map((p) => p.retainedAt ?? feed.at))
     : feed.at;
   return {
     at: quoteAt,
@@ -28,18 +29,7 @@ export function feedStatus(feed: Feed) {
 }
 const object = (x: unknown): x is Record<string, unknown> =>
   x !== null && typeof x === "object";
-const positive = (x: unknown): x is number =>
-  typeof x === "number" && Number.isFinite(x) && x > 0;
-
-import { ids } from "./prices";
-const prefix = "Metadata/Items/Currency/";
-function currency(id: string) {
-  const code = id.slice(prefix.length);
-  if (code === "StrongboxKey") return ids.StrongboxKey;
-  if (!code.startsWith("Currency") || code === "CurrencyStrongboxKey") return;
-  const key = code.slice(8);
-  return Object.hasOwn(ids, key) ? ids[key] : undefined;
-}
+import { priceMarkets, type MarketQuote } from "./consensus";
 function readMarkets(data: unknown, end: number) {
   if (
     !object(data) ||
@@ -92,36 +82,12 @@ function readMarkets(data: unknown, end: number) {
 export function parseOverview(data: unknown, end: number) {
   const group = readMarkets(data, end).get(exchangeLeague);
   if (!group) throw Error("Missing league");
-  return pricePairs([...group.values()]);
+  return projectPrices(priceMarkets([...group.values()]));
 }
-function pricePairs(pairs: TradePair[]): Price[] {
-  const quotes = new Map<string, Map<string, number>>();
-  for (const [a, b, x, y] of pairs) {
-    // A listed market can have stock but no trades during this hour.
-    if (!x || !y) continue;
-    if (!a.startsWith(prefix) || !b.startsWith(prefix)) continue;
-    const left = currency(a),
-      right = currency(b);
-    if (!left || !right || left === right) continue;
-    for (const [name, unit, price] of [
-      [left, right, y / x],
-      [right, left, x / y],
-    ] as const) {
-      if (unit !== "Exalted Orb" && unit !== "Divine Orb") continue;
-      const map = quotes.get(name) ?? new Map<string, number>();
-      map.set(unit, price);
-      quotes.set(name, map);
-    }
-  }
-  const rate = quotes.get("Divine Orb")?.get("Exalted Orb");
-  if (!rate) return [];
-  const prices: Price[] = [{ name: "Exalted Orb", price: 1, currency: "Ex" }];
-  for (const [name, map] of quotes) {
-    if (name === "Exalted Orb") continue;
-    const price = map.get("Exalted Orb") ?? (map.get("Divine Orb") ?? 0) * rate;
-    if (positive(price)) prices.push({ name, price, currency: "Ex" });
-  }
-  return prices;
+export function projectPrices(quotes: MarketQuote[]): Price[] {
+  return quotes.flatMap(({ name, price }) =>
+    price === null ? [] : [{ name, price, currency: "Ex" as const }],
+  );
 }
 type Store = {
   get: (
@@ -194,7 +160,7 @@ async function importHour(
         { kind: "digest", id: "poe2:" + at + ":" + league, league, at, pairs },
       );
     }
-    const prices: Feed["prices"] = pricePairs(pairs);
+    const prices: Feed["prices"] = projectPrices(priceMarkets(pairs));
     const current = new Set(prices.map((p) => p.name));
     for (const p of prior?.prices ?? [])
       if (prior && !current.has(p.name))

@@ -316,13 +316,33 @@ async function start() {
             if (!scan) return;
             const currentGuide = guidance ?? guide(scan, analyse(scan, book));
             const scope = prefs.marketScope();
-            prices = data.costs;
+            prices = { ...data.costs };
+            const uncertain = new Set(
+              data.quotes
+                .filter(
+                  (q) => q.confidence === "Thin" || q.confidence === "Conflict",
+                )
+                .map((q) => q.name),
+            );
+            const uncertainDiv =
+              uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
+            const selected = new Set<string>();
+            for (const r of data.rates) {
+              if (selected.has(r.name)) continue;
+              selected.add(r.name);
+              if (
+                (r.source === "GGG" && uncertain.has(r.name)) ||
+                (uncertainDiv && r.currency === "Div")
+              )
+                delete prices[r.name];
+            }
             stale =
               !!data.feed &&
               (data.feed.failed ||
                 Date.now() >= data.feed.staleAt ||
                 data.feed.legacy);
             const staleCosts = data.rates
+              .filter((r) => Object.hasOwn(prices, r.name))
               .filter(
                 (r, i, rows) =>
                   rows.findIndex((other) => other.name === r.name) === i &&

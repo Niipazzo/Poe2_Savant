@@ -278,6 +278,47 @@ export function assessMarket(
     if (!exchange) return check("Missing Divine exchange rate.");
     rates.push(exchange);
   }
+  const alternatives = new Map<string, number[]>();
+  for (const rate of rates) {
+    if (rate.source !== "GGG") continue;
+    const evidence = data.quotes.find((q) => q.name === rate.name);
+    if (!evidence) continue;
+    if (evidence.confidence === "Thin" || evidence.routes.every((r) => r.thin))
+      return check(
+        "Thin trading volume for " +
+          rate.name +
+          ". Confirm its price in Currencies.",
+      );
+    if (evidence.routes.length > 1)
+      alternatives.set(
+        rate.name,
+        evidence.routes.map((r) => r.price),
+      );
+  }
+  if (alternatives.size) {
+    const options = (name: string) =>
+      alternatives.get(name) ?? [data.costs[name] ?? null];
+    for (const div of alternatives.get("Divine Orb") ?? [data.exchange]) {
+      const values = { ...data.values };
+      for (const item of relevant)
+        if (item.currency === "Div" && div)
+          values[item.type] = item.original * div;
+      for (const a of options(body))
+        for (const b of options(greater)) {
+          const costs = { ...data.costs, [body]: a, [greater]: b };
+          for (const r of rates)
+            if (r.currency === "Div" && div) costs[r.name] = r.price * div;
+          const other = assess(g, policy, values, costs, data.scope.patch);
+          if (
+            other.verdict !== decision.verdict ||
+            other.action !== decision.action
+          )
+            return check(
+              "Exchange paths disagree on the best action. Confirm prices in Currencies.",
+            );
+        }
+    }
+  }
   const oldest = Math.min(...[...relevant, ...rates].map((r) => r.at));
   if (oldest > now)
     return check("Check the date of the saved market evidence.");
@@ -289,6 +330,8 @@ export function assessMarket(
         r.source?.includes("Stale") ||
         (r.source === "GGG" && data.feed?.failed),
     );
+  if (stale && rates.some((r) => r.source?.startsWith("GGG")))
+    return check("Stale exchange rate. Confirm the price before acting.");
   if (stale && decision.verdict === "Vendor")
     return check("Stale evidence. Recheck value before vendoring.");
   return {

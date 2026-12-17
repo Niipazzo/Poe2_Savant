@@ -1,3 +1,4 @@
+import { byVolume, displayName, type MarketQuote } from "./consensus";
 import { Workbench } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
 import { currencyPrice, convert, exchangeLeague } from "./prices";
@@ -178,18 +179,36 @@ function PriceEditor({
     </>
   );
 }
-function PriceList({ data }: { data: MarketData }) {
+function PriceList({ data, now }: { data: MarketData; now: number }) {
   const [query, filter] = useState("");
-  const rows = data.rates.filter(
-    (r, i, all) => all.findIndex((other) => other.name === r.name) === i,
-  );
-  if (data.feed)
-    rows.sort(
-      (a, b) =>
-        Number(b.name === "Divine Orb") - Number(a.name === "Divine Orb") ||
-        a.name.localeCompare(b.name),
+  const [limit, show] = useState(60);
+  const latest = new Map<string, MarketData["rates"][number]>();
+  for (const rate of data.rates)
+    if (!latest.has(rate.name)) latest.set(rate.name, rate);
+  const rows: MarketQuote[] = [...data.quotes];
+  const names = new Set(rows.map((q) => q.name));
+  for (const name of latest.keys())
+    if (!names.has(name))
+      rows.push({
+        id: name,
+        name,
+        units: null,
+        price: null,
+        confidence: "Unpriced",
+        routes: [],
+      });
+  const term = query.trim().toLowerCase();
+  const found = rows
+    .sort(byVolume)
+    .filter(
+      (q) =>
+        rows.length <= 5 ||
+        [q.name, q.id, displayName(q.id)].some((v) =>
+          v.toLowerCase().includes(term),
+        ),
     );
-
+  const converted = data.scope.unit === "Div";
+  const divisor = data.quotes.find((q) => q.name === "Divine Orb");
   return (
     <div className="bench-card currency-list">
       <h2>Latest prices · {data.scope.unit}</h2>
@@ -199,48 +218,132 @@ function PriceList({ data }: { data: MarketData }) {
           <input
             type="search"
             value={query}
-            onChange={(e) => filter(e.target.value)}
-            placeholder="Orb, regal, perfect…"
+            onChange={(e) => {
+              filter(e.target.value);
+              show(60);
+            }}
+            placeholder="Name or metadata ID"
           />
         </label>
       )}
-      {!rows.length && (
+      {!rows.length ? (
         <p>
           No prices yet. Start with the price of one Divine Orb in Exalted Orbs.
         </p>
+      ) : !found.length ? (
+        <p>No matching items.</p>
+      ) : (
+        <div className="rate-head">
+          <span>Item · {found.length}</span>
+          <span>Units traded ↓</span>
+          <span>Price</span>
+        </div>
       )}
-      {rows
-        .filter(
-          (r) =>
-            rows.length <= 5 ||
-            r.name.toLowerCase().includes(query.trim().toLowerCase()),
-        )
-        .map((r) => (
-          <div key={r.name} className="quote">
-            <strong>{r.name}</strong>
-            <b>{currencyPrice(data.costs[r.name] ?? null, data.scope.unit)}</b>
-            <small>
-              {r.currency !== data.scope.unit &&
-                currencyPrice(r.price, r.currency) + " · "}
-              {r.source} · {new Date(r.at).toLocaleString()}
-            </small>
-          </div>
-        ))}
-      {data.rates.length > rows.length && (
+      {found.slice(0, limit).map((q) => {
+        const r = latest.get(q.name);
+        const value = r
+          ? convert(r.price, r.currency, data.scope.unit, data.exchange)
+          : null;
+        const at = r?.at ?? data.snapshotAt;
+        const stale =
+          !!r &&
+          (r.source.includes("Stale") ||
+            now - r.at >= 3600000 ||
+            (r.source === "GGG" &&
+              (data.feed?.failed || now >= (data.feed?.staleAt ?? Infinity))) ||
+            (converted &&
+              r.currency === "Ex" &&
+              !!data.exchangeSource?.includes("Stale")));
+        const source =
+          r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
+        return (
+          <details className="rate-row" key={q.id}>
+            <summary>
+              <strong>{displayName(q.id)}</strong>
+              <span>{q.units?.toLocaleString("en-US") ?? "—"}</span>
+              <b>{currencyPrice(value, data.scope.unit)}</b>
+              <small>
+                {source}
+                {stale && !source.includes("Stale") ? " · Stale" : ""}
+                {at !== undefined
+                  ? " · " +
+                    Math.max(0, Math.floor((now - at) / 60000)) +
+                    " min ago"
+                  : ""}
+                {converted &&
+                r?.currency === "Ex" &&
+                divisor &&
+                data.exchangeSource === "GGG"
+                  ? " · Div: " + divisor.confidence
+                  : ""}
+              </small>
+            </summary>
+            <div className="rate-evidence">
+              {r && (
+                <div>
+                  {r.source} · {currencyPrice(r.price, r.currency)} ·{" "}
+                  {new Date(r.at).toLocaleString()}
+                </div>
+              )}
+              {data.snapshotAt !== undefined && names.has(q.name) && (
+                <>
+                  <div>
+                    GGG · PoE2 · {data.scope.league} · Hour ending{" "}
+                    {new Date(data.snapshotAt).toLocaleString()}
+                  </div>
+                  <small>{q.id}</small>
+                  {q.routes.map((path) => (
+                    <p key={path.legs[0]?.[1]}>
+                      {path.legs
+                        .map(
+                          ([a, b, x, y]) =>
+                            x.toLocaleString("en-US") +
+                            " " +
+                            displayName(a) +
+                            " → " +
+                            y.toLocaleString("en-US") +
+                            " " +
+                            displayName(b),
+                        )
+                        .join(" · ")}{" "}
+                      · {currencyPrice(path.price, "Ex")}
+                      {path.thin ? " · Thin" : ""}
+                      {path.price === q.price ? " · GGG estimate" : ""}
+                    </p>
+                  ))}
+                  {!q.routes.length && q.confidence !== "Reference" && (
+                    <p>No current conversion path with positive volume.</p>
+                  )}
+                  {q.confidence === "Reference" && (
+                    <p>Exalted Orb is the unit of account.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </details>
+        );
+      })}
+      {found.length > limit && (
+        <button className="preview" onClick={() => show(limit + 60)}>
+          Show more · {found.length - limit} remaining
+        </button>
+      )}
+      {data.rates.length > latest.size && (
         <details>
           <summary>Price history</summary>
-          {data.rates.map((r, i) => (
-            <div key={i}>
-              {r.name} · {currencyPrice(r.price, r.currency)} · {r.source} ·{" "}
-              {new Date(r.at).toLocaleString()}
-            </div>
-          ))}
+          {data.rates
+            .filter((r) => latest.get(r.name) !== r)
+            .map((r, i) => (
+              <div key={i}>
+                {displayName(r.name)} · {currencyPrice(r.price, r.currency)} ·{" "}
+                {r.source} · {new Date(r.at).toLocaleString()}
+              </div>
+            ))}
         </details>
       )}
     </div>
   );
 }
-
 type Send = (request: RequestMarket) => Promise<boolean>;
 function EquipmentEditor({
   latest,
@@ -498,7 +601,7 @@ function useMarketClock(provider: MarketData["provider"]) {
     const next = Math.min(
       ...[provider.staleAt, provider.next].filter((t) => t > now),
     );
-    if (!Number.isFinite(next)) return;
+    if (!Number.isFinite(next) && !provider.items) return;
     const timer = setTimeout(
       () => tick((n) => n + 1),
       Math.max(1, Math.min(next - Date.now(), 60000)),
@@ -564,7 +667,7 @@ function Refresh({
       {saved ? (
         <p>
           {stale ? "Stale prices" : "Saved locally"} · {provider.count} priced
-          currencies
+          items
           <br />
           {provider.legacy ? "Legacy poe.ninja snapshot" : "Hour ending"}{" "}
           {new Date(provider.at).toLocaleString()}
@@ -859,7 +962,7 @@ export function MarketPanel({ page }: { page: MarketPage }) {
         </div>
         {data && (
           <div className="rates-pane" hidden={item || risk}>
-            <PriceList data={data} />
+            <PriceList data={data} now={now} />
           </div>
         )}
         <div className="session-pane" hidden={!item}>

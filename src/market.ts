@@ -1,4 +1,5 @@
-import { savedPrices, feedStatus } from "./exchange";
+import { priceMarkets, type MarketQuote } from "./consensus";
+import { savedPrices, feedStatus, projectPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
 import type { Equipment } from "./crafting";
@@ -83,6 +84,21 @@ function matches(scope: Scope, pin: Pin) {
   );
 }
 export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
+  let cache: { key: string; quotes: MarketQuote[] } | undefined;
+  async function exchangeQuotes(league: string, at: number) {
+    const key = "poe2:" + at + ":" + league;
+    if (cache?.key === key) return cache.quotes;
+    const [digest, catalogue] = await Promise.all([
+      db.get("digest", key),
+      db.get("catalogue", "poe2:" + league),
+    ]);
+    const quotes = priceMarkets(
+      digest?.kind === "digest" ? digest.pairs : [],
+      catalogue?.kind === "catalogue" ? catalogue.lastSeen : {},
+    );
+    cache = { key, quotes };
+    return quotes;
+  }
   async function save(scope: Scope, pin: Pin | null, input: unknown) {
     const meta = {
       at: Date.now(),
@@ -188,9 +204,20 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         : primary;
     const feed =
       scope.league === saved?.league && !scope.patch ? saved : undefined;
+    // Reprice #30 digests locally, including upgrades made while offline.
+    const quotes = feed?.items
+      ? await exchangeQuotes(feed.league, feed.at)
+      : [];
+    const computed = projectPrices(quotes);
+    const current = new Set(computed.map((p) => p.name));
+    const stored = (feed?.prices ?? []).filter((p) => !current.has(p.name));
+    const providerPrices: NonNullable<typeof feed>["prices"] = [
+      ...computed,
+      ...stored,
+    ];
     const rates = [
       ...manual,
-      ...(feed?.prices ?? []).map((r) => ({
+      ...providerPrices.map((r) => ({
         ...r,
         source: r.legacy
           ? "poe.ninja · Stale price"
@@ -207,7 +234,7 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
     };
     if (scope.unit === "Div") costs["Divine Orb"] = 1;
     for (const r of rates)
-      if (!(r.name in costs))
+      if (materials.includes(r.name) && !(r.name in costs))
         costs[r.name] = convert(r.price, r.currency, scope.unit, exchange);
     const compatible = !!pin && matches(scope, pin);
     const records = pin && compatible ? await db.find("market", pin.id) : [];
@@ -241,8 +268,15 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
       costs,
       exchange,
       rates,
+      quotes,
+      snapshotAt: feed?.at,
       exchangeSource: rate?.source,
-      provider: saved ? feedStatus(saved) : null,
+      provider: saved
+        ? {
+            ...feedStatus(saved),
+            ...(feed ? { count: providerPrices.length } : {}),
+          }
+        : null,
       feed:
         feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };

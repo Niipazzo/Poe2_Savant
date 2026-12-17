@@ -559,6 +559,14 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             panel.getByText("0.02 Div", { exact: true }),
           ).toBeVisible();
           expect(await requests()).toBe(1);
+          const rows = panel.locator(".rate-row");
+          await expect(rows.first().locator("strong")).toHaveText(
+            "Exalted Orb",
+          );
+          await expect(rows.first().locator("summary span")).toHaveText("203");
+          await rows.nth(1).locator("summary").click();
+          await expect(rows.nth(1)).toContainText("Hour ending");
+          await expect(rows.nth(1)).toContainText("Thin");
           const leagues = panel.getByLabel("Saved exchange league");
           await expect(leagues.locator("option")).toHaveCount(2);
           await leagues.selectOption("Standard");

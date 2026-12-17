@@ -810,3 +810,51 @@ legend {
   font: 600 19px Georgia;
   color: #f1d3a1;
 }
+
+.rate-head,
+.rate-row summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 108px;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.rate-head {
+  font-size: 12px;
+  color: #aca99f;
+  padding: 8px 0;
+}
+.rate-head > :not(:first-child),
+.rate-row span,
+.rate-row b {
+  text-align: right;
+}
+.market .rate-row {
+  margin: 0;
+  border-top: 1px solid #ffffff17;
+}
+.rate-row summary {
+  padding: 10px 0;
+  color: #e8e5db;
+  font-size: 14px;
+}
+.rate-row summary:hover {
+  background: #ffffff08;
+}
+.rate-row summary strong:before {
+  content: "▸ ";
+  color: #deb574;
+}
+.rate-row[open] summary strong:before {
+  content: "▾ ";
+}
+.rate-row summary small {
+  padding-left: 14px;
+  font-size: 12px;
+}
+.rate-evidence {
+  padding: 12px 14px;
+  background: #111518;
+  line-height: 1.55;
+  border-left: 2px solid #deb574;
+}
