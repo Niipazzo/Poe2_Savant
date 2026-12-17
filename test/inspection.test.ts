@@ -21,7 +21,7 @@ it("reads once only for a fresh manual copy and clears stale results", async () 
     expect.objectContaining({ base: "Divine Crown" }),
   );
   await inspect();
-  expect(show).toHaveBeenLastCalledWith({ status: "Failed" });
+  expect(show).toHaveBeenLastCalledWith({ status: "Unchanged" });
   io.game.mockReturnValue(0);
   await inspect();
   expect(io.read).toHaveBeenCalledTimes(1);
@@ -54,7 +54,13 @@ it.each(["focus", "copy", "owner", "empty", "invalid"])(
     );
     expect(show).toHaveBeenNthCalledWith(1, { status: "Reading" });
     expect(show).toHaveBeenLastCalledWith({
-      status: reason === "invalid" ? "Invalid" : "Failed",
+      status: {
+        invalid: "Invalid",
+        copy: "Blocked",
+        focus: "Focus",
+        owner: "Failed",
+        empty: "Failed",
+      }[reason],
     });
   },
 );
@@ -94,4 +100,46 @@ it("waits for Alt release and cancels if focus changes", async () => {
   };
   await inspector(io, vi.fn())();
   expect(copy).not.toHaveBeenCalled();
+});
+it("accepts delayed updates without extra copies or clipboard reads", async () => {
+  let generation = 7,
+    ticks = 0;
+  const copy = vi.fn(() => true),
+    read = vi.fn(() => normal),
+    show = vi.fn();
+  await inspector(
+    {
+      game: () => 1,
+      sequence: () => generation,
+      copy,
+      wait: () => {
+        if (++ticks === 9) generation++;
+        return Promise.resolve();
+      },
+      read,
+    },
+    show,
+  )();
+  expect(show).toHaveBeenLastCalledWith(
+    expect.objectContaining({ base: "Divine Crown" }),
+  );
+  expect(copy).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+it("reports an Alt timeout without sending copy", async () => {
+  const copy = vi.fn(() => true),
+    show = vi.fn();
+  await inspector(
+    {
+      game: () => 1,
+      release: () => Promise.resolve(false),
+      sequence: () => 1,
+      copy,
+      wait: () => Promise.resolve(),
+      read: () => normal,
+    },
+    show,
+  )();
+  expect(copy).not.toHaveBeenCalled();
+  expect(show).toHaveBeenLastCalledWith({ status: "Held" });
 });

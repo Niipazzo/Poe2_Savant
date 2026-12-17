@@ -82,20 +82,42 @@ export function copyKeys(ctrlHeld: boolean) {
   });
   return bytes;
 }
+export async function sendCopy(
+  held: boolean,
+  emit: (bytes: Buffer) => number,
+  pause: () => Promise<void>,
+) {
+  const bytes = copyKeys(held);
+  if (held) return emit(bytes) === 2;
+  // Keep Ctrl pressed while the game processes C. Release our modifier even on failure.
+  const sent = emit(bytes.subarray(0, 120));
+  if (!sent) return false;
+  let released = 0;
+  try {
+    if (sent === 3) await pause();
+  } finally {
+    released = emit(bytes.subarray(sent === 2 ? 80 : 120));
+  }
+  return sent === 3 && released === 1;
+}
 function copy() {
   const down = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
   if ([16, 18, 91, 92, 67].some(down)) return false;
-  const bytes = copyKeys(down(17));
-  return send(bytes.length / 40, bytes, 40) === bytes.length / 40;
+  return sendCopy(
+    down(17),
+    (bytes) => Number(send(bytes.length / 40, bytes, 40)),
+    () => delay(25),
+  );
 }
 function read(id: number, expected: number) {
-  if (!openClipboard(0)) return null;
+  if (!openClipboard(0)) return { status: "Busy" } as const;
   try {
     // Verify the writer and generation while holding the clipboard lock.
-    if (pid(Number(owner())) !== id || sequence() !== expected || game() !== id)
-      return null;
+    if (sequence() !== expected || game() !== id)
+      return { status: "Replaced" } as const;
+    if (pid(Number(owner())) !== id) return { status: "Owner" } as const;
     const data = Number(getData(13)); // CF_UNICODETEXT
-    if (!data) return null;
+    if (!data) return { status: "NoText" } as const;
     const length = Number(size(data));
     if (length < 2 || length > 65538) return null;
     const pointer: unknown = lock(data);
@@ -131,7 +153,7 @@ export function shortcuts(
       sequence: () => Number(sequence()),
       copy,
       read,
-      wait: () => delay(150),
+      wait: () => delay(25),
     },
     report,
   );

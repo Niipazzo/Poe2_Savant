@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { copyKeys } from "../src/windows";
+import { copyKeys, sendCopy } from "../src/windows";
 it("builds a single Win64 copy chord without sending input @smoke", () => {
   for (const held of [true, false]) {
     const bytes = copyKeys(held);
@@ -21,4 +21,21 @@ it("builds a single Win64 copy chord without sending input @smoke", () => {
           ],
     );
   }
+});
+it("holds Ctrl through the copy before releasing it @smoke", async () => {
+  const events: number[] = [];
+  const emit = (b: Buffer) => {
+    events.push(b.length / 40);
+    return b.length / 40;
+  };
+  expect(
+    await sendCopy(false, emit, () => {
+      events.push(0);
+      return Promise.resolve();
+    }),
+  ).toBe(true);
+  expect(events).toEqual([3, 0, 1]);
+  events.length = 0;
+  expect(await sendCopy(true, emit, () => Promise.resolve())).toBe(true);
+  expect(events).toEqual([2]);
 });

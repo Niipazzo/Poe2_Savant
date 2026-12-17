@@ -131,4 +131,18 @@ export function parseItem(input: string) {
   };
 }
 export type Inspection =
-  ReturnType<typeof parseItem> | { status: "Reading" | "Failed" };
+  | ReturnType<typeof parseItem>
+  | {
+      status:
+        | "Reading"
+        | "Failed"
+        | "Focus"
+        | "Held"
+        | "Blocked"
+        | "Unchanged"
+        | "Busy"
+        | "Owner"
+        | "Replaced"
+        | "NoText"
+        | "NoSequence";
+    };

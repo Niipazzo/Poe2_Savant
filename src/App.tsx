@@ -181,7 +181,16 @@ function Settings({
 
 const messages = {
   Reading: "Release Alt to inspect…",
-  Failed: "No fresh item. Hover equipment and try again.",
+  Failed: "Item text could not be decoded.",
+  Held: "Alt stayed down. Tap and release the shortcut.",
+  Focus: "PoE2 lost focus before the copy finished.",
+  Blocked: "Copy shortcut blocked. Release other keys and try again.",
+  Unchanged: "PoE2 didn’t update the clipboard. Try Ctrl+C on this item.",
+  Busy: "Clipboard busy. Try again.",
+  Replaced: "Clipboard changed again during the copy.",
+  Owner: "Windows couldn’t confirm PoE2 as the clipboard owner.",
+  NoText: "Clipboard updated without item text.",
+  NoSequence: "Windows clipboard tracking unavailable.",
   Invalid: "Couldn’t read this item.",
   Language: "Only English item text is supported.",
   Unsupported: "This item is outside the supported equipment types.",

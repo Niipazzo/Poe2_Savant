@@ -181,7 +181,8 @@ async function start() {
     if (quitting || overlay.isDestroyed()) return;
     expanded = result.status === "Item";
     overlay.webContents.send("inspection", result);
-    show();
+    if (result.status === "Reading") hide();
+    else show();
   });
   app.on("before-quit", keys.close);
   let conflict = false;
