@@ -143,3 +143,29 @@ it("reports an Alt timeout without sending copy", async () => {
   expect(copy).not.toHaveBeenCalled();
   expect(show).toHaveBeenLastCalledWith({ status: "Held" });
 });
+it.each([true, false])(
+  "requires a fresh event when Windows reports zero (changed=%s)",
+  async (changed) => {
+    const close = vi.fn(),
+      read = vi.fn(() => normal),
+      copy = vi.fn(() => true),
+      show = vi.fn();
+    await inspector(
+      {
+        game: () => 1,
+        sequence: () => 0,
+        watchChange: () => ({ changed: () => changed, close }),
+        copy,
+        wait: () => Promise.resolve(),
+        read,
+      },
+      show,
+    )();
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(changed ? 1 : 0);
+    expect(close).toHaveBeenCalledOnce();
+    expect(show).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: changed ? "Item" : "Unchanged" }),
+    );
+  },
+);

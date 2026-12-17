@@ -1,7 +1,9 @@
+import { discoveries, tracker } from "./discovery";
 import {
   app,
   BrowserWindow,
   dialog,
+  clipboard,
   ipcMain,
   Menu,
   screen,
@@ -89,12 +91,18 @@ async function start() {
     overlay.showInactive();
   };
   const hide = () => overlay.hide();
+  const toggle = () => {
+    if (!quitting && !overlay.isDestroyed()) {
+      if (overlay.isVisible()) hide();
+      else show();
+    }
+  };
   const page = join(import.meta.dirname, "index.html");
   const openSettings = () => {
     if (!settings) {
       const win = new BrowserWindow({
         width: 448,
-        height: 594,
+        height: 620,
         useContentSize: true,
         icon,
         title: "Savant preferences",
@@ -173,6 +181,23 @@ async function start() {
     overlay.webContents.send("preferences:changed", value);
     return true;
   });
+  ipcMain.on("error:copy", (event, text: unknown) => {
+    if (
+      typeof text !== "string" ||
+      text.length > 512 ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      return;
+    if (
+      ![overlay, settings].some(
+        (win) => win && !win.isDestroyed() && win.webContents === event.sender,
+      )
+    )
+      return;
+    clipboard.writeText(text).catch(() => {
+      // Diagnostic copies are silent, including when another app holds the clipboard.
+    });
+  });
   ipcMain.on("overlay:hide", hide);
   ipcMain.on("overlay:show", show);
   ipcMain.on("settings:open", openSettings);
@@ -180,18 +205,47 @@ async function start() {
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
 
-  const keys = shortcuts(overlay, (result) => {
-    if (quitting || overlay.isDestroyed()) return;
-    expanded = result.status === "Item";
-    overlay.webContents.send(
-      "inspection",
-      result.status === "Item"
-        ? { ...result, summary: analyse(result, book) }
-        : result,
-    );
-    if (result.status === "Reading") hide();
-    else show();
+  const journal = tracker((rows) => storage.observe(rows));
+  ipcMain.handle("inspection:distinct", (event, id: unknown) => {
+    if (
+      quitting ||
+      overlay.isDestroyed() ||
+      event.sender !== overlay.webContents ||
+      event.senderFrame !== overlay.webContents.mainFrame
+    )
+      return false;
+    return journal.confirm(id);
   });
+  app.on("before-quit", journal.reset);
+  const keys = shortcuts(
+    overlay,
+    (result) => {
+      if (quitting || overlay.isDestroyed()) return;
+      journal.reset();
+      // Keep the current view intact until the next result or error is ready.
+      if (result.status === "Reading") return;
+      const resize = expanded !== (result.status === "Item");
+      expanded = result.status === "Item";
+      if (result.status === "Item") {
+        const summary = analyse(result, book);
+        const item = { ...result, summary };
+        const rows = discoveries(result, summary, Date.now());
+        if (rows.length) {
+          const id = journal.start(rows, (notice) => {
+            if (!quitting && !overlay.isDestroyed())
+              overlay.webContents.send("inspection", { ...item, notice });
+          });
+          overlay.webContents.send("inspection", {
+            ...item,
+            notice: { id, state: "saving", stats: [], canConfirm: false },
+          });
+        } else overlay.webContents.send("inspection", item);
+      } else overlay.webContents.send("inspection", result);
+      if (!overlay.isVisible()) show();
+      else if (resize) arrange();
+    },
+    toggle,
+  );
   app.on("before-quit", keys.close);
   let conflict = false;
   ipcMain.handle("shortcut", (event, input: unknown) => {
@@ -201,17 +255,22 @@ async function start() {
         event.sender !== settings.webContents ||
         event.senderFrame !== settings.webContents.mainFrame ||
         typeof input !== "string" ||
-        !["", "E", "Q", "1"].includes(input)
+        !["", "E", "Q", "2"].includes(input)
       )
         throw new Error("Invalid shortcut");
       conflict = !keys.bind(input, () => prefs.setShortcut(input));
       if (!conflict) {
+        journal.reset();
         expanded = false;
         arrange();
         overlay.webContents.send("shortcut:update", keys.active());
       }
     }
-    return { letter: keys.active(), conflict };
+    return {
+      letter: keys.active(),
+      conflict,
+      toggleAvailable: keys.toggleAvailable,
+    };
   });
   conflict = !keys.bind(prefs.shortcut(), () => undefined);
   await overlay.loadFile(page);
@@ -222,7 +281,7 @@ async function start() {
       trayMenu({ show, hide, settings: openSettings, quit: () => app.quit() }),
     ),
   );
-  tray.on("click", () => (overlay.isVisible() ? hide() : show()));
+  tray.on("click", toggle);
   app.on("will-quit", () => tray.destroy());
   show();
 }

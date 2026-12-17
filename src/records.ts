@@ -1,4 +1,22 @@
 type Fields = Record<string, string | number | boolean>;
+export type Context = {
+  category: string;
+  name: string;
+  base: string | null;
+  level: number;
+  rarity: string;
+  affix: string | null;
+  tier: number | null;
+  evidence: string | null;
+  properties: string[];
+  requirements: string[];
+  restrictions: string[];
+};
+export type Stat = {
+  count: number;
+  added: boolean;
+  ranges: [number, number][];
+};
 type Quote = { source: string; at: number };
 export type Knowledge = {
   id: string;
@@ -18,6 +36,8 @@ export type Knowledge = {
       text: string;
       values: number[];
       item: string;
+      identity?: string;
+      context?: Context;
       at: number;
     }
   | ({
@@ -45,9 +65,11 @@ export type Knowledge = {
       at: number;
     }
 );
+export type Observation = Extract<Knowledge, { kind: "observation" }>;
 export type Kind = Knowledge["kind"];
 export type Request =
   | { op: "ready" | "close" }
+  | { op: "observe"; rows: Observation[] }
   | { op: "save"; rows: Knowledge[] }
   | { op: "get" | "find"; kind: Kind; key: string };
 const text = (v: unknown) =>
@@ -62,6 +84,20 @@ const fields = (v: unknown) =>
     (x: unknown) => typeof x === "boolean" || text(x) || Number.isFinite(x),
   );
 
+function validContext(value: unknown) {
+  if (typeof value !== "object" || value === null) return false;
+  const c = value as Record<string, unknown>;
+  return (
+    [c.name, c.rarity, c.category].every(text) &&
+    [c.base, c.affix, c.evidence].every((x) => x === null || text(x)) &&
+    amount(c.level) &&
+    Number.isSafeInteger(c.level) &&
+    (c.tier === null || (amount(c.tier) && Number.isSafeInteger(c.tier))) &&
+    [c.properties, c.requirements, c.restrictions].every(
+      (x) => Array.isArray(x) && x.every(text),
+    )
+  );
+}
 export function isRecord(input: unknown): input is Knowledge {
   if (typeof input !== "object" || input === null) return false;
   const r = input as Record<string, unknown>;
@@ -84,6 +120,8 @@ export function isRecord(input: unknown): input is Knowledge {
       return (
         text(r.text) &&
         text(r.item) &&
+        (r.identity === undefined || text(r.identity)) &&
+        (r.context === undefined || validContext(r.context)) &&
         Array.isArray(r.values) &&
         Array.from(r.values).every(Number.isFinite) &&
         dated

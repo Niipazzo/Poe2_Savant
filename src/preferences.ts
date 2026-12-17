@@ -50,7 +50,9 @@ export function openPreferences(path: string) {
         const letter = db
           .prepare("SELECT letter FROM inspection WHERE id=1")
           .get()?.letter;
-        return typeof letter === "string" && /^Alt\+[EQ1]$/.test(letter)
+        // Keep the existing opt-in while freeing Alt+1 for visibility.
+        if (letter === "Alt+1") return "2";
+        return typeof letter === "string" && /^Alt\+[EQ2]$/.test(letter)
           ? letter.slice(4)
           : "";
       },

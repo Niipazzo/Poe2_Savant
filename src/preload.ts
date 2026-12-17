@@ -3,10 +3,15 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
-  shortcut: (letter?: string): Promise<{ letter: string; conflict: boolean }> =>
+  distinct: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke("inspection:distinct", id) as Promise<boolean>,
+  shortcut: (
+    letter?: string,
+  ): Promise<{ letter: string; conflict: boolean; toggleAvailable: boolean }> =>
     ipcRenderer.invoke("shortcut", letter) as Promise<{
       letter: string;
       conflict: boolean;
+      toggleAvailable: boolean;
     }>,
   onShortcut: (fn: (letter: string) => void) => {
     const receive = (_: unknown, letter: string) => fn(letter);
@@ -39,3 +44,10 @@ const bridge = {
 };
 contextBridge.exposeInMainWorld("savant", bridge);
 export type Bridge = typeof bridge;
+window.addEventListener("click", (event) => {
+  if (!event.isTrusted || !(event.target instanceof Element)) return;
+  const text = event.target
+    .closest('[data-copy-error], [role="alert"]')
+    ?.textContent?.trim();
+  if (text) ipcRenderer.send("error:copy", text);
+});

@@ -21,6 +21,8 @@ const closeHandle = kernel.func("int CloseHandle(uintptr_t)");
 const key = user.func("int16_t GetAsyncKeyState(int)");
 const send = user.func("uint32_t SendInput(uint32_t,void *,int)");
 const sequence = user.func("uint32_t GetClipboardSequenceNumber()");
+const listen = user.func("int AddClipboardFormatListener(uintptr_t)");
+const unlisten = user.func("int RemoveClipboardFormatListener(uintptr_t)");
 const owner = user.func("uintptr_t GetClipboardOwner()");
 const openClipboard = user.func("int OpenClipboard(uintptr_t)");
 const getData = user.func("uintptr_t GetClipboardData(uint32_t)");
@@ -129,6 +131,8 @@ export function readFreshItem(
   const text = readText();
   if (state.writer === null && typeof text === "string") {
     const result = parseItem(text);
+    if (result.status === "Unsupported" && text.startsWith("Item Class: "))
+      return { status: "Unsupported" } as const;
     if (result.status !== "Item") return { status: "Unverified" } as const;
   }
   return text;
@@ -172,8 +176,10 @@ function read(id: number, expected: number) {
 export function shortcuts(
   win: BrowserWindow,
   report: (result: Inspection) => void,
+  toggle: () => void,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
+  let stopWatching: (() => void) | undefined;
   const inspect = inspector(
     {
       game,
@@ -185,6 +191,26 @@ export function shortcuts(
         }
         return Boolean(current);
       },
+      watchChange() {
+        const update = 0x031d; // WM_CLIPBOARDUPDATE
+        let changed = false;
+        win.hookWindowMessage(update, () => {
+          changed = true;
+        });
+        if (!listen(handle)) {
+          win.unhookWindowMessage(update);
+          return undefined;
+        }
+        stopWatching = () => {
+          if (!stopWatching) return;
+          stopWatching = undefined;
+          if (!win.isDestroyed()) {
+            unlisten(handle);
+            win.unhookWindowMessage(update);
+          }
+        };
+        return { changed: () => changed, close: stopWatching };
+      },
       sequence: () => Number(sequence()),
       copy,
       read,
@@ -193,7 +219,12 @@ export function shortcuts(
     report,
   );
   let current = "";
+  const toggleKey = "1".charCodeAt(0);
+  const toggleAvailable = Boolean(
+    register(handle, toggleKey, 0x4001, toggleKey),
+  );
   win.hookWindowMessage(0x312, (param) => {
+    if (toggleAvailable && param.readUInt32LE() === toggleKey) return toggle();
     if (current && param.readUInt32LE() === current.charCodeAt(0))
       void inspect();
   });
@@ -221,8 +252,11 @@ export function shortcuts(
   }
   return {
     bind,
+    toggleAvailable,
     active: () => current,
     close: () => {
+      stopWatching?.();
+      if (toggleAvailable) unregister(handle, toggleKey);
       if (current) unregister(handle, current.charCodeAt(0));
       current = "";
     },

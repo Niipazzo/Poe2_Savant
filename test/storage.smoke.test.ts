@@ -1,3 +1,7 @@
+import { discoveries } from "../src/discovery";
+import { parseItem } from "../src/parser";
+import { analyse } from "../src/catalogue";
+import { normal } from "./item-samples";
 import { loadCatalogue, catalogue } from "../src/definitions";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
@@ -79,6 +83,106 @@ describe("knowledge @smoke", () => {
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  it("enriches a repeated plain copy with advanced evidence without recounting", async () => {
+    const sample = (header: string, at: number) => {
+      const item = parseItem(
+        "Item Class: Boots\nRarity: Magic\nMisty Iron Greaves\n--------\nItem Level: 80\n--------\n" +
+          header +
+          "+3 to Mystery",
+      );
+      if (item.status !== "Item") throw new Error();
+      return discoveries(item, analyse(item, catalogue), at);
+    };
+    const plain = sample("", 100);
+    const advanced = sample('{ Prefix Modifier "Misty" (Tier: 4) }\n', 200);
+    const db = await open();
+    try {
+      await db.observe(plain);
+      expect(await db.observe(advanced)).toMatchObject([
+        { count: 1, added: false },
+      ]);
+      await db.observe(plain);
+      expect(await db.get("observation", plain[0]!.id)).toMatchObject({
+        at: 100,
+        context: { base: "Iron Greaves", affix: "Prefix", tier: 4 },
+      });
+      const row = plain[0]!;
+      expect(
+        await db.observe([
+          {
+            ...row,
+            source: "player-confirmed",
+            identity: "another",
+            id: row.id + ":another",
+          },
+        ]),
+      ).toMatchObject([{ count: 2 }]);
+      expect(await db.observe(advanced)).toMatchObject([
+        { count: 2, added: false },
+      ]);
+    } finally {
+      await db.close();
+    }
+  });
+  it("deduplicates across races and restart while retaining empirical bounds", async () => {
+    function sample(value: number, at: number) {
+      const item = parseItem(
+        normal +
+          "--------\nAdds " +
+          value +
+          "(1-10) to " +
+          (12 - value) +
+          " Mystery\nLeague: Test\nPatch: 1.0",
+      );
+      if (item.status !== "Item") throw new Error();
+      return discoveries(item, analyse(item, catalogue), at)[0]!;
+    }
+    const a = sample(2, 100);
+    const db = await open();
+    try {
+      await loadCatalogue(db);
+      const results = await Promise.all([
+        db.observe([a]),
+        db.observe([sample(2, 110)]),
+      ]);
+      expect(results.map((r) => r[0]?.count)).toEqual([1, 1]);
+      expect(await db.get("observation", a.id)).toEqual(a);
+      await db.observe([{ ...a, id: a.id + ":second", identity: "second" }]);
+    } finally {
+      await db.close();
+    }
+    const next = await open();
+    try {
+      expect(await next.observe([a])).toEqual([
+        {
+          count: 2,
+          added: false,
+          ranges: [
+            [2, 2],
+            [10, 10],
+          ],
+        },
+      ]);
+      expect(await next.observe([sample(7, 120)])).toEqual([
+        {
+          count: 3,
+          added: true,
+          ranges: [
+            [2, 7],
+            [5, 10],
+          ],
+        },
+      ]);
+      expect(await next.get("observation", a.id)).toMatchObject({
+        at: 100,
+        league: "Test",
+        patch: "1.0",
+      });
+      expect(await loadCatalogue(next)).toEqual(catalogue);
+    } finally {
+      await next.close();
+    }
   });
   it("reopens the catalogue without modifying the database or overwriting other entries", async () => {
     const db = await open();

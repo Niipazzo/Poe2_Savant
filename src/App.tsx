@@ -1,3 +1,4 @@
+import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -64,7 +65,11 @@ function Brand() {
 }
 
 function Shortcut() {
-  const [state, set] = useState<{ letter: string; conflict: boolean }>();
+  const [state, set] = useState<{
+    letter: string;
+    conflict: boolean;
+    toggleAvailable: boolean;
+  }>();
   const [busy, working] = useState(false);
   useEffect(() => {
     void api.shortcut().then(set);
@@ -79,13 +84,13 @@ function Shortcut() {
   }
   return (
     <fieldset disabled={busy || !state} className="shortcut">
-      <legend>Inspect hovered equipment</legend>
+      <legend>Inspect hovered item</legend>
       <p>
         Reserves a global shortcut. In PoE2, each press replaces your clipboard
         with the hovered item and reads it once on this PC.
       </p>
       <div>
-        {["", "E", "Q", "1"].map((letter) => (
+        {["", "E", "Q", "2"].map((letter) => (
           <button
             key={letter}
             aria-pressed={state?.letter === letter}
@@ -95,6 +100,13 @@ function Shortcut() {
           </button>
         ))}
       </div>
+      {state && (
+        <p data-copy-error={state.toggleAvailable ? undefined : ""}>
+          {state.toggleAvailable
+            ? "Alt+1 · Show or hide the overlay without scanning."
+            : "Alt+1 unavailable. Close other copies of Savant and restart."}
+        </p>
+      )}
       {state?.conflict && (
         <small role="alert">
           Shortcut unavailable. Choose another or turn it off.
@@ -159,7 +171,7 @@ function Settings({
       </fieldset>
       <Shortcut />
       <footer>
-        <span role="status">
+        <span role="status" data-copy-error={error ? "" : undefined}>
           {error ? (
             "Could not save changes"
           ) : busy ? (
@@ -196,20 +208,77 @@ const messages = {
   NoSequence: "Windows clipboard tracking unavailable.",
   Invalid: "Couldn’t read this item.",
   Language: "Only English item text is supported.",
-  Unsupported: "This item is outside the supported equipment types.",
+  Unsupported: "This item class or rarity isn’t supported.",
 };
 function readable(group: string) {
   return group.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
+function Discovery({ notice }: { notice: Notice }) {
+  const [asking, ask] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const fresh = notice.stats.filter((s) => s.added && s.count === 1).length;
+  async function confirm() {
+    setBusy(true);
+    try {
+      if (!(await api.distinct(notice.id))) setFailed(true);
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <aside className="discovery" role="status">
+      <strong>Manual Review</strong>
+      <div>Unknown modifiers may change crafting options.</div>
+      {notice.state === "saving" ? (
+        <small>Saving locally…</small>
+      ) : notice.state === "failed" ? (
+        <small data-copy-error="">
+          Couldn’t save locally. Inspect again to retry.
+        </small>
+      ) : notice.state === "confirmed" ? (
+        <small>Separate item recorded.</small>
+      ) : fresh > 0 ? (
+        <small>
+          {fresh} new modifier {fresh === 1 ? "line" : "lines"} recorded
+          locally.
+        </small>
+      ) : null}
+      {notice.canConfirm &&
+        (failed ? (
+          <small data-copy-error="">Inspect again to confirm.</small>
+        ) : asking ? (
+          <>
+            <div>Count this as another identical item?</div>
+            <div className="actions">
+              <button disabled={busy} onClick={() => void confirm()}>
+                Yes, count separately
+              </button>
+              <button disabled={busy} onClick={() => ask(false)}>
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <button onClick={() => ask(true)}>Different item?</button>
+        ))}
+    </aside>
+  );
 }
 function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
       <section>
-        <p role="status">{messages[result.status]}</p>
+        <p
+          role="status"
+          data-copy-error={result.status === "Reading" ? undefined : ""}
+        >
+          {messages[result.status]}
+        </p>
       </section>
     );
   return (
-    <article className="item">
+    <article className="item" key={result.name}>
       <h1>{result.name}</h1>
       <p>
         {result.rarity} ·{" "}
@@ -218,6 +287,9 @@ function Details({ result }: { result: Inspection }) {
           : result.category}{" "}
         · Level {result.level}
       </p>
+      {result.notice && (
+        <Discovery key={result.notice.id} notice={result.notice} />
+      )}
       {!result.base && <p>Base unresolved</p>}
       {result.summary && (
         <div className="capacity">
@@ -256,7 +328,24 @@ function Details({ result }: { result: Inspection }) {
             {result.mods
               .filter((line) => line.instance === mod.instance)
               .map((line, j) => (
-                <div key={j}>{line.text}</div>
+                <div key={j}>
+                  {line.text}
+                  {result.notice?.stats
+                    .filter((s) => s.line === result.mods.indexOf(line))
+                    .map((s) => (
+                      <small className="observed" key={s.line}>
+                        Observed · {s.count} {s.count === 1 ? "item" : "items"}
+                        {s.ranges.length > 0
+                          ? " · " +
+                            s.ranges
+                              .map(([lo, hi]) =>
+                                lo === hi ? String(lo) : lo + "–" + hi,
+                              )
+                              .join(" / ")
+                          : ""}
+                      </small>
+                    ))}
+                </div>
               ))}
             {detail?.group ? (
               <small>

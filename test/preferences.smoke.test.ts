@@ -22,7 +22,9 @@ describe("SQLite @smoke", () => {
       store.close();
       const next = openPreferences(path);
       expect(next.read()).toEqual(prefs);
-      expect(next.shortcut()).toBe("1");
+      expect(next.shortcut()).toBe("2");
+      next.setShortcut("2");
+      expect(next.shortcut()).toBe("2");
       next.close();
       const db = new DatabaseSync(path);
       db.exec("PRAGMA user_version=99");

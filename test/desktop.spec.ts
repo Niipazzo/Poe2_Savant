@@ -50,9 +50,9 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await expect(settings.getByRole("button", { name: /^Alt\+/ })).toHaveText([
       "Alt+E",
       "Alt+Q",
-      "Alt+1",
+      "Alt+2",
     ]);
-    for (const name of ["Alt+1", "Alt+E"]) {
+    for (const name of ["Alt+2", "Alt+E"]) {
       await settings.getByRole("button", { name }).click();
       await expect(
         page.getByText("Hover equipment and press " + name),
@@ -135,6 +135,27 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       view.getByRole("heading", { name: "Rune Loop" }),
     ).toBeVisible();
     await expect(view.getByText("Implicit", { exact: true })).toBeAttached();
+    await send({
+      ...ring,
+      summary: analyse(ring, catalogue),
+      notice: {
+        id: "stale",
+        state: "saved",
+        canConfirm: true,
+        stats: [{ line: 0, count: 2, added: false, ranges: [[7, 8]] }],
+      },
+    });
+    await expect(view.getByText("Manual Review")).toBeVisible();
+    await expect(view.getByText("Observed · 2 items · 7–8")).toBeAttached();
+    await expect(
+      view.getByText(/Vaporous|Evasion Rating · defences/).first(),
+    ).toBeAttached();
+    await view.screenshot({ path: info.outputPath("discovery.png") });
+    await view.getByRole("button", { name: "Different item?" }).click();
+    await view.getByRole("button", { name: "Cancel" }).click();
+    await view.getByRole("button", { name: "Different item?" }).click();
+    await view.getByRole("button", { name: "Yes, count separately" }).click();
+    await expect(view.getByText("Inspect again to confirm.")).toBeVisible();
     await send(parseItem(""));
     await expect(view.getByText("Couldn’t read this item.")).toBeVisible();
     await expect(view.getByText("Rune Loop")).toHaveCount(0);

@@ -1,6 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
 import { parentPort, workerData } from "node:worker_threads";
-import { isRecord, type Knowledge, type Request } from "./records";
+import {
+  isRecord,
+  type Knowledge,
+  type Request,
+  type Stat,
+  type Observation,
+} from "./records";
 
 function initialise(db: DatabaseSync) {
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
@@ -52,7 +58,70 @@ function storage(path: string) {
   const find = db.prepare(
     "SELECT data FROM records WHERE kind=? AND lookup=? ORDER BY (data->>'at') DESC",
   );
-  return (request: Request): Knowledge[] => {
+  const recordOnce = db.prepare(
+    "INSERT INTO records(kind,id,data) VALUES('observation',?,?) ON CONFLICT(kind,id) DO NOTHING",
+  );
+  function insertObservation(row: Observation) {
+    if (
+      !isRecord(row) ||
+      row.kind !== "observation" ||
+      !row.context ||
+      !row.identity ||
+      !row.item.startsWith("observed:1:") ||
+      !row.id.startsWith(row.item + ":")
+    )
+      throw new Error("Invalid observation");
+    if (recordOnce.run(row.id, JSON.stringify(row)).changes === 1)
+      return { row, added: true };
+    const existing = decode(read.get("observation", row.id)!);
+    if (
+      existing.kind !== "observation" ||
+      !existing.context ||
+      existing.identity !== row.identity ||
+      existing.item !== row.item
+    )
+      throw new Error("Observation identity mismatch");
+    // More detailed copies fill gaps without changing the first sighting or creating another item.
+    const context = existing.context;
+    const before = JSON.stringify(context);
+    context.base ??= row.context.base;
+    context.affix ??= row.context.affix;
+    context.tier ??= row.context.tier;
+    context.evidence ??= row.context.evidence;
+    if (before !== JSON.stringify(context))
+      insert.run("observation", row.id, JSON.stringify(existing));
+    return { row: existing, added: false };
+  }
+  const canonical = (entry: Observation) =>
+    entry.source === "player-confirmed"
+      ? entry.id.slice(0, entry.id.lastIndexOf(":"))
+      : entry.id;
+  function statsFor(row: Observation, added: boolean): Stat {
+    const ranges: [number, number][] = row.values.map((n) => [n, n]);
+    const identities = new Set<string>();
+    for (const entry of find.iterate("observation", row.item)) {
+      const sample = decode(entry);
+      if (
+        sample.kind !== "observation" ||
+        sample.values.length !== ranges.length
+      )
+        throw new Error("Inconsistent observation");
+      // A confirmed identical copy stays counted if a later scan resolves its affix.
+      if (
+        sample.context?.affix !== row.context?.affix &&
+        canonical(sample) !== canonical(row)
+      )
+        continue;
+      identities.add(sample.identity ?? sample.id);
+      sample.values.forEach((value, i) => {
+        const pair = ranges[i]!;
+        pair[0] = Math.min(pair[0], value);
+        pair[1] = Math.max(pair[1], value);
+      });
+    }
+    return { added, count: identities.size, ranges };
+  }
+  return (request: Request): Knowledge[] | { stats: Stat[] } => {
     switch (request.op) {
       case "ready":
         return [];
@@ -63,9 +132,16 @@ function storage(path: string) {
       case "close":
         db.close();
         return [];
+      case "observe":
       case "save":
         db.exec("BEGIN");
         try {
+          if (request.op === "observe") {
+            const saved = request.rows.map(insertObservation);
+            const stats = saved.map(({ row, added }) => statsFor(row, added));
+            db.exec("COMMIT");
+            return { stats };
+          }
           for (const record of request.rows) {
             if (!isRecord(record)) throw new Error("Invalid record");
             insert.run(record.kind, record.id, JSON.stringify(record));

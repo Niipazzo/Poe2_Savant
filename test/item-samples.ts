@@ -27,3 +27,52 @@ export const [normal, magic, rare] = [
   'Item Class: Two Hand Maces\nRarity: Magic\nCrackling Temple Maul of the Brute\n--------\nPhysical Damage: 35-72\nLightning Damage: 1-50 (lightning)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nRequires: Level 28, 57 (augmented) Str\n--------\nItem Level: 32\n--------\n{ Prefix Modifier "Crackling" (Tier: 7) — Damage, Elemental, Lightning, Attack }\nAdds 1(1-4) to 50(46-66) Lightning Damage\n{ Suffix Modifier "of the Brute" (Tier: 8) — Attribute }\n+8(5-8) to Strength\n',
   'Item Class: Rings\nRarity: Rare\nRune Loop\nPrismatic Ring\n--------\nRequires: Level 45\n--------\nItem Level: 79\n--------\n{ Implicit Modifier — Elemental, Fire, Cold, Lightning, Resistance }\n+8(7-10)% to all Elemental Resistances\n--------\n{ Prefix Modifier "Vaporous" (Tier: 3) — Defences }\n+143(124-151) to Evasion Rating\n{ Suffix Modifier "of the Wrestler" (Tier: 7) — Attribute }\n+12(9-12) to Strength\n{ Suffix Modifier "of Warmth" (Tier: 3) — Mana }\n8(8-12)% increased Mana Regeneration Rate\n5% increased Light Radius\n{ Suffix Modifier "of the Penguin" (Tier: 7) — Elemental, Cold, Resistance }\n+15(11-15)% to Cold Resistance\n',
 ] as const;
+
+// Player-supplied PoE2 copies from testing #5.
+export const waystone = `Item Class: Waystones
+Rarity: Rare
+Bleak Navigation
+Waystone (Tier 12)
+--------
+Monster Level: 76
+Revives Available: 2 (augmented)
+Item Rarity: +14% (augmented)
+Pack Size: +7% (augmented)
+Monster Rarity: +19% (augmented)
+Monster Effectiveness: +16% (augmented)
+Waystone Drop Chance: +50% (augmented)
+--------
+Item Level: 78
+--------
+{ Prefix Modifier "Shattering" (Tier: 1) }
+Monsters Break Armour equal to 26(25-30)% of Physical Damage dealt
+{ Prefix Modifier "Infernal" (Tier: 1) }
+Monsters deal 18(15-19)% of Damage as Extra Fire
+{ Suffix Modifier "of Drought" (Tier: 1) }
+Players gain 34(35-30)% reduced Flask Charges
+{ Suffix Modifier "of the Prism" (Tier: 1) }
++31(30-34)% Monster Elemental Resistances
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.`;
+export const trap = `Item Class: Traps
+Rarity: Magic
+Discharging Refined Trap of Nourishment
+--------
+Physical Damage: 36-59
+Lightning Damage: 11-177 (lightning)
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.70
+--------
+Requires: Level 61, 54 Dex, 64 Int
+--------
+Item Level: 70
+--------
+{ Implicit Modifier }
++1 to Trap Limit
+--------
+Grants Skill: Shrapnel Trap
+--------
+{ Prefix Modifier "Discharging" (Tier: 3) — Damage, Elemental, Lightning, Attack }
+Adds 11(1-12) to 177(154-212) Lightning Damage
+{ Suffix Modifier "of Nourishment" (Tier: 1) — Life, Attack }
+Grants 5 Life per Enemy Hit`;
