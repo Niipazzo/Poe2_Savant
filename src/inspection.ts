@@ -1,4 +1,5 @@
-import { parseItem, type Inspection } from "./parser";
+import type { Inspection } from "./parser";
+import { parseScan } from "./scanPrice";
 type Source = {
   game: () => number;
   release?: () => Promise<boolean>;
@@ -53,7 +54,7 @@ export function inspector(io: Source, show: (result: Inspection) => void) {
           if (input.status === "Busy") continue;
           return show(input);
         }
-        return show(parseItem(input));
+        return show(parseScan(input));
       }
       show({
         status: (watch ? !watch.changed() : io.sequence() === before)

@@ -36,7 +36,8 @@ import {
   shell,
   Tray,
 } from "electron";
-import { mkdirSync } from "node:fs";
+import { priceScan } from "./scanPrice";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { normalize, openPreferences } from "./preferences";
 import { overlaySize, position, trayMenu } from "./desktop";
@@ -164,7 +165,13 @@ async function start() {
     }
   };
   const page = join(import.meta.dirname, "index.html");
+  let pendingPage = "settings";
   const openSettings = (workbench = false, currency = false) => {
+    pendingPage = currency
+      ? "currencies"
+      : workbench
+        ? "workbench"
+        : "settings";
     const area = screen.getDisplayMatching(overlay.getBounds()).workArea;
     const width = Math.min(1280, area.width - 40),
       height = Math.min(880, area.height - 70);
@@ -189,24 +196,37 @@ async function start() {
       win.on("closed", () => {
         settings = undefined;
       });
-      void win
-        .loadFile(page, {
-          hash: currency ? "currencies" : workbench ? "workbench" : "settings",
-        })
-        .then(() => {
-          if (!win.isDestroyed()) {
+      const load = async () => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          if (win.isDestroyed() || quitting) return;
+          const requested = pendingPage;
+          try {
+            await win.loadFile(page, { hash: requested });
+            if (win.isDestroyed() || quitting) return;
             win.show();
             win.focus();
-          }
-        })
-        .catch(() => {
-          if (!win.isDestroyed()) {
+            if (requested !== pendingPage && pendingPage !== "settings")
+              win.webContents.send("bench:open", pendingPage === "currencies");
+            return;
+          } catch (error) {
+            if (win.isDestroyed() || quitting) return;
+            if (!attempt) {
+              await new Promise((resolve) => setTimeout(resolve, 150));
+              continue;
+            }
             win.destroy();
-            dialog.showErrorBox("PoE2 Savant", "Could not open settings.");
+            show();
+            dialog.showErrorBox(
+              "PoE2 Savant",
+              "Could not open " + pendingPage + ".\n" + String(error),
+            );
           }
-        });
+        }
+      };
+      void load();
       return;
     }
+    if (settings.webContents.isLoadingMainFrame()) return;
     if (workbench) settings.webContents.send("bench:open", currency);
     if (settings.isMinimized()) settings.restore();
     settings.show();
@@ -292,6 +312,29 @@ async function start() {
         "scan:latest",
         lastSuccess ? { id: lastSuccess.id, name: lastSuccess.name } : null,
       );
+  }
+  const aliases = new Map<string, string>();
+  try {
+    const local: unknown = JSON.parse(
+      readFileSync(join(home, "exchange-names.v1.json"), "utf8"),
+    );
+    if (
+      local &&
+      typeof local === "object" &&
+      "names" in local &&
+      local.names &&
+      typeof local.names === "object"
+    ) {
+      for (const [id, label] of Object.entries(local.names))
+        if (
+          id.startsWith("Metadata/Items/") &&
+          typeof label === "string" &&
+          label.length <= 256
+        )
+          aliases.set(id, label);
+    }
+  } catch {
+    /* Optional personal aliases. The built-in catalogue remains available. */
   }
   const market = marketBook(storage);
   const fetchCurrency = loadPrices(storage);
@@ -620,16 +663,37 @@ async function start() {
     return journal.confirm(id);
   });
   app.on("before-quit", journal.reset);
+  let inspectionId = 0;
   function inspect(result: Inspection, origin: "game" | "paste" = "game") {
-    source = origin;
     if (quitting || overlay.isDestroyed()) return;
+    const ticket = ++inspectionId;
+    if (result.status === "Reading") return;
+    if (result.status === "Trade") {
+      journal.reset();
+      inspecting = false;
+      const present = (value: Inspection) => {
+        if (ticket !== inspectionId || quitting || overlay.isDestroyed())
+          return;
+        overlay.webContents.send("inspection", value);
+        if (!overlay.isVisible() && origin === "game") show();
+        else arrange();
+      };
+      void market
+        .read({ ...prefs.marketScope(), unit: "Ex" }, null)
+        .then((data) =>
+          present(priceScan(result, data, aliases, Date.now()) ?? result),
+        )
+        .catch(() => present({ status: "Failed" }));
+      return;
+    }
+    source = origin;
     journal.reset();
     // Keep the current view intact until the next result or error is ready.
     latest = result.status === "Item" ? pinItem(result) : null;
     scan = result.status === "Item" ? result : undefined;
     guidance = undefined;
     if (result.status !== "Item") refreshEstimate();
-    if (result.status === "Reading") return;
+
     const resize = inspecting !== (result.status === "Item");
     inspecting = result.status === "Item";
     if (result.status === "Item") {
@@ -749,6 +813,7 @@ async function start() {
       conflict = !keys.bind(input, () => prefs.setShortcut(input));
       if (!conflict) {
         journal.reset();
+        inspectionId++;
         inspecting = false;
         setExpanded(false);
         arrange();

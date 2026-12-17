@@ -59,7 +59,7 @@ const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["Add
 }
 shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
-import {parseItem} from "./parser"
+import {parseScan as parseItem} from "./scanPrice"
 export function shortcuts(win,report,toggle){
 globalThis.toggleOverlay=toggle
 globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
@@ -560,6 +560,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             panel.getByText("0.02 Div", { exact: true }),
           ).toBeVisible();
           expect(await requests()).toBe(1);
+          await scan(
+            "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 3/10",
+          );
+          await expect(
+            view.getByText("1.00 Div", { exact: true }),
+          ).toBeVisible();
           const rows = panel.locator(".rate-row");
           const category = panel.getByLabel("Exchange category");
           await category.selectOption("Lineage Gems");

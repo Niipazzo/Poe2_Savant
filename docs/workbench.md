@@ -36,6 +36,10 @@ Only confirm actions you actually performed in a game session. Pasted snapshots 
 
 ## Currency rates
 
+Scan English exchange items with the chosen equipment shortcut. The overlay displays a saved unit price in Ex below one Divine and in Div from one Divine up. Stack size does not change it. Without a Divine rate, keep the original price unit. Missing or ambiguous matches show no estimate. Equipment and session details stay available in Workbench. No scan refreshes prices.
+
+An optional personal exchange-names.v1.json file in the local Savant profile adds English aliases under a names object keyed by GGG metadata ID. It is read on startup and excluded from packages.
+
 Use **All categories** to browse the 15 exchange groups or **Other / unmapped**. Counts reflect your search, pin group and price filter. **Unpriced** includes missing conversions in the selected display unit. **Stale** includes expired conversion rates. Clear filters returns to the complete local catalogue without refreshing. Expand a row to inspect the metadata ID, name origin and conversion evidence.
 
 Catalogue revision 1 (2026-12-17) uses Savant rules over GGG metadata, with no assumed patch. Derived labels may differ from in-game names. Preserve the full ID for levels and variants. The optional listing view accepts separate asking prices from #48 when available. They do not enter crafting costs.

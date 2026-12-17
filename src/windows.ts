@@ -2,7 +2,8 @@ import koffi from "koffi";
 import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
 import { inspector } from "./inspection";
-import { parseItem, type Inspection } from "./parser";
+import type { Inspection } from "./parser";
+import { parseScan } from "./scanPrice";
 
 const user = koffi.load("user32.dll");
 const kernel = koffi.load("kernel32.dll");
@@ -130,10 +131,11 @@ export function readFreshItem(
     return { status: "Owner" } as const;
   const text = readText();
   if (state.writer === null && typeof text === "string") {
-    const result = parseItem(text);
+    const result = parseScan(text);
     if (result.status === "Unsupported" && text.startsWith("Item Class: "))
       return { status: "Unsupported" } as const;
-    if (result.status !== "Item") return { status: "Unverified" } as const;
+    if (result.status !== "Item" && result.status !== "Trade")
+      return { status: "Unverified" } as const;
   }
   return text;
 }
@@ -250,8 +252,9 @@ export function shortcuts(
         return;
       }
       if (typeof input === "string") {
-        const result = parseItem(input);
-        if (result.status === "Item") report(result);
+        const result = parseScan(input);
+        if (result.status === "Item" || result.status === "Trade")
+          report(result);
       }
     }
     attempt(8);
@@ -270,7 +273,12 @@ export function shortcuts(
   );
   win.hookWindowMessage(0x312, (param) => {
     const page = param.readUInt32LE();
-    if (pages.includes(page)) return openBench(page === 51);
+    if (pages.includes(page)) {
+      setImmediate(() => {
+        if (!win.isDestroyed()) openBench(page === 51);
+      });
+      return;
+    }
     if (toggleAvailable && param.readUInt32LE() === toggleKey) return toggle();
     if (
       current &&
