@@ -3,6 +3,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  clipboard,
   ipcMain,
   Menu,
   screen,
@@ -179,6 +180,23 @@ async function start() {
     arrange();
     overlay.webContents.send("preferences:changed", value);
     return true;
+  });
+  ipcMain.on("error:copy", (event, text: unknown) => {
+    if (
+      typeof text !== "string" ||
+      text.length > 512 ||
+      event.senderFrame !== event.sender.mainFrame
+    )
+      return;
+    if (
+      ![overlay, settings].some(
+        (win) => win && !win.isDestroyed() && win.webContents === event.sender,
+      )
+    )
+      return;
+    clipboard.writeText(text).catch(() => {
+      // Diagnostic copies are silent, including when another app holds the clipboard.
+    });
   });
   ipcMain.on("overlay:hide", hide);
   ipcMain.on("overlay:show", show);

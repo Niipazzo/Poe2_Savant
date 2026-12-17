@@ -26,6 +26,8 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
             b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
               resolveDir: resolve("src"),
               contents: `
+import {clipboard} from "electron"
+clipboard.writeText=async(text)=>{globalThis.copied=text}
 import {parseItem} from "./parser"
 export function shortcuts(win,report,toggle){
 globalThis.toggleOverlay=toggle
@@ -57,6 +59,17 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
               ).fixture(value),
             text,
           );
+        if (!restart) {
+          await scan("not an item");
+          const error = view.getByText("Couldn’t read this item.");
+          await error.click();
+          await expect
+            .poll(() =>
+              app.evaluate(() => Reflect.get(globalThis, "copied") as string),
+            )
+            .toBe("Couldn’t read this item.");
+          await expect(error).toBeVisible();
+        }
         await scan(rare);
         if (!restart) {
           await expect(

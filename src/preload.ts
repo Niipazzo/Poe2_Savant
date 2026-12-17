@@ -44,3 +44,10 @@ const bridge = {
 };
 contextBridge.exposeInMainWorld("savant", bridge);
 export type Bridge = typeof bridge;
+window.addEventListener("click", (event) => {
+  if (!event.isTrusted || !(event.target instanceof Element)) return;
+  const text = event.target
+    .closest('[data-copy-error], [role="alert"]')
+    ?.textContent?.trim();
+  if (text) ipcRenderer.send("error:copy", text);
+});

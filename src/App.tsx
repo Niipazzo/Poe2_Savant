@@ -101,7 +101,7 @@ function Shortcut() {
         ))}
       </div>
       {state && (
-        <p>
+        <p data-copy-error={state.toggleAvailable ? undefined : ""}>
           {state.toggleAvailable
             ? "Alt+1 · Show or hide the overlay without scanning."
             : "Alt+1 unavailable. Close other copies of Savant and restart."}
@@ -171,7 +171,7 @@ function Settings({
       </fieldset>
       <Shortcut />
       <footer>
-        <span role="status">
+        <span role="status" data-copy-error={error ? "" : undefined}>
           {error ? (
             "Could not save changes"
           ) : busy ? (
@@ -233,7 +233,9 @@ function Discovery({ notice }: { notice: Notice }) {
       {notice.state === "saving" ? (
         <small>Saving locally…</small>
       ) : notice.state === "failed" ? (
-        <small>Couldn’t save locally. Inspect again to retry.</small>
+        <small data-copy-error="">
+          Couldn’t save locally. Inspect again to retry.
+        </small>
       ) : notice.state === "confirmed" ? (
         <small>Separate item recorded.</small>
       ) : fresh > 0 ? (
@@ -244,7 +246,7 @@ function Discovery({ notice }: { notice: Notice }) {
       ) : null}
       {notice.canConfirm &&
         (failed ? (
-          <small>Inspect again to confirm.</small>
+          <small data-copy-error="">Inspect again to confirm.</small>
         ) : asking ? (
           <>
             <div>Count this as another identical item?</div>
@@ -267,7 +269,12 @@ function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
       <section>
-        <p role="status">{messages[result.status]}</p>
+        <p
+          role="status"
+          data-copy-error={result.status === "Reading" ? undefined : ""}
+        >
+          {messages[result.status]}
+        </p>
       </section>
     );
   return (
