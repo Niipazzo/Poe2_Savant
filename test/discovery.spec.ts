@@ -401,6 +401,12 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           ).toBeVisible();
           await observe("Checked", "5");
           await expect(view.getByText("Vendor", { exact: true })).toBeVisible();
+          await observe("As-is", "40");
+          await expect(view.getByText("Sell", { exact: true })).toBeVisible();
+          await observe("Checked", "5");
+          await expect(
+            view.getByText(/conflicts with the sell-now/),
+          ).toBeVisible();
           await patch("");
           await expect(
             view.getByText("Manual Review", { exact: true }),

@@ -146,6 +146,7 @@ export function guide(item: Equipment, summary: Summary) {
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   return {
+    unresolved: summary.lines.some((line) => line.group === null),
     fullRare:
       item.rarity === "Rare" &&
       summary.open?.Prefix === 0 &&

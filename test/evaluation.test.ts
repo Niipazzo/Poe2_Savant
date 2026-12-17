@@ -7,6 +7,26 @@ import { catalogue } from "../src/definitions";
 import { guide } from "../src/strategies";
 import { route } from "./item-samples";
 const policy = presets.Balanced;
+it("includes exact decimal thresholds and excludes break-even losses", () => {
+  const p = {
+    name: "sample",
+    cost: 0.1,
+    outcomes: [{ chance: 1, value: 50.3 }],
+  };
+  expect(evaluate(20.2, [p], policy).verdict).toBe("Craft");
+  expect(
+    metrics(0.2, { ...p, outcomes: [{ chance: 1, value: 0.3 }] }),
+  ).toMatchObject({ loss: 0, profit: 0 });
+});
+it("withholds financial advice for unclassified implicit modifiers", () => {
+  const boots = inspect(
+    route.hit + "\n--------\n{ Implicit Modifier }\n+42 to Mystery",
+  );
+  expect(boots.unresolved).toBe(true);
+  expect(
+    assess(boots, policy, { "As-is": 1, Checked: 1 }, {}, "0.5.5").verdict,
+  ).toBe("Manual Review");
+});
 const path = {
   name: "Regal",
   cost: 10,

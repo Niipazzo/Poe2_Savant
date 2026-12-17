@@ -45,7 +45,15 @@ export function metrics(trade: number, path: Path): Limits | null {
     Math.abs(delta) <= Number.EPSILON * (trade + investment) ? 0 : delta;
   const roi = (profit / investment) * 100;
   if (!Number.isFinite(roi)) return null;
-  return { trade, investment, profit, roi, loss: (loss / mass) * 100 };
+  // Remove binary arithmetic noise before inclusive threshold comparisons.
+  const clean = (n: number) => Number(n.toPrecision(15));
+  return {
+    trade,
+    investment,
+    profit: clean(profit),
+    roi: clean(roi),
+    loss: clean((loss / mass) * 100),
+  };
 }
 export function evaluate(
   trade: number | null,
@@ -108,6 +116,10 @@ export function assess(
   costs: MarketData["costs"],
   patch: string,
 ): Decision {
+  if (g?.unresolved)
+    return review(
+      "Check unidentified modifiers before relying on a valuation.",
+    );
   if (!g?.strategy || g.issue || g.outcome === "unknown")
     return review(g?.issue ?? "This item is outside verified boots coverage.");
   if (
@@ -202,6 +214,14 @@ export function assessMarket(
   if (decision.verdict === "Manual Review" || !row)
     return { estimate, decision };
   const checked = data.items.find((r) => r.type === "Checked");
+  if (
+    checked &&
+    checked.at >= row.at &&
+    (checked.converted === null || checked.converted !== row.converted)
+  )
+    return check(
+      "Your latest price check conflicts with the sell-now estimate.",
+    );
   const relevant = [row];
   if (decision.verdict === "Vendor") {
     if (!data.scope.patch && !g?.snapshot.patch)
@@ -239,6 +259,8 @@ export function assessMarket(
     rates.push(exchange);
   }
   const oldest = Math.min(...[...relevant, ...rates].map((r) => r.at));
+  if (oldest > now)
+    return check("Check the date of the saved market evidence.");
   const staleAt = oldest + 3600000;
   const stale =
     now >= staleAt ||
