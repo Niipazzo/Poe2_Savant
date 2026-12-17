@@ -673,3 +673,63 @@ legend {
     font-size: 12px;
   }
 }
+
+.overlay header,
+.overlay footer {
+  flex-shrink: 0;
+}
+.item .verdict strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.28em;
+  margin-bottom: 0.18em;
+}
+.item .verdict {
+  border-top: 1px solid #ffffff17;
+  padding-top: 0.7em;
+  font-size: 1em;
+}
+.evidence {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #c5cfda;
+  font-size: 0.92em;
+  margin-top: 0.7em;
+  font-variant-numeric: tabular-nums;
+}
+.overlay footer button[aria-expanded] {
+  padding: 0.4em 0.8em;
+  border: 1px solid #96784a;
+  color: #ffda99;
+}
+.overlay footer button span {
+  color: inherit;
+  font-size: 1.15em;
+}
+
+.item .next {
+  font-weight: 600;
+  color: #fff4de;
+}
+
+.item .discovery,
+.item .inspection-grid {
+  margin-top: 0.55em;
+}
+.overlay[data-expanded="false"] .item {
+  padding-block: 0.65em;
+  line-height: 1.42;
+}
+.overlay[data-expanded="false"] .discovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 0.6em;
+}
+.overlay[data-expanded="false"] .discovery button {
+  margin-top: 0;
+}

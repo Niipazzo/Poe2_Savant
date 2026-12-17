@@ -124,6 +124,19 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     const ring = parseItem(rare);
     if (ring.status !== "Item") throw new Error("Missing ring");
     await send({ ...ring, summary: analyse(ring, catalogue) });
+    await expect(view.getByText(/Preliminary/)).toBeVisible();
+    await expect(view.locator(".verdict")).toHaveCount(0);
+    await app.evaluate(({ BrowserWindow }) => {
+      const preview = BrowserWindow.getAllWindows().find(
+        (w) => !w.isFocusable(),
+      )!;
+      preview.webContents.send("estimate", {
+        decision: { verdict: "Manual Review", reason: "Check unknown rolls." },
+        estimate: null,
+      });
+      preview.webContents.send("overlay:expanded", true);
+    });
+    await expect(view.getByText(/Preliminary/)).toHaveCount(0);
     await expect(
       view.getByText("Open slots · 2 prefix · 0 suffix"),
     ).toBeVisible();

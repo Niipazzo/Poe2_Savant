@@ -115,14 +115,35 @@ async function start() {
   }
   restrict(overlay);
   let expanded = false;
+  let inspecting = false;
+  function setExpanded(open: boolean) {
+    expanded = open;
+    overlay.webContents.send("overlay:expanded", open);
+  }
+  overlay.on("hide", () => {
+    if (!quitting) setExpanded(false);
+  });
+  ipcMain.on("overlay:expand", (event) => {
+    if (
+      event.sender !== overlay.webContents ||
+      !overlay.isVisible() ||
+      !inspecting
+    )
+      return;
+    setExpanded(!expanded);
+    arrange();
+  });
   const arrange = () => {
     const value = prefs.read();
     const size = overlaySize(value.size);
-    if (expanded) {
+    if (inspecting) {
       const area = screen.getPrimaryDisplay().workArea;
-      size.width = Math.min(size.width * 2, area.width);
+      size.width = Math.min(
+        expanded ? size.width * 2 : size.width + 66,
+        area.width,
+      );
       size.height = Math.min(
-        Math.round(size.height * 3.65),
+        Math.round(size.height * (expanded ? 3.65 : 1.75)),
         Math.max(area.height - 48, Math.min(area.height, 440)),
       );
     }
@@ -434,7 +455,14 @@ async function start() {
         }),
       )
       .catch(() => {
-        if (token === revision) {
+        if (token === revision && !quitting && !overlay.isDestroyed()) {
+          overlay.webContents.send("estimate", {
+            estimate: null,
+            decision: {
+              verdict: "Manual Review",
+              reason: "Local evaluation failed. Scan again before acting.",
+            },
+          });
           candidate = null;
           publish();
         }
@@ -569,8 +597,8 @@ async function start() {
     guidance = undefined;
     if (result.status !== "Item") refreshEstimate();
     if (result.status === "Reading") return;
-    const resize = expanded !== (result.status === "Item");
-    expanded = result.status === "Item";
+    const resize = inspecting !== (result.status === "Item");
+    inspecting = result.status === "Item";
     if (result.status === "Item") {
       lastSuccess = latest;
       publishLatest();
@@ -679,7 +707,8 @@ async function start() {
       conflict = !keys.bind(input, () => prefs.setShortcut(input));
       if (!conflict) {
         journal.reset();
-        expanded = false;
+        inspecting = false;
+        setExpanded(false);
         arrange();
         overlay.webContents.send("shortcut:update", keys.active());
       }

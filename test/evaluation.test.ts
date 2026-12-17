@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { evaluate, metrics, assess } from "../src/evaluation";
+import { confidence, evaluate, metrics, assess } from "../src/evaluation";
 import { presets } from "../src/financial";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -114,4 +114,23 @@ it("compares two guaranteed life tiers on the same boots and withholds uncertain
   expect(assess(boots, policy, values, costs, "9.0").verdict).toBe(
     "Manual Review",
   );
+});
+
+it("distinguishes provisional evidence from a current supported verdict", () => {
+  const estimate = { price: 20, currency: "Ex", at: 1 };
+  const decision = { verdict: "Sell", reason: "threshold met" } as const;
+  expect(confidence({ decision, estimate, staleAt: 100 }, 50)).toBe(
+    "Supported",
+  );
+  expect(confidence({ decision, estimate, staleAt: 100 }, 100)).toBe("Low");
+  expect(
+    confidence(
+      {
+        decision: { verdict: "Manual Review", reason: "missing evidence" },
+        estimate,
+        staleAt: 100,
+      },
+      50,
+    ),
+  ).toBe("Low");
 });

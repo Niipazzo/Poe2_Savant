@@ -299,3 +299,12 @@ export function assessMarket(
       : decision,
   };
 }
+
+export function confidence(value: Assessment, now: number) {
+  return value.decision.verdict !== "Manual Review" &&
+    value.estimate &&
+    value.staleAt !== undefined &&
+    now < value.staleAt
+    ? "Supported"
+    : "Low";
+}

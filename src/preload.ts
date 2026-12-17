@@ -8,6 +8,14 @@ import type { Preferences } from "./preferences";
 import type { Inspection } from "./parser";
 import type { BenchState, Operation } from "./sessions";
 const bridge = {
+  toggleDetails: () => ipcRenderer.send("overlay:expand"),
+  onExpanded: (update: (open: boolean) => void) => {
+    const receive = (_: unknown, open: boolean) => update(open);
+    ipcRenderer.on("overlay:expanded", receive);
+    return () => {
+      ipcRenderer.off("overlay:expanded", receive);
+    };
+  },
   openBench: () => ipcRenderer.send("bench:show"),
   onOpenBench: (fn: () => void) => {
     ipcRenderer.on("bench:open", fn);
