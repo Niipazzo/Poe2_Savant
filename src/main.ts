@@ -1,3 +1,6 @@
+import { Worker } from "node:worker_threads";
+import type { BuilderView } from "./builderView";
+declare const __SAVANT_BUILDER__: boolean;
 import { loadPools } from "./poolStorage";
 import { resolvePool } from "./pools";
 import { assessMarket } from "./evaluation";
@@ -70,7 +73,63 @@ async function start() {
     join(workerRoot, "storage-worker.js"),
   );
   const book = await loadCatalogue(storage);
-  const pools = await loadPools(home, storage);
+  let pools = await loadPools(home, storage);
+  if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
+    let view: BuilderView = {
+      status: "Starting local builder",
+      busy: true,
+      canUndo: false,
+      checked: 0,
+      versions: [],
+      history: [],
+    };
+    const builder = new Worker(
+      join(
+        app.isPackaged ? process.resourcesPath : app.getAppPath(),
+        "developer",
+        "builder.cjs",
+      ),
+      { workerData: { home, defaults: pools } },
+    );
+    builder.on(
+      "message",
+      (message: { pools: typeof pools; view: BuilderView }) => {
+        pools = message.pools;
+        view = message.view;
+      },
+    );
+    builder.on("error", () => {
+      view = {
+        ...view,
+        busy: false,
+        canUndo: false,
+        unavailable: true,
+        status: "Builder unavailable. Saved references retained.",
+      };
+    });
+    app.on("will-quit", () => {
+      void builder.terminate();
+    });
+    ipcMain.handle("knowledge", (event, command: unknown) => {
+      if (
+        !settings ||
+        event.sender !== settings.webContents ||
+        event.senderFrame !== settings.webContents.mainFrame
+      )
+        throw Error("Invalid settings request");
+      if (command === "check" || command === "undo") {
+        if (
+          !view.unavailable &&
+          !view.busy &&
+          (command === "check" || view.canUndo)
+        ) {
+          view = { ...view, busy: true };
+          builder.postMessage(command);
+        }
+      }
+      return view;
+    });
+  }
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
   const webPreferences = {

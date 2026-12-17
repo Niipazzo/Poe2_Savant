@@ -51,3 +51,7 @@ Savant compares direct Ex trades with conversions through Divine or Chaos in the
 The metadata mapping in src/prices.ts covers 53 previous currency names and two Body essences. Names were cross-checked against [RePoE base item data](https://repoe-fork.github.io/poe2/base_items.json). No external item database is bundled. Only the player can request a refresh.
 
 [GGG overlay rules](https://www.pathofexile.com/developer/docs#policy) require a manual press per read. Savant does not poll the clipboard or watch the screen for hover changes.
+
+## Knowledge (development builds only)
+
+Open Alt+4 → Knowledge for active patch references, counts, revision IDs and recent changes. Check for updates checks the same upstream source as the daily worker. A matching private reference can produce Unchanged on the first check. Roll back latest restores the previous selection after confirmation. A repeat check of the same upstream revision preserves that choice. Rescan to evaluate against the selected reference. See [modifier references](mod-pools.md).

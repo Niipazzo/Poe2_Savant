@@ -1,3 +1,5 @@
+import type { BuilderView } from "./builderView";
+declare const __SAVANT_BUILDER__: boolean;
 import type { Assessment } from "./evaluation";
 import type { Profiles } from "./financial";
 import type { RequestMarket } from "./prices";
@@ -8,6 +10,11 @@ import type { Preferences } from "./preferences";
 import type { Inspection } from "./parser";
 import type { BenchState, Operation } from "./sessions";
 const bridge = {
+  knowledge:
+    typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__
+      ? (cmd?: "check" | "undo") =>
+          ipcRenderer.invoke("knowledge", cmd) as Promise<BuilderView>
+      : null,
   toggleDetails: () => ipcRenderer.send("overlay:expand"),
   onExpanded: (update: (open: boolean) => void) => {
     const receive = (_: unknown, open: boolean) => update(open);
