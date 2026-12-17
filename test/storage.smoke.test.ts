@@ -1,3 +1,7 @@
+import { assessMarket } from "../src/evaluation";
+import { presets } from "../src/financial";
+import { route } from "./item-samples";
+import { guide } from "../src/strategies";
 import { loadPrices } from "../src/exchange";
 import { exchangeLeague } from "../src/prices";
 import { vi } from "vitest";
@@ -377,6 +381,92 @@ describe("knowledge @smoke", () => {
       expect(await after.get("digest", key)).toEqual(record);
     } finally {
       await after.close();
+    }
+  });
+  it("revalues a #30 digest offline and stops when the selected craft depends on the price path", async () => {
+    const db = await open();
+    try {
+      const item = parseItem(route.pair);
+      if (item.status !== "Item") throw Error("fixture");
+      const pin = pinItem(item),
+        g = guide({ ...item, patch: "0.5.5" }, analyse(item, catalogue));
+      const scope = { league: exchangeLeague, patch: "", unit: "Ex" } as const;
+      const at = Math.floor(Date.now() / 3600000) * 3600000;
+      const prefix = "Metadata/Items/Currency/Currency";
+      const ex = prefix + "AddModToRare",
+        div = prefix + "ModValues",
+        life = prefix + "EssenceLife",
+        greater = prefix + "GreaterEssenceLife";
+      await db.save([
+        {
+          kind: "feed",
+          id: "ggg:poe2:currency:" + exchangeLeague,
+          league: exchangeLeague,
+          items: 5,
+          at,
+          next: at + 3600000,
+          failed: false,
+          etag: "",
+          prices: [],
+        },
+        {
+          kind: "digest",
+          id: "poe2:" + at + ":" + exchangeLeague,
+          at,
+          league: exchangeLeague,
+          pairs: [
+            [ex, div, 20000, 100],
+            [ex, prefix + "RerollRare", 500, 50],
+            [div, prefix + "RerollRare", 2, 50],
+            [ex, life, 5000, 1000],
+            [life, div, 20, 10],
+            [ex, greater, 400, 10],
+          ],
+        },
+      ]);
+      const book = marketBook(db);
+      for (const [type, value] of Object.entries({
+        "As-is": 40,
+        BodyLow: 100,
+        BodyHigh: 105,
+        GreaterLow: 120,
+        GreaterHigh: 125,
+      })) {
+        await book.save(scope, pin, {
+          kind: "item",
+          id: pin.id,
+          type,
+          value: String(value),
+          currency: "Ex",
+          note: "Independent example",
+        });
+      }
+      const read = () => book.read(scope, pin);
+      const data = await read();
+      expect(data.costs["Essence of the Body"]).toBe(5);
+      const verdict = async () =>
+        assessMarket(await read(), g, presets.Balanced, Date.now()).decision;
+      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      await book.save(scope, pin, {
+        kind: "rates",
+        raw: "Essence of the Body,5,Ex",
+        source: "manual",
+      });
+      expect((await verdict()).verdict).toBe("Craft");
+      await book.save(scope, pin, {
+        kind: "item",
+        id: pin.id,
+        type: "Checked",
+        value: "0.2",
+        currency: "Div",
+        note: "Independent check",
+      });
+      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      expect((await read()).quotes.find((q) => q.id === life)?.units).toBe(
+        1020,
+      );
+    } finally {
+      await db.close();
     }
   });
   it("keeps the GGG snapshot separate from manual quotes across restarts", async () => {

@@ -301,6 +301,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         await panel
           .getByRole("button", { name: "Currencies", exact: true })
           .click();
+        await expect(panel.getByRole("searchbox")).toBeFocused();
         if (!restart) {
           await panel.getByRole("button", { name: "Bulk import" }).click();
           await expect(panel.getByLabel("Price rows")).toBeVisible();
@@ -559,6 +560,29 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             panel.getByText("0.02 Div", { exact: true }),
           ).toBeVisible();
           expect(await requests()).toBe(1);
+          const rows = panel.locator(".rate-row");
+          const units = panel.getByRole("group", { name: "Show prices in" });
+          await units.getByRole("button", { name: "Ex", exact: true }).click();
+          await expect(rows.first().locator("b")).toHaveText("200.00 Ex");
+          await expect(panel.getByText(/Market settings · Div/)).toBeVisible();
+          await units.getByRole("button", { name: "Div", exact: true }).click();
+          await expect(rows.first().locator("b")).toHaveText("1.00 Div");
+          const searchBox = await panel.getByRole("searchbox").boundingBox();
+          const groupBox = await panel
+            .getByRole("button", { name: "Essentials" })
+            .boundingBox();
+          expect(groupBox?.height).toBe(searchBox?.height);
+          expect(groupBox?.y).toBe(searchBox?.y);
+          await expect(rows.first().locator("strong")).toHaveText("Divine Orb");
+          await rows.first().locator("summary").click();
+          await rows.first().getByLabel("Pin group").selectOption("0");
+          await expect(rows.first().locator("strong")).toHaveText(
+            "Exalted Orb",
+          );
+          await expect(rows.first().locator("summary span")).toHaveText("203");
+          await rows.nth(1).locator("summary").click();
+          await expect(rows.nth(1)).toContainText("Hour ending");
+          await expect(rows.nth(1)).toContainText("Thin");
           const leagues = panel.getByLabel("Saved exchange league");
           await expect(leagues.locator("option")).toHaveCount(2);
           await leagues.selectOption("Standard");

@@ -177,6 +177,7 @@ export function shortcuts(
   win: BrowserWindow,
   report: (result: Inspection) => void,
   toggle: () => void,
+  openBench: (currency: boolean) => void,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
   let stopWatching: (() => void) | undefined;
@@ -219,13 +220,63 @@ export function shortcuts(
     report,
   );
   let current = "";
+  const copyMode = "Ctrl+C";
+  const updateMessage = 0x031d;
+  let generation = 0;
+  function nativeCopy() {
+    const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
+    if (
+      current !== copyMode ||
+      !held(17) ||
+      !held(67) ||
+      [16, 18, 91, 92].some(held)
+    )
+      return;
+    const id = game();
+    if (!id) return;
+    const version = ++generation;
+    const expected = Number(sequence());
+    function attempt(retries: number) {
+      if (version !== generation || current !== copyMode || game() !== id)
+        return;
+      const input = read(id, expected);
+      if (
+        input &&
+        typeof input !== "string" &&
+        input.status === "Busy" &&
+        retries > 0
+      ) {
+        setTimeout(() => attempt(retries - 1), 20);
+        return;
+      }
+      if (typeof input === "string") {
+        const result = parseItem(input);
+        if (result.status === "Item") report(result);
+      }
+    }
+    attempt(8);
+  }
+  function remove(binding: string) {
+    if (binding === copyMode) {
+      generation++;
+      unlisten(handle);
+      win.unhookWindowMessage(updateMessage);
+    } else if (binding) unregister(handle, binding.charCodeAt(0));
+  }
+  const pages = [51, 52].filter((vk) => register(handle, vk, 0x4001, vk));
   const toggleKey = "1".charCodeAt(0);
   const toggleAvailable = Boolean(
     register(handle, toggleKey, 0x4001, toggleKey),
   );
   win.hookWindowMessage(0x312, (param) => {
+    const page = param.readUInt32LE();
+    if (pages.includes(page)) return openBench(page === 51);
     if (toggleAvailable && param.readUInt32LE() === toggleKey) return toggle();
-    if (current && param.readUInt32LE() === current.charCodeAt(0))
+    if (
+      current &&
+      current !== copyMode &&
+      param.readUInt32LE() === current.charCodeAt(0)
+    )
       void inspect();
   });
   function bind(next: string, save: () => void) {
@@ -239,14 +290,17 @@ export function shortcuts(
     }
     const vk = next.charCodeAt(0);
     // MOD_ALT and MOD_NOREPEAT
-    if (next && !register(handle, vk, 0x4001, vk)) return false;
+    if (next === copyMode) {
+      if (stopWatching || !listen(handle)) return false;
+      win.hookWindowMessage(updateMessage, nativeCopy);
+    } else if (next && !register(handle, vk, 0x4001, vk)) return false;
     try {
       save();
     } catch {
-      if (next) unregister(handle, vk);
+      remove(next);
       return false;
     }
-    if (current) unregister(handle, current.charCodeAt(0));
+    remove(current);
     current = next;
     return true;
   }
@@ -256,8 +310,9 @@ export function shortcuts(
     active: () => current,
     close: () => {
       stopWatching?.();
+      for (const vk of pages) unregister(handle, vk);
       if (toggleAvailable) unregister(handle, toggleKey);
-      if (current) unregister(handle, current.charCodeAt(0));
+      remove(current);
       current = "";
     },
   };

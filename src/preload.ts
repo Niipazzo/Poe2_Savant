@@ -16,8 +16,13 @@ const bridge = {
       ipcRenderer.off("overlay:expanded", receive);
     };
   },
-  openBench: () => ipcRenderer.send("bench:show"),
-  onOpenBench: (fn: () => void) => {
+  pins: (name?: string, group?: number) =>
+    ipcRenderer.invoke("currency:pins", name, group) as Promise<
+      [string, number][]
+    >,
+  openBench: (currency = false) => ipcRenderer.send("bench:show", currency),
+  onOpenBench: (go: (currency: boolean) => void) => {
+    const fn = (_: unknown, currency: boolean) => go(currency);
     ipcRenderer.on("bench:open", fn);
     return () => {
       ipcRenderer.off("bench:open", fn);

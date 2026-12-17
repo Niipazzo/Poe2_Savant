@@ -52,6 +52,12 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       "Alt+Q",
       "Alt+2",
     ]);
+    const nativeCopy = settings.getByRole("button", { name: "Ctrl+C" });
+    await nativeCopy.click();
+    await expect(nativeCopy).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByText("Hover equipment and press Ctrl+C"),
+    ).toBeVisible();
     // Another running copy may own Alt+2. Verify the OS conflict independently.
     await settings.getByRole("button", { name: "Off", exact: true }).click();
     await expect(

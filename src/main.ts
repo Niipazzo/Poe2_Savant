@@ -164,7 +164,7 @@ async function start() {
     }
   };
   const page = join(import.meta.dirname, "index.html");
-  const openSettings = (workbench = false) => {
+  const openSettings = (workbench = false, currency = false) => {
     const area = screen.getDisplayMatching(overlay.getBounds()).workArea;
     const width = Math.min(1280, area.width - 40),
       height = Math.min(880, area.height - 70);
@@ -190,7 +190,9 @@ async function start() {
         settings = undefined;
       });
       void win
-        .loadFile(page, { hash: workbench ? "workbench" : "settings" })
+        .loadFile(page, {
+          hash: currency ? "currencies" : workbench ? "workbench" : "settings",
+        })
         .then(() => {
           if (!win.isDestroyed()) {
             win.show();
@@ -205,7 +207,7 @@ async function start() {
         });
       return;
     }
-    if (workbench) settings.webContents.send("bench:open");
+    if (workbench) settings.webContents.send("bench:open", currency);
     if (settings.isMinimized()) settings.restore();
     settings.show();
     settings.focus();
@@ -316,13 +318,33 @@ async function start() {
             if (!scan) return;
             const currentGuide = guidance ?? guide(scan, analyse(scan, book));
             const scope = prefs.marketScope();
-            prices = data.costs;
+            prices = { ...data.costs };
+            const uncertain = new Set(
+              data.quotes
+                .filter(
+                  (q) => q.confidence === "Thin" || q.confidence === "Conflict",
+                )
+                .map((q) => q.name),
+            );
+            const uncertainDiv =
+              uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
+            const selected = new Set<string>();
+            for (const r of data.rates) {
+              if (selected.has(r.name)) continue;
+              selected.add(r.name);
+              if (
+                (r.source === "GGG" && uncertain.has(r.name)) ||
+                (uncertainDiv && r.currency === "Div")
+              )
+                delete prices[r.name];
+            }
             stale =
               !!data.feed &&
               (data.feed.failed ||
                 Date.now() >= data.feed.staleAt ||
                 data.feed.legacy);
             const staleCosts = data.rates
+              .filter((r) => Object.hasOwn(prices, r.name))
               .filter(
                 (r, i, rows) =>
                   rows.findIndex((other) => other.name === r.name) === i &&
@@ -575,10 +597,13 @@ async function start() {
   ipcMain.on("overlay:hide", hide);
   ipcMain.on("overlay:show", show);
   ipcMain.on("settings:open", () => openSettings());
-  ipcMain.on("bench:show", () => {
+  function openBench(currency: boolean) {
     hide();
-    openSettings(true);
-  });
+    openSettings(true, currency);
+  }
+  ipcMain.on("bench:show", (_, currency: unknown) =>
+    openBench(currency === true),
+  );
   screen.on("display-metrics-changed", arrange);
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
@@ -653,7 +678,7 @@ async function start() {
     if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
-  const keys = shortcuts(overlay, inspect, toggle);
+  const keys = shortcuts(overlay, inspect, toggle, openBench);
   ipcMain.handle("bench", async (event, input: unknown) => {
     if (
       !settings ||
@@ -702,6 +727,15 @@ async function start() {
   });
   app.on("before-quit", keys.close);
   let conflict = false;
+  ipcMain.handle("currency:pins", (event, name: unknown, category: unknown) => {
+    if (
+      !settings ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid workbench");
+    return prefs.pins(name, category);
+  });
   ipcMain.handle("shortcut", (event, input: unknown) => {
     if (input !== undefined) {
       if (
@@ -709,7 +743,7 @@ async function start() {
         event.sender !== settings.webContents ||
         event.senderFrame !== settings.webContents.mainFrame ||
         typeof input !== "string" ||
-        !["", "E", "Q", "2"].includes(input)
+        !["", "E", "Q", "2", "Ctrl+C"].includes(input)
       )
         throw new Error("Invalid shortcut");
       conflict = !keys.bind(input, () => prefs.setShortcut(input));

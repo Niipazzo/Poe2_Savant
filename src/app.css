@@ -242,7 +242,7 @@ legend {
 }
 .shortcut div {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
 }
 .shortcut small {
@@ -809,4 +809,143 @@ legend {
   margin: 0 0 16px;
   font: 600 19px Georgia;
   color: #f1d3a1;
+}
+
+.rate-head,
+.rate-row summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 108px;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.rate-head {
+  font-size: 12px;
+  color: #aca99f;
+  padding: 8px 0;
+}
+.rate-head > :not(:first-child),
+.rate-row span,
+.rate-row b {
+  text-align: right;
+}
+.market .rate-row {
+  margin: 0;
+  border-top: 1px solid #ffffff17;
+}
+.rate-row summary {
+  padding: 10px 0;
+  color: #e8e5db;
+  font-size: 14px;
+}
+.rate-row summary:hover {
+  background: #ffffff08;
+}
+.rate-row summary strong:before {
+  content: "▸ ";
+  color: #deb574;
+}
+.rate-row[open] summary strong:before {
+  content: "▾ ";
+}
+.rate-row summary small {
+  padding-left: 14px;
+  font-size: 12px;
+}
+.rate-evidence {
+  padding: 12px 14px;
+  background: #111518;
+  line-height: 1.55;
+  border-left: 2px solid #deb574;
+}
+
+.currency-page .currency-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 14px;
+  scrollbar-gutter: auto;
+}
+.rate-head,
+.rate-scroll {
+  overflow: auto;
+  padding-right: 12px;
+  scrollbar-gutter: stable;
+}
+.rate-scroll {
+  min-height: 0;
+  flex: 1;
+}
+.quick-find,
+.pin-tabs {
+  display: flex;
+  gap: 6px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.price-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.market .price-title h2 {
+  margin: 0;
+}
+.unit-switch {
+  gap: 0;
+}
+.market .unit-switch button {
+  min-width: 48px;
+  border-radius: 6px 0 0 6px;
+}
+.market .unit-switch button + button {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
+.market .quick-find input,
+.market .quick-find button {
+  height: 38px;
+  box-sizing: border-box;
+}
+.market .quick-find label {
+  margin: 0;
+  flex: 1;
+  min-width: 170px;
+}
+.market .pin-tabs button {
+  font-size: 12px;
+  min-height: 32px;
+  padding: 4px 9px;
+}
+.market .pin-tabs button[aria-pressed="true"] {
+  color: #ffdc95;
+  border-color: #deb574;
+  background: #392f20;
+}
+.currency-list .rate-row summary {
+  font-size: 13px;
+  padding: 5px 0;
+  gap: 1px 6px;
+}
+.rate-row summary small {
+  grid-column: 1/-1;
+  font-size: 11px;
+}
+.rate-row summary strong[data-group="1"]:before {
+  content: "★ ";
+  color: #f5c46e;
+}
+.rate-row summary strong[data-group="2"]:before {
+  content: "★ ";
+  color: #72cebc;
+}
+
+@media (max-width: 850px) {
+  .currency-page .currency-list {
+    grid-row: 1;
+    height: 65vh;
+    min-height: 340px;
+  }
 }
