@@ -1,6 +1,6 @@
 # Local equipment catalogue
 
-Revision `savant:equipment:2:` was checked on 2026-12-17. It covers 89 boot base names plus Divine Crown, Temple Maul and Prismatic Ring. Revision 2 adds the Beryl mana prefix on boots from IncreasedMana1 in the pinned ModItem snapshot. The 45 definitions include movement speed, elemental resistances and selected life, strength, evasion, mana regeneration and lightning affixes. The pool is partial. A missing match is unknown.
+Revision `savant:equipment:3:` was checked on 2026-12-17. It covers 89 boot base names plus Divine Crown, Temple Maul and Prismatic Ring. Revision 2 adds the Beryl mana prefix on boots from IncreasedMana1 in the pinned ModItem snapshot. Revision 3 adds Chalybeous (IncreasedMana9) and of Dissipation (ReducedChillDuration4) from the same snapshot. The 47 definitions include movement speed, elemental resistances and selected life, strength, evasion, mana regeneration and lightning affixes. The pool is partial. A missing match is unknown.
 
 ## Evidence and reuse
 

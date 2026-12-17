@@ -315,7 +315,7 @@ function Crafting({ data, decision }: { data: Guidance; decision: Decision }) {
         </>
       )}
       {decision.verdict === "Manual Review" && (
-        <small>Profitability unchecked.</small>
+        <small>Craft profitability unknown.</small>
       )}
       <details>
         <summary>Actions and evidence</summary>
@@ -499,6 +499,22 @@ function Details({
     </article>
   );
 }
+function CopyReport({ id }: { id: number }) {
+  const [label, setLabel] = useState("Copy report");
+  return (
+    <button
+      className="copy-report"
+      onClick={() => {
+        void api
+          .copyReport(id)
+          .catch(() => false)
+          .then((ok) => setLabel(ok ? "Copied" : "Retry copy"));
+      }}
+    >
+      {label}
+    </button>
+  );
+}
 function Overlay({ prefs }: { prefs: Preferences }) {
   const [assessment, setEstimate] = useState<Assessment | null>(null);
   const estimate = assessment?.estimate;
@@ -521,6 +537,9 @@ function Overlay({ prefs }: { prefs: Preferences }) {
     <main className={"overlay " + prefs.size}>
       <header>
         <Brand />
+        {result?.status === "Item" && assessment?.reportId !== undefined && (
+          <CopyReport key={assessment.reportId} id={assessment.reportId} />
+        )}
         <button
           aria-label="Settings"
           title="Settings"

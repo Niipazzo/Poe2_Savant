@@ -178,7 +178,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             if (layout.height >= 640 && layout.width >= 730)
               expect(layout.overflow).toBe(0);
             await expect(
-              view.getByText("Profitability unchecked.", { exact: true }),
+              view.getByText("Craft profitability unknown.", { exact: true }),
             ).toBeVisible();
             await expect(view.getByText(/Possible step/)).toHaveCount(0);
           }
@@ -407,6 +407,44 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             view.getByText(/conflicts with the sell-now/),
           ).toBeVisible();
+          await scan(spanBoots);
+          await click("Use latest scan");
+          await expect(
+            panel.getByText("Blood Span", { exact: true }),
+          ).toBeVisible();
+          await observe("As-is", "1");
+          await panel
+            .getByRole("combobox", { name: "Observation" })
+            .selectOption("Listing");
+          await panel.getByLabel("Value", { exact: true }).fill("1");
+          await panel
+            .getByLabel("Comparable item and source")
+            .fill("private note");
+          await click("Save observation");
+          await expect(panel.getByLabel("Value", { exact: true })).toHaveValue(
+            "",
+          );
+          await scan(spanBoots);
+          await expect(view.locator(".verdict")).toContainText(
+            "1 Ex is below your 20 Ex",
+          );
+          await expect(view.locator(".verdict")).toContainText(
+            "Listing · 1 Ex",
+          );
+          await expect(
+            view.getByText(/Unknown modifiers may change/),
+          ).toHaveCount(0);
+          await view.getByRole("button", { name: "Copy report" }).click();
+          await expect(
+            view.getByRole("button", { name: "Copied", exact: true }),
+          ).toBeVisible();
+          const report = await app.evaluate(
+            () => Reflect.get(globalThis, "copied") as string,
+          );
+          expect(report).toContain(spanBoots);
+          expect(report).toContain("Manual Review");
+          expect(report).toContain("ReducedChillDuration");
+          expect(report).not.toContain("private note");
           await patch("");
           await expect(
             view.getByText("Manual Review", { exact: true }),

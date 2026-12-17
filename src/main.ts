@@ -27,7 +27,7 @@ import { overlaySize, position, trayMenu } from "./desktop";
 import { openStorage } from "./storage";
 
 import { analyse } from "./catalogue";
-import { loadCatalogue } from "./definitions";
+import { loadCatalogue, revision as catalogueRevision } from "./definitions";
 import { shortcuts } from "./windows";
 
 async function start() {
@@ -187,6 +187,23 @@ async function start() {
   app.on("will-quit", () => {
     prefs.close();
   });
+  let scanDetails = "";
+  let report = "";
+  ipcMain.handle("report:copy", async (event, id: unknown) => {
+    if (
+      event.sender !== overlay.webContents ||
+      event.senderFrame !== overlay.webContents.mainFrame ||
+      id !== revision ||
+      !report
+    )
+      return false;
+    try {
+      await clipboard.writeText(report);
+      return true;
+    } catch {
+      return false;
+    }
+  });
   let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
@@ -197,6 +214,7 @@ async function start() {
   function refreshEstimate() {
     clearTimeout(ageTimer);
     const token = ++revision;
+    report = "";
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) return;
@@ -204,13 +222,35 @@ async function start() {
       .read({ ...prefs.marketScope(), unit: "Ex" }, latest)
       .then((data) => {
         if (token === revision && !quitting && !overlay.isDestroyed()) {
-          const value = assessMarket(
-            data,
-            guidance,
-            limits(prefs.profiles()),
-            Date.now(),
-          );
-          overlay.webContents.send("estimate", value);
+          const profiles = prefs.profiles();
+          const policy = limits(profiles);
+          const value = assessMarket(data, guidance, policy, Date.now());
+          const seen = new Set<string>();
+          const observations = data.items
+            .filter((r) => !seen.has(r.type) && seen.add(r.type))
+            .map((r) => [
+              r.type,
+              r.original,
+              r.currency,
+              r.converted,
+              new Date(r.at).toISOString(),
+            ]);
+          report =
+            scanDetails +
+            "\n" +
+            JSON.stringify({
+              verdict: value.decision,
+              profile: profiles.active,
+              limitsEx: policy,
+              market: prefs.marketScope(),
+              compatible: data.compatible,
+              observations,
+              bodyEx: data.costs["Essence of the Body"],
+              greaterBodyEx: data.costs["Greater Essence of the Body"],
+              divineEx: data.exchange,
+              pinnedMatches: pinned?.id === data.pin?.id,
+            });
+          overlay.webContents.send("estimate", { ...value, reportId: token });
           if (value.staleAt !== undefined)
             ageTimer = setTimeout(
               refreshEstimate,
@@ -347,6 +387,23 @@ async function start() {
             ? { guidance: guide(result, summary) }
             : {}),
         };
+        scanDetails =
+          result.itemText +
+          "\n\nSavant · " +
+          catalogueRevision +
+          "\n" +
+          JSON.stringify({
+            base: summary.base,
+            slots: summary.open,
+            mods: summary.lines.map((l, i) => [
+              result.mods[i]?.text,
+              l.group,
+              l.conflict,
+            ]),
+            route: item.guidance?.outcome,
+            reason: item.guidance?.reason,
+            issue: item.guidance?.issue,
+          });
         guidance = item.guidance;
         refreshEstimate();
         const rows = discoveries(result, summary, Date.now());

@@ -312,6 +312,12 @@ function EquipmentEditor({
                   ))}
                 </select>
               </label>
+              {type === "As-is" && (
+                <small>
+                  What you expect this item to sell for now. Saving an estimate
+                  does not list the item.
+                </small>
+              )}
               <div className="market-line">
                 <label>
                   Value

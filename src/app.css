@@ -87,6 +87,12 @@ header button {
   height: 32px;
   color: #b9b8b2;
 }
+header .copy-report {
+  width: auto;
+  padding: 0 10px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
 header svg {
   width: 18px;
 }

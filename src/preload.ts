@@ -7,6 +7,8 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
+  copyReport: (id: number): Promise<boolean> =>
+    ipcRenderer.invoke("report:copy", id) as Promise<boolean>,
   onEstimate: (update: (value: Assessment | null) => void) => {
     const receive = (_: unknown, value: Parameters<typeof update>[0]) =>
       update(value);

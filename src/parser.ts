@@ -158,6 +158,7 @@ export function parseItem(input: string) {
   const unresolved = rarity === "Magic" && !hasAffix;
   return {
     status: "Item" as const,
+    itemText: input.trim(),
     ...(league ? { league } : {}),
     ...(patch ? { patch } : {}),
     category,

@@ -83,6 +83,10 @@ describe("manual boots route", () => {
   });
 });
 describe("player boots", () => {
+  it("identifies every Blood Span modifier", () => {
+    expect(inspect(spanBoots).unresolved).toBe(false);
+    expect(inspect(spanBoots).snapshot.mods).toHaveLength(4);
+  });
   it.each([
     [sandals, 0, "25% movement speed", "level 65"],
     [trail, 0, "All six affixes", "desecrated"],

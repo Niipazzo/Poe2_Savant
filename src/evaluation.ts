@@ -14,6 +14,7 @@ export type Decision = {
   action?: string;
 };
 export type Assessment = {
+  reportId?: number;
   decision: Decision;
   staleAt?: number;
   estimate: { price: number; currency: string; at: number } | null;
@@ -131,7 +132,14 @@ export function assess(
   if (!valid(sale)) return evaluate(null, null, policy);
   if (g.snapshot.rarity === "Rare") {
     const result = evaluate(sale, [], policy);
-    if (result.verdict === "Vendor" && (!g.fullRare || values.Checked !== sale))
+    if (result.verdict === "Vendor" && !g.fullRare)
+      return review(
+        ex(sale) +
+          " is below your " +
+          ex(policy.trade) +
+          " trade minimum. Open affixes remain. No verified odds for the next craft.",
+      );
+    if (result.verdict === "Vendor" && values.Checked !== sale)
       return review(
         "Check other upgrades and confirm the sale value before vendoring.",
       );
@@ -211,8 +219,19 @@ export function assessMarket(
   if (!data.compatible || data.scope.unit !== "Ex")
     return check("Match the market league and patch to this item.");
   const decision = assess(g, policy, data.values, data.costs, data.scope.patch);
-  if (decision.verdict === "Manual Review" || !row)
+  if (decision.verdict === "Manual Review" || !row) {
+    const listing = data.items.find((r) => r.type === "Listing");
+    if (listing && row)
+      return check(
+        decision.reason +
+          " Listing · " +
+          listing.original +
+          " " +
+          listing.currency +
+          " (asking price).",
+      );
     return { estimate, decision };
+  }
   const checked = data.items.find((r) => r.type === "Checked");
   if (
     checked &&
