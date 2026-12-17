@@ -1,3 +1,4 @@
+import type { Notice } from "./discovery";
 import type { Summary } from "./catalogue";
 const equipment = new Set(
   "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms".split(
@@ -62,8 +63,17 @@ export function parseItem(input: string) {
   let tier: number | null = null;
   let hasAffix = false;
   let requires = false;
+  let league: string | undefined, patch: string | undefined;
   for (const [i, line] of lines.entries()) {
     if (i < (rarity === "Rare" ? 4 : 3) || !line || i === levelIndex) continue;
+    if (line.startsWith("League: ")) {
+      league = line.slice(8).trim();
+      continue;
+    }
+    if (line.startsWith("Patch: ")) {
+      patch = line.slice(7).trim();
+      continue;
+    }
     if (line === "--------") {
       if (awaitingStat) return invalid;
       requires = false;
@@ -130,6 +140,8 @@ export function parseItem(input: string) {
   const unresolved = rarity === "Magic" && !hasAffix;
   return {
     status: "Item" as const,
+    ...(league ? { league } : {}),
+    ...(patch ? { patch } : {}),
     category,
     rarity,
     name,
@@ -142,7 +154,7 @@ export function parseItem(input: string) {
   };
 }
 export type Inspection =
-  | (ReturnType<typeof parseItem> & { summary?: Summary })
+  | (ReturnType<typeof parseItem> & { summary?: Summary; notice?: Notice })
   | {
       status:
         | "Reading"

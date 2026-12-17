@@ -1,3 +1,4 @@
+import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -201,6 +202,56 @@ const messages = {
 function readable(group: string) {
   return group.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
+function Discovery({ notice }: { notice: Notice }) {
+  const [asking, ask] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const fresh = notice.stats.filter((s) => s.added && s.count === 1).length;
+  async function confirm() {
+    setBusy(true);
+    try {
+      if (!(await api.distinct(notice.id))) setFailed(true);
+    } catch {
+      setFailed(true);
+    }
+  }
+  return (
+    <aside className="discovery" role="status">
+      <strong>Manual Review</strong>
+      <div>Unknown modifiers may change crafting options.</div>
+      {notice.state === "saving" ? (
+        <small>Saving locally…</small>
+      ) : notice.state === "failed" ? (
+        <small>Couldn’t save locally. Inspect again to retry.</small>
+      ) : notice.state === "confirmed" ? (
+        <small>Separate item recorded.</small>
+      ) : fresh > 0 ? (
+        <small>
+          {fresh} new modifier {fresh === 1 ? "line" : "lines"} recorded
+          locally.
+        </small>
+      ) : null}
+      {notice.canConfirm &&
+        (failed ? (
+          <small>Inspect again to confirm.</small>
+        ) : asking ? (
+          <>
+            <div>Count this as another identical item?</div>
+            <div className="actions">
+              <button disabled={busy} onClick={() => void confirm()}>
+                Yes, count separately
+              </button>
+              <button disabled={busy} onClick={() => ask(false)}>
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <button onClick={() => ask(true)}>Different item?</button>
+        ))}
+    </aside>
+  );
+}
 function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
@@ -218,6 +269,9 @@ function Details({ result }: { result: Inspection }) {
           : result.category}{" "}
         · Level {result.level}
       </p>
+      {result.notice && (
+        <Discovery key={result.notice.id} notice={result.notice} />
+      )}
       {!result.base && <p>Base unresolved</p>}
       {result.summary && (
         <div className="capacity">
@@ -256,7 +310,24 @@ function Details({ result }: { result: Inspection }) {
             {result.mods
               .filter((line) => line.instance === mod.instance)
               .map((line, j) => (
-                <div key={j}>{line.text}</div>
+                <div key={j}>
+                  {line.text}
+                  {result.notice?.stats
+                    .filter((s) => s.line === result.mods.indexOf(line))
+                    .map((s) => (
+                      <small className="observed" key={s.line}>
+                        Observed · {s.count} {s.count === 1 ? "item" : "items"}
+                        {s.ranges.length > 0
+                          ? " · " +
+                            s.ranges
+                              .map(([lo, hi]) =>
+                                lo === hi ? String(lo) : lo + "–" + hi,
+                              )
+                              .join(" / ")
+                          : ""}
+                      </small>
+                    ))}
+                </div>
               ))}
             {detail?.group ? (
               <small>

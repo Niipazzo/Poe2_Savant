@@ -30,6 +30,13 @@ On Windows 11 x64 use the Node version in `.nvmrc`. Run `npm ci`, then `npm star
 2. Run `npm run test:e2e`. Inspect the ring screenshot. Expect two open prefixes, zero open suffixes, a single multi-line suffix and a warning about the reference range. Expand the modifier pool to see unknown eligibility.
 3. Inspect recognised boots with a movement speed prefix. Other movement speed tiers must be excluded. Verify that insufficient level, occupied sides, missing definitions and disputed ranges do not produce unsupported candidates.
 
+## Unknown modifiers (issue #5)
+
+1. Run `npm run test:e2e`. The discovery test replaces only the Windows acquisition adapter in a temporary Electron build and exercises the parser, catalogue, storage worker and overlay.
+2. Inspect an item with an unfamiliar line. Expect a local discovery notice, Manual Review with a reason, and known properties. Observed values appear under the matching line. A missing league or patch stays unavailable unless supplied by the item text.
+3. Rescan the same item. Expect no count increase. Choose **Different item?** and cancel. Confirm only for a genuinely distinct matching item. Reopen and rescan to verify the count stays at two. A different roll should update the observed range without changing the reference catalogue.
+4. An observation counts an item text snapshot. A change to rolled stats can create a different snapshot of the same physical item. Identical copies without a stable identifier remain merged unless explicitly separated. No automatic verification, probabilities or tier boundaries follow from these counts.
+
 The following item checks apply as the corresponding features ship.
 
 ## What to check

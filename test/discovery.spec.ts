@@ -1,0 +1,90 @@
+import { test, expect, _electron } from "@playwright/test";
+import { build } from "esbuild";
+import { mkdtemp, cp, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { rare } from "./item-samples";
+
+test("discovery, distinct confirmation and restart @e2e", async () => {
+  const root = await mkdtemp(join(tmpdir(), "savant-discovery-"));
+  try {
+    await cp("assets", join(root, "assets"), { recursive: true });
+    await cp("dist", join(root, "dist"), { recursive: true });
+    await cp("package.json", join(root, "package.json"));
+    // Only this temporary build replaces the OS boundary. No game input or clipboard access.
+    await build({
+      entryPoints: ["src/main.ts"],
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      external: ["electron"],
+      outfile: join(root, "dist/main.js"),
+      plugins: [
+        {
+          name: "fixture",
+          setup(b) {
+            b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
+              resolveDir: resolve("src"),
+              contents: `
+import {parseItem} from "./parser"
+export function shortcuts(win,report){
+globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
+return {bind:()=>true,active:()=>"",close:()=>{}}
+}`,
+            }));
+          },
+        },
+      ],
+    });
+    const launch = () =>
+      _electron.launch({
+        args: [root],
+        env: { ...process.env, LOCALAPPDATA: root },
+      });
+    for (const restart of [false, true]) {
+      const app = await launch();
+      try {
+        const view = await app.firstWindow();
+        await expect(view.getByText("Ready to inspect")).toBeVisible();
+        const scan = (text: string) =>
+          app.evaluate(
+            (_, value) =>
+              (
+                globalThis as typeof globalThis & {
+                  fixture: (s: string) => void;
+                }
+              ).fixture(value),
+            text,
+          );
+        await scan(rare);
+        if (!restart) {
+          await expect(
+            view.getByText("1 new modifier line recorded locally."),
+          ).toBeVisible();
+          await expect(view.getByText("Observed · 1 item · 8")).toBeAttached();
+          await scan(rare);
+          await view.getByRole("button", { name: "Different item?" }).click();
+          await view
+            .getByRole("button", { name: "Yes, count separately" })
+            .click();
+          await expect(view.getByText("Separate item recorded.")).toBeVisible();
+        }
+        await expect(view.getByText("Observed · 2 items · 8")).toBeAttached();
+        if (restart) {
+          await scan(rare.replace("+8(7-10)", "+9(7-10)"));
+          await expect(
+            view.getByText("Observed · 3 items · 8–9"),
+          ).toBeAttached();
+        }
+        await expect(view.getByText("Manual Review")).toBeVisible();
+        await expect(
+          view.getByText("Open slots · 2 prefix · 0 suffix"),
+        ).toBeVisible();
+      } finally {
+        await app.close();
+      }
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+});

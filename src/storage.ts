@@ -1,9 +1,9 @@
 import { Worker } from "node:worker_threads";
-import type { Kind, Knowledge, Request } from "./records";
+import type { Kind, Knowledge, Request, Stat, Observation } from "./records";
 
 export async function openStorage(path: string, script: string) {
   const worker = new Worker(script, { workerData: path });
-  type Result = Knowledge[];
+  type Result = Knowledge[] | { stats: Stat[] };
   const pending = new Map<
     number,
     { resolve: (value: Result) => void; reject: (reason: Error) => void }
@@ -33,6 +33,11 @@ export async function openStorage(path: string, script: string) {
       pending.set(id, { resolve, reject });
     });
   }
+  async function query(request: Request) {
+    const result = await send(request);
+    if (!Array.isArray(result)) throw new Error("Unexpected response");
+    return result;
+  }
   try {
     await send({ op: "ready" });
   } catch (error) {
@@ -40,13 +45,18 @@ export async function openStorage(path: string, script: string) {
     throw error;
   }
   return {
+    async observe(rows: Observation[]) {
+      const result = await send({ op: "observe", rows });
+      if (Array.isArray(result)) throw new Error("Unexpected response");
+      return result.stats;
+    },
     async save(rows: Knowledge[]) {
       await send({ op: "save", rows });
     },
     async get(kind: Kind, key: string) {
-      return (await send({ op: "get", kind, key }))[0];
+      return (await query({ op: "get", kind, key }))[0];
     },
-    find: (kind: Kind, key: string) => send({ op: "find", kind, key }),
+    find: (kind: Kind, key: string) => query({ op: "find", kind, key }),
     close() {
       closing ??= send({ op: "close" })
         .then(() => undefined)

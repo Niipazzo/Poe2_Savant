@@ -1,3 +1,4 @@
+import { discoveries, tracker } from "./discovery";
 import {
   app,
   BrowserWindow,
@@ -180,15 +181,37 @@ async function start() {
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
 
+  const journal = tracker((rows) => storage.observe(rows));
+  ipcMain.handle("inspection:distinct", (event, id: unknown) => {
+    if (
+      quitting ||
+      overlay.isDestroyed() ||
+      event.sender !== overlay.webContents ||
+      event.senderFrame !== overlay.webContents.mainFrame
+    )
+      return false;
+    return journal.confirm(id);
+  });
+  app.on("before-quit", journal.reset);
   const keys = shortcuts(overlay, (result) => {
     if (quitting || overlay.isDestroyed()) return;
     expanded = result.status === "Item";
-    overlay.webContents.send(
-      "inspection",
-      result.status === "Item"
-        ? { ...result, summary: analyse(result, book) }
-        : result,
-    );
+    journal.reset();
+    if (result.status === "Item") {
+      const summary = analyse(result, book);
+      const item = { ...result, summary };
+      const rows = discoveries(result, summary, Date.now());
+      if (rows.length) {
+        const id = journal.start(rows, (notice) => {
+          if (!quitting && !overlay.isDestroyed())
+            overlay.webContents.send("inspection", { ...item, notice });
+        });
+        overlay.webContents.send("inspection", {
+          ...item,
+          notice: { id, state: "saving", stats: [], canConfirm: false },
+        });
+      } else overlay.webContents.send("inspection", item);
+    } else overlay.webContents.send("inspection", result);
     if (result.status === "Reading") hide();
     else show();
   });
@@ -206,6 +229,7 @@ async function start() {
         throw new Error("Invalid shortcut");
       conflict = !keys.bind(input, () => prefs.setShortcut(input));
       if (!conflict) {
+        journal.reset();
         expanded = false;
         arrange();
         overlay.webContents.send("shortcut:update", keys.active());

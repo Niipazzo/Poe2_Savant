@@ -3,6 +3,8 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
+  distinct: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke("inspection:distinct", id) as Promise<boolean>,
   shortcut: (letter?: string): Promise<{ letter: string; conflict: boolean }> =>
     ipcRenderer.invoke("shortcut", letter) as Promise<{
       letter: string;
