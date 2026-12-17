@@ -469,6 +469,23 @@ function Details({
   expanded: boolean;
 }) {
   const decision = assessment?.decision;
+  if (result.status === "Price")
+    return (
+      <section>
+        <div>
+          <h1>{result.name}</h1>
+          <p role="status">
+            <strong>{result.price}</strong> each{result.stale ? " · Stale" : ""}
+          </p>
+        </div>
+      </section>
+    );
+  if (result.status === "Trade")
+    return (
+      <section>
+        <p role="status">No matching saved price for {result.name}.</p>
+      </section>
+    );
   if (result.status !== "Item")
     return (
       <section>

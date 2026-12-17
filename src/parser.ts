@@ -173,6 +173,8 @@ export function parseItem(input: string) {
   };
 }
 export type Inspection =
+  | import("./scanPrice").TradeScan
+  | import("./scanPrice").PriceResult
   | (ReturnType<typeof parseItem> & {
       summary?: Summary;
       guidance?: Guidance;
