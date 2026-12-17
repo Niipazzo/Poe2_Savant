@@ -613,6 +613,31 @@ function Details({
                 </div>
               );
             })}
+            {result.evidenceError && (
+              <p className="disputed">Could not save modifier evidence</p>
+            )}
+            {result.checks?.some((c) => c.state === "Conflict") && (
+              <b className="disputed">
+                Modifier conflict · Review before crafting
+              </b>
+            )}
+            {!!result.checks?.length && (
+              <details className="pool" key={"checks" + result.itemText}>
+                <summary>
+                  Modifier checks ·{" "}
+                  {result.checks.filter((c) => c.state === "Verified").length}{" "}
+                  of {result.checks.length} verified
+                </summary>
+                {result.checks.map((c, i) => (
+                  <div className="tier-row" key={i}>
+                    <strong>
+                      {c.name} · {c.state}
+                    </strong>
+                    <small>{c.reason}</small>
+                  </div>
+                ))}
+              </details>
+            )}
             {result.pool && (
               <details className="pool" key={result.itemText}>
                 <summary>

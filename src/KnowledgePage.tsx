@@ -1,3 +1,4 @@
+import type { Evidence } from "./evidence";
 import { useEffect, useState } from "react";
 import type { BuilderView } from "./builderView";
 export function KnowledgePage() {
@@ -95,6 +96,130 @@ export function KnowledgePage() {
           an update to see the new reference.
         </small>
       </div>
+      <ReviewQueue />
+    </div>
+  );
+}
+function ReviewQueue() {
+  const [rows, set] = useState<Evidence[]>([]);
+  const [mode, filter] = useState("Open");
+  const [status, message] = useState("");
+  const [busy, working] = useState(false);
+  const [limit, more] = useState(12);
+  const read = window.savant.evidence!;
+  function refresh(id?: string, note?: string) {
+    working(true);
+    message("");
+    void read(id, note)
+      .then(
+        (next) => {
+          set(next);
+          if (id) {
+            const selected = next.find((row) => row.id === id);
+            message(
+              selected?.checks.every((c) => c.state === "Verified")
+                ? "Verified against the active reference."
+                : "Review saved. Unsupported definitions remain unverified.",
+            );
+          }
+        },
+        () => message("Could not read or save evidence. Refresh and retry."),
+      )
+      .finally(() => working(false));
+  }
+  useEffect(() => {
+    refresh();
+  }, []);
+  const visible = rows.filter((row) => {
+    const verified = row.checks.every((c) => c.state === "Verified");
+    return (
+      mode === "All" ||
+      (mode === "Verified"
+        ? verified
+        : mode === "Reviewed"
+          ? !!row.notes.length
+          : !verified && !row.notes.length)
+    );
+  });
+  return (
+    <div className="bench-card evidence">
+      <div className="market-line">
+        <h2>Modifier evidence · {visible.length}</h2>
+        <select
+          aria-label="Evidence filter"
+          value={mode}
+          onChange={(event) => {
+            filter(event.target.value);
+            more(12);
+          }}
+        >
+          {["Open", "Reviewed", "Verified", "All"].map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+        <button disabled={busy} onClick={() => refresh()}>
+          Refresh evidence
+        </button>
+      </div>
+      <p>
+        Review notes stay local. Only a trusted match can verify a definition.
+        Weights remain separate.
+      </p>
+      {status && <p aria-live="polite">{status}</p>}
+      {!visible.length && !busy && (
+        <small>
+          No items in this view. Scan equipment with your game hotkey, then
+          refresh.
+        </small>
+      )}
+      {visible.slice(0, limit).map((row) => (
+        <details key={row.id}>
+          <summary>
+            {row.name} ·{" "}
+            {row.checks.some((c) => c.state === "Conflict")
+              ? "Conflict"
+              : row.checks.some((c) => c.state === "Pending")
+                ? "Pending"
+                : "Verified"}{" "}
+            · {new Date(row.at).toLocaleString()}
+          </summary>
+          <small>
+            {row.scope.league || "League unset"} ·{" "}
+            {row.scope.patch || "Patch unset"} · Reference {row.revision}
+          </small>
+          {row.checks.map((c, i) => (
+            <p key={i}>
+              <b>
+                {c.name} · {c.state}
+              </b>{" "}
+              · {c.reason} {c.definition && <code>{c.definition}</code>}
+            </p>
+          ))}
+          <small>{row.checks[0]?.source}</small>
+          <pre>{row.text}</pre>
+          {row.notes.map((note, i) => (
+            <p key={i}>{note}</p>
+          ))}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const note = new FormData(e.currentTarget).get("note");
+              if (typeof note === "string") refresh(row.id, note);
+            }}
+          >
+            <textarea
+              name="note"
+              aria-label="Supporting evidence"
+              maxLength={1000}
+              placeholder="Optional source link, reference revision or review notes"
+            />
+            <button disabled={busy}>Recheck and save review</button>
+          </form>
+        </details>
+      ))}
+      {visible.length > limit && (
+        <button onClick={() => more(limit + 12)}>Show more</button>
+      )}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { evidenceJournal, evaluateEvidence } from "../src/evidence";
+import { reference } from "../src/pools";
 import { assessMarket } from "../src/evaluation";
 import { presets } from "../src/financial";
 import { route } from "./item-samples";
@@ -91,6 +93,44 @@ describe("knowledge @smoke", () => {
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  it("retains raw evidence and rejects unsupported review after restart", async () => {
+    const text = `Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 3) }
+30% increased Movement Speed`;
+    const item = parseItem(text);
+    if (item.status !== "Item") throw Error("fixture");
+    const report = evaluateEvidence(item, { league: "Test", patch: "1.0" }, [
+      reference,
+    ]);
+    const db = await open();
+    try {
+      const journal = evidenceJournal(db, () => [reference]);
+      await Promise.all([journal.save(report), journal.save(report)]);
+      expect(await journal.list()).toHaveLength(1);
+    } finally {
+      await db.close();
+    }
+    const reopened = await open();
+    try {
+      const journal = evidenceJournal(reopened, () => [reference]);
+      await journal.review(report.id, "verified");
+      const [row] = await journal.list();
+      expect(row?.text).toBe(text);
+      expect(row?.notes).toHaveLength(1);
+      expect(row?.checks[0]?.state).toBe("Conflict");
+      expect(await reopened.get("modifier", report.id)).toMatchObject({
+        verified: false,
+      });
+    } finally {
+      await reopened.close();
+    }
   });
   it("enriches a repeated plain copy with advanced evidence without recounting", async () => {
     const sample = (header: string, at: number) => {

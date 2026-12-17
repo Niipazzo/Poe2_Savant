@@ -1,3 +1,4 @@
+import { evidenceJournal, evaluateEvidence } from "./evidence";
 import { Worker } from "node:worker_threads";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
@@ -74,6 +75,7 @@ async function start() {
   );
   const book = await loadCatalogue(storage);
   let pools = await loadPools(home, storage);
+  const evidence = evidenceJournal(storage, () => pools);
   if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
     let view: BuilderView = {
       status: "Starting local builder",
@@ -109,6 +111,24 @@ async function start() {
     });
     app.on("will-quit", () => {
       void builder.terminate();
+    });
+    ipcMain.handle("evidence", async (event, id: unknown, note: unknown) => {
+      if (
+        !settings ||
+        event.sender !== settings.webContents ||
+        event.senderFrame !== settings.webContents.mainFrame
+      )
+        throw Error("Invalid settings request");
+      if (id !== undefined) {
+        if (
+          typeof id !== "string" ||
+          !/^evidence:1:[a-f0-9]{64}$/.test(id) ||
+          typeof note !== "string"
+        )
+          throw Error("Invalid review");
+        await evidence.review(id, note);
+      }
+      return evidence.list();
     });
     ipcMain.handle("knowledge", (event, command: unknown) => {
       if (
@@ -364,6 +384,7 @@ async function start() {
     if (settings && !settings.isDestroyed())
       settings.webContents.send("bench:state", state());
   }
+  let modifierConflict = false;
   let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
@@ -539,6 +560,11 @@ async function start() {
                   "Reconcile the latest change in Workbench before spending.",
               };
 
+            if (modifierConflict)
+              value.decision = {
+                verdict: "Manual Review",
+                reason: "Resolve conflicting modifier evidence before acting.",
+              };
             const seen = new Set<string>();
             const observations = data.items
               .filter((r) => !seen.has(r.type) && seen.add(r.type))
@@ -771,6 +797,10 @@ async function start() {
       publishLatest();
       const summary = analyse(result, book);
       const scope = prefs.marketScope();
+      const evidenceReport = evaluateEvidence(result, scope, pools);
+      modifierConflict = evidenceReport.checks.some(
+        (c) => c.state === "Conflict",
+      );
       const preview =
         !(scope.patch || result.patch) || !(scope.league || result.league);
       const pool = resolvePool(pools, result, {
@@ -780,6 +810,7 @@ async function start() {
       const item = {
         ...result,
         pool: { ...pool, preview },
+        checks: evidenceReport.checks,
         summary,
         ...(summary.base || result.category === "Boots"
           ? { guidance: guide(result, summary) }
@@ -792,6 +823,7 @@ async function start() {
         "\n" +
         JSON.stringify({
           pool: {
+            checks: evidenceReport.checks,
             context: pool.context,
             revision: pool.revision,
             preview,
@@ -808,6 +840,14 @@ async function start() {
           route: item.guidance?.outcome,
           reason: item.guidance?.reason,
           issue: item.guidance?.issue,
+        });
+      if (origin === "game")
+        void evidence.save(evidenceReport).catch(() => {
+          if (ticket === inspectionId && !overlay.isDestroyed())
+            overlay.webContents.send("inspection", {
+              ...item,
+              evidenceError: true,
+            });
         });
       guidance = item.guidance;
       refreshEstimate(true);

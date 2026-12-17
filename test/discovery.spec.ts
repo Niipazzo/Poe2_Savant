@@ -180,6 +180,18 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           }
           await view.getByText("Actions and evidence").click();
           await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
+          await scan(`Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+League: Test
+Patch: 1.0
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 3) }
+30% increased Movement Speed`);
+          await expect(view.getByText(/Modifier conflict/)).toBeAttached();
           await scan(route.start);
           await view.getByText(/^Modifier pool/).click();
           await expect(view.getByText(/Preview only/)).toBeVisible();
