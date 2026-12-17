@@ -1,3 +1,4 @@
+import { validSession, type Session } from "./sessions";
 import type { Price } from "./prices";
 type Fields = Record<string, string | number | boolean>;
 export type Context = {
@@ -28,7 +29,7 @@ export type Feed = {
   next: number;
   failed: boolean;
   etag: string;
-  prices: (Price & { retainedAt?: number })[];
+  prices: (Price & { legacy?: boolean; retainedAt?: number })[];
 };
 export type Knowledge = {
   id: string;
@@ -36,6 +37,7 @@ export type Knowledge = {
   patch?: string;
   source?: string;
 } & (
+  | { kind: "craft"; state: Session }
   | Feed
   | { kind: "base"; name: string; classification: string; properties: Fields }
   | {
@@ -124,6 +126,8 @@ export function isRecord(input: unknown): input is Knowledge {
     return false;
   const dated = amount(r.at) && Number.isSafeInteger(r.at);
   switch (r.kind) {
+    case "craft":
+      return validSession(r.state);
     case "feed":
       return (
         dated &&
@@ -142,6 +146,7 @@ export function isRecord(input: unknown): input is Knowledge {
             "price" in v &&
             amount(v.price) &&
             v.price > 0 &&
+            (!("legacy" in v) || typeof v.legacy === "boolean") &&
             (!("retainedAt" in v) || amount(v.retainedAt)) &&
             "currency" in v &&
             (v.currency === "Ex" || v.currency === "Div"),

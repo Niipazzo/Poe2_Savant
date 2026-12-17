@@ -1,5 +1,5 @@
-import { loadPrices } from "../src/ninja";
-import { ninjaLeague } from "../src/prices";
+import { loadPrices } from "../src/exchange";
+import { exchangeLeague } from "../src/prices";
 import { vi } from "vitest";
 import { marketBook, pinItem } from "../src/market";
 import { discoveries } from "../src/discovery";
@@ -336,24 +336,23 @@ describe("knowledge @smoke", () => {
       await after.close();
     }
   });
-  it("keeps the poe.ninja snapshot separate from manual quotes across restarts", async () => {
-    const scope = { league: ninjaLeague, patch: "", unit: "Ex" } as const;
+  it("keeps the GGG snapshot separate from manual quotes across restarts", async () => {
+    const scope = { league: exchangeLeague, patch: "", unit: "Ex" } as const;
     const db = await open();
-    const get = vi.fn().mockResolvedValueOnce(
-      Response.json({
-        core: { primary: "divine", rates: { exalted: 200 } },
-        items: [
-          { id: "divine", name: "Divine Orb" },
-          { id: "exalted", name: "Exalted Orb" },
-          { id: "aug", name: "Orb of Augmentation" },
-        ],
-        lines: [
-          { id: "divine", primaryValue: 1 },
-          { id: "exalted", primaryValue: 0.005 },
-          { id: "aug", primaryValue: 0.015 },
-        ],
-      }),
-    );
+    const currency = "Metadata/Items/Currency/Currency";
+    const ex = currency + "AddModToRare";
+    const digest = (next_change_id: number) => ({
+      next_change_id,
+      markets: [
+        ["ModValues", 200],
+        ["AddModToMagic", 3],
+      ].map(([key, n]) => ({
+        league: "Conquerors of Wraeclast",
+        market_pair: [currency + key, ex],
+        volume_traded: { [currency + key]: 1, [ex]: n },
+      })),
+    });
+    const get = vi.fn().mockResolvedValueOnce(Response.json(digest(0)));
     try {
       await loadPrices(db, get)(10000);
       await marketBook(db).save(scope, null, {
@@ -379,7 +378,7 @@ describe("knowledge @smoke", () => {
       expect(offline.costs["Orb of Augmentation"]).toBe(3);
       expect(offline.feed).toMatchObject({
         failed: true,
-        at: 10000,
+        at: 0,
         checked: 10000,
       });
       expect(

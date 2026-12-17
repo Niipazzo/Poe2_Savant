@@ -11,6 +11,20 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openPreferences } from "../src/preferences";
+import {
+  activeKey,
+  start,
+  sessionRows,
+  makeSnapshot,
+  stage,
+  apply,
+} from "../src/sessions";
+import { route } from "./item-samples";
+import { parseItem } from "../src/parser";
+import { analyse } from "../src/catalogue";
+import { catalogue } from "../src/definitions";
+import { guide } from "../src/strategies";
+import { presets } from "../src/financial";
 import { openStorage } from "../src/storage";
 
 test("compatible upgrade and relocation preserve local data @e2e", async () => {
@@ -66,9 +80,33 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     prefs.close();
     const previous = await readFile(prefsPath);
     await launch(install);
+    const snap = (text: string) => {
+      const item = parseItem(text);
+      if (item.status !== "Item") throw Error();
+      return makeSnapshot(
+        item,
+        guide(item, analyse(item, catalogue)),
+        { league: "Test", patch: "", unit: "Ex" },
+        presets.Balanced,
+        {
+          decision: { verdict: "Manual Review", reason: "Test" },
+          estimate: null,
+        },
+        null,
+      );
+    };
+    const started = start(snap(route.start));
+    const first = apply(stage(started, snap(route.fast)), {
+      op: "confirm",
+      currency: "Orb of Transmutation",
+      quantity: 1,
+      cost: 10,
+    });
+    const corrected = apply(first, { op: "correct", step: 1, cost: 2 });
+    const pending = stage(corrected, snap(route.pair));
     const db = await open();
     try {
-      await db.save([observation]);
+      await db.save([observation, ...sessionRows(pending)]);
     } finally {
       await db.close();
     }
@@ -87,6 +125,18 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     expect(await readFile(prefsPath)).toEqual(previous);
     const reopened = await open();
     try {
+      expect(await reopened.get("craft", activeKey)).toEqual(
+        sessionRows(pending)[0],
+      );
+      const closed = apply(apply(pending, { op: "ignore" }), {
+        op: "stop",
+        reason: "Testing",
+      });
+      await reopened.save(sessionRows(closed));
+      await reopened.save(sessionRows(start(snap(route.start))));
+      expect(await reopened.get("craft", closed.id)).toEqual(
+        sessionRows(closed)[1],
+      );
       expect(await reopened.get("observation", "private")).toEqual(observation);
     } finally {
       await reopened.close();

@@ -1,0 +1,124 @@
+import { it, expect } from "vitest";
+import {
+  start,
+  apply,
+  balance,
+  suggest,
+  stage,
+  makeSnapshot,
+} from "../src/sessions";
+import { route, spanBoots } from "./item-samples";
+import { catalogue } from "../src/definitions";
+import { parseItem } from "../src/parser";
+import { analyse } from "../src/catalogue";
+import { guide } from "../src/strategies";
+import { presets } from "../src/financial";
+function snap(text: string) {
+  const item = parseItem(text);
+  if (item.status !== "Item") throw Error();
+  return makeSnapshot(
+    item,
+    guide(item, analyse(item, catalogue)),
+    { league: "Test", patch: "0.5.5", unit: "Ex" },
+    presets.Balanced,
+    {
+      estimate: { price: 10, currency: "Ex", at: 1 },
+      decision: { verdict: "Manual Review", reason: "test" },
+    },
+    10,
+  );
+}
+const first = snap(route.start),
+  fast = snap(route.fast),
+  pair = snap(route.pair);
+const confirm = {
+  op: "confirm",
+  currency: "Orb of Transmutation",
+  quantity: 1,
+  cost: 5,
+} as const;
+it("records transitions once, corrects total cost and keeps the original evidence", () => {
+  const s = start(first);
+  expect(stage(s, first)).toBe(s);
+  const pending = stage(s, fast);
+  expect(pending.current).toEqual(first);
+  expect(suggest(pending)?.currency).toBe(confirm.currency);
+  const paid = apply(pending, confirm);
+  expect(() => apply(paid, confirm)).toThrow();
+  expect(balance(paid)).toEqual({ spent: 5, remaining: 145 });
+  const fixed = apply(paid, { op: "correct", step: 1, cost: 2 });
+  expect(fixed.events[0]?.cost).toBe(5);
+  expect(balance(fixed)).toEqual({ spent: 2, remaining: 148 });
+  expect(stage(fixed, fast)).toBe(fixed);
+  const augmented = apply(stage(fixed, pair), {
+    ...confirm,
+    currency: "Greater Orb of Augmentation",
+    cost: null,
+  });
+  expect(balance(augmented).remaining).toBeNull();
+  expect(augmented.events.at(-1)?.deviation).toBe(true);
+  for (const [text, outcome] of [
+    [route.hit, "success"],
+    [route.miss, "partial"],
+  ]) {
+    const result = apply(stage(augmented, snap(text!)), {
+      ...confirm,
+      currency: "Regal Orb",
+    });
+    expect(result.events.at(-1)?.outcome).toBe(outcome);
+    const closed = apply(result, { op: "stop", reason: "Sold" });
+    expect(closed.closed).toBe("Sold");
+    expect(closed.events.at(-1)?.kind).toBe("stop");
+    expect(() => apply(closed, confirm)).toThrow();
+  }
+});
+it("isolates replacements and gaps, records misses and never spends on a scan", () => {
+  const s = start(first);
+  expect(apply(stage(s, snap(route.weak)), confirm).events[0]?.outcome).toBe(
+    "failure",
+  );
+  const other = stage(s, snap(spanBoots));
+  expect(() => apply(other, confirm)).toThrow();
+  expect(apply(other, { op: "ignore" }).current).toEqual(first);
+  const skipped = stage(s, pair);
+  expect(() => apply(skipped, confirm)).toThrow();
+  const reconciled = apply(skipped, {
+    op: "gap",
+    reason: "Two attempts",
+    cost: 6,
+  });
+  expect(reconciled.events[0]?.kind).toBe("gap");
+  expect(balance(reconciled).remaining).toBe(144);
+  expect(reconciled.current).toEqual(pair);
+});
+it("only suggests the recommended essence when the observed range fits", () => {
+  const before = {
+    ...pair,
+    decision: {
+      verdict: "Craft" as const,
+      reason: "Best",
+      action: "Greater Essence of the Body",
+    },
+  };
+  expect(suggest(stage(start(before), snap(route.hit)))).toBeNull();
+  const high = route.hit
+    .replace("Robust", "Rotund")
+    .replace("90(80-99)", "110(100-119)");
+  expect(suggest(stage(start(before), snap(high)))?.currency).toBe(
+    "Greater Essence of the Body",
+  );
+});
+it("does not mix test and live scans or replace unresolved steps", () => {
+  const pending = stage(start(first), { ...fast, source: "paste" });
+  expect(stage(pending, pair)).toBe(pending);
+  expect(() => apply(pending, { ...confirm, explicit: true })).toThrow();
+  const skipped = stage(start(first), pair);
+  const unverified = apply(skipped, {
+    ...confirm,
+    explicit: true,
+    currency: "Other / unknown",
+    cost: null,
+  });
+  expect(unverified.events[0]?.outcome).toEqual("unknown");
+  expect(balance(unverified).remaining).toBeNull();
+});

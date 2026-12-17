@@ -1,5 +1,5 @@
-import { savedPrices, feedStatus } from "./ninja";
-import { ninjaLeague } from "./prices";
+import { savedPrices, feedStatus } from "./exchange";
+import { exchangeLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
 import type { Equipment } from "./crafting";
 import type { openStorage } from "./storage";
@@ -178,13 +178,16 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
     });
     const saved = await savedPrices(db);
     const feed =
-      scope.league === ninjaLeague && !scope.patch ? saved : undefined;
+      scope.league === exchangeLeague && !scope.patch ? saved : undefined;
     const rates = [
       ...manual,
       ...(feed?.prices ?? []).map((r) => ({
         ...r,
-        source:
-          r.retainedAt === undefined ? "poe.ninja" : "poe.ninja · Stale price",
+        source: r.legacy
+          ? "poe.ninja · Stale price"
+          : r.retainedAt === undefined
+            ? "GGG"
+            : "GGG · Stale price",
         at: r.retainedAt ?? feed?.at ?? 0,
       })),
     ].sort((a, b) => b.at - a.at);
