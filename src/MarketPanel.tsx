@@ -20,6 +20,11 @@ const labels = {
   Sale: "Confirmed sale",
   Hit: "Successful craft estimate",
   Miss: "Failed craft estimate",
+  Checked: "Confirm sell-now value for full rare boots",
+  BodyLow: "Boots · 80–99 life · Low sale value",
+  BodyHigh: "Boots · 80–99 life · High sale value",
+  GreaterLow: "Boots · 100–119 life · Low sale value",
+  GreaterHigh: "Boots · 100–119 life · High sale value",
 };
 function money(n: number | null, unit: Unit) {
   return n === null
@@ -229,14 +234,19 @@ function PriceEditor({
 
 type Send = (request: RequestMarket) => Promise<boolean>;
 function EquipmentEditor({
+  latest,
   data,
   send,
   dirty,
 }: {
+  latest: { id: string; name: string } | null;
   data: MarketData;
   send: Send;
   dirty: (value: boolean) => void;
 }) {
+  const [confirmed, confirm] = useState("");
+  const mismatch = latest && latest.id !== data.pin?.id ? latest : null;
+  useEffect(() => confirm(""), [latest?.id]);
   const [type, setType] = useState<Valuation>("As-is");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
@@ -254,9 +264,18 @@ function EquipmentEditor({
       pin &&
       (await send({
         op: "save",
-        entry: { kind: "item", id: pin.id, type, currency, value, note },
+        entry: {
+          kind: "item",
+          id: pin.id,
+          type,
+          currency,
+          value,
+          note,
+          ...(mismatch ? { confirmAgainst: confirmed } : {}),
+        },
       }))
     ) {
+      confirm("");
       setValue("");
       setNote("");
     }
@@ -284,6 +303,25 @@ function EquipmentEditor({
               <div key={i}>{m}</div>
             ))}
           </details>
+          {mismatch && (
+            <div className="pin-warning">
+              <p>
+                Latest scan · {mismatch.name}.{" "}
+                {mismatch.name === pin.name ? "Different item state. " : ""}
+                {value || note
+                  ? "Clear the draft to switch items."
+                  : "Select Use latest scan to switch items."}
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={confirmed === mismatch.id}
+                  onChange={(e) => confirm(e.target.checked ? mismatch.id : "")}
+                />{" "}
+                Save to {pin.name} instead
+              </label>
+            </div>
+          )}
           {!data.compatible ? (
             <p role="alert">
               Match the pinned item’s league ({pin.league || "unspecified"}) and
@@ -307,6 +345,12 @@ function EquipmentEditor({
                   ))}
                 </select>
               </label>
+              {type === "As-is" && (
+                <small>
+                  What you expect this item to sell for now. Saving an estimate
+                  does not list the item.
+                </small>
+              )}
               <div className="market-line">
                 <label>
                   Value
@@ -323,11 +367,13 @@ function EquipmentEditor({
                 </label>
               </div>
               <label>
-                {type === "As-is"
-                  ? "Optional note"
-                  : type === "Listing" || type === "Sale"
-                    ? "Comparable item and source"
-                    : "Craft and expected result"}
+                {type === "Checked"
+                  ? "Independent price evidence (match sell-now value)"
+                  : type === "As-is"
+                    ? "Optional note"
+                    : type === "Listing" || type === "Sale"
+                      ? "Comparable item and source"
+                      : "Craft and expected result"}
                 <input
                   maxLength={240}
                   value={note}
@@ -340,13 +386,18 @@ function EquipmentEditor({
               <div className="market-line">
                 <button
                   className="preview"
-                  disabled={!valid || (type !== "As-is" && !note.trim())}
+                  disabled={
+                    !valid ||
+                    (!!mismatch && confirmed !== mismatch.id) ||
+                    (type !== "As-is" && !note.trim())
+                  }
                   onClick={() => void save()}
                 >
                   Save observation
                 </button>
                 <button
                   onClick={() => {
+                    confirm("");
                     setValue("");
                     setNote("");
                   }}
@@ -672,6 +723,10 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
 }
 
 export function MarketPanel() {
+  const [latest, setLatest] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  useEffect(() => window.savant.onLatest(setLatest), []);
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
   const [tab, setTab] = useState("Prices");
@@ -748,6 +803,7 @@ export function MarketPanel() {
                 </p>
               )}
             <EquipmentEditor
+              latest={latest}
               dirty={itemDraft}
               key={data.pin?.id}
               data={data}

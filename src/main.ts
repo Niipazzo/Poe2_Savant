@@ -1,3 +1,6 @@
+import { assessMarket } from "./evaluation";
+import { limits } from "./financial";
+import type { Guidance } from "./strategies";
 import { loadPrices } from "./ninja";
 import { ninjaLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
@@ -24,7 +27,7 @@ import { overlaySize, position, trayMenu } from "./desktop";
 import { openStorage } from "./storage";
 
 import { analyse } from "./catalogue";
-import { loadCatalogue } from "./definitions";
+import { loadCatalogue, revision as catalogueRevision } from "./definitions";
 import { shortcuts } from "./windows";
 
 async function start() {
@@ -184,21 +187,84 @@ async function start() {
   app.on("will-quit", () => {
     prefs.close();
   });
+  let scanDetails = "";
+  let report = "";
+  ipcMain.handle("report:copy", async (event, id: unknown) => {
+    if (
+      event.sender !== overlay.webContents ||
+      event.senderFrame !== overlay.webContents.mainFrame ||
+      id !== revision ||
+      !report
+    )
+      return false;
+    try {
+      await clipboard.writeText(report);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
+  let lastSuccess: Pin | null = null;
+  function publishLatest() {
+    if (settings && !settings.isDestroyed())
+      settings.webContents.send(
+        "scan:latest",
+        lastSuccess ? { id: lastSuccess.id, name: lastSuccess.name } : null,
+      );
+  }
   const market = marketBook(storage);
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
+  let ageTimer: ReturnType<typeof setTimeout> | undefined;
   function refreshEstimate() {
+    clearTimeout(ageTimer);
     const token = ++revision;
+    report = "";
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) return;
     void market
-      .estimate(prefs.marketScope(), latest)
-      .then((value) => {
-        if (value && token === revision && !quitting && !overlay.isDestroyed())
-          overlay.webContents.send("estimate", value);
+      .read({ ...prefs.marketScope(), unit: "Ex" }, latest)
+      .then((data) => {
+        if (token === revision && !quitting && !overlay.isDestroyed()) {
+          const profiles = prefs.profiles();
+          const policy = limits(profiles);
+          const value = assessMarket(data, guidance, policy, Date.now());
+          const seen = new Set<string>();
+          const observations = data.items
+            .filter((r) => !seen.has(r.type) && seen.add(r.type))
+            .map((r) => [
+              r.type,
+              r.original,
+              r.currency,
+              r.converted,
+              new Date(r.at).toISOString(),
+            ]);
+          report =
+            scanDetails +
+            "\n" +
+            JSON.stringify({
+              verdict: value.decision,
+              profile: profiles.active,
+              limitsEx: policy,
+              market: prefs.marketScope(),
+              compatible: data.compatible,
+              observations,
+              bodyEx: data.costs["Essence of the Body"],
+              greaterBodyEx: data.costs["Greater Essence of the Body"],
+              divineEx: data.exchange,
+              pinnedMatches: pinned?.id === data.pin?.id,
+            });
+          overlay.webContents.send("estimate", { ...value, reportId: token });
+          if (value.staleAt !== undefined)
+            ageTimer = setTimeout(
+              refreshEstimate,
+              Math.max(1, value.staleAt - Date.now()),
+            );
+        }
       })
       .catch(() => {
         /* Local prices are optional. Never keep a stale estimate. */
@@ -212,7 +278,10 @@ async function start() {
       event.senderFrame !== settings.webContents.mainFrame
     )
       throw Error("Invalid settings request");
-    return input === undefined ? prefs.profiles() : prefs.saveProfiles(input);
+    if (input === undefined) return prefs.profiles();
+    const saved = prefs.saveProfiles(input);
+    refreshEstimate();
+    return saved;
   });
   ipcMain.handle("market", async (event, input: unknown) => {
     if (
@@ -238,12 +307,26 @@ async function start() {
       }
       return market.read(prefs.marketScope(), pinned);
     }
-    if (input.op === "pin") pinned = latest;
-    else if (input.op === "scope" && "scope" in input)
+    if (input.op === "pin") {
+      pinned = lastSuccess;
+      publishLatest();
+    } else if (input.op === "scope" && "scope" in input)
       prefs.setMarketScope(readScope(input.scope));
-    else if (input.op === "save" && "entry" in input)
-      await market.save(prefs.marketScope(), pinned, input.entry);
-    else throw Error("Unknown request");
+    else if (input.op === "save" && "entry" in input) {
+      const entry = input.entry;
+      if (
+        entry &&
+        typeof entry === "object" &&
+        "kind" in entry &&
+        entry.kind === "item" &&
+        lastSuccess &&
+        pinned?.id !== lastSuccess.id &&
+        (!("confirmAgainst" in entry) ||
+          entry.confirmAgainst !== lastSuccess.id)
+      )
+        throw Error("Latest scan changed. Check pinned item.");
+      await market.save(prefs.marketScope(), pinned, entry);
+    } else throw Error("Unknown request");
     if (input.op !== "pin") refreshEstimate();
     return market.read(prefs.marketScope(), pinned);
   });
@@ -312,11 +395,14 @@ async function start() {
       journal.reset();
       // Keep the current view intact until the next result or error is ready.
       latest = result.status === "Item" ? pinItem(result) : null;
-      refreshEstimate();
+      guidance = undefined;
+      if (result.status !== "Item") refreshEstimate();
       if (result.status === "Reading") return;
       const resize = expanded !== (result.status === "Item");
       expanded = result.status === "Item";
       if (result.status === "Item") {
+        lastSuccess = latest;
+        publishLatest();
         const summary = analyse(result, book);
         const item = {
           ...result,
@@ -325,6 +411,25 @@ async function start() {
             ? { guidance: guide(result, summary) }
             : {}),
         };
+        scanDetails =
+          result.itemText +
+          "\n\nSavant · " +
+          catalogueRevision +
+          "\n" +
+          JSON.stringify({
+            base: summary.base,
+            slots: summary.open,
+            mods: summary.lines.map((l, i) => [
+              result.mods[i]?.text,
+              l.group,
+              l.conflict,
+            ]),
+            route: item.guidance?.outcome,
+            reason: item.guidance?.reason,
+            issue: item.guidance?.issue,
+          });
+        guidance = item.guidance;
+        refreshEstimate();
         const rows = discoveries(result, summary, Date.now());
         if (rows.length) {
           const id = journal.start(rows, (notice) => {

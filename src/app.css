@@ -87,6 +87,12 @@ header button {
   height: 32px;
   color: #b9b8b2;
 }
+header .copy-report {
+  width: auto;
+  padding: 0 10px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
 header svg {
   width: 18px;
 }
@@ -452,6 +458,19 @@ legend {
   flex: none;
   white-space: nowrap;
 }
+.market .pin-warning {
+  padding: 4px 12px;
+  border-left: 3px solid #deb574;
+  background: #deb57410;
+  color: #ffda99;
+}
+.market .pin-warning input {
+  display: inline-block;
+  width: auto;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+  accent-color: #deb574;
+}
 .market .quote {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -481,4 +500,21 @@ legend {
 }
 .risk-row small {
   display: block;
+}
+.verdict {
+  font-size: 0.95em;
+  color: #d7dce2;
+}
+.verdict strong {
+  color: #adccfb;
+  margin-right: 0.55em;
+}
+.verdict[data-verdict="Sell"] strong {
+  color: #8edaca;
+}
+.verdict[data-verdict="Craft"] strong {
+  color: #ffda99;
+}
+.verdict[data-verdict="Vendor"] strong {
+  color: #ff998b;
 }

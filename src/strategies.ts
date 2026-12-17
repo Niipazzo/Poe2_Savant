@@ -137,7 +137,12 @@ export function guide(item: Equipment, summary: Summary) {
         ? "30% movement speed requires item level 65 or higher."
         : null);
   const context =
-    mismatch && (!item.patch || item.patch === reference.patch)
+    (mismatch ||
+      (item.rarity === "Rare" &&
+        summary.open &&
+        summary.open.Prefix <= 1 &&
+        summary.open.Suffix <= 1)) &&
+    (!item.patch || item.patch === reference.patch)
       ? describeBoots(item, summary)
       : null;
   const decision: Decision = mismatch
@@ -146,6 +151,11 @@ export function guide(item: Equipment, summary: Summary) {
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   return {
+    unresolved: summary.lines.some((line) => line.group === null),
+    fullRare:
+      item.rarity === "Rare" &&
+      summary.open?.Prefix === 0 &&
+      summary.open.Suffix === 0,
     title: context?.title,
     reference,
     actions,
@@ -153,7 +163,7 @@ export function guide(item: Equipment, summary: Summary) {
     strategy: mismatch ? null : boots,
     next,
     outcome: decision.outcome,
-    reason: decision.reason,
+    reason: context?.reason ?? decision.reason,
     snapshot: {
       base: item.base,
       level: item.level,

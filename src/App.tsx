@@ -1,3 +1,4 @@
+import type { Assessment, Decision } from "./evaluation";
 import { MarketPanel } from "./MarketPanel";
 import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
@@ -246,7 +247,6 @@ function Discovery({ notice }: { notice: Notice }) {
   }
   return (
     <aside className="discovery" role="status">
-      <strong>Manual Review</strong>
       <div>Unknown modifiers may change crafting options.</div>
       {notice.state === "saving" ? (
         <small>Saving locally…</small>
@@ -283,7 +283,7 @@ function Discovery({ notice }: { notice: Notice }) {
     </aside>
   );
 }
-function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
+function Crafting({ data, decision }: { data: Guidance; decision: Decision }) {
   const { strategy, reference, next, actions, reason, outcome } = data;
   const titles = {
     success: "Stop · Target met",
@@ -295,22 +295,28 @@ function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
   return (
     <div className="pool">
       {strategy && <small>Boots · {strategy.name}</small>}
-      <div>
-        <strong>
-          {next
-            ? "Possible step · " +
-              next.name.replace("Orb of ", "").replace(" Orb", "")
-            : (data.title ?? titles[outcome])}
-        </strong>
-      </div>
-      <div>{reason}</div>
-      {next && (
-        <div>
-          No orb tier selected. Compare selling now with likely outcomes and
-          current currency costs. Rescan after each step.
-        </div>
+      {decision.verdict !== "Craft" && (
+        <>
+          <div>
+            <strong>
+              {next
+                ? "Possible step · " +
+                  next.name.replace("Orb of ", "").replace(" Orb", "")
+                : (data.title ?? titles[outcome])}
+            </strong>
+          </div>
+          <div>{reason}</div>
+          {next && (
+            <div>
+              No orb tier selected. Compare selling now with likely outcomes and
+              current currency costs. Rescan after each step.
+            </div>
+          )}
+        </>
       )}
-      <small>{!reviewing && "Manual Review · "}Profitability unchecked.</small>
+      {decision.verdict === "Manual Review" && (
+        <small>Craft profitability unknown.</small>
+      )}
       <details>
         <summary>Actions and evidence</summary>
         {strategy && <p>Goal · {strategy.target}</p>}
@@ -347,7 +353,13 @@ function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
     </div>
   );
 }
-function Details({ result }: { result: Inspection }) {
+function Details({
+  result,
+  decision,
+}: {
+  result: Inspection;
+  decision: Decision;
+}) {
   if (result.status !== "Item")
     return (
       <section>
@@ -369,13 +381,16 @@ function Details({ result }: { result: Inspection }) {
           : result.category}{" "}
         · Level {result.level}
       </p>
+      <div className="verdict" data-verdict={decision.verdict}>
+        <strong>{decision.verdict}</strong> {decision.reason}
+      </div>
       <div className="inspection-grid">
         <div>
           {result.notice && (
             <Discovery key={result.notice.id} notice={result.notice} />
           )}
           {result.guidance && (
-            <Crafting data={result.guidance} reviewing={!!result.notice} />
+            <Crafting data={result.guidance} decision={decision} />
           )}
           {!result.base && <p>Base unresolved</p>}
           {result.summary && (
@@ -484,12 +499,25 @@ function Details({ result }: { result: Inspection }) {
     </article>
   );
 }
+function CopyReport({ id }: { id: number }) {
+  const [label, setLabel] = useState("Copy report");
+  return (
+    <button
+      className="copy-report"
+      onClick={() => {
+        void api
+          .copyReport(id)
+          .catch(() => false)
+          .then((ok) => setLabel(ok ? "Copied" : "Retry copy"));
+      }}
+    >
+      {label}
+    </button>
+  );
+}
 function Overlay({ prefs }: { prefs: Preferences }) {
-  const [estimate, setEstimate] = useState<{
-    price: number;
-    currency: string;
-    at: number;
-  } | null>(null);
+  const [assessment, setEstimate] = useState<Assessment | null>(null);
+  const estimate = assessment?.estimate;
   useEffect(() => api.onEstimate(setEstimate), []);
   const [result, setResult] = useState<Inspection>();
   const [letter, setLetter] = useState("");
@@ -509,6 +537,9 @@ function Overlay({ prefs }: { prefs: Preferences }) {
     <main className={"overlay " + prefs.size}>
       <header>
         <Brand />
+        {result?.status === "Item" && assessment?.reportId !== undefined && (
+          <CopyReport key={assessment.reportId} id={assessment.reportId} />
+        )}
         <button
           aria-label="Settings"
           title="Settings"
@@ -525,7 +556,15 @@ function Overlay({ prefs }: { prefs: Preferences }) {
         </button>
       </header>
       {result ? (
-        <Details result={result} />
+        <Details
+          result={result}
+          decision={
+            assessment?.decision ?? {
+              verdict: "Manual Review",
+              reason: "No confirmed local evaluation.",
+            }
+          }
+        />
       ) : (
         <section>
           <div className="seal">

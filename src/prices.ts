@@ -1,6 +1,8 @@
 export const materials = [
   "Divine Orb",
   "Chaos Orb",
+  "Essence of the Body",
+  "Greater Essence of the Body",
   "Orb of Alchemy",
   "Vaal Orb",
   ...[
@@ -20,7 +22,18 @@ export const materials = [
   "Glassblower's Bauble",
   "Arcanist's Etcher",
 ];
-export const types = ["As-is", "Listing", "Sale", "Hit", "Miss"] as const;
+export const types = [
+  "As-is",
+  "Listing",
+  "Sale",
+  "Hit",
+  "Miss",
+  "Checked",
+  "BodyLow",
+  "BodyHigh",
+  "GreaterLow",
+  "GreaterHigh",
+] as const;
 export type Valuation = (typeof types)[number];
 export type Unit = "Ex" | "Div";
 export type Scope = { league: string; patch: string; unit: Unit };
@@ -37,6 +50,7 @@ export type Entry =
   | {
       kind: "item";
       id: string;
+      confirmAgainst?: string;
       type: Valuation;
       value: string;
       currency: Unit;
