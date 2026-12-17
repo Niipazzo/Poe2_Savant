@@ -632,12 +632,21 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Augmentation",
           );
+          await click("Use latest scan");
+          await panel.getByLabel("Value", { exact: true }).fill("45");
+          await click("Save observation");
+          await expect(panel.locator(".pending .scan").last()).toContainText(
+            "45 Ex",
+          );
           await panel.screenshot({ path: info.outputPath("bench.png") });
         } else {
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Augmentation",
           );
           await expect(panel.locator(".totals")).toContainText("147 Ex");
+          await expect(panel.locator(".pending .scan").last()).toContainText(
+            "45 Ex",
+          );
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("Unknown");
           await paste(route.hit);

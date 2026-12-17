@@ -146,6 +146,7 @@ export function isRecord(input: unknown): input is Knowledge {
             "price" in v &&
             amount(v.price) &&
             v.price > 0 &&
+            (!("legacy" in v) || typeof v.legacy === "boolean") &&
             (!("retainedAt" in v) || amount(v.retainedAt)) &&
             "currency" in v &&
             (v.currency === "Ex" || v.currency === "Div"),

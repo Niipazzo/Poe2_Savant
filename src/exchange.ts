@@ -123,7 +123,7 @@ function delay(headers: Headers, now: number) {
     1000;
   return Math.max(age, Number.isFinite(retryMs) ? retryMs : 0);
 }
-export function loadPrices(db: Store, request: typeof fetch = fetch) {
+export function loadPrices(db: Store, request?: typeof fetch) {
   let pending: Promise<Feed> | undefined;
   async function refresh(fixed?: number) {
     const old = await savedPrices(db);
@@ -133,7 +133,7 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
     let row: Feed;
     try {
       const end = Math.floor(now() / hour) * 3600;
-      const response = await request(endpoint + (end - 3600), {
+      const response = await (request ?? fetch)(endpoint + (end - 3600), {
         redirect: "error",
         signal: AbortSignal.timeout(12000),
         headers: {

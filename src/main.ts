@@ -189,12 +189,13 @@ async function start() {
     settings.show();
     settings.focus();
   };
+  let queue = Promise.resolve();
   app.on("before-quit", (event) => {
     if (storageClosed) return;
     event.preventDefault();
     if (quitting) return;
-    void storage
-      .close()
+    void queue
+      .then(() => storage.close())
       .catch(() =>
         dialog.showErrorBox(
           "PoE2 Savant",
@@ -234,7 +235,7 @@ async function start() {
   let candidate: BenchState["latest"] = null;
   let prices: BenchState["costs"] = {};
   let stale = false;
-  let queue = Promise.resolve();
+
   function serial(fn: () => Promise<void>) {
     const task = queue.then(fn);
     queue = task.catch(() => undefined);
@@ -300,6 +301,13 @@ async function start() {
               (data.feed.failed ||
                 Date.now() >= data.feed.staleAt ||
                 data.feed.legacy);
+            const staleCosts = data.rates
+              .filter(
+                (r, i, rows) =>
+                  rows.findIndex((other) => other.name === r.name) === i &&
+                  (r.source?.includes("Stale") || Date.now() - r.at >= 3600000),
+              )
+              .map((r) => r.name);
             const current = () =>
               makeSnapshot(
                 scan!,
@@ -311,6 +319,7 @@ async function start() {
                 source,
                 prices,
                 stale,
+                staleCosts,
               );
             const value = assessMarket(data, currentGuide, policy, Date.now());
             if (
@@ -346,7 +355,21 @@ async function start() {
               same(session.current, candidate) &&
               compatible(session.current, candidate)
             ) {
-              session = { ...session, current: candidate };
+              if (!newScan)
+                await persist({
+                  ...session,
+                  current: { ...candidate, at: session.current.at },
+                });
+            }
+            if (
+              session?.pending &&
+              same(session.pending, candidate) &&
+              !newScan
+            ) {
+              await persist({
+                ...session,
+                pending: { ...candidate, at: session.pending.at },
+              });
             }
             if (newScan && session && !session.closed) {
               const proposed = stage(session, candidate);

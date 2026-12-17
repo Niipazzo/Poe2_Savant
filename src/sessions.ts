@@ -15,6 +15,7 @@ export function makeSnapshot(
   source: "paste" | "game" = "game",
   costs: Record<string, number | null> = {},
   stale = false,
+  staleCosts: string[] = [],
 ) {
   return {
     item,
@@ -22,6 +23,7 @@ export function makeSnapshot(
     source,
     costs,
     stale,
+    staleCosts,
     scope,
     policy,
     decision: result.decision,
@@ -126,6 +128,19 @@ export function suggest(s: Session) {
   if (outcome === "unknown" || outcome === "unchanged" || !before.guide.next)
     return null;
   const action = before.decision.action;
+  if (action && action.endsWith("Essence of the Body")) {
+    const life = after.item.mods.find((m) =>
+      /^\+\d+.* to maximum Life$/.test(m.text),
+    )?.values[0];
+    const min = action.startsWith("Greater ") ? 100 : 80;
+    if (
+      outcome !== "success" ||
+      life === undefined ||
+      life < min ||
+      life > min + 19
+    )
+      return null;
+  }
   return {
     currency: action && outcome === "success" ? action : before.guide.next.name,
     outcome,
@@ -238,12 +253,16 @@ export function validSession(s: unknown): s is Session {
     !!a &&
     typeof a.item?.itemText === "string" &&
     !!a.guide?.snapshot &&
+    Array.isArray(a.staleCosts) &&
+    !!a.costs &&
+    Array.isArray(a.item.mods) &&
     !!a.scope &&
     !!a.decision &&
     validCost(a.policy?.investment);
   return (
     v.version === 1 &&
     typeof v.id === "string" &&
+    (v.closed === null || !!reason(v.closed)) &&
     Number.isSafeInteger(v.revision) &&
     snapshot(v.initial) &&
     snapshot(v.current) &&

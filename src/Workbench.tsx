@@ -154,7 +154,9 @@ function Pending({
             {total === null
               ? "Budget unknown until corrected."
               : edited === undefined && rate && !gap
-                ? p.stale
+                ? p.stale ||
+                  p.staleCosts.includes(currency) ||
+                  Date.now() - p.at >= 3600000
                   ? "Stale quote. Check the total."
                   : "Suggested from saved prices. Check the total."
                 : "Enter the actual total. Blank means unknown."}

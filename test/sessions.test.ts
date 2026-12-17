@@ -91,3 +91,34 @@ it("isolates replacements and gaps, records misses and never spends on a scan", 
   expect(balance(reconciled).remaining).toBe(144);
   expect(reconciled.current).toEqual(pair);
 });
+it("only suggests the recommended essence when the observed range fits", () => {
+  const before = {
+    ...pair,
+    decision: {
+      verdict: "Craft" as const,
+      reason: "Best",
+      action: "Greater Essence of the Body",
+    },
+  };
+  expect(suggest(stage(start(before), snap(route.hit)))).toBeNull();
+  const high = route.hit
+    .replace("Robust", "Rotund")
+    .replace("90(80-99)", "110(100-119)");
+  expect(suggest(stage(start(before), snap(high)))?.currency).toBe(
+    "Greater Essence of the Body",
+  );
+});
+it("does not mix test and live scans or replace unresolved steps", () => {
+  const pending = stage(start(first), { ...fast, source: "paste" });
+  expect(stage(pending, pair)).toBe(pending);
+  expect(() => apply(pending, { ...confirm, explicit: true })).toThrow();
+  const skipped = stage(start(first), pair);
+  const unverified = apply(skipped, {
+    ...confirm,
+    explicit: true,
+    currency: "Other / unknown",
+    cost: null,
+  });
+  expect(unverified.events[0]?.outcome).toEqual("unknown");
+  expect(balance(unverified).remaining).toBeNull();
+});
