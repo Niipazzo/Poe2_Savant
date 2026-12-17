@@ -7,6 +7,14 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
+  onLatest: (update: (scan: { id: string; name: string } | null) => void) => {
+    const receive = (_: unknown, scan: Parameters<typeof update>[0]) =>
+      update(scan);
+    ipcRenderer.on("scan:latest", receive);
+    return () => {
+      ipcRenderer.off("scan:latest", receive);
+    };
+  },
   copyReport: (id: number): Promise<boolean> =>
     ipcRenderer.invoke("report:copy", id) as Promise<boolean>,
   onEstimate: (update: (value: Assessment | null) => void) => {

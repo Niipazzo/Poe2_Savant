@@ -207,6 +207,14 @@ async function start() {
   let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
+  let lastSuccess: Pin | null = null;
+  function publishLatest() {
+    if (settings && !settings.isDestroyed())
+      settings.webContents.send(
+        "scan:latest",
+        lastSuccess ? { id: lastSuccess.id, name: lastSuccess.name } : null,
+      );
+  }
   const market = marketBook(storage);
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
@@ -299,12 +307,26 @@ async function start() {
       }
       return market.read(prefs.marketScope(), pinned);
     }
-    if (input.op === "pin") pinned = latest;
-    else if (input.op === "scope" && "scope" in input)
+    if (input.op === "pin") {
+      pinned = lastSuccess;
+      publishLatest();
+    } else if (input.op === "scope" && "scope" in input)
       prefs.setMarketScope(readScope(input.scope));
-    else if (input.op === "save" && "entry" in input)
-      await market.save(prefs.marketScope(), pinned, input.entry);
-    else throw Error("Unknown request");
+    else if (input.op === "save" && "entry" in input) {
+      const entry = input.entry;
+      if (
+        entry &&
+        typeof entry === "object" &&
+        "kind" in entry &&
+        entry.kind === "item" &&
+        lastSuccess &&
+        pinned?.id !== lastSuccess.id &&
+        (!("confirmAgainst" in entry) ||
+          entry.confirmAgainst !== lastSuccess.id)
+      )
+        throw Error("Latest scan changed. Check pinned item.");
+      await market.save(prefs.marketScope(), pinned, entry);
+    } else throw Error("Unknown request");
     if (input.op !== "pin") refreshEstimate();
     return market.read(prefs.marketScope(), pinned);
   });
@@ -379,6 +401,8 @@ async function start() {
       const resize = expanded !== (result.status === "Item");
       expanded = result.status === "Item";
       if (result.status === "Item") {
+        lastSuccess = latest;
+        publishLatest();
         const summary = analyse(result, book);
         const item = {
           ...result,

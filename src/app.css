@@ -458,6 +458,19 @@ legend {
   flex: none;
   white-space: nowrap;
 }
+.market .pin-warning {
+  padding: 4px 12px;
+  border-left: 3px solid #deb574;
+  background: #deb57410;
+  color: #ffda99;
+}
+.market .pin-warning input {
+  display: inline-block;
+  width: auto;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+  accent-color: #deb574;
+}
 .market .quote {
   display: grid;
   grid-template-columns: 1fr auto;

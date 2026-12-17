@@ -50,6 +50,7 @@ export type Entry =
   | {
       kind: "item";
       id: string;
+      confirmAgainst?: string;
       type: Valuation;
       value: string;
       currency: Unit;

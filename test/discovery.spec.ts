@@ -313,7 +313,20 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             view.getByRole("heading", { name: "Quiet Step" }),
           ).toBeVisible();
-          await panel.getByRole("button", { name: "Save observation" }).click();
+          const savePinned = panel.getByRole("button", {
+            name: "Save observation",
+          });
+          await expect(
+            panel.getByText(/Latest scan.*Quiet Step/),
+          ).toBeVisible();
+          await expect(savePinned).toBeDisabled();
+          await panel
+            .getByRole("checkbox", { name: /Save to Rough Greaves/ })
+            .check();
+          await savePinned.click();
+          await expect(
+            panel.getByRole("checkbox", { name: /Save to Rough Greaves/ }),
+          ).not.toBeChecked();
         }
         await expect(
           panel.getByText("75 Ex", { exact: true }).first(),
@@ -407,8 +420,19 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             view.getByText(/conflicts with the sell-now/),
           ).toBeVisible();
-          await scan(spanBoots);
+          await scan(sandals);
           await click("Use latest scan");
+          await scan(spanBoots);
+          await expect(
+            panel.getByText(/Latest scan.*Blood Span/),
+          ).toBeVisible();
+          await expect(
+            panel.getByRole("checkbox", { name: /Save to Gazelle/ }),
+          ).toBeVisible();
+          await click("Use latest scan");
+          await expect(
+            panel.getByRole("checkbox", { name: /Save to Gazelle/ }),
+          ).toHaveCount(0);
           await expect(
             panel.getByText("Blood Span", { exact: true }),
           ).toBeVisible();
