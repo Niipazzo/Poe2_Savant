@@ -1,0 +1,245 @@
+import { savedPrices } from "./ninja";
+import { ninjaLeague } from "./prices";
+import { createHash, randomUUID } from "node:crypto";
+import type { Equipment } from "./crafting";
+import type { openStorage } from "./storage";
+import type { Knowledge } from "./records";
+import {
+  convert,
+  decimal,
+  isUnit,
+  materials,
+  parsePrices,
+  types,
+  type Pin,
+  type Scope,
+  type Valuation,
+} from "./prices";
+
+export function pinItem(item: Equipment): Pin {
+  const {
+    name,
+    category,
+    level,
+    base,
+    properties,
+    rarity,
+    restrictions,
+    mods,
+    league,
+    patch,
+  } = item;
+  const lines = mods.map((m) => [m.type, m.text]);
+  const digest = createHash("sha256")
+    .update(
+      JSON.stringify([
+        name,
+        category,
+        level,
+        base,
+        rarity,
+        properties,
+        restrictions,
+        lines,
+      ]),
+    )
+    .digest("hex");
+  return {
+    id: "scan:1:" + digest,
+    name,
+    level,
+    mods: mods.map((m) => m.text),
+    ...(league ? { league } : {}),
+    ...(patch ? { patch } : {}),
+  };
+}
+function valid(value: unknown, limit: number): value is string {
+  return (
+    typeof value === "string" && value.length <= limit && !value.includes("\0")
+  );
+}
+export function readScope(input: unknown): Scope {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !("league" in input) ||
+    !("patch" in input) ||
+    !("unit" in input) ||
+    !valid(input.league, 64) ||
+    !valid(input.patch, 32) ||
+    !isUnit(input.unit)
+  )
+    throw Error("Invalid market settings");
+  return {
+    league: input.league.trim(),
+    patch: input.patch.trim(),
+    unit: input.unit,
+  };
+}
+function matches(scope: Scope, pin: Pin) {
+  return (
+    (!pin.league || scope.league === pin.league) &&
+    (!pin.patch || scope.patch === pin.patch)
+  );
+}
+export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
+  async function save(scope: Scope, pin: Pin | null, input: unknown) {
+    const meta = {
+      at: Date.now(),
+      ...(scope.league ? { league: scope.league } : {}),
+      ...(scope.patch ? { patch: scope.patch } : {}),
+    };
+    if (!input || typeof input !== "object" || !("kind" in input))
+      throw Error("Invalid submission");
+    if (
+      input.kind === "rates" &&
+      "raw" in input &&
+      typeof input.raw === "string" &&
+      "source" in input &&
+      (input.source === "manual" || input.source === "paste")
+    ) {
+      const source = input.source;
+      const rows = parsePrices(input.raw).map(
+        ({ name, price, currency }): Knowledge => ({
+          ...meta,
+          kind: "currency",
+          id: randomUUID(),
+          pair: name + "/" + currency,
+          rate: price,
+          source,
+        }),
+      );
+      return db.save(rows);
+    }
+    if (
+      input.kind !== "item" ||
+      !pin ||
+      !("id" in input) ||
+      input.id !== pin.id ||
+      !matches(scope, pin) ||
+      !("type" in input) ||
+      !("note" in input) ||
+      !valid(input.note, 240) ||
+      !("currency" in input) ||
+      !isUnit(input.currency) ||
+      !("value" in input) ||
+      !valid(input.value, 32)
+    )
+      throw Error("Invalid or changed item");
+    const purpose = types.find((t) => t === input.type);
+    const note = input.note.trim();
+    if (!purpose || (!note && purpose !== "As-is"))
+      throw Error("Missing observation details");
+    await db.save([
+      {
+        ...meta,
+        kind: "market",
+        id: randomUUID(),
+        equipment: pin.id,
+        source: "manual",
+        purpose,
+        price: decimal(input.value),
+        currency: input.currency,
+        ...(note ? { note } : {}),
+      },
+    ]);
+  }
+
+  async function estimate(scope: Scope, pin: Pin) {
+    if (!matches(scope, pin)) return null;
+    const rows = await db.find("market", pin.id);
+    for (const row of rows) {
+      if (
+        row.kind === "market" &&
+        row.purpose === "As-is" &&
+        (row.league ?? "") === scope.league &&
+        (row.patch ?? "") === scope.patch &&
+        isUnit(row.currency)
+      )
+        return { price: row.price, currency: row.currency, at: row.at };
+    }
+    return null;
+  }
+  async function read(scope: Scope, pin: Pin | null) {
+    const same = (row: Knowledge) =>
+      (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
+    const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
+      if (r.kind !== "currency") return [];
+      const [name, currency, ...rest] = r.pair.split("/");
+      if (
+        !name ||
+        !materials.includes(name) ||
+        !isUnit(currency) ||
+        rest.length ||
+        (name === "Divine Orb" && currency !== "Ex")
+      )
+        return [];
+      return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
+    });
+    const feed =
+      scope.league === ninjaLeague && !scope.patch
+        ? await savedPrices(db)
+        : undefined;
+    const rates = [
+      ...manual,
+      ...(feed?.prices ?? []).map((r) => ({
+        ...r,
+        source: "poe.ninja",
+        at: feed?.at ?? 0,
+      })),
+    ].sort((a, b) => b.at - a.at);
+    const exchange = rates.find((r) => r.name === "Divine Orb")?.price ?? null;
+    const costs: Record<string, number | null> = {
+      "Exalted Orb": convert(1, "Ex", scope.unit, exchange),
+    };
+    if (scope.unit === "Div") costs["Divine Orb"] = 1;
+    for (const r of rates)
+      if (!(r.name in costs))
+        costs[r.name] = convert(r.price, r.currency, scope.unit, exchange);
+    const compatible = !!pin && matches(scope, pin);
+    const records = pin && compatible ? await db.find("market", pin.id) : [];
+    const values: Partial<Record<Valuation, number | null>> = {};
+    const items = records.flatMap((r) => {
+      if (r.kind !== "market" || !same(r) || !isUnit(r.currency)) return [];
+      const type = types.find((t) => t === r.purpose);
+      if (!type) return [];
+      const converted = convert(r.price, r.currency, scope.unit, exchange);
+      if (type !== "Sale" && type !== "Listing" && !(type in values))
+        values[type] = converted;
+      return [
+        {
+          type,
+          converted,
+          original: r.price,
+          currency: r.currency,
+          note: r.note,
+          at: r.at,
+          source: r.source,
+          id: r.id,
+        },
+      ];
+    });
+    return {
+      pin,
+      compatible,
+      scope,
+      items,
+      values,
+      costs,
+      exchange,
+      rates,
+      feed: feed?.prices.length
+        ? {
+            at: feed.at,
+            next: feed.next,
+            failed: feed.failed,
+            count: feed.prices.length,
+          }
+        : null,
+    };
+  }
+  return { save, read, estimate };
+}
+export type MarketData = { notice?: string } & Awaited<
+  ReturnType<ReturnType<typeof marketBook>["read"]>
+>;

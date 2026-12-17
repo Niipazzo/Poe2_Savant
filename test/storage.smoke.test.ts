@@ -1,3 +1,7 @@
+import { loadPrices } from "../src/ninja";
+import { ninjaLeague } from "../src/prices";
+import { vi } from "vitest";
+import { marketBook, pinItem } from "../src/market";
 import { discoveries } from "../src/discovery";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -216,6 +220,166 @@ describe("knowledge @smoke", () => {
       expect(await db.get("base", base.id)).toEqual(conflict);
     } finally {
       await db.close();
+    }
+  });
+  it("recovers independent rates, comparable evidence and valuation by scan", async () => {
+    const item = parseItem(normal);
+    if (item.status !== "Item") throw Error("fixture");
+    const pin = pinItem(item);
+    const scope = { league: "Standard", patch: "", unit: "Ex" } as const;
+    const db = await open();
+    try {
+      const book = marketBook(db);
+      await book.save(scope, pin, {
+        kind: "rates",
+        raw: "Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div",
+        source: "paste",
+      });
+      for (const [type, value] of [
+        ["As-is", "1.2"],
+        ["Listing", "2"],
+        ["Sale", "1.5"],
+        ["Hit", "2"],
+        ["Miss", "0.1"],
+      ] as const) {
+        await book.save(scope, pin, {
+          kind: "item",
+          id: pin.id,
+          type,
+          value,
+          currency: "Div",
+          note: "Similar crown",
+        });
+      }
+      await expect(
+        book.save(scope, pin, {
+          kind: "item",
+          id: "wrong",
+          type: "As-is",
+          value: "1",
+          currency: "Div",
+          note: "",
+        }),
+      ).rejects.toThrow();
+      await expect(
+        book.save(scope, pin, {
+          kind: "rates",
+          raw: "Divine Orb,150,Ex\nFake,42,Ex",
+          source: "paste",
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await db.close();
+    }
+    const reopened = await open();
+    try {
+      const book = marketBook(reopened);
+      const data = await book.read(scope, pin);
+      expect(data.costs["Perfect Regal Orb"]).toBe(60);
+      expect(data.values["As-is"]).toBe(288);
+      expect(data.values.Hit).toBe(480);
+      expect(data.values.Miss).toBe(24);
+      expect(data.items).toHaveLength(5);
+      expect(
+        (await book.read({ ...scope, league: "Other" }, pin)).items,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, patch: "other" }, pin)).costs[
+          "Perfect Regal Orb"
+        ],
+      ).toBeUndefined();
+      expect(
+        (await book.read(scope, { ...pin, id: "different" })).items,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, unit: "Div" }, pin)).costs[
+          "Perfect Regal Orb"
+        ],
+      ).toBe(0.25);
+    } finally {
+      await reopened.close();
+    }
+  });
+  it("prefers the last correction when timestamps tie across currencies", async () => {
+    const item = parseItem(normal);
+    if (item.status !== "Item") throw Error("fixture");
+    const pin = pinItem(item);
+    const scope = { league: "", patch: "", unit: "Ex" } as const;
+    const db = await open();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(12345);
+    try {
+      const book = marketBook(db);
+      for (const raw of [
+        "Divine Orb,200,Ex\nChaos Orb,1,Ex",
+        "Chaos Orb,2,Div",
+      ])
+        await book.save(scope, pin, { kind: "rates", raw, source: "paste" });
+      for (const value of ["22", "31"])
+        await book.save(scope, pin, {
+          kind: "item",
+          id: pin.id,
+          type: "As-is",
+          currency: "Ex",
+          value,
+          note: "",
+        });
+    } finally {
+      clock.mockRestore();
+      await db.close();
+    }
+    const after = await open();
+    try {
+      const book = marketBook(after);
+      expect((await book.read(scope, pin)).costs["Chaos Orb"]).toBe(400);
+      expect((await book.estimate(scope, pin))?.price).toBe(31);
+    } finally {
+      await after.close();
+    }
+  });
+  it("keeps the poe.ninja snapshot separate from manual quotes across restarts", async () => {
+    const scope = { league: ninjaLeague, patch: "", unit: "Ex" } as const;
+    const db = await open();
+    const get = vi.fn().mockResolvedValueOnce(
+      Response.json({
+        core: { primary: "divine", rates: { exalted: 200 } },
+        items: [
+          { id: "divine", name: "Divine Orb" },
+          { id: "exalted", name: "Exalted Orb" },
+          { id: "aug", name: "Orb of Augmentation" },
+        ],
+        lines: [
+          { id: "divine", primaryValue: 1 },
+          { id: "exalted", primaryValue: 0.005 },
+          { id: "aug", primaryValue: 0.015 },
+        ],
+      }),
+    );
+    try {
+      await loadPrices(db, get)(10000);
+      await marketBook(db).save(scope, null, {
+        kind: "rates",
+        raw: "Chaos Orb,9,Ex",
+        source: "manual",
+      });
+    } finally {
+      await db.close();
+    }
+    const next = await open();
+    try {
+      await loadPrices(next, get)(12000);
+      expect(get).toHaveBeenCalledOnce();
+      const book = marketBook(next);
+      const data = await book.read(scope, null);
+      expect(data.costs["Orb of Augmentation"]).toBe(3);
+      expect(data.costs["Chaos Orb"]).toBe(9);
+      expect(
+        (await book.read({ ...scope, league: "Other" }, null)).rates,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, patch: "other" }, null)).rates,
+      ).toHaveLength(0);
+    } finally {
+      await next.close();
     }
   });
   it("reopens all categories and looks up equipment and prices offline", async () => {

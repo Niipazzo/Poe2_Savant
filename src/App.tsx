@@ -1,3 +1,4 @@
+import { MarketPanel } from "./MarketPanel";
 import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
@@ -125,6 +126,22 @@ function Settings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [market, setMarket] = useState(false);
+  const navigation = (
+    <div className="settings-nav">
+      <Brand />
+      <button onClick={() => setMarket(!market)}>
+        {market ? "Overlay" : "Market"}
+      </button>
+    </div>
+  );
+  if (market)
+    return (
+      <main className="settings market">
+        {navigation}
+        <MarketPanel />
+      </main>
+    );
   async function save(value: Preferences) {
     setBusy(true);
     try {
@@ -139,7 +156,7 @@ function Settings({
   }
   return (
     <main className="settings">
-      <Brand />
+      {navigation}
       <h1>Overlay settings</h1>
       <fieldset disabled={busy}>
         <legend>Text size</legend>
@@ -293,9 +310,7 @@ function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
           current currency costs. Rescan after each step.
         </div>
       )}
-      <small>
-        {!reviewing && "Manual Review · "}Market values unavailable.
-      </small>
+      <small>{!reviewing && "Manual Review · "}Profitability unchecked.</small>
       <details>
         <summary>Actions and evidence</summary>
         {strategy && <p>Goal · {strategy.target}</p>}
@@ -470,6 +485,12 @@ function Details({ result }: { result: Inspection }) {
   );
 }
 function Overlay({ prefs }: { prefs: Preferences }) {
+  const [estimate, setEstimate] = useState<{
+    price: number;
+    currency: string;
+    at: number;
+  } | null>(null);
+  useEffect(() => api.onEstimate(setEstimate), []);
   const [result, setResult] = useState<Inspection>();
   const [letter, setLetter] = useState("");
   useEffect(() => {
@@ -525,7 +546,14 @@ function Overlay({ prefs }: { prefs: Preferences }) {
         <span>
           <i />{" "}
           {result?.status === "Item"
-            ? "Manual guidance · No valuation"
+            ? estimate
+              ? "Your estimate · " +
+                estimate.price +
+                " " +
+                estimate.currency +
+                " · " +
+                new Date(estimate.at).toLocaleDateString()
+              : "Manual guidance · No valuation"
             : "Local inspection"}
         </span>
         <button onClick={() => api.settings()}>Settings</button>

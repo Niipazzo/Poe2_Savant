@@ -56,8 +56,12 @@ function storage(path: string) {
   );
   const read = db.prepare("SELECT data FROM records WHERE kind=? AND id=?");
   const find = db.prepare(
-    "SELECT data FROM records WHERE kind=? AND lookup=? ORDER BY (data->>'at') DESC",
+    "SELECT data FROM records WHERE kind=? AND lookup=? ORDER BY (data->>'at') DESC, rowid DESC",
   );
+  // A later insert wins even for same-millisecond corrections in different units.
+  const rates = db.prepare(`SELECT data FROM records WHERE kind='currency'
+ AND COALESCE(data->>'league','')=? AND COALESCE(data->>'patch','')=?
+ ORDER BY (data->>'at') DESC, rowid DESC`);
   const recordOnce = db.prepare(
     "INSERT INTO records(kind,id,data) VALUES('observation',?,?) ON CONFLICT(kind,id) DO NOTHING",
   );
@@ -125,6 +129,8 @@ function storage(path: string) {
     switch (request.op) {
       case "ready":
         return [];
+      case "rates":
+        return rates.all(request.league, request.patch).map(decode);
       case "get":
         return read.all(request.kind, request.key).map(decode);
       case "find":

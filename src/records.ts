@@ -1,3 +1,4 @@
+import type { Price } from "./prices";
 type Fields = Record<string, string | number | boolean>;
 export type Context = {
   category: string;
@@ -18,12 +19,23 @@ export type Stat = {
   ranges: [number, number][];
 };
 type Quote = { source: string; at: number };
+export type Feed = {
+  kind: "feed";
+  id: string;
+  league: string;
+  at: number;
+  next: number;
+  failed: boolean;
+  etag: string;
+  prices: Price[];
+};
 export type Knowledge = {
   id: string;
   league?: string;
   patch?: string;
   source?: string;
 } & (
+  | Feed
   | { kind: "base"; name: string; classification: string; properties: Fields }
   | {
       kind: "modifier";
@@ -43,6 +55,8 @@ export type Knowledge = {
   | ({
       kind: "market";
       equipment: string;
+      purpose?: string;
+      note?: string;
       price: number;
       currency: string;
     } & Quote)
@@ -68,6 +82,7 @@ export type Knowledge = {
 export type Observation = Extract<Knowledge, { kind: "observation" }>;
 export type Kind = Knowledge["kind"];
 export type Request =
+  | { op: "rates"; league: string; patch: string }
   | { op: "ready" | "close" }
   | { op: "observe"; rows: Observation[] }
   | { op: "save"; rows: Knowledge[] }
@@ -108,6 +123,27 @@ export function isRecord(input: unknown): input is Knowledge {
     return false;
   const dated = amount(r.at) && Number.isSafeInteger(r.at);
   switch (r.kind) {
+    case "feed":
+      return (
+        dated &&
+        text(r.league) &&
+        amount(r.next) &&
+        typeof r.failed === "boolean" &&
+        typeof r.etag === "string" &&
+        Array.isArray(r.prices) &&
+        r.prices.every(
+          (v: unknown) =>
+            v !== null &&
+            typeof v === "object" &&
+            "name" in v &&
+            text(v.name) &&
+            "price" in v &&
+            amount(v.price) &&
+            v.price > 0 &&
+            "currency" in v &&
+            (v.currency === "Ex" || v.currency === "Div"),
+        )
+      );
     case "base":
       return text(r.name) && text(r.classification) && fields(r.properties);
     case "modifier":
@@ -129,6 +165,8 @@ export function isRecord(input: unknown): input is Knowledge {
     case "market":
       return (
         text(r.equipment) &&
+        (r.purpose === undefined || text(r.purpose)) &&
+        (r.note === undefined || text(r.note)) &&
         amount(r.price) &&
         text(r.currency) &&
         text(r.source) &&

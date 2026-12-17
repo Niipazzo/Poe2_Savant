@@ -1,3 +1,7 @@
+import { loadPrices } from "./ninja";
+import { ninjaLeague } from "./prices";
+import { marketBook, pinItem, readScope } from "./market";
+import type { Pin } from "./prices";
 import { reference } from "./crafting";
 import { guide } from "./strategies";
 import { discoveries, tracker } from "./discovery";
@@ -180,6 +184,73 @@ async function start() {
   app.on("will-quit", () => {
     prefs.close();
   });
+  let latest: Pin | null = null;
+  let pinned: Pin | null = null;
+  const market = marketBook(storage);
+  const fetchCurrency = loadPrices(storage);
+  let revision = 0;
+  function refreshEstimate() {
+    const token = ++revision;
+    if (quitting || overlay.isDestroyed()) return;
+    overlay.webContents.send("estimate", null);
+    if (!latest) return;
+    void market
+      .estimate(prefs.marketScope(), latest)
+      .then((value) => {
+        if (value && token === revision && !quitting && !overlay.isDestroyed())
+          overlay.webContents.send("estimate", value);
+      })
+      .catch(() => {
+        /* Local prices are optional. Never keep a stale estimate. */
+      });
+  }
+  ipcMain.handle("market", async (event, input: unknown) => {
+    if (
+      !settings ||
+      settings.isDestroyed() ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame ||
+      !input ||
+      typeof input !== "object" ||
+      !("op" in input)
+    )
+      throw Error("Invalid market request");
+    if (input.op === "ninja") {
+      const requested = Date.now();
+      const feed = await fetchCurrency(requested);
+      if (quitting) throw Error("Closing");
+      if (feed.prices.length) {
+        prefs.setMarketScope({
+          league: ninjaLeague,
+          patch: "",
+          unit: prefs.marketScope().unit,
+        });
+        refreshEstimate();
+      }
+      const data = await market.read(prefs.marketScope(), pinned);
+      return {
+        ...data,
+        notice: feed.failed
+          ? "Refresh failed. " +
+            (feed.prices.length
+              ? "Showing saved prices. "
+              : "Previous market unchanged. ") +
+            "Retry after " +
+            new Date(feed.next).toLocaleString()
+          : feed.prices.length +
+            " prices · " +
+            (feed.at < requested ? "Local cache" : "Updated"),
+      };
+    }
+    if (input.op === "pin") pinned = latest;
+    else if (input.op === "scope" && "scope" in input)
+      prefs.setMarketScope(readScope(input.scope));
+    else if (input.op === "save" && "entry" in input)
+      await market.save(prefs.marketScope(), pinned, input.entry);
+    else throw Error("Unknown request");
+    if (input.op !== "pin") refreshEstimate();
+    return market.read(prefs.marketScope(), pinned);
+  });
   ipcMain.handle("preferences:read", () => prefs.read());
   ipcMain.handle("preferences:save", (event, input: unknown) => {
     if (
@@ -244,6 +315,8 @@ async function start() {
       if (quitting || overlay.isDestroyed()) return;
       journal.reset();
       // Keep the current view intact until the next result or error is ready.
+      latest = result.status === "Item" ? pinItem(result) : null;
+      refreshEstimate();
       if (result.status === "Reading") return;
       const resize = expanded !== (result.status === "Item");
       expanded = result.status === "Item";
