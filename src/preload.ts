@@ -1,3 +1,4 @@
+import type { Assessment } from "./evaluation";
 import type { Profiles } from "./financial";
 import type { RequestMarket } from "./prices";
 import type { MarketData } from "./market";
@@ -6,11 +7,7 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
-  onEstimate: (
-    update: (
-      value: { price: number; currency: string; at: number } | null,
-    ) => void,
-  ) => {
+  onEstimate: (update: (value: Assessment | null) => void) => {
     const receive = (_: unknown, value: Parameters<typeof update>[0]) =>
       update(value);
     ipcRenderer.on("estimate", receive);

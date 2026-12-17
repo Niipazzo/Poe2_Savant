@@ -4,7 +4,7 @@ import type { openStorage } from "./storage";
 // Curated facts only. See docs/catalogue.md for scope, attribution and revision policy.
 const source =
   "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data";
-const revision = "savant:equipment:1:";
+const revision = "savant:equipment:2:";
 const provenance = {
   revision,
   checked: "2026-12-17",
@@ -93,6 +93,14 @@ function add(
       ranges: [[min, max]],
     });
 }
+add(
+  "IncreasedMana",
+  "Prefix",
+  ["Boots"],
+  ["resource", "mana"],
+  "+# to maximum Mana",
+  [["Beryl", 1, 10, 14]],
+);
 add(
   "MovementVelocity",
   "Prefix",

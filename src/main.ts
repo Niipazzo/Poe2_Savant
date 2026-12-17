@@ -1,3 +1,6 @@
+import { assessMarket } from "./evaluation";
+import { limits } from "./financial";
+import type { Guidance } from "./strategies";
 import { loadPrices } from "./ninja";
 import { ninjaLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
@@ -184,21 +187,36 @@ async function start() {
   app.on("will-quit", () => {
     prefs.close();
   });
+  let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
   const market = marketBook(storage);
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
+  let ageTimer: ReturnType<typeof setTimeout> | undefined;
   function refreshEstimate() {
+    clearTimeout(ageTimer);
     const token = ++revision;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) return;
     void market
-      .estimate(prefs.marketScope(), latest)
-      .then((value) => {
-        if (value && token === revision && !quitting && !overlay.isDestroyed())
+      .read({ ...prefs.marketScope(), unit: "Ex" }, latest)
+      .then((data) => {
+        if (token === revision && !quitting && !overlay.isDestroyed()) {
+          const value = assessMarket(
+            data,
+            guidance,
+            limits(prefs.profiles()),
+            Date.now(),
+          );
           overlay.webContents.send("estimate", value);
+          if (value.staleAt !== undefined)
+            ageTimer = setTimeout(
+              refreshEstimate,
+              Math.max(1, value.staleAt - Date.now()),
+            );
+        }
       })
       .catch(() => {
         /* Local prices are optional. Never keep a stale estimate. */
@@ -212,7 +230,10 @@ async function start() {
       event.senderFrame !== settings.webContents.mainFrame
     )
       throw Error("Invalid settings request");
-    return input === undefined ? prefs.profiles() : prefs.saveProfiles(input);
+    if (input === undefined) return prefs.profiles();
+    const saved = prefs.saveProfiles(input);
+    refreshEstimate();
+    return saved;
   });
   ipcMain.handle("market", async (event, input: unknown) => {
     if (
@@ -312,7 +333,8 @@ async function start() {
       journal.reset();
       // Keep the current view intact until the next result or error is ready.
       latest = result.status === "Item" ? pinItem(result) : null;
-      refreshEstimate();
+      guidance = undefined;
+      if (result.status !== "Item") refreshEstimate();
       if (result.status === "Reading") return;
       const resize = expanded !== (result.status === "Item");
       expanded = result.status === "Item";
@@ -325,6 +347,8 @@ async function start() {
             ? { guidance: guide(result, summary) }
             : {}),
         };
+        guidance = item.guidance;
+        refreshEstimate();
         const rows = discoveries(result, summary, Date.now());
         if (rows.length) {
           const id = journal.start(rows, (notice) => {

@@ -1,6 +1,6 @@
 # Local equipment catalogue
 
-Revision `savant:equipment:1:` was checked on 2026-12-17. It covers 89 boot base names plus Divine Crown, Temple Maul and Prismatic Ring. The 44 definitions include movement speed, elemental resistances and selected life, strength, evasion, mana regeneration and lightning affixes. The pool is partial. A missing match is unknown.
+Revision `savant:equipment:2:` was checked on 2026-12-17. It covers 89 boot base names plus Divine Crown, Temple Maul and Prismatic Ring. Revision 2 adds the Beryl mana prefix on boots from IncreasedMana1 in the pinned ModItem snapshot. The 45 definitions include movement speed, elemental resistances and selected life, strength, evasion, mana regeneration and lightning affixes. The pool is partial. A missing match is unknown.
 
 ## Evidence and reuse
 
@@ -13,6 +13,8 @@ Revision `savant:equipment:1:` was checked on 2026-12-17. It covers 89 boot base
 Match both class and base. Match modifiers using stat shape, affix evidence, applicable base and roll bounds. A tier number comes from the inspected item only. Multiple lines under one header occupy one slot. Implicits, enchants and runes do not occupy explicit slots.
 
 Only show candidates for an applicable base, sufficient item level, open side and unoccupied group. A disputed definition or unclassified explicit modifier suppresses the pool. The pool is independent of crafting action rules, costs and spawn weights.
+
+See [modifier pools and weight evidence](mod-pools.md) for action-specific coverage.
 
 ## Updating
 

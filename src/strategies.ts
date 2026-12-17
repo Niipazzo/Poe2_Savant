@@ -146,6 +146,10 @@ export function guide(item: Equipment, summary: Summary) {
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   return {
+    fullRare:
+      item.rarity === "Rare" &&
+      summary.open?.Prefix === 0 &&
+      summary.open.Suffix === 0,
     title: context?.title,
     reference,
     actions,

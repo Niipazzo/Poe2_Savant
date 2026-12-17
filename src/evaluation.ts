@@ -1,0 +1,259 @@
+import { eligibility, type Limits } from "./financial";
+import type { Guidance } from "./strategies";
+import type { MarketData } from "./market";
+import { reference } from "./crafting";
+
+type Path = {
+  name: string;
+  cost: number;
+  outcomes: { chance: number; value: number }[];
+};
+export type Decision = {
+  verdict: "Sell" | "Craft" | "Vendor" | "Manual Review";
+  reason: string;
+  action?: string;
+};
+export type Assessment = {
+  decision: Decision;
+  staleAt?: number;
+  estimate: { price: number; currency: string; at: number } | null;
+};
+const valid = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0;
+const ex = (n: number) => Number(n.toPrecision(6)) + " Ex";
+export function review(reason: string): Decision {
+  return { verdict: "Manual Review", reason };
+}
+
+// Fixed cost per one-step path. Outcome values are gross, including misses.
+export function metrics(trade: number, path: Path): Limits | null {
+  const investment = path.cost;
+  if (!valid(trade) || !valid(investment) || investment === 0) return null;
+  let mass = 0,
+    expected = 0,
+    loss = 0;
+  for (const { chance, value } of path.outcomes) {
+    if (!valid(chance) || chance > 1 || !valid(value)) return null;
+    mass += chance;
+    expected += chance * value;
+    if (value < trade + investment - Number.EPSILON * (trade + investment))
+      loss += chance;
+  }
+  if (Math.abs(mass - 1) > 1e-12) return null;
+  const delta = expected / mass - trade - investment;
+  const profit =
+    Math.abs(delta) <= Number.EPSILON * (trade + investment) ? 0 : delta;
+  const roi = (profit / investment) * 100;
+  if (!Number.isFinite(roi)) return null;
+  return { trade, investment, profit, roi, loss: (loss / mass) * 100 };
+}
+export function evaluate(
+  trade: number | null,
+  paths: Path[] | null,
+  policy: Limits,
+): Decision {
+  if (!valid(trade))
+    return review("Add a sell-now estimate in Market → Equipment.");
+  if (!paths) return review("No validated outcome distribution for this step.");
+  let best: { name: string; stats: Limits } | undefined;
+  for (const path of paths) {
+    const stats = metrics(trade, path);
+    if (!stats) return review("Check outcome probabilities, values and costs.");
+    if (
+      stats.profit > 0 &&
+      eligibility(policy, stats).craft &&
+      (!best || stats.profit > best.stats.profit)
+    )
+      best = { name: path.name, stats };
+  }
+  if (best)
+    return {
+      verdict: "Craft",
+      action: best.name,
+      reason:
+        best.name +
+        " · Cost " +
+        ex(best.stats.investment) +
+        " · +" +
+        ex(best.stats.profit) +
+        " vs selling · " +
+        Number(best.stats.roi.toFixed(1)) +
+        "% ROI · " +
+        Number(best.stats.loss.toFixed(2)) +
+        "% loss risk",
+    };
+  return eligibility(policy, { trade }).sell
+    ? {
+        verdict: "Sell",
+        reason:
+          ex(trade) +
+          " meets your trade minimum. No supported upgrade beats selling within your limits.",
+      }
+    : {
+        verdict: "Vendor",
+        reason:
+          ex(trade) +
+          " is below your trade minimum. No supported craft qualifies.",
+      };
+}
+
+// Verified 0.5.5 guaranteed life prefixes, revision 1. See docs/mod-pools.md.
+// No assumed distribution inside a roll range. Compare both independent extremes.
+export const body = "Essence of the Body";
+export const greater = "Greater " + body;
+export function assess(
+  g: Guidance | undefined,
+  policy: Limits,
+  values: MarketData["values"],
+  costs: MarketData["costs"],
+  patch: string,
+): Decision {
+  if (!g?.strategy || g.issue || g.outcome === "unknown")
+    return review(g?.issue ?? "This item is outside verified boots coverage.");
+  if (
+    (patch && patch !== reference.patch) ||
+    (g.snapshot.patch && g.snapshot.patch !== reference.patch)
+  )
+    return review("No verified crafting data for this patch.");
+  const sale = values["As-is"];
+  if (!valid(sale)) return evaluate(null, null, policy);
+  if (g.snapshot.rarity === "Rare") {
+    const result = evaluate(sale, [], policy);
+    if (result.verdict === "Vendor" && (!g.fullRare || values.Checked !== sale))
+      return review(
+        "Check other upgrades and confirm the sale value before vendoring.",
+      );
+    return result;
+  }
+  if (g.next?.id !== "regal") return evaluate(sale, null, policy);
+  if (!patch && !g.snapshot.patch)
+    return review(
+      "Confirm patch " +
+        reference.patch +
+        " in Market settings for the guaranteed life route.",
+    );
+  const a = costs[body],
+    b = costs[greater];
+  if (!a || !b)
+    return review(
+      "Add prices for Essence of the Body and Greater Essence of the Body.",
+    );
+  const { BodyLow, BodyHigh, GreaterLow, GreaterHigh } = values;
+  if (
+    !valid(BodyLow) ||
+    !valid(BodyHigh) ||
+    !valid(GreaterLow) ||
+    !valid(GreaterHigh)
+  )
+    return review(
+      "Add low and high sale estimates for both life tiers in Market → Equipment.",
+    );
+  if (BodyLow > BodyHigh || GreaterLow > GreaterHigh)
+    return review("A low estimate exceeds its high estimate.");
+  const path = (name: string, cost: number, value: number) => ({
+    name,
+    cost,
+    outcomes: [{ chance: 1, value }],
+  });
+  const low = evaluate(
+    sale,
+    [path(body, a, BodyLow), path(greater, b, GreaterLow)],
+    policy,
+  );
+  for (const x of [BodyLow, BodyHigh])
+    for (const y of [GreaterLow, GreaterHigh]) {
+      const other = evaluate(
+        sale,
+        [path(body, a, x), path(greater, b, y)],
+        policy,
+      );
+      if (other.verdict !== low.verdict || other.action !== low.action)
+        return review(
+          "The preferred life craft or verdict changes across your estimates.",
+        );
+    }
+  if (low.verdict === "Vendor")
+    return review(
+      "Life upgrades miss your limits. Other rolls remain unverified.",
+    );
+  return {
+    ...low,
+    reason:
+      "Guaranteed life only · " +
+      (low.action ? "Low estimate · " : "") +
+      low.reason,
+  };
+}
+
+export function assessMarket(
+  data: MarketData,
+  g: Guidance | undefined,
+  policy: Limits,
+  now: number,
+): Assessment {
+  const row = data.items.find((r) => r.type === "As-is");
+  const estimate = row
+    ? { price: row.original, currency: row.currency, at: row.at }
+    : null;
+  const check = (reason: string) => ({ estimate, decision: review(reason) });
+  if (!data.compatible || data.scope.unit !== "Ex")
+    return check("Match the market league and patch to this item.");
+  const decision = assess(g, policy, data.values, data.costs, data.scope.patch);
+  if (decision.verdict === "Manual Review" || !row)
+    return { estimate, decision };
+  const checked = data.items.find((r) => r.type === "Checked");
+  const relevant = [row];
+  if (decision.verdict === "Vendor") {
+    if (!data.scope.patch && !g?.snapshot.patch)
+      return check("Confirm the game patch before vendoring.");
+    if (
+      data.items.some(
+        (r) =>
+          (r.type === "Sale" || r.type === "Listing") &&
+          (r.converted === null || r.converted >= policy.trade),
+      )
+    )
+      return check("Comparable prices may meet your trade minimum.");
+    if (!checked || checked.at < row.at)
+      return check(
+        "Reconfirm the current sale value against independent evidence.",
+      );
+    relevant.push(checked);
+  }
+  const rates: MarketData["rates"] = [];
+  if (g?.next?.id === "regal") {
+    for (const type of ["BodyLow", "BodyHigh", "GreaterLow", "GreaterHigh"]) {
+      const item = data.items.find((r) => r.type === type);
+      if (!item) return check("Missing life outcome evidence.");
+      relevant.push(item);
+    }
+    for (const name of [body, greater]) {
+      const rate = data.rates.find((r) => r.name === name);
+      if (!rate) return check("Missing currency price.");
+      rates.push(rate);
+    }
+  }
+  if ([...rates, ...relevant].some((r) => r.currency === "Div")) {
+    const exchange = data.rates.find((r) => r.name === "Divine Orb");
+    if (!exchange) return check("Missing Divine exchange rate.");
+    rates.push(exchange);
+  }
+  const oldest = Math.min(...[...relevant, ...rates].map((r) => r.at));
+  const staleAt = oldest + 3600000;
+  const stale =
+    now >= staleAt ||
+    rates.some(
+      (r) =>
+        r.source?.includes("Stale") ||
+        (r.source === "poe.ninja" && data.feed?.failed),
+    );
+  if (stale && decision.verdict === "Vendor")
+    return check("Stale evidence. Recheck value before vendoring.");
+  return {
+    estimate,
+    ...(!stale ? { staleAt } : {}),
+    decision: stale
+      ? { ...decision, reason: "Stale prices · " + decision.reason }
+      : decision,
+  };
+}

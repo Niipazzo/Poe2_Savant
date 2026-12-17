@@ -482,3 +482,20 @@ legend {
 .risk-row small {
   display: block;
 }
+.verdict {
+  font-size: 0.95em;
+  color: #d7dce2;
+}
+.verdict strong {
+  color: #adccfb;
+  margin-right: 0.55em;
+}
+.verdict[data-verdict="Sell"] strong {
+  color: #8edaca;
+}
+.verdict[data-verdict="Craft"] strong {
+  color: #ffda99;
+}
+.verdict[data-verdict="Vendor"] strong {
+  color: #ff998b;
+}

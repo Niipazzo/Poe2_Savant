@@ -20,6 +20,11 @@ const labels = {
   Sale: "Confirmed sale",
   Hit: "Successful craft estimate",
   Miss: "Failed craft estimate",
+  Checked: "Confirm sell-now value for full rare boots",
+  BodyLow: "Boots · 80–99 life · Low sale value",
+  BodyHigh: "Boots · 80–99 life · High sale value",
+  GreaterLow: "Boots · 100–119 life · Low sale value",
+  GreaterHigh: "Boots · 100–119 life · High sale value",
 };
 function money(n: number | null, unit: Unit) {
   return n === null
@@ -323,11 +328,13 @@ function EquipmentEditor({
                 </label>
               </div>
               <label>
-                {type === "As-is"
-                  ? "Optional note"
-                  : type === "Listing" || type === "Sale"
-                    ? "Comparable item and source"
-                    : "Craft and expected result"}
+                {type === "Checked"
+                  ? "Independent price evidence (match sell-now value)"
+                  : type === "As-is"
+                    ? "Optional note"
+                    : type === "Listing" || type === "Sale"
+                      ? "Comparable item and source"
+                      : "Craft and expected result"}
                 <input
                   maxLength={240}
                   value={note}

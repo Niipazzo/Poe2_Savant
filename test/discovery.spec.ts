@@ -327,6 +327,85 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(panel.getByText("75 Ex", { exact: true })).toHaveCount(
             0,
           );
+          await scan(route.pair);
+          const click = (name: string) =>
+            panel.getByRole("button", { name, exact: true }).click();
+          await click("Use latest scan");
+          const patch = async (value: string) => {
+            await panel.getByText(/Market settings/).click();
+            await panel.getByLabel("Patch", { exact: true }).fill(value);
+            await click("Apply settings");
+            await panel.getByText(/Market settings/).click();
+          };
+          await patch("0.5.5");
+          await click("Prices");
+          await click("Bulk import");
+          await panel
+            .getByLabel("Price rows")
+            .fill(
+              "Essence of the Body,5,Ex\nGreater Essence of the Body,40,Ex",
+            );
+          await click("Import 2 prices");
+          await click("Equipment");
+          const observe = async (type: string, amount: string) => {
+            await panel
+              .getByRole("combobox", { name: "Observation" })
+              .selectOption(type);
+            await panel.getByLabel("Value", { exact: true }).fill(amount);
+            if (type !== "As-is")
+              await panel
+                .getByLabel(
+                  type === "Checked"
+                    ? /Independent price evidence/
+                    : "Craft and expected result",
+                )
+                .fill("fixture");
+            await click("Save observation");
+            await expect(
+              panel.getByLabel("Value", { exact: true }),
+            ).toHaveValue("");
+          };
+          await observe("As-is", "40");
+          await observe("BodyLow", "100");
+          await observe("BodyHigh", "105");
+          await observe("GreaterLow", "120");
+          await expect(
+            view.getByText("Manual Review", { exact: true }),
+          ).toBeVisible();
+          await observe("GreaterHigh", "125");
+          await expect(view.getByText("Craft", { exact: true })).toBeVisible();
+          await expect(view.locator(".verdict")).toContainText("+55 Ex");
+          await click("Risk profiles");
+          await panel
+            .getByRole("textbox", { name: /^Maximum investment/ })
+            .fill("1");
+          await click("Save and activate");
+          await expect(view.getByText("Sell", { exact: true })).toBeVisible();
+          await panel
+            .getByRole("textbox", { name: /^Maximum investment/ })
+            .fill("77");
+          await click("Save and activate");
+          await expect(view.getByText("Craft", { exact: true })).toBeVisible();
+          await scan(
+            route.hit +
+              '\n{ Prefix Modifier "Beryl" }\n+12(10-14) to maximum Mana\n{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance\n{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance',
+          );
+          await click("Equipment");
+          await click("Use latest scan");
+          await expect(
+            panel.getByText("Quiet Step", { exact: true }),
+          ).toBeVisible();
+          await observe("As-is", "5");
+          await expect(
+            view.getByText("Manual Review", { exact: true }),
+          ).toBeVisible();
+          await observe("Checked", "5");
+          await expect(view.getByText("Vendor", { exact: true })).toBeVisible();
+          await patch("");
+          await expect(
+            view.getByText("Manual Review", { exact: true }),
+          ).toBeVisible();
+          expect(await requests()).toBe(0);
         } else {
           await expect(view.getByText(/Your estimate · 75 Ex/)).toBeVisible();
           await panel.getByText(/Market settings/).click();
