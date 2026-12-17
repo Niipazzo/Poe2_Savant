@@ -39,10 +39,9 @@ globalThis.requests=0
 globalThis.fetch=async()=>{
  globalThis.requests++;
  if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
- return Response.json({
- core:{primary:"divine",rates:{exalted:200}},
- items:[{id:"divine",name:"Divine Orb"},{id:"exalted",name:"Exalted Orb"},{id:"aug",name:"Orb of Augmentation"}],
- lines:[{id:"divine",primaryValue:1},{id:"exalted",primaryValue:.005},{id:"aug",primaryValue:.015}]})
+ const currency="Metadata/Items/Currency/Currency"
+const ex=currency+"AddModToRare"
+const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3]].map(([key,n])=>({league:"Conquerors of Wraeclast",market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
 }
 shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
@@ -505,11 +504,9 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             .click();
           await panel.clock.install();
           expect(await requests()).toBe(0);
-          await panel
-            .getByRole("button", { name: "Load from poe.ninja" })
-            .click();
+          await panel.getByRole("button", { name: "Load from GGG" }).click();
           const refresh = panel.getByRole("button", {
-            name: "Refresh from poe.ninja",
+            name: "Refresh from GGG",
           });
           await expect(refresh).toBeDisabled();
           await expect(
@@ -569,7 +566,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
       await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
       await expect(panel.getByText("0.015 Div", { exact: true })).toBeVisible();
       await expect(
-        panel.getByRole("button", { name: "Refresh from poe.ninja" }),
+        panel.getByRole("button", { name: "Refresh from GGG" }),
       ).toBeDisabled();
       await panel.getByText(/Market settings/).click();
       await panel.getByLabel("League", { exact: true }).fill("Other");
@@ -589,5 +586,80 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
     }
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+test("Workbench captures confirmed costs, corrections, pending steps and restart @e2e", async ({}, info) => {
+  const home = await mkdtemp(join(tmpdir(), "savant-bench-"));
+  try {
+    for (const restart of [false, true]) {
+      const app = await _electron.launch({
+        args: ["."],
+        env: { ...process.env, LOCALAPPDATA: home },
+      });
+      try {
+        const view = await app.firstWindow();
+        const next = app.waitForEvent("window");
+        await view.getByRole("button", { name: "Workbench" }).click();
+        const panel = await next;
+        await expect(
+          panel.getByRole("heading", { name: "Crafting Workbench" }),
+        ).toBeVisible();
+        const click = (name: string) =>
+          panel.getByRole("button", { name, exact: true }).click();
+        const paste = async (item: string) => {
+          await panel.getByLabel("Paste item text").fill(item);
+          await click("Inspect pasted item");
+          await expect(panel.getByLabel("Paste item text")).toHaveValue("");
+        };
+        if (!restart) {
+          await paste(route.start);
+          await click("Start session");
+          await expect(panel.getByText("History · 0")).toBeVisible();
+          await paste(route.start);
+          await expect(panel.getByText("Review change")).toHaveCount(0);
+          await paste(route.fast);
+          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+            "Orb of Transmutation",
+          );
+          await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("5");
+          await click("Confirm craft");
+          await expect(panel.locator(".totals")).toContainText("145 Ex");
+          await click("Correct cost");
+          await panel.getByLabel("Corrected total (Ex)").fill("3");
+          await click("Apply cost");
+          await expect(panel.locator(".totals")).toContainText("147 Ex");
+          await paste(route.pair);
+          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+            "Orb of Augmentation",
+          );
+          await panel.screenshot({ path: info.outputPath("bench.png") });
+        } else {
+          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+            "Orb of Augmentation",
+          );
+          await expect(panel.locator(".totals")).toContainText("147 Ex");
+          await click("Confirm craft");
+          await expect(panel.locator(".totals")).toContainText("Unknown");
+          await paste(route.hit);
+          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+            "Regal Orb",
+          );
+          await click("Confirm craft");
+          await expect(panel.locator(".event").first()).toContainText(
+            "success",
+          );
+          await panel.getByText("Finish session").click();
+          await panel
+            .getByLabel("Stop reason or disposition")
+            .fill("Goal reached");
+          await click("Close session");
+          await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+        }
+      } finally {
+        await app.close();
+      }
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 3 });
   }
 });

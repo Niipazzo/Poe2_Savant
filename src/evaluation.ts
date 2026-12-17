@@ -15,6 +15,7 @@ export type Decision = {
 };
 export type Assessment = {
   reportId?: number;
+  budget?: { spent: number; remaining: number | null } | null;
   decision: Decision;
   staleAt?: number;
   estimate: { price: number; currency: string; at: number } | null;
@@ -286,7 +287,7 @@ export function assessMarket(
     rates.some(
       (r) =>
         r.source?.includes("Stale") ||
-        (r.source === "poe.ninja" && data.feed?.failed),
+        (r.source === "GGG" && data.feed?.failed),
     );
   if (stale && decision.verdict === "Vendor")
     return check("Stale evidence. Recheck value before vendoring.");

@@ -127,7 +127,16 @@ function Settings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [market, setMarket] = useState(false);
+  const [direct, open] = useState(location.hash === "#workbench" ? 1 : 0);
+  const [market, setMarket] = useState(direct > 0);
+  useEffect(
+    () =>
+      api.onOpenBench(() => {
+        setMarket(true);
+        open((n) => n + 1);
+      }),
+    [],
+  );
   const navigation = (
     <div className="settings-nav">
       <Brand />
@@ -140,7 +149,7 @@ function Settings({
     return (
       <main className="settings market">
         {navigation}
-        <MarketPanel />
+        <MarketPanel direct={direct} />
       </main>
     );
   async function save(value: Preferences) {
@@ -537,6 +546,9 @@ function Overlay({ prefs }: { prefs: Preferences }) {
     <main className={"overlay " + prefs.size}>
       <header>
         <Brand />
+        <button className="copy-report" onClick={() => api.openBench()}>
+          Workbench
+        </button>
         {result?.status === "Item" && assessment?.reportId !== undefined && (
           <CopyReport key={assessment.reportId} id={assessment.reportId} />
         )}
@@ -581,6 +593,14 @@ function Overlay({ prefs }: { prefs: Preferences }) {
           </div>
         </section>
       )}
+      {assessment?.budget && result?.status === "Item" && (
+        <div className="budget-strip">
+          Spent {assessment.budget.spent} Ex · Remaining{" "}
+          {assessment.budget.remaining === null
+            ? "unknown"
+            : assessment.budget.remaining + " Ex"}
+        </div>
+      )}
       <footer>
         <span>
           <i />{" "}
@@ -624,7 +644,7 @@ function App() {
   if (error)
     return <main role="alert">Preferences unavailable. Restart Savant.</main>;
   if (!prefs) return null;
-  return location.hash === "#settings" ? (
+  return location.hash === "#settings" || location.hash === "#workbench" ? (
     <Settings prefs={prefs} update={setPrefs} />
   ) : (
     <Overlay prefs={prefs} />

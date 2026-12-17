@@ -6,7 +6,30 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
+import type { BenchState, Operation } from "./sessions";
 const bridge = {
+  openBench: () => ipcRenderer.send("bench:show"),
+  onOpenBench: (fn: () => void) => {
+    ipcRenderer.on("bench:open", fn);
+    return () => {
+      ipcRenderer.off("bench:open", fn);
+    };
+  },
+  onBench: (fn: (s: BenchState) => void) => {
+    const receive = (_: unknown, s: BenchState) => fn(s);
+    ipcRenderer.on("bench:state", receive);
+    return () => {
+      ipcRenderer.off("bench:state", receive);
+    };
+  },
+  bench: () => ipcRenderer.invoke("bench") as Promise<BenchState>,
+  change: (s: BenchState, cmd: Operation | { op: "paste"; text: string }) =>
+    ipcRenderer.invoke("bench", {
+      ...cmd,
+      token: s.token,
+      sessionId: s.session?.id ?? null,
+      revision: s.session?.revision ?? 0,
+    }) as Promise<void>,
   onLatest: (update: (scan: { id: string; name: string } | null) => void) => {
     const receive = (_: unknown, scan: Parameters<typeof update>[0]) =>
       update(scan);

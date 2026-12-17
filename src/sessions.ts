@@ -1,0 +1,275 @@
+import type { Equipment } from "./crafting";
+import type { Limits } from "./financial";
+import type { Assessment } from "./evaluation";
+import type { Scope } from "./prices";
+import { materials } from "./prices";
+import { compareStep, type Guidance } from "./strategies";
+
+export function makeSnapshot(
+  item: Equipment,
+  guide: Guidance,
+  scope: Scope,
+  policy: Limits,
+  result: Assessment,
+  value: number | null,
+  source: "paste" | "game" = "game",
+  costs: Record<string, number | null> = {},
+  stale = false,
+) {
+  return {
+    item,
+    guide,
+    source,
+    costs,
+    stale,
+    scope,
+    policy,
+    decision: result.decision,
+    estimate: result.estimate,
+    value,
+    engine: 1,
+    at: Date.now(),
+  };
+}
+export type Snapshot = ReturnType<typeof makeSnapshot>;
+export type Command =
+  | { op: "ignore" }
+  | { op: "stop"; reason: string }
+  | { op: "correct"; step: number; cost: number }
+  | {
+      op: "confirm";
+      currency: string;
+      quantity: number;
+      cost: number | null;
+      explicit?: boolean;
+    }
+  | { op: "gap"; reason: string; cost: number | null };
+type EventRow = {
+  id: string;
+  step: number;
+  at: number;
+  kind: "attempt" | "gap" | "correction" | "stop";
+  before: Snapshot;
+  after: Snapshot | null;
+  quantity: number | null;
+  currency: string | null;
+  cost: number | null;
+  outcome: string;
+  reason: string | null;
+  corrects: number | null;
+  deviation: boolean;
+};
+export type Session = {
+  version: 1;
+  id: string;
+  revision: number;
+  started: number;
+  initial: Snapshot;
+  current: Snapshot;
+  pending: Snapshot | null;
+  events: EventRow[];
+  closed: string | null;
+};
+export function start(initial: Snapshot): Session {
+  return {
+    version: 1,
+    id: crypto.randomUUID(),
+    revision: 1,
+    started: Date.now(),
+    initial,
+    current: initial,
+    pending: null,
+    events: [],
+    closed: null,
+  };
+}
+export function same(a: Snapshot, b: Snapshot) {
+  const key = ({ item, scope, source }: Snapshot) => [
+    source,
+    item.name,
+    item.category,
+    item.base,
+    item.level,
+    item.rarity,
+    item.properties,
+    item.restrictions,
+    item.mods.map((m) => [m.text, m.type]).sort(),
+    scope.league,
+    scope.patch,
+    item.league,
+    item.patch,
+  ];
+  return JSON.stringify(key(a)) === JSON.stringify(key(b));
+}
+export function compatible(a: Snapshot, b: Snapshot) {
+  return (
+    a.source === b.source &&
+    !!a.item.base &&
+    a.item.base === b.item.base &&
+    a.item.category === b.item.category &&
+    a.item.level === b.item.level &&
+    a.scope.league === b.scope.league &&
+    a.scope.patch === b.scope.patch &&
+    a.item.league === b.item.league &&
+    a.item.patch === b.item.patch
+  );
+}
+export function stage(s: Session, after: Snapshot): Session {
+  if (s.closed || s.pending || same(s.current, after)) return s;
+  return { ...s, pending: after, revision: s.revision + 1 };
+}
+export function suggest(s: Session) {
+  const before = s.current,
+    after = s.pending;
+  if (!after || !compatible(before, after)) return null;
+  const outcome = compareStep(before.guide, after.guide);
+  if (outcome === "unknown" || outcome === "unchanged" || !before.guide.next)
+    return null;
+  const action = before.decision.action;
+  return {
+    currency: action && outcome === "success" ? action : before.guide.next.name,
+    outcome,
+  };
+}
+export function balance(s: Session) {
+  const costs = new Map<number, number | null>();
+  for (const e of s.events) {
+    if (e.kind === "attempt" || e.kind === "gap") costs.set(e.step, e.cost);
+    if (e.kind === "correction" && e.corrects !== null)
+      costs.set(e.corrects, e.cost);
+  }
+  let spent = 0,
+    unknown = false;
+  for (const n of costs.values()) {
+    if (n === null) unknown = true;
+    else spent += n;
+  }
+  spent = Number(spent.toPrecision(14));
+  return {
+    spent,
+    remaining: unknown
+      ? null
+      : Number((s.initial.policy.investment - spent).toPrecision(14)),
+  };
+}
+const validCost = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;
+const reason = (v: unknown) =>
+  typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
+export function apply(s: Session, cmd: Command): Session {
+  if (s.closed) throw Error("Session closed");
+  const next = { ...s, revision: s.revision + 1 };
+  const event: EventRow = {
+    id: crypto.randomUUID(),
+    step: s.events.length + 1,
+    at: Date.now(),
+    kind: "attempt",
+    before: s.current,
+    after: null,
+    currency: null,
+    quantity: null,
+    cost: null,
+    outcome: "unknown",
+    reason: null,
+    corrects: null,
+    deviation: false,
+  };
+  if (cmd.op === "ignore" && s.pending) return { ...next, pending: null };
+  if (cmd.op === "stop") {
+    if (!reason(cmd.reason) || s.pending)
+      throw Error("Resolve the pending item first");
+    event.kind = "stop";
+    event.reason = cmd.reason.trim();
+    next.closed = event.reason;
+  } else if (cmd.op === "correct") {
+    const prior = s.events.find((e) => e.step === cmd.step);
+    if (
+      !prior ||
+      !["attempt", "gap"].includes(prior.kind) ||
+      !validCost(cmd.cost)
+    )
+      throw Error("Invalid correction");
+    event.kind = "correction";
+    event.corrects = cmd.step;
+    event.cost = cmd.cost;
+  } else {
+    const after = s.pending;
+    if (
+      !after ||
+      !compatible(s.current, after) ||
+      cmd.op === "ignore" ||
+      (cmd.cost !== null && !validCost(cmd.cost))
+    )
+      throw Error("Review item identity and spending");
+    event.cost = cmd.cost;
+    event.after = after;
+    if (cmd.op === "gap") {
+      if (!reason(cmd.reason)) throw Error("Describe missing steps");
+      event.kind = "gap";
+      event.reason = cmd.reason.trim();
+    } else if (cmd.op === "confirm") {
+      const proposal = suggest(s);
+      if (
+        (!proposal && cmd.explicit !== true) ||
+        ![...materials, "Exalted Orb", "Other / unknown"].includes(
+          cmd.currency,
+        ) ||
+        !Number.isSafeInteger(cmd.quantity) ||
+        cmd.quantity < 1 ||
+        cmd.quantity > 100000
+      )
+        throw Error("Confirm the actual action");
+      event.currency = cmd.currency;
+      event.quantity = cmd.quantity;
+      event.deviation =
+        cmd.currency !== proposal?.currency || cmd.quantity !== 1;
+      event.outcome = proposal?.outcome ?? "unknown";
+    } else throw Error("Invalid command");
+    next.current = after;
+    next.pending = null;
+  }
+  return { ...next, events: [...s.events, event] };
+}
+
+export function validSession(s: unknown): s is Session {
+  if (!s || typeof s !== "object") return false;
+  const v = s as Partial<Session>;
+  const snapshot = (a: Snapshot | undefined | null) =>
+    !!a &&
+    typeof a.item?.itemText === "string" &&
+    !!a.guide?.snapshot &&
+    !!a.scope &&
+    !!a.decision &&
+    validCost(a.policy?.investment);
+  return (
+    v.version === 1 &&
+    typeof v.id === "string" &&
+    Number.isSafeInteger(v.revision) &&
+    snapshot(v.initial) &&
+    snapshot(v.current) &&
+    (v.pending === null || snapshot(v.pending)) &&
+    Array.isArray(v.events) &&
+    v.events.every(
+      (e: EventRow, i) =>
+        e?.step === i + 1 &&
+        snapshot(e.before) &&
+        (e.after === null || snapshot(e.after)) &&
+        (e.cost === null || validCost(e.cost)),
+    )
+  );
+}
+export type BenchState = {
+  session: Session | null;
+  latest: Snapshot | null;
+  costs: Record<string, number | null>;
+  token: number;
+  report: string;
+  stale: boolean;
+};
+export type Operation = Command | { op: "start" } | { op: "review" };
+export const activeKey = "workbench:1";
+export function sessionRows(state: Session) {
+  const rows = [{ kind: "craft" as const, id: activeKey, state }];
+  if (state.closed) rows.push({ kind: "craft", id: state.id, state });
+  return rows;
+}

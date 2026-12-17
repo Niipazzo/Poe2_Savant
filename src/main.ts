@@ -1,8 +1,25 @@
 import { assessMarket } from "./evaluation";
 import { limits } from "./financial";
 import type { Guidance } from "./strategies";
-import { loadPrices } from "./ninja";
-import { ninjaLeague } from "./prices";
+
+import { parseItem, type Inspection } from "./parser";
+import { type Equipment } from "./crafting";
+import {
+  activeKey,
+  apply,
+  balance,
+  compatible,
+  makeSnapshot,
+  same,
+  sessionRows,
+  stage,
+  start as startSession,
+  type BenchState,
+  type Operation,
+  type Session,
+} from "./sessions";
+import { loadPrices } from "./exchange";
+import { exchangeLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
@@ -126,16 +143,21 @@ async function start() {
     }
   };
   const page = join(import.meta.dirname, "index.html");
-  const openSettings = () => {
+  const openSettings = (workbench = false) => {
+    const area = screen.getDisplayMatching(overlay.getBounds()).workArea;
+    const width = Math.min(1280, area.width - 40),
+      height = Math.min(880, area.height - 70);
     if (!settings) {
       const win = new BrowserWindow({
-        width: 448,
-        height: 620,
+        width,
+        height,
+        minWidth: Math.min(width, 680),
+        minHeight: Math.min(height, 520),
         useContentSize: true,
         icon,
-        title: "Savant preferences",
+        title: "Savant · Crafting Workbench",
         autoHideMenuBar: true,
-        resizable: false,
+        resizable: true,
         show: false,
         backgroundColor: "#131719",
         webPreferences,
@@ -147,7 +169,7 @@ async function start() {
         settings = undefined;
       });
       void win
-        .loadFile(page, { hash: "settings" })
+        .loadFile(page, { hash: workbench ? "workbench" : "settings" })
         .then(() => {
           if (!win.isDestroyed()) {
             win.show();
@@ -162,6 +184,7 @@ async function start() {
         });
       return;
     }
+    if (workbench) settings.webContents.send("bench:open");
     if (settings.isMinimized()) settings.restore();
     settings.show();
     settings.focus();
@@ -204,6 +227,37 @@ async function start() {
       return false;
     }
   });
+  const stored = await storage.get("craft", activeKey);
+  let session = stored?.kind === "craft" ? stored.state : null;
+  let scan: Equipment | undefined;
+  let source: "game" | "paste" = "game";
+  let candidate: BenchState["latest"] = null;
+  let prices: BenchState["costs"] = {};
+  let stale = false;
+  let queue = Promise.resolve();
+  function serial(fn: () => Promise<void>) {
+    const task = queue.then(fn);
+    queue = task.catch(() => undefined);
+    return task;
+  }
+  async function persist(next: Session) {
+    await storage.save(sessionRows(next));
+    session = next;
+  }
+  function state(): BenchState {
+    return {
+      session,
+      latest: candidate,
+      costs: prices,
+      token: revision,
+      report,
+      stale,
+    };
+  }
+  function publish() {
+    if (settings && !settings.isDestroyed())
+      settings.webContents.send("bench:state", state());
+  }
   let guidance: Guidance | undefined;
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
@@ -219,55 +273,148 @@ async function start() {
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
-  function refreshEstimate() {
+  function refreshEstimate(newScan = false) {
     clearTimeout(ageTimer);
     const token = ++revision;
     report = "";
+    candidate = null;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
-    if (!latest) return;
+    if (!latest) {
+      publish();
+      return;
+    }
     void market
       .read({ ...prefs.marketScope(), unit: "Ex" }, latest)
-      .then((data) => {
-        if (token === revision && !quitting && !overlay.isDestroyed()) {
-          const profiles = prefs.profiles();
-          const policy = limits(profiles);
-          const value = assessMarket(data, guidance, policy, Date.now());
-          const seen = new Set<string>();
-          const observations = data.items
-            .filter((r) => !seen.has(r.type) && seen.add(r.type))
-            .map((r) => [
-              r.type,
-              r.original,
-              r.currency,
-              r.converted,
-              new Date(r.at).toISOString(),
-            ]);
-          report =
-            scanDetails +
-            "\n" +
-            JSON.stringify({
-              verdict: value.decision,
-              profile: profiles.active,
-              limitsEx: policy,
-              market: prefs.marketScope(),
-              compatible: data.compatible,
-              observations,
-              bodyEx: data.costs["Essence of the Body"],
-              greaterBodyEx: data.costs["Greater Essence of the Body"],
-              divineEx: data.exchange,
-              pinnedMatches: pinned?.id === data.pin?.id,
+      .then((data) =>
+        serial(async () => {
+          if (token === revision && !quitting && !overlay.isDestroyed()) {
+            const profiles = prefs.profiles();
+            const policy = limits(profiles);
+            if (!scan) return;
+            const currentGuide = guidance ?? guide(scan, analyse(scan, book));
+            const scope = prefs.marketScope();
+            prices = data.costs;
+            stale =
+              !!data.feed &&
+              (data.feed.failed ||
+                Date.now() >= data.feed.staleAt ||
+                data.feed.legacy);
+            const current = () =>
+              makeSnapshot(
+                scan!,
+                currentGuide,
+                scope,
+                policy,
+                value,
+                data.values["As-is"] ?? null,
+                source,
+                prices,
+                stale,
+              );
+            const value = assessMarket(data, currentGuide, policy, Date.now());
+            if (
+              session &&
+              !session.closed &&
+              compatible(session.current, current())
+            ) {
+              const budget = balance(session);
+              if (budget.remaining === null)
+                value.decision = {
+                  verdict: "Manual Review",
+                  reason: "Resolve unknown spending before continuing.",
+                };
+              else
+                value.decision = assessMarket(
+                  data,
+                  currentGuide,
+                  {
+                    ...policy,
+                    investment: Math.max(
+                      0,
+                      Math.min(policy.investment, budget.remaining),
+                    ),
+                  },
+                  Date.now(),
+                ).decision;
+            }
+            candidate = current();
+            if (
+              session &&
+              !session.closed &&
+              !session.pending &&
+              same(session.current, candidate) &&
+              compatible(session.current, candidate)
+            ) {
+              session = { ...session, current: candidate };
+            }
+            if (newScan && session && !session.closed) {
+              const proposed = stage(session, candidate);
+              if (proposed !== session) await persist(proposed);
+            }
+            if (token !== revision || quitting) return;
+            if (session && !session.closed && session.pending)
+              value.decision = {
+                verdict: "Manual Review",
+                reason:
+                  "Reconcile the latest change in Workbench before spending.",
+              };
+
+            const seen = new Set<string>();
+            const observations = data.items
+              .filter((r) => !seen.has(r.type) && seen.add(r.type))
+              .map((r) => [
+                r.type,
+                r.original,
+                r.currency,
+                r.converted,
+                new Date(r.at).toISOString(),
+              ]);
+            report =
+              scanDetails +
+              "\n" +
+              JSON.stringify({
+                verdict: value.decision,
+                profile: profiles.active,
+                limitsEx: policy,
+                market: prefs.marketScope(),
+                compatible: data.compatible,
+                observations,
+                bodyEx: data.costs["Essence of the Body"],
+                greaterBodyEx: data.costs["Greater Essence of the Body"],
+                divineEx: data.exchange,
+                pinnedMatches: pinned?.id === data.pin?.id,
+              });
+            const budget = session && !session.closed ? balance(session) : null;
+            report +=
+              "\n" +
+              JSON.stringify({
+                session: session?.id,
+                revision: session?.revision,
+                pending: !!session?.pending,
+                budget,
+              });
+            if (candidate && session && !session.closed && session.pending)
+              candidate = { ...candidate, decision: value.decision };
+            publish();
+            overlay.webContents.send("estimate", {
+              ...value,
+              reportId: token,
+              budget,
             });
-          overlay.webContents.send("estimate", { ...value, reportId: token });
-          if (value.staleAt !== undefined)
-            ageTimer = setTimeout(
-              refreshEstimate,
-              Math.max(1, value.staleAt - Date.now()),
-            );
-        }
-      })
+            if (value.staleAt !== undefined)
+              ageTimer = setTimeout(
+                refreshEstimate,
+                Math.max(1, value.staleAt - Date.now()),
+              );
+          }
+        }),
+      )
       .catch(() => {
-        /* Local prices are optional. Never keep a stale estimate. */
+        if (token === revision) {
+          candidate = null;
+          publish();
+        }
       });
   }
   ipcMain.handle("financial", (event, input: unknown) => {
@@ -294,12 +441,12 @@ async function start() {
       !("op" in input)
     )
       throw Error("Invalid market request");
-    if (input.op === "ninja") {
+    if (input.op === "exchange") {
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (feed.prices.length) {
         prefs.setMarketScope({
-          league: ninjaLeague,
+          league: exchangeLeague,
           patch: "",
           unit: prefs.marketScope().unit,
         });
@@ -371,7 +518,8 @@ async function start() {
   });
   ipcMain.on("overlay:hide", hide);
   ipcMain.on("overlay:show", show);
-  ipcMain.on("settings:open", openSettings);
+  ipcMain.on("settings:open", () => openSettings());
+  ipcMain.on("bench:show", () => openSettings(true));
   screen.on("display-metrics-changed", arrange);
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
@@ -388,65 +536,111 @@ async function start() {
     return journal.confirm(id);
   });
   app.on("before-quit", journal.reset);
-  const keys = shortcuts(
-    overlay,
-    (result) => {
-      if (quitting || overlay.isDestroyed()) return;
-      journal.reset();
-      // Keep the current view intact until the next result or error is ready.
-      latest = result.status === "Item" ? pinItem(result) : null;
-      guidance = undefined;
-      if (result.status !== "Item") refreshEstimate();
-      if (result.status === "Reading") return;
-      const resize = expanded !== (result.status === "Item");
-      expanded = result.status === "Item";
-      if (result.status === "Item") {
-        lastSuccess = latest;
-        publishLatest();
-        const summary = analyse(result, book);
-        const item = {
-          ...result,
-          summary,
-          ...(summary.base || result.category === "Boots"
-            ? { guidance: guide(result, summary) }
-            : {}),
-        };
-        scanDetails =
-          result.itemText +
-          "\n\nSavant · " +
-          catalogueRevision +
-          "\n" +
-          JSON.stringify({
-            base: summary.base,
-            slots: summary.open,
-            mods: summary.lines.map((l, i) => [
-              result.mods[i]?.text,
-              l.group,
-              l.conflict,
-            ]),
-            route: item.guidance?.outcome,
-            reason: item.guidance?.reason,
-            issue: item.guidance?.issue,
-          });
-        guidance = item.guidance;
-        refreshEstimate();
-        const rows = discoveries(result, summary, Date.now());
-        if (rows.length) {
-          const id = journal.start(rows, (notice) => {
-            if (!quitting && !overlay.isDestroyed())
-              overlay.webContents.send("inspection", { ...item, notice });
-          });
-          overlay.webContents.send("inspection", {
-            ...item,
-            notice: { id, state: "saving", stats: [], canConfirm: false },
-          });
-        } else overlay.webContents.send("inspection", item);
-      } else overlay.webContents.send("inspection", result);
-      if (!overlay.isVisible()) show();
-      else if (resize) arrange();
-    },
-    toggle,
-  );
+  function inspect(result: Inspection, origin: "game" | "paste" = "game") {
+    source = origin;
+    if (quitting || overlay.isDestroyed()) return;
+    journal.reset();
+    // Keep the current view intact until the next result or error is ready.
+    latest = result.status === "Item" ? pinItem(result) : null;
+    scan = result.status === "Item" ? result : undefined;
+    guidance = undefined;
+    if (result.status !== "Item") refreshEstimate();
+    if (result.status === "Reading") return;
+    const resize = expanded !== (result.status === "Item");
+    expanded = result.status === "Item";
+    if (result.status === "Item") {
+      lastSuccess = latest;
+      publishLatest();
+      const summary = analyse(result, book);
+      const item = {
+        ...result,
+        summary,
+        ...(summary.base || result.category === "Boots"
+          ? { guidance: guide(result, summary) }
+          : {}),
+      };
+      scanDetails =
+        result.itemText +
+        "\n\nSavant · " +
+        catalogueRevision +
+        "\n" +
+        JSON.stringify({
+          base: summary.base,
+          slots: summary.open,
+          mods: summary.lines.map((l, i) => [
+            result.mods[i]?.text,
+            l.group,
+            l.conflict,
+          ]),
+          route: item.guidance?.outcome,
+          reason: item.guidance?.reason,
+          issue: item.guidance?.issue,
+        });
+      guidance = item.guidance;
+      refreshEstimate(true);
+      const rows =
+        origin === "paste" ? [] : discoveries(result, summary, Date.now());
+      if (rows.length) {
+        const id = journal.start(rows, (notice) => {
+          if (!quitting && !overlay.isDestroyed())
+            overlay.webContents.send("inspection", { ...item, notice });
+        });
+        overlay.webContents.send("inspection", {
+          ...item,
+          notice: { id, state: "saving", stats: [], canConfirm: false },
+        });
+      } else overlay.webContents.send("inspection", item);
+    } else overlay.webContents.send("inspection", result);
+    if (!overlay.isVisible()) show();
+    else if (resize) arrange();
+  }
+  const keys = shortcuts(overlay, inspect, toggle);
+  ipcMain.handle("bench", async (event, input: unknown) => {
+    if (
+      !settings ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid workbench");
+    if (input === undefined) return state();
+    if (!input || typeof input !== "object" || !("op" in input))
+      throw Error("Invalid request");
+    if (
+      input.op === "paste" &&
+      "text" in input &&
+      typeof input.text === "string"
+    ) {
+      const parsed = parseItem(input.text);
+      if (parsed.status !== "Item") throw Error("Paste English equipment");
+      inspect(parsed, "paste");
+      return;
+    }
+    await serial(async () => {
+      if (
+        !("token" in input) ||
+        input.token !== revision ||
+        !("sessionId" in input) ||
+        input.sessionId !== (session?.id ?? null) ||
+        !("revision" in input) ||
+        input.revision !== (session?.revision ?? 0)
+      )
+        throw Error("Stale workbench");
+      const cmd = input as unknown as Operation;
+      if (cmd.op === "start") {
+        if (!candidate || (session && !session.closed))
+          throw Error("Cannot start");
+        await persist(startSession(candidate));
+      } else {
+        if (!session || session.closed) throw Error("No session");
+        if (cmd.op === "review") {
+          if (!candidate || session.pending) throw Error("No candidate");
+          await persist(stage(session, candidate));
+        } else await persist(apply(session, cmd));
+      }
+      publish();
+      refreshEstimate();
+    });
+  });
   app.on("before-quit", keys.close);
   let conflict = false;
   ipcMain.handle("shortcut", (event, input: unknown) => {

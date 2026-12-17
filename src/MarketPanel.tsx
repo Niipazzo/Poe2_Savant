@@ -1,5 +1,6 @@
+import { Workbench } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
-import { convert, ninjaLeague } from "./prices";
+import { convert, exchangeLeague } from "./prices";
 import { useEffect, useState } from "react";
 import type { MarketData } from "./market";
 import {
@@ -513,16 +514,18 @@ function Refresh({
   const { provider, feed } = data;
   const waiting = provider && now < provider.next;
   const saved = provider && provider.count > 0;
-  const stale = provider && (provider.failed || now >= provider.staleAt);
+  const stale =
+    provider && (provider.legacy || provider.failed || now >= provider.staleAt);
   return (
     <div className="pool">
-      <strong>poe.ninja · {ninjaLeague}</strong>
+      <strong>GGG · {exchangeLeague}</strong>
       {saved ? (
         <p>
           {stale ? "Stale prices" : "Saved locally"} · {provider.count}{" "}
           currencies
           <br />
-          Checked {new Date(provider.checked).toLocaleString()}
+          {provider.legacy ? "Legacy poe.ninja snapshot" : "Hour ending"}{" "}
+          {new Date(provider.at).toLocaleString()}
         </p>
       ) : (
         <p>
@@ -542,7 +545,7 @@ function Refresh({
           onClick={() =>
             void send({
               op: "scope",
-              scope: { ...data.scope, league: ninjaLeague, patch: "" },
+              scope: { ...data.scope, league: exchangeLeague, patch: "" },
             })
           }
         >
@@ -552,9 +555,9 @@ function Refresh({
         <button
           className="preview"
           disabled={locked || !!waiting}
-          onClick={() => void send({ op: "ninja" })}
+          onClick={() => void send({ op: "exchange" })}
         >
-          {feed ? "Refresh from poe.ninja" : "Load from poe.ninja"}
+          {feed ? "Refresh from GGG" : "Load from GGG"}
         </button>
       )}
       {locked ? (
@@ -689,11 +692,9 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
           </div>
         );
       })}
-      {data.scope.unit === "Div" &&
-        stale &&
-        data.exchangeSource === "poe.ninja" && (
-          <small>Stale prices · Using saved exchange rate</small>
-        )}
+      {data.scope.unit === "Div" && stale && data.exchangeSource === "GGG" && (
+        <small>Stale prices · Using saved exchange rate</small>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="market-line">
         <button
@@ -722,14 +723,17 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
   );
 }
 
-export function MarketPanel() {
+export function MarketPanel({ direct }: { direct: number }) {
   const [latest, setLatest] = useState<{ id: string; name: string } | null>(
     null,
   );
   useEffect(() => window.savant.onLatest(setLatest), []);
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
-  const [tab, setTab] = useState("Prices");
+  const [tab, setTab] = useState(direct ? "Equipment" : "Prices");
+  useEffect(() => {
+    if (direct) setTab("Equipment");
+  }, [direct]);
   const item = tab === "Equipment";
   const risk = tab === "Risk profiles";
   const [data, setData] = useState<MarketData>();
@@ -755,66 +759,76 @@ export function MarketPanel() {
   }, []);
   return (
     <>
-      <h1>Local market</h1>
-      {error && (
-        <p role="alert">
-          Couldn’t update local prices. Reopen Market to check saved data.
-        </p>
-      )}
-      {data && (
-        <fieldset disabled={busy}>
-          <nav>
-            <button
-              aria-pressed={tab === "Prices"}
-              onClick={() => setTab("Prices")}
-            >
-              Prices
-            </button>
-            <button aria-pressed={item} onClick={() => setTab("Equipment")}>
-              Equipment
-            </button>
-            <button aria-pressed={risk} onClick={() => setTab("Risk profiles")}>
-              Risk profiles
-            </button>
-          </nav>
-          <Display
-            key={data.feed ? "exchange" : "local"}
-            locked={priceDirty || itemDirty}
-            scope={data.scope}
-            send={send}
-          />
+      <h1>Crafting Workbench</h1>
+      <div className="bench-grid">
+        <div className="bench-card">
+          {error && (
+            <p role="alert">
+              Couldn’t update local prices. Reopen Market to check saved data.
+            </p>
+          )}
+          {data && (
+            <fieldset disabled={busy}>
+              <nav>
+                <button
+                  aria-pressed={tab === "Prices"}
+                  onClick={() => setTab("Prices")}
+                >
+                  Prices
+                </button>
+                <button aria-pressed={item} onClick={() => setTab("Equipment")}>
+                  Equipment
+                </button>
+                <button
+                  aria-pressed={risk}
+                  onClick={() => setTab("Risk profiles")}
+                >
+                  Risk profiles
+                </button>
+              </nav>
+              <Display
+                key={data.feed ? "exchange" : "local"}
+                locked={priceDirty || itemDirty}
+                scope={data.scope}
+                send={send}
+              />
 
-          <div hidden={item || risk}>
-            <Refresh
-              data={data}
-              now={now}
-              locked={priceDirty || itemDirty}
-              send={send}
-            />
-            <PriceEditor dirty={priceDraft} data={data} send={send} />
-          </div>
-          <div hidden={!item}>
-            {stale &&
-              data.exchangeSource === "poe.ninja" &&
-              data.items.some((row) => row.currency !== data.scope.unit) && (
-                <p role="status">
-                  Stale prices · Converted values use the saved poe.ninja
-                  exchange rate.
-                </p>
-              )}
-            <EquipmentEditor
-              latest={latest}
-              dirty={itemDraft}
-              key={data.pin?.id}
-              data={data}
-              send={send}
-            />
-          </div>
-          <div hidden={!risk}>
-            <RiskProfiles data={data} stale={stale} />
-          </div>
-        </fieldset>
-      )}
+              <div hidden={item || risk}>
+                <Refresh
+                  data={data}
+                  now={now}
+                  locked={priceDirty || itemDirty}
+                  send={send}
+                />
+                <PriceEditor dirty={priceDraft} data={data} send={send} />
+              </div>
+              <div hidden={!item}>
+                {stale &&
+                  data.exchangeSource === "GGG" &&
+                  data.items.some(
+                    (row) => row.currency !== data.scope.unit,
+                  ) && (
+                    <p role="status">
+                      Stale prices · Converted values use the saved GGG exchange
+                      rate.
+                    </p>
+                  )}
+                <EquipmentEditor
+                  latest={latest}
+                  dirty={itemDraft}
+                  key={data.pin?.id}
+                  data={data}
+                  send={send}
+                />
+              </div>
+              <div hidden={!risk}>
+                <RiskProfiles data={data} stale={stale} />
+              </div>
+            </fieldset>
+          )}
+        </div>
+        <Workbench />
+      </div>
     </>
   );
 }

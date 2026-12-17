@@ -1,27 +1,60 @@
-export const materials = [
-  "Divine Orb",
-  "Chaos Orb",
-  "Essence of the Body",
-  "Greater Essence of the Body",
-  "Orb of Alchemy",
-  "Vaal Orb",
-  ...[
-    "Orb of Transmutation",
-    "Orb of Augmentation",
-    "Regal Orb",
-    "Exalted Orb",
-  ].flatMap((name) => [
-    ...(name === "Exalted Orb" ? [] : [name]),
-    "Greater " + name,
-    "Perfect " + name,
-  ]),
-  "Artificer's Orb",
-  "Armourer's Scrap",
-  "Blacksmith's Whetstone",
-  "Gemcutter's Prism",
-  "Glassblower's Bauble",
-  "Arcanist's Etcher",
-];
+export const ids: Record<string, string> = {
+  ModValues: "Divine Orb",
+  RerollRare: "Chaos Orb",
+  EssenceLife: "Essence of the Body",
+  GreaterEssenceLife: "Greater Essence of the Body",
+  UpgradeToRare: "Orb of Alchemy",
+  Corrupt: "Vaal Orb",
+  AddEquipmentSocket: "Artificer's Orb",
+  ArmourQuality: "Armourer's Scrap",
+  WeaponQuality: "Blacksmith's Whetstone",
+  GemQuality: "Gemcutter's Prism",
+  FlaskQuality: "Glassblower's Bauble",
+  MagicQuality: "Arcanist's Etcher",
+};
+for (const [key, name] of Object.entries({
+  UpgradeToMagic: "Orb of Transmutation",
+  AddModToMagic: "Orb of Augmentation",
+  UpgradeMagicToRare: "Regal Orb",
+  AddModToRare: "Exalted Orb",
+  RerollRare: "Chaos Orb",
+})) {
+  ids[key] = name;
+  ids[key + "2"] = "Greater " + name;
+  ids[key + "3"] = "Perfect " + name;
+}
+Object.assign(ids, {
+  IncursionCorruptTablet: "Ancient Infuser",
+  RemoveMod: "Orb of Annulment",
+  IncursionDoubleCorrupt: "Architect's Orb",
+  AddEquipmentSocketShard: "Artificer's Shard",
+  UpgradeRandomly: "Orb of Chance",
+  UpgradeRandomlyShard: "Chance Shard",
+  IncursionModifySoulCore: "Core Destabiliser",
+  IncursionDoubleCorruptGem: "Crystallised Corruption",
+  FractureRare: "Fracturing Orb",
+  IncursionMutateCorruptionEnchantArmour: "Kopec's Orb of Sacrifice",
+  AddSkillGemSocket3: "Lesser Jeweller's Orb",
+  AddSkillGemSocket5: "Perfect Jeweller's Orb",
+  IncursionCasterWeaponQuality: "Vaal Arcanist's Infuser",
+  IncursionWeaponOrArmourQualityHigh: "Vaal Armourer's Infuser",
+  IncursionMartialWeaponQuality: "Vaal Blacksmith's Infuser",
+  IncursionMutateUnique: "Vaal Cultivation Orb",
+  IncursionVaalIncubator: "Vaal Siphoner",
+  StrongboxKey: "Cryptic Key",
+  HinekorasLock: "Hinekora's Lock",
+  AddSkillGemSocket4: "Greater Jeweller's Orb",
+  IncursionMutateCorruptionEnchantJewellery: "Kamasa's Orb of Sacrifice",
+  Duplicate: "Mirror of Kalandra",
+  IncursionExtractAllSocketablesCurrency: "Orb of Extraction",
+  UpgradeToMagicShard: "Transmutation Shard",
+  IncursionJewelleryQuality: "Vaal Catalysing Infuser",
+  Identification: "Scroll of Wisdom",
+  IncursionMutateCorruptionEnchantWeapon: "Yaomac's Orb of Sacrifice",
+  IncursionMutateCorruptionEnchantJewel: "Yugul's Orb of Sacrifice",
+  UpgradeMagicToRareShard: "Regal Shard",
+});
+export const materials = Object.values(ids).filter((n) => n !== "Exalted Orb");
 export const types = [
   "As-is",
   "Listing",
@@ -56,9 +89,9 @@ export type Entry =
       currency: Unit;
       note: string;
     };
-export const ninjaLeague = "Conquerors of Wraeclast";
+export const exchangeLeague = "Conquerors of Wraeclast";
 export type RequestMarket =
-  | { op: "ninja" }
+  | { op: "exchange" }
   | { op: "pin" }
   | { op: "scope"; scope: Scope }
   | { op: "save"; entry: Entry };
