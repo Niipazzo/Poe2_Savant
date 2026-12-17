@@ -3,7 +3,15 @@ import { build } from "esbuild";
 import { mkdtemp, cp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { rare, trap, waystone } from "./item-samples";
+import {
+  rare,
+  trap,
+  waystone,
+  route,
+  sandals,
+  trail,
+  spanBoots,
+} from "./item-samples";
 
 test("discovery, distinct confirmation and restart @e2e", async () => {
   const root = await mkdtemp(join(tmpdir(), "savant-discovery-"));
@@ -26,7 +34,8 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
             b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
               resolveDir: resolve("src"),
               contents: `
-import {clipboard} from "electron"
+import {clipboard,shell} from "electron"
+shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
 import {parseItem} from "./parser"
 export function shortcuts(win,report,toggle){
@@ -112,7 +121,58 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             win.on("hide", () => transitions.push("hide"));
             win.on("show", () => transitions.push("show"));
           });
+          for (const [text, heading] of [
+            [route.start, "Possible step · Transmutation"],
+            [route.fast, "Possible step · Augmentation"],
+            [route.pair, "Possible step · Regal"],
+            [route.hit, "Stop · Target met"],
+            [route.pair, "Possible step · Regal"],
+            [route.miss, "Stop · Partial result"],
+            [route.weak, "Stop · Target missed"],
+          ] as const) {
+            await scan(text);
+            await expect(
+              view.getByText(heading, { exact: true }),
+            ).toBeVisible();
+          }
+          await view.getByText("Actions and evidence").click();
+          await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
+          await scan(route.start + "\nPatch: 9.0");
+          await expect(view.getByText("Unverified patch 9.0.")).toBeVisible();
+          await view.getByText("Actions and evidence").click();
+          await expect(
+            view.getByText("Reference patch 0.5.5 · Scanned patch 9.0"),
+          ).toBeVisible();
+          await view.getByRole("link", { name: "Currency rules" }).click();
+          await expect
+            .poll(() =>
+              app.evaluate(() => Reflect.get(globalThis, "opened") as string),
+            )
+            .toBe("https://lockit.gg/poe2/crafting/");
+          for (const [text, heading] of [
+            [sandals, "Magic slots full"],
+            [trail, "Rare · All slots filled"],
+            [spanBoots, "Rare · Open affixes"],
+          ] as const) {
+            await scan(text);
+            await expect(
+              view.getByText(heading, { exact: true }),
+            ).toBeVisible();
+            await expect(view.getByText("Saving locally…")).toHaveCount(0);
+            const layout = await view.locator(".item").evaluate((e) => ({
+              height: e.clientHeight,
+              overflow: e.scrollHeight - e.clientHeight,
+              width: e.clientWidth,
+            }));
+            if (layout.height >= 640 && layout.width >= 730)
+              expect(layout.overflow).toBe(0);
+            await expect(
+              view.getByText("Market values unavailable.", { exact: true }),
+            ).toBeVisible();
+            await expect(view.getByText(/Possible step/)).toHaveCount(0);
+          }
           await scan(waystone);
+          await expect(view.getByText("Actions and evidence")).toHaveCount(0);
           await expect(
             view.getByText("4 new modifier lines recorded locally."),
           ).toBeVisible();

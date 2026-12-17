@@ -1,3 +1,4 @@
+import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -265,6 +266,72 @@ function Discovery({ notice }: { notice: Notice }) {
     </aside>
   );
 }
+function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
+  const { strategy, reference, next, actions, reason, outcome } = data;
+  const titles = {
+    success: "Stop · Target met",
+    partial: "Stop · Partial result",
+    failure: "Stop · Target missed",
+    unknown: "Check item before crafting",
+    progress: "Review this step",
+  };
+  return (
+    <div className="pool">
+      {strategy && <small>Boots · {strategy.name}</small>}
+      <div>
+        <strong>
+          {next
+            ? "Possible step · " +
+              next.name.replace("Orb of ", "").replace(" Orb", "")
+            : (data.title ?? titles[outcome])}
+        </strong>
+      </div>
+      <div>{reason}</div>
+      {next && (
+        <div>
+          No orb tier selected. Compare selling now with likely outcomes and
+          current currency costs. Rescan after each step.
+        </div>
+      )}
+      <small>
+        {!reviewing && "Manual Review · "}Market values unavailable.
+      </small>
+      <details>
+        <summary>Actions and evidence</summary>
+        {strategy && <p>Goal · {strategy.target}</p>}
+        {data.issue ? (
+          <div>{data.title && data.issue + " "}Currency options withheld.</div>
+        ) : (
+          actions.map((action) => (
+            <div key={action.id}>
+              {action.name} · {action.reason ?? "Eligible"}
+            </div>
+          ))
+        )}
+        <p>
+          Reference patch {reference.patch} ·{" "}
+          {data.snapshot.patch
+            ? "Scanned patch " + data.snapshot.patch
+            : "game version unconfirmed"}
+        </p>
+        <small>
+          {strategy && <>Savant route v{strategy.revision} · </>}
+          <a href={reference.currency} target="_blank" rel="noreferrer">
+            Currency rules
+          </a>{" "}
+          ·{" "}
+          <a href={reference.modifiers} target="_blank" rel="noreferrer">
+            Boot modifiers
+          </a>{" "}
+          ·{" "}
+          <a href={reference.data} target="_blank" rel="noreferrer">
+            {reference.catalogue}
+          </a>
+        </small>
+      </details>
+    </div>
+  );
+}
 function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
@@ -287,103 +354,118 @@ function Details({ result }: { result: Inspection }) {
           : result.category}{" "}
         · Level {result.level}
       </p>
-      {result.notice && (
-        <Discovery key={result.notice.id} notice={result.notice} />
-      )}
-      {!result.base && <p>Base unresolved</p>}
-      {result.summary && (
-        <div className="capacity">
-          <strong>{result.summary.defence ?? "Base outside catalogue"}</strong>
-          {result.summary.open ? (
-            <div>
-              Open slots · {result.summary.open.Prefix} prefix ·{" "}
-              {result.summary.open.Suffix} suffix
-            </div>
-          ) : (
-            <div>Open slots unknown</div>
+      <div className="inspection-grid">
+        <div>
+          {result.notice && (
+            <Discovery key={result.notice.id} notice={result.notice} />
           )}
-          {result.summary.locked && <div>Modification restricted</div>}
+          {result.guidance && (
+            <Crafting data={result.guidance} reviewing={!!result.notice} />
+          )}
+          {!result.base && <p>Base unresolved</p>}
+          {result.summary && (
+            <div className="capacity">
+              <strong>
+                {result.summary.defence ?? "Base outside catalogue"}
+              </strong>
+              {result.summary.open ? (
+                <div>
+                  Open slots · {result.summary.open.Prefix} prefix ·{" "}
+                  {result.summary.open.Suffix} suffix
+                </div>
+              ) : (
+                <div>Open slots unknown</div>
+              )}
+              {result.summary.locked && <div>Modification restricted</div>}
+            </div>
+          )}
+          {[
+            ...result.properties,
+            ...result.requirements,
+            ...result.restrictions,
+          ].map((line, i) => (
+            <div key={i}>{line}</div>
+          ))}
         </div>
-      )}
-      {[
-        ...result.properties,
-        ...result.requirements,
-        ...result.restrictions,
-      ].map((line, i) => (
-        <div key={i}>{line}</div>
-      ))}
-      {result.mods.map((mod, i) => {
-        if (result.mods[i - 1]?.instance === mod.instance) return null;
-        const detail = result.summary?.lines[i];
-        return (
-          <div className="mod" key={i}>
-            <small>
-              {mod.type ?? detail?.side ?? "Unclassified"}
-              {mod.tier
-                ? " · T" + mod.tier
-                : detail?.group
-                  ? " · Tier unknown"
-                  : ""}
-            </small>
-            {result.mods
-              .filter((line) => line.instance === mod.instance)
-              .map((line, j) => (
-                <div key={j}>
-                  {line.text}
-                  {result.notice?.stats
-                    .filter((s) => s.line === result.mods.indexOf(line))
-                    .map((s) => (
-                      <small className="observed" key={s.line}>
-                        Observed · {s.count} {s.count === 1 ? "item" : "items"}
-                        {s.ranges.length > 0
-                          ? " · " +
-                            s.ranges
-                              .map(([lo, hi]) =>
-                                lo === hi ? String(lo) : lo + "–" + hi,
-                              )
-                              .join(" / ")
-                          : ""}
-                      </small>
-                    ))}
+        <div className="affixes">
+          {result.mods.map((mod, i) => {
+            if (result.mods[i - 1]?.instance === mod.instance) return null;
+            const detail = result.summary?.lines[i];
+            return (
+              <div className="mod" key={i}>
+                <small>
+                  {mod.evidence?.startsWith("{ Desecrated ") && "Desecrated "}
+                  {mod.type ?? detail?.side ?? "Unclassified"}
+                  {mod.tier
+                    ? " · T" + mod.tier
+                    : detail?.group
+                      ? " · Tier unknown"
+                      : ""}
+                </small>
+                {result.mods
+                  .filter((line) => line.instance === mod.instance)
+                  .map((line, j) => (
+                    <div key={j}>
+                      {line.text}
+                      {result.notice?.stats
+                        .filter((s) => s.line === result.mods.indexOf(line))
+                        .map((s) => (
+                          <small className="observed" key={s.line}>
+                            Observed · {s.count}{" "}
+                            {s.count === 1 ? "item" : "items"}
+                            {s.ranges.length > 0
+                              ? " · " +
+                                s.ranges
+                                  .map(([lo, hi]) =>
+                                    lo === hi ? String(lo) : lo + "–" + hi,
+                                  )
+                                  .join(" / ")
+                              : ""}
+                          </small>
+                        ))}
+                    </div>
+                  ))}
+                {detail?.group ? (
+                  <small>
+                    {readable(detail.group)} · {detail.tags?.join(", ")}
+                    <br />
+                    Reference · level {detail.level}+ ·{" "}
+                    {detail.ranges?.join(" / ")}
+                    {detail.conflict && (
+                      <b className="disputed">Item differs from reference</b>
+                    )}
+                  </small>
+                ) : (
+                  <small>Group and range unknown</small>
+                )}
+              </div>
+            );
+          })}
+          {result.summary && (
+            <details className="pool">
+              <summary>
+                Modifier pool ·{" "}
+                {result.summary.eligible === null
+                  ? "Eligibility unknown"
+                  : result.summary.eligible.length + " known candidates"}
+              </summary>
+              <div>Partial catalogue · Game patch unconfirmed</div>
+              {result.summary.blocked.length > 0 && (
+                <p>
+                  Occupied groups ·{" "}
+                  {result.summary.blocked.map(readable).join(", ")}
+                </p>
+              )}
+              {result.summary.candidates.map((c) => (
+                <div key={c.name}>
+                  {c.side} · {c.name} · {readable(c.group)} ·{" "}
+                  {c.ranges.join(" / ")}
                 </div>
               ))}
-            {detail?.group ? (
-              <small>
-                {readable(detail.group)} · {detail.tags?.join(", ")}
-                <br />
-                Reference · level {detail.level}+ · {detail.ranges?.join(" / ")}
-                {detail.conflict && (
-                  <b className="disputed">Item differs from reference</b>
-                )}
-              </small>
-            ) : (
-              <small>Group and range unknown</small>
-            )}
-          </div>
-        );
-      })}
-      {result.summary && (
-        <details className="pool">
-          <summary>
-            Modifier pool ·{" "}
-            {result.summary.eligible === null
-              ? "Eligibility unknown"
-              : result.summary.eligible.length + " known candidates"}
-          </summary>
-          <div>Partial catalogue · Game patch unconfirmed</div>
-          {result.summary.blocked.length > 0 && (
-            <p>
-              Occupied groups ·{" "}
-              {result.summary.blocked.map(readable).join(", ")}
-            </p>
+            </details>
           )}
-          {result.summary.candidates.map((c) => (
-            <div key={c.name}>
-              {c.side} · {c.name} · {readable(c.group)} · {c.ranges.join(" / ")}
-            </div>
-          ))}
-        </details>
-      )}
+        </div>
+      </div>
     </article>
   );
 }
@@ -443,7 +525,7 @@ function Overlay({ prefs }: { prefs: Preferences }) {
         <span>
           <i />{" "}
           {result?.status === "Item"
-            ? "Inspection only · No valuation"
+            ? "Manual guidance · No valuation"
             : "Local inspection"}
         </span>
         <button onClick={() => api.settings()}>Settings</button>

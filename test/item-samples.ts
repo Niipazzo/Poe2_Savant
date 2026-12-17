@@ -76,3 +76,104 @@ Grants Skill: Shrapnel Trap
 Adds 11(1-12) to 177(154-212) Lightning Damage
 { Suffix Modifier "of Nourishment" (Tier: 1) — Life, Attack }
 Grants 5 Life per Enemy Hit`;
+// Synthetic beginner boots route. The final two snapshots are alternative rolls.
+const speed = `{ Prefix Modifier "Cheetah's" }
+30% increased Movement Speed`;
+const fire = `{ Suffix Modifier "of the Volcano" }
++35(31-35)% to Fire Resistance`;
+function boots(rarity: string, name: string, ...mods: string[]) {
+  return [
+    "Item Class: Boots",
+    "Rarity: " + rarity,
+    name,
+    "--------",
+    "Item Level: 70",
+    "--------",
+    ...mods,
+  ].join("\n");
+}
+export const route = {
+  start: boots("Normal", "Rough Greaves"),
+  fast: boots("Magic", "Cheetah's Rough Greaves", speed),
+  resist: boots("Magic", "Rough Greaves of the Volcano", fire),
+  pair: boots("Magic", "Cheetah's Rough Greaves of the Volcano", speed, fire),
+  hit: boots(
+    "Rare",
+    "Quiet Step\nRough Greaves",
+    speed,
+    fire,
+    '{ Prefix Modifier "Robust" }\n+90(80-99) to maximum Life',
+  ),
+  miss: boots(
+    "Rare",
+    "Dark Step\nRough Greaves",
+    speed,
+    fire,
+    '{ Suffix Modifier "of the Brute" }\n+8(5-8) to Strength',
+  ),
+  weak: boots(
+    "Magic",
+    "Runner's Rough Greaves",
+    '{ Prefix Modifier "Runner\'s" }\n10% increased Movement Speed',
+  ),
+};
+// Player scans from #6. Preserve advanced modifier headers and decimal bounds.
+export const sandals = `Item Class: Boots
+Rarity: Magic
+Gazelle's Studded Sandals of Convalescence
+--------
+Energy Shield: 58
+--------
+Requires: Level 54, 72 Int
+--------
+Item Level: 55
+--------
+{ Prefix Modifier "Gazelle's" (Tier: 3) — Speed }
+25% increased Movement Speed
+{ Suffix Modifier "of Convalescence" (Tier: 2) — Life }
+13.9(13.1-18) Life Regeneration per second`;
+
+export const trail = `Item Class: Boots
+Rarity: Rare
+Empyrean Trail
+Bound Sandals
+--------
+Quality: +20% (augmented)
+Energy Shield: 222 (augmented)
+--------
+Requires: Level 65, 86 Int
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 2) — Speed }
+30% increased Movement Speed
+{ Prefix Modifier "Dauntless" (Tier: 3) — Energy Shield }
+68(68-79)% increased Energy Shield
+{ Prefix Modifier "Pulsing" (Tier: 2) — Energy Shield }
++42(42-47) to maximum Energy Shield
+{ Suffix Modifier "of Platinum Skin" (Tier: 5) }
++144(125-163) to Stun Threshold
+{ Suffix Modifier "of Recuperation" (Tier: 1) — Life }
+19.3(18.1-23) Life Regeneration per second
+{ Desecrated Suffix Modifier "of Archaeology" (Tier: 1) }
+17(15-18)% increased Rarity of Items found`;
+
+export const spanBoots = `Item Class: Boots
+Rarity: Rare
+Blood Span
+Cinched Boots
+--------
+Evasion Rating: 222
+--------
+Requires: Level 65, 86 (unmet) Dex
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Chalybeous" (Tier: 1) — Mana }
++108(105-124) to maximum Mana
+{ Prefix Modifier "Cheetah's" (Tier: 2) — Speed }
+30% increased Movement Speed
+{ Suffix Modifier "of the Walrus" (Tier: 4) — Elemental, Cold, Resistance }
++30(26-30)% to Cold Resistance
+{ Suffix Modifier "of Dissipation" (Tier: 2) — Elemental, Cold, Ailment }
+51(51-55)% reduced Chill Duration on you`;
