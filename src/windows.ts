@@ -129,6 +129,8 @@ export function readFreshItem(
   const text = readText();
   if (state.writer === null && typeof text === "string") {
     const result = parseItem(text);
+    if (result.status === "Unsupported" && text.startsWith("Item Class: "))
+      return { status: "Unsupported" } as const;
     if (result.status !== "Item") return { status: "Unverified" } as const;
   }
   return text;
@@ -172,6 +174,7 @@ function read(id: number, expected: number) {
 export function shortcuts(
   win: BrowserWindow,
   report: (result: Inspection) => void,
+  toggle: () => void,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
   const inspect = inspector(
@@ -193,7 +196,12 @@ export function shortcuts(
     report,
   );
   let current = "";
+  const toggleKey = "1".charCodeAt(0);
+  const toggleAvailable = Boolean(
+    register(handle, toggleKey, 0x4001, toggleKey),
+  );
   win.hookWindowMessage(0x312, (param) => {
+    if (toggleAvailable && param.readUInt32LE() === toggleKey) return toggle();
     if (current && param.readUInt32LE() === current.charCodeAt(0))
       void inspect();
   });
@@ -221,8 +229,10 @@ export function shortcuts(
   }
   return {
     bind,
+    toggleAvailable,
     active: () => current,
     close: () => {
+      if (toggleAvailable) unregister(handle, toggleKey);
       if (current) unregister(handle, current.charCodeAt(0));
       current = "";
     },

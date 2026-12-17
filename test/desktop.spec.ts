@@ -50,9 +50,9 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await expect(settings.getByRole("button", { name: /^Alt\+/ })).toHaveText([
       "Alt+E",
       "Alt+Q",
-      "Alt+1",
+      "Alt+2",
     ]);
-    for (const name of ["Alt+1", "Alt+E"]) {
+    for (const name of ["Alt+2", "Alt+E"]) {
       await settings.getByRole("button", { name }).click();
       await expect(
         page.getByText("Hover equipment and press " + name),

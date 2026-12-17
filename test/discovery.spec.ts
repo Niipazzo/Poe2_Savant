@@ -3,7 +3,7 @@ import { build } from "esbuild";
 import { mkdtemp, cp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { rare } from "./item-samples";
+import { rare, trap, waystone } from "./item-samples";
 
 test("discovery, distinct confirmation and restart @e2e", async () => {
   const root = await mkdtemp(join(tmpdir(), "savant-discovery-"));
@@ -27,9 +27,10 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
               resolveDir: resolve("src"),
               contents: `
 import {parseItem} from "./parser"
-export function shortcuts(win,report){
+export function shortcuts(win,report,toggle){
+globalThis.toggleOverlay=toggle
 globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
-return {bind:()=>true,active:()=>"",close:()=>{}}
+return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
 }`,
             }));
           },
@@ -80,6 +81,44 @@ return {bind:()=>true,active:()=>"",close:()=>{}}
         await expect(
           view.getByText("Open slots · 2 prefix · 0 suffix"),
         ).toBeVisible();
+        if (restart) {
+          const toggle = () =>
+            app.evaluate(() =>
+              (
+                globalThis as typeof globalThis & { toggleOverlay: () => void }
+              ).toggleOverlay(),
+            );
+          const visible = () =>
+            app.evaluate(({ BrowserWindow }) =>
+              BrowserWindow.getAllWindows()[0]?.isVisible(),
+            );
+          await scan(waystone);
+          await expect(
+            view.getByText("4 new modifier lines recorded locally."),
+          ).toBeVisible();
+          await expect(view.getByText("Bleak Navigation")).toBeVisible();
+          await toggle();
+          await expect.poll(visible).toBe(false);
+          await toggle();
+          await expect.poll(visible).toBe(true);
+          await expect(
+            view.getByText("4 new modifier lines recorded locally."),
+          ).toBeVisible();
+          await toggle();
+          await scan(trap);
+          await expect.poll(visible).toBe(true);
+          await expect(
+            view.getByText("3 new modifier lines recorded locally."),
+          ).toBeVisible();
+          await expect(
+            view.getByText("Grants Skill: Shrapnel Trap"),
+          ).toBeAttached();
+          await scan(trap);
+          await expect(view.getByText("Different item?")).toBeVisible();
+          await expect(
+            view.getByText("Observed · 1 item · 11 / 177"),
+          ).toBeAttached();
+        }
       } finally {
         await app.close();
       }

@@ -65,7 +65,11 @@ function Brand() {
 }
 
 function Shortcut() {
-  const [state, set] = useState<{ letter: string; conflict: boolean }>();
+  const [state, set] = useState<{
+    letter: string;
+    conflict: boolean;
+    toggleAvailable: boolean;
+  }>();
   const [busy, working] = useState(false);
   useEffect(() => {
     void api.shortcut().then(set);
@@ -80,13 +84,13 @@ function Shortcut() {
   }
   return (
     <fieldset disabled={busy || !state} className="shortcut">
-      <legend>Inspect hovered equipment</legend>
+      <legend>Inspect hovered item</legend>
       <p>
         Reserves a global shortcut. In PoE2, each press replaces your clipboard
         with the hovered item and reads it once on this PC.
       </p>
       <div>
-        {["", "E", "Q", "1"].map((letter) => (
+        {["", "E", "Q", "2"].map((letter) => (
           <button
             key={letter}
             aria-pressed={state?.letter === letter}
@@ -96,6 +100,13 @@ function Shortcut() {
           </button>
         ))}
       </div>
+      {state && (
+        <p>
+          {state.toggleAvailable
+            ? "Alt+1 · Show or hide the overlay without scanning."
+            : "Alt+1 unavailable. Close other copies of Savant and restart."}
+        </p>
+      )}
       {state?.conflict && (
         <small role="alert">
           Shortcut unavailable. Choose another or turn it off.
@@ -197,7 +208,7 @@ const messages = {
   NoSequence: "Windows clipboard tracking unavailable.",
   Invalid: "Couldn’t read this item.",
   Language: "Only English item text is supported.",
-  Unsupported: "This item is outside the supported equipment types.",
+  Unsupported: "This item class or rarity isn’t supported.",
 };
 function readable(group: string) {
   return group.replace(/([a-z])([A-Z])/g, "$1 $2");

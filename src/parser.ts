@@ -1,7 +1,7 @@
 import type { Notice } from "./discovery";
 import type { Summary } from "./catalogue";
-const equipment = new Set(
-  "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms".split(
+const supportedClasses = new Set(
+  "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms|Waystones|Traps".split(
     "|",
   ),
 );
@@ -32,7 +32,7 @@ export function parseItem(input: string) {
   const rarity = second.match(/^Rarity: (.+)$/)?.[1];
   if (!rarity || !name || name === "--------") return invalid;
   if (
-    !equipment.has(category) ||
+    !supportedClasses.has(category) ||
     !["Normal", "Magic", "Rare"].includes(rarity) ||
     lines.some((l) => /^(?:Twice )?Corrupted$/.test(l))
   )
@@ -96,6 +96,15 @@ export function parseItem(input: string) {
       continue;
     }
     if (/^Note:/.test(line)) continue;
+    if (
+      category === "Waystones" &&
+      line.startsWith("Can be used in a Map Device")
+    )
+      continue;
+    if (line.startsWith("Grants Skill: ")) {
+      properties.push(line);
+      continue;
+    }
     if (i < levelIndex || line.startsWith("Sockets:")) {
       properties.push(line);
       continue;

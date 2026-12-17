@@ -1,3 +1,4 @@
+import { trap, waystone } from "./item-samples";
 import { expect, it, vi } from "vitest";
 import { normal, magic, rare } from "./item-samples";
 import { parseItem } from "../src/parser";
@@ -41,7 +42,7 @@ it("holds Ctrl through the copy before releasing it @smoke", async () => {
   expect(await sendCopy(true, emit, () => Promise.resolve())).toBe(true);
   expect(events).toEqual([2]);
 });
-it.each([normal, magic, rare])(
+it.each([normal, magic, rare, trap, waystone])(
   "accepts a fresh item without a Windows owner #%# @smoke",
   (text) => {
     const read = vi.fn(() => text);

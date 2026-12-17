@@ -11,7 +11,15 @@ type Source = {
   ) =>
     | string
     | null
-    | { status: "Owner" | "Unverified" | "Replaced" | "Busy" | "NoText" };
+    | {
+        status:
+          | "Owner"
+          | "Unsupported"
+          | "Unverified"
+          | "Replaced"
+          | "Busy"
+          | "NoText";
+      };
 };
 export function inspector(io: Source, show: (result: Inspection) => void) {
   let busy = false;

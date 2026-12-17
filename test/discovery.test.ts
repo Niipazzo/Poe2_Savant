@@ -1,3 +1,4 @@
+import { trap, waystone } from "./item-samples";
 import { it, expect, vi } from "vitest";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -102,4 +103,23 @@ it("separates opposite signs and preserves identical lines under different heade
   expect(rows.map((row) => row.context?.affix)).toEqual(["Prefix", "Suffix"]);
   expect(rows[0]?.id).not.toBe(rows[1]?.id);
   expect(rows[0]?.identity).toBe(rows[1]?.identity);
+});
+it("extracts waystone mods without treating instructions as rolls", () => {
+  expect(parseItem(waystone)).toMatchObject({
+    base: "Waystone (Tier 12)",
+    level: 78,
+    name: "Bleak Navigation",
+  });
+  expect(scan(waystone).map((r) => r.values)).toEqual([[26], [18], [34], [31]]);
+});
+it("recognises the magic trap and separates its granted skill from modifiers", () => {
+  const item = parseItem(trap);
+  expect(item).toMatchObject({
+    base: "Refined Trap",
+    level: 70,
+    rarity: "Magic",
+  });
+  if (item.status === "Item")
+    expect(item.properties).toContain("Grants Skill: Shrapnel Trap");
+  expect(scan(trap).map((r) => r.values)).toEqual([[1], [11, 177], [5]]);
 });
