@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { convert, parsePrices } from "../src/prices";
+import { currencyPrice, convert, parsePrices } from "../src/prices";
 
 describe("local market prices", () => {
   it("converts in either direction without intermediate rounding", () => {
@@ -34,4 +34,11 @@ describe("local market prices", () => {
   ])("rejects the entire paste %#", (raw) =>
     expect(() => parsePrices(raw)).toThrow(),
   );
+});
+
+it("formats currency lists to two places without turning tiny prices into zero", () => {
+  expect(currencyPrice(242.997366, "Ex")).toBe("243.00 Ex");
+  expect(currencyPrice(0.015, "Div")).toBe("0.02 Div");
+  expect(currencyPrice(0.001, "Div")).toBe("<0.01 Div");
+  expect(currencyPrice(null, "Ex")).toBe("Rate missing");
 });

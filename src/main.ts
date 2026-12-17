@@ -575,7 +575,10 @@ async function start() {
   ipcMain.on("overlay:hide", hide);
   ipcMain.on("overlay:show", show);
   ipcMain.on("settings:open", () => openSettings());
-  ipcMain.on("bench:show", () => openSettings(true));
+  ipcMain.on("bench:show", () => {
+    hide();
+    openSettings(true);
+  });
   screen.on("display-metrics-changed", arrange);
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
@@ -647,7 +650,7 @@ async function start() {
         });
       } else overlay.webContents.send("inspection", item);
     } else overlay.webContents.send("inspection", result);
-    if (!overlay.isVisible()) show();
+    if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
   const keys = shortcuts(overlay, inspect, toggle);
