@@ -561,6 +561,16 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           ).toBeVisible();
           expect(await requests()).toBe(1);
           const rows = panel.locator(".rate-row");
+          const category = panel.getByLabel("Exchange category");
+          await category.selectOption("Lineage Gems");
+          await expect(rows).toHaveCount(0);
+          await category.selectOption("Currency");
+          await expect(rows).toHaveCount(3);
+          await panel.getByLabel("Price status").selectOption("Unpriced");
+          await expect(rows).toHaveCount(0);
+          await panel.getByRole("button", { name: "Clear filters" }).click();
+          await expect(rows).toHaveCount(3);
+
           const units = panel.getByRole("group", { name: "Show prices in" });
           await units.getByRole("button", { name: "Ex", exact: true }).click();
           await expect(rows.first().locator("b")).toHaveText("200.00 Ex");

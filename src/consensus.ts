@@ -1,33 +1,11 @@
 import type { TradePair } from "./records";
-import { ids } from "./prices";
+import { names, displayName } from "./exchangeCatalogue";
+export { displayName } from "./exchangeCatalogue";
 
 const currency = "Metadata/Items/Currency/";
 const prefix = currency + "Currency";
 const exalt = prefix + "AddModToRare";
 const bridges = [prefix + "ModValues", prefix + "RerollRare"];
-const names = new Map(
-  Object.entries(ids).map(([key, name]) => [
-    (key === "StrongboxKey" ? currency : prefix) + key,
-    name,
-  ]),
-);
-
-const labels = new Map([
-  [currency + "OmenOnAbyssRerollOptions", "Omen of Abyssal Echoes"],
-  [currency + "OmenOnAnnulRemoveAbyssMod", "Omen of Light"],
-  [prefix + "Identification", "Scroll of Wisdom"],
-  [prefix + "VerisiumMetal1", "Verisium"],
-  [prefix + "AfflictionShard", "Simulacrum Splinter"],
-  [prefix + "BreachShard", "Breach Splinter"],
-]);
-export function displayName(id: string) {
-  return (
-    names.get(id) ??
-    labels.get(id) ??
-    (id.split("/").pop() || id).replace(/([a-z])([A-Z])/g, "$1 $2")
-  );
-}
-
 type Route = {
   legs: TradePair[];
   price: number;
