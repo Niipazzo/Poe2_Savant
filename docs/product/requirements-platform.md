@@ -6,7 +6,7 @@ R71–R102 · [Milestones and all requirements](requirements.md)
 
 - **R71 (M1)** Store settings, item knowledge, observations, prices and sessions locally — done when the information survives application restarts (verify: run).
 - **R72 (M1)** Support operation without internet access using available knowledge — done when local inspection and supported calculations remain functional offline with freshness warnings (verify: run).
-- **R73 (M1)** Refresh supported market information at 30–60-minute target intervals where permitted — done when provider-specific schedules and availability are respected (verify: test).
+- **R73 (M1)** Refresh market prices only when the player requests it. Keep the last usable prices across restarts and failures. Treat provider intervals as minimum waits between requests — done when startup, inspection, opening Market, expiry, reconnect and cooldown completion cause zero price requests and manual refresh honours provider limits (verify: test).
 - **R74 (M1)** Respect rate limits, retry guidance, cache headers and provider restrictions — done when simulated throttling suspends or delays requests appropriately (verify: test).
 - **R75 (M1)** Avoid unnecessary external requests — done when fresh cached observations are reused and repeated inspections do not trigger redundant requests (verify: test).
 - **R76 (M2)** Support incremental knowledge updates. Savant shall maintain an independently versioned knowledge base. Imported information must retain provenance and applicable reuse permissions. Conflicting definitions require reconciliation before activation. — done when unchanged data is skipped and relevant changes are applied independently (verify: test).

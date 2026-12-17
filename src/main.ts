@@ -216,8 +216,7 @@ async function start() {
     )
       throw Error("Invalid market request");
     if (input.op === "ninja") {
-      const requested = Date.now();
-      const feed = await fetchCurrency(requested);
+      const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (feed.prices.length) {
         prefs.setMarketScope({
@@ -227,20 +226,7 @@ async function start() {
         });
         refreshEstimate();
       }
-      const data = await market.read(prefs.marketScope(), pinned);
-      return {
-        ...data,
-        notice: feed.failed
-          ? "Refresh failed. " +
-            (feed.prices.length
-              ? "Showing saved prices. "
-              : "Previous market unchanged. ") +
-            "Retry after " +
-            new Date(feed.next).toLocaleString()
-          : feed.prices.length +
-            " prices · " +
-            (feed.at < requested ? "Local cache" : "Updated"),
-      };
+      return market.read(prefs.marketScope(), pinned);
     }
     if (input.op === "pin") pinned = latest;
     else if (input.op === "scope" && "scope" in input)

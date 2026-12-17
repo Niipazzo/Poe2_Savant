@@ -55,7 +55,9 @@ describe("poe.ninja exchange", () => {
     await Promise.all([run(now), run(now)]);
     await loadPrices(db, request)(now + 3599000);
     expect(request).toHaveBeenCalledOnce();
-    await run(now + 3600000);
+    const validated = await run(now + 3600000);
+    expect(validated.at).toBe(now);
+    expect(validated.checked).toBe(now + 3600000);
     expect(request.mock.calls[1]?.[1]).toMatchObject({
       headers: { "If-None-Match": '"abc"' },
     });
@@ -64,5 +66,72 @@ describe("poe.ninja exchange", () => {
     expect(stored?.prices).toHaveLength(3);
     await loadPrices(db, request)(now + 10800000);
     expect(request).toHaveBeenCalledTimes(3);
+  });
+});
+describe("manual refresh boundaries", () => {
+  it("measures server cooldown from receipt and keeps freshness independent", async () => {
+    let stored: Feed | undefined;
+    const db = {
+      get: () => Promise.resolve(stored),
+      save: (rows: Feed[]) => {
+        stored = rows[0];
+        return Promise.resolve();
+      },
+    };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(10000);
+    try {
+      const get = vi
+        .fn()
+        .mockImplementationOnce(() => {
+          clock.mockReturnValue(16000);
+          return Promise.resolve(
+            Response.json(snapshot, {
+              headers: { "Cache-Control": "public, max-age=7200" },
+            }),
+          );
+        })
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 429,
+            headers: { "Retry-After": new Date(18000000).toUTCString() },
+          }),
+        );
+      const first = await loadPrices(db, get)();
+      expect(first.next).toBe(7216000);
+      expect(first.checked).toBe(16000);
+      clock.mockReturnValue(7216000);
+      const failure = await loadPrices(db, get)();
+      expect(failure.next).toBe(18000000);
+      expect(failure.checked).toBe(first.checked);
+      expect(failure.at).toBe(first.at);
+      expect(failure.prices).toEqual(first.prices);
+      clock.mockReturnValue(17999999);
+      await loadPrices(db, get)();
+      expect(get).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it("rejects no-store without erasing the prior snapshot", async () => {
+    let stored: Feed | undefined;
+    const db = {
+      get: () => Promise.resolve(stored),
+      save: (rows: Feed[]) => {
+        stored = rows[0];
+        return Promise.resolve();
+      },
+    };
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(snapshot))
+      .mockResolvedValueOnce(
+        Response.json(snapshot, { headers: { "Cache-Control": "NO-STORE" } }),
+      );
+    const run = loadPrices(db, get);
+    const first = await run(1000);
+    const result = await run(3601000);
+    expect(result.failed).toBe(true);
+    expect(result.prices).toEqual(first.prices);
+    expect(result.at).toBe(1000);
   });
 });

@@ -58,7 +58,7 @@ Players sorting loot and crafters deciding whether another attempt justifies its
 - Combine comparable listings and modifier valuations. Explain the price range, evidence, uncertainty and data age.
 - Compare crafting paths against selling now, including failed outcomes, budget and loss risk.
 - Track spending across manual crafts and reassess after each inspection. Resume sessions after restart.
-- Cache observations by league. Target 30–60 minute refreshes where permitted, backing off on provider limits.
+- Keep saved prices by league across restarts. Refresh only on explicit request, respect provider cooldowns and flag stale data while keeping offline calculations available.
 
 ## Non-goals
 
