@@ -11,7 +11,6 @@ import {
   types,
   type Pin,
   type Scope,
-  type Unit,
   type Valuation,
 } from "./prices";
 
@@ -162,25 +161,19 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
   async function read(scope: Scope, pin: Pin | null) {
     const same = (row: Knowledge) =>
       (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
-    const quote = async (name: string, currency: Unit) => {
-      const rows = await db.find("currency", name + "/" + currency);
-      return rows.flatMap((r) =>
-        r.kind === "currency" && same(r)
-          ? [{ name, currency, price: r.rate, at: r.at, source: r.source }]
-          : [],
-      );
-    };
-    const rates = (
-      await Promise.all(
-        materials.flatMap((name) =>
-          name === "Divine Orb"
-            ? [quote(name, "Ex")]
-            : [quote(name, "Ex"), quote(name, "Div")],
-        ),
+    const rates = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
+      if (r.kind !== "currency") return [];
+      const [name, currency, ...rest] = r.pair.split("/");
+      if (
+        !name ||
+        !materials.includes(name) ||
+        !isUnit(currency) ||
+        rest.length ||
+        (name === "Divine Orb" && currency !== "Ex")
       )
-    )
-      .flat()
-      .sort((a, b) => b.at - a.at);
+        return [];
+      return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
+    });
     const exchange = rates.find((r) => r.name === "Divine Orb")?.price ?? null;
     const costs: Record<string, number | null> = {
       "Exalted Orb": convert(1, "Ex", scope.unit, exchange),

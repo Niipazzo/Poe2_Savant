@@ -46,7 +46,9 @@ function UnitSelect({
 function PriceEditor({
   data,
   send,
+  dirty,
 }: {
+  dirty: (value: boolean) => void;
   data: MarketData;
   send: (r: RequestMarket) => Promise<boolean>;
 }) {
@@ -55,6 +57,7 @@ function PriceEditor({
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Unit>("Ex");
   const [paste, setPaste] = useState("");
+  useEffect(() => dirty(Boolean(amount || paste)), [dirty, amount, paste]);
   const raw = bulk
     ? paste
     : [name, amount, name === "Divine Orb" ? "Ex" : currency].join(",");
@@ -86,7 +89,13 @@ function PriceEditor({
     <>
       <div className="market-line">
         <h2>{bulk ? "Import prices" : "Unit price"}</h2>
-        <button onClick={() => setBulk(!bulk)}>
+        <button
+          onClick={() => {
+            setAmount("");
+            setPaste("");
+            setBulk(!bulk);
+          }}
+        >
           {bulk ? "Single price" : "Bulk import"}
         </button>
       </div>
@@ -96,7 +105,6 @@ function PriceEditor({
             Price rows
             <textarea
               rows={4}
-              maxLength={8192}
               placeholder={"Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div"}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
@@ -182,11 +190,20 @@ function PriceEditor({
 }
 
 type Send = (request: RequestMarket) => Promise<boolean>;
-function EquipmentEditor({ data, send }: { data: MarketData; send: Send }) {
+function EquipmentEditor({
+  data,
+  send,
+  dirty,
+}: {
+  data: MarketData;
+  send: Send;
+  dirty: (value: boolean) => void;
+}) {
   const [type, setType] = useState<Valuation>("As-is");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const [currency, setCurrency] = useState(data.scope.unit);
+  useEffect(() => dirty(Boolean(value || note)), [dirty, value, note]);
   const pin = data.pin;
   let valid = false;
   try {
@@ -318,7 +335,15 @@ function EquipmentEditor({ data, send }: { data: MarketData; send: Send }) {
     </>
   );
 }
-function Display({ scope, send }: { scope: Scope; send: Send }) {
+function Display({
+  scope,
+  send,
+  locked,
+}: {
+  scope: Scope;
+  send: Send;
+  locked: boolean;
+}) {
   const [draft, set] = useState(scope);
   return (
     <details>
@@ -326,42 +351,49 @@ function Display({ scope, send }: { scope: Scope; send: Send }) {
         Market settings · {scope.unit} · {scope.league || "League unset"} ·{" "}
         {scope.patch || "Patch unset"}
       </summary>
-      <div className="market-line">
-        <label>
-          League
-          <input
-            maxLength={64}
-            value={draft.league}
-            onChange={(e) => set({ ...draft, league: e.target.value })}
-          />
-        </label>
-        <label>
-          Patch
-          <input
-            maxLength={32}
-            value={draft.patch}
-            onChange={(e) => set({ ...draft, patch: e.target.value })}
-          />
-        </label>
-        <label>
-          Display
-          <UnitSelect
-            unit={draft.unit}
-            change={(unit) => set({ ...draft, unit })}
-          />
-        </label>
-      </div>
-      <p>
-        Only matching observations appear. Blank fields keep untagged data
-        separate.
-      </p>
-      <button onClick={() => void send({ op: "scope", scope: draft })}>
-        Apply settings
-      </button>
+      {locked && (
+        <p>Save or clear the current draft before changing markets.</p>
+      )}
+      <fieldset disabled={locked}>
+        <div className="market-line">
+          <label>
+            League
+            <input
+              maxLength={64}
+              value={draft.league}
+              onChange={(e) => set({ ...draft, league: e.target.value })}
+            />
+          </label>
+          <label>
+            Patch
+            <input
+              maxLength={32}
+              value={draft.patch}
+              onChange={(e) => set({ ...draft, patch: e.target.value })}
+            />
+          </label>
+          <label>
+            Display
+            <UnitSelect
+              unit={draft.unit}
+              change={(unit) => set({ ...draft, unit })}
+            />
+          </label>
+        </div>
+        <p>
+          Only matching observations appear. Blank fields keep untagged data
+          separate.
+        </p>
+        <button onClick={() => void send({ op: "scope", scope: draft })}>
+          Apply settings
+        </button>
+      </fieldset>
     </details>
   );
 }
 export function MarketPanel() {
+  const [priceDirty, priceDraft] = useState(false);
+  const [itemDirty, itemDraft] = useState(false);
   const [item, setItem] = useState(false);
   const [data, setData] = useState<MarketData>();
   const [busy, setBusy] = useState(false);
@@ -400,12 +432,21 @@ export function MarketPanel() {
               Equipment
             </button>
           </nav>
-          <Display scope={data.scope} send={send} />
+          <Display
+            locked={priceDirty || itemDirty}
+            scope={data.scope}
+            send={send}
+          />
           <div hidden={item}>
-            <PriceEditor data={data} send={send} />
+            <PriceEditor dirty={priceDraft} data={data} send={send} />
           </div>
           <div hidden={!item}>
-            <EquipmentEditor key={data.pin?.id} data={data} send={send} />
+            <EquipmentEditor
+              dirty={itemDraft}
+              key={data.pin?.id}
+              data={data}
+              send={send}
+            />
           </div>
         </fieldset>
       )}

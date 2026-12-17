@@ -70,6 +70,7 @@ export type Knowledge = {
 export type Observation = Extract<Knowledge, { kind: "observation" }>;
 export type Kind = Knowledge["kind"];
 export type Request =
+  | { op: "rates"; league: string; patch: string }
   | { op: "ready" | "close" }
   | { op: "observe"; rows: Observation[] }
   | { op: "save"; rows: Knowledge[] }

@@ -56,6 +56,8 @@ export async function openStorage(path: string, script: string) {
     async get(kind: Kind, key: string) {
       return (await query({ op: "get", kind, key }))[0];
     },
+    rates: (league: string, patch: string) =>
+      query({ op: "rates", league, patch }),
     find: (kind: Kind, key: string) => query({ op: "find", kind, key }),
     close() {
       closing ??= send({ op: "close" })

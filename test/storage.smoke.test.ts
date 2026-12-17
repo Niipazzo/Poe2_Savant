@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { marketBook, pinItem } from "../src/market";
 import { discoveries } from "../src/discovery";
 import { parseItem } from "../src/parser";
@@ -295,6 +296,42 @@ describe("knowledge @smoke", () => {
       ).toBe(0.25);
     } finally {
       await reopened.close();
+    }
+  });
+  it("prefers the last correction when timestamps tie across currencies", async () => {
+    const item = parseItem(normal);
+    if (item.status !== "Item") throw Error("fixture");
+    const pin = pinItem(item);
+    const scope = { league: "", patch: "", unit: "Ex" } as const;
+    const db = await open();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(12345);
+    try {
+      const book = marketBook(db);
+      for (const raw of [
+        "Divine Orb,200,Ex\nChaos Orb,1,Ex",
+        "Chaos Orb,2,Div",
+      ])
+        await book.save(scope, pin, { kind: "rates", raw, source: "paste" });
+      for (const value of ["22", "31"])
+        await book.save(scope, pin, {
+          kind: "item",
+          id: pin.id,
+          type: "As-is",
+          currency: "Ex",
+          value,
+          note: "",
+        });
+    } finally {
+      clock.mockRestore();
+      await db.close();
+    }
+    const after = await open();
+    try {
+      const book = marketBook(after);
+      expect((await book.read(scope, pin)).costs["Chaos Orb"]).toBe(400);
+      expect((await book.estimate(scope, pin))?.price).toBe(31);
+    } finally {
+      await after.close();
     }
   });
   it("reopens all categories and looks up equipment and prices offline", async () => {

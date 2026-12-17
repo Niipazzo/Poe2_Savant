@@ -218,6 +218,11 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await panel.getByRole("button", { name: "Bulk import" }).click();
           const paste = panel.getByLabel("Price rows");
           await paste.fill("Divine Orb,240,Ex\nBad,1,Div");
+          await panel.getByText(/Market settings/).click();
+          await expect(
+            panel.getByLabel("Patch", { exact: true }),
+          ).toBeDisabled();
+          await panel.getByText(/Market settings/).click();
           await expect(panel.getByText(/Row 2 needs/)).toBeVisible();
           await paste.fill("Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div");
           await panel.getByRole("button", { name: "Import 2 prices" }).click();
@@ -231,6 +236,11 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         ).toBeVisible();
         if (!restart) {
           await panel.getByLabel("Value", { exact: true }).fill("75");
+          await panel.getByText(/Market settings/).click();
+          await expect(
+            panel.getByLabel("League", { exact: true }),
+          ).toBeDisabled();
+          await panel.getByText(/Market settings/).click();
           await scan(route.hit);
           await expect(
             view.getByRole("heading", { name: "Quiet Step" }),
