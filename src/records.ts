@@ -43,6 +43,8 @@ export type Knowledge = {
   | ({
       kind: "market";
       equipment: string;
+      purpose?: string;
+      note?: string;
       price: number;
       currency: string;
     } & Quote)
@@ -129,6 +131,8 @@ export function isRecord(input: unknown): input is Knowledge {
     case "market":
       return (
         text(r.equipment) &&
+        (r.purpose === undefined || text(r.purpose)) &&
+        (r.note === undefined || text(r.note)) &&
         amount(r.price) &&
         text(r.currency) &&
         text(r.source) &&

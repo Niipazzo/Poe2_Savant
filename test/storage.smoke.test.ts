@@ -1,3 +1,4 @@
+import { marketBook, pinItem } from "../src/market";
 import { discoveries } from "../src/discovery";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -216,6 +217,84 @@ describe("knowledge @smoke", () => {
       expect(await db.get("base", base.id)).toEqual(conflict);
     } finally {
       await db.close();
+    }
+  });
+  it("recovers independent rates, comparable evidence and valuation by scan", async () => {
+    const item = parseItem(normal);
+    if (item.status !== "Item") throw Error("fixture");
+    const pin = pinItem(item);
+    const scope = { league: "Standard", patch: "", unit: "Ex" } as const;
+    const db = await open();
+    try {
+      const book = marketBook(db);
+      await book.save(scope, pin, {
+        kind: "rates",
+        raw: "Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div",
+        source: "paste",
+      });
+      for (const [type, value] of [
+        ["As-is", "1.2"],
+        ["Listing", "2"],
+        ["Sale", "1.5"],
+        ["Hit", "2"],
+        ["Miss", "0.1"],
+      ] as const) {
+        await book.save(scope, pin, {
+          kind: "item",
+          id: pin.id,
+          type,
+          value,
+          currency: "Div",
+          note: "Similar crown",
+        });
+      }
+      await expect(
+        book.save(scope, pin, {
+          kind: "item",
+          id: "wrong",
+          type: "As-is",
+          value: "1",
+          currency: "Div",
+          note: "",
+        }),
+      ).rejects.toThrow();
+      await expect(
+        book.save(scope, pin, {
+          kind: "rates",
+          raw: "Divine Orb,150,Ex\nFake,42,Ex",
+          source: "paste",
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await db.close();
+    }
+    const reopened = await open();
+    try {
+      const book = marketBook(reopened);
+      const data = await book.read(scope, pin);
+      expect(data.costs["Perfect Regal Orb"]).toBe(60);
+      expect(data.values["As-is"]).toBe(288);
+      expect(data.values.Hit).toBe(480);
+      expect(data.values.Miss).toBe(24);
+      expect(data.items).toHaveLength(5);
+      expect(
+        (await book.read({ ...scope, league: "Other" }, pin)).items,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, patch: "other" }, pin)).costs[
+          "Perfect Regal Orb"
+        ],
+      ).toBeUndefined();
+      expect(
+        (await book.read(scope, { ...pin, id: "different" })).items,
+      ).toHaveLength(0);
+      expect(
+        (await book.read({ ...scope, unit: "Div" }, pin)).costs[
+          "Perfect Regal Orb"
+        ],
+      ).toBe(0.25);
+    } finally {
+      await reopened.close();
     }
   });
   it("reopens all categories and looks up equipment and prices offline", async () => {

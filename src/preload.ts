@@ -1,8 +1,24 @@
+import type { RequestMarket } from "./prices";
+import type { MarketData } from "./market";
 import { contextBridge, ipcRenderer } from "electron";
 import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 const bridge = {
+  onEstimate: (
+    update: (
+      value: { price: number; currency: string; at: number } | null,
+    ) => void,
+  ) => {
+    const receive = (_: unknown, value: Parameters<typeof update>[0]) =>
+      update(value);
+    ipcRenderer.on("estimate", receive);
+    return () => {
+      ipcRenderer.off("estimate", receive);
+    };
+  },
+  market: (request: RequestMarket): Promise<MarketData> =>
+    ipcRenderer.invoke("market", request) as Promise<MarketData>,
   distinct: (id: string): Promise<boolean> =>
     ipcRenderer.invoke("inspection:distinct", id) as Promise<boolean>,
   shortcut: (

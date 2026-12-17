@@ -167,7 +167,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             if (layout.height >= 640 && layout.width >= 730)
               expect(layout.overflow).toBe(0);
             await expect(
-              view.getByText("Market values unavailable.", { exact: true }),
+              view.getByText("Profitability unchecked.", { exact: true }),
             ).toBeVisible();
             await expect(view.getByText(/Possible step/)).toHaveCount(0);
           }
@@ -203,6 +203,65 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(
             view.getByText("Observed · 1 item · 11 / 177"),
           ).toBeAttached();
+        }
+        await scan(route.start);
+        await expect(
+          view.getByRole("heading", { name: "Rough Greaves" }),
+        ).toBeVisible();
+        const windowReady = app.waitForEvent("window");
+        await view.getByRole("button", { name: "Settings" }).last().click();
+        const panel = await windowReady;
+        await panel
+          .getByRole("button", { name: "Market", exact: true })
+          .click();
+        if (!restart) {
+          await panel.getByRole("button", { name: "Bulk import" }).click();
+          const paste = panel.getByLabel("Price rows");
+          await paste.fill("Divine Orb,240,Ex\nBad,1,Div");
+          await expect(panel.getByText(/Row 2 needs/)).toBeVisible();
+          await paste.fill("Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div");
+          await panel.getByRole("button", { name: "Import 2 prices" }).click();
+          await expect(panel.getByText("60 Ex", { exact: true })).toBeVisible();
+        }
+        await panel
+          .getByRole("button", { name: "Equipment", exact: true })
+          .click();
+        await expect(
+          panel.getByText("Rough Greaves", { exact: true }),
+        ).toBeVisible();
+        if (!restart) {
+          await panel.getByLabel("Value", { exact: true }).fill("75");
+          await scan(route.hit);
+          await expect(
+            view.getByRole("heading", { name: "Quiet Step" }),
+          ).toBeVisible();
+          await panel.getByRole("button", { name: "Save observation" }).click();
+        }
+        await expect(
+          panel.getByText("75 Ex", { exact: true }).first(),
+        ).toBeVisible();
+        if (!restart) {
+          await expect(view.getByText(/Your estimate/)).toHaveCount(0);
+          await panel.getByRole("button", { name: "Use latest scan" }).click();
+          await expect(
+            panel.getByText("Quiet Step", { exact: true }),
+          ).toBeVisible();
+          await expect(panel.getByText("75 Ex", { exact: true })).toHaveCount(
+            0,
+          );
+        } else {
+          await expect(view.getByText(/Your estimate · 75 Ex/)).toBeVisible();
+          await panel.getByText(/Market settings/).click();
+          await panel
+            .getByRole("combobox", { name: "Display" })
+            .selectOption("Div");
+          await panel.getByRole("button", { name: "Apply settings" }).click();
+          await expect(
+            panel.getByText("0.3125 Div", { exact: true }),
+          ).toBeVisible();
+          await panel.getByLabel("League", { exact: true }).fill("Other");
+          await panel.getByRole("button", { name: "Apply settings" }).click();
+          await expect(view.getByText(/Your estimate/)).toHaveCount(0);
         }
       } finally {
         await app.close();

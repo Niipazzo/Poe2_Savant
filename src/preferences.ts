@@ -33,7 +33,27 @@ export function openPreferences(path: string) {
     } else if (version !== 1) throw new Error("Unsupported preferences schema");
     const read = db.prepare("SELECT size,corner FROM overlay WHERE id=1");
     const save = db.prepare("INSERT OR REPLACE INTO overlay VALUES(1,?,?)");
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS market_display (id INTEGER PRIMARY KEY CHECK(id=1), league TEXT, patch TEXT, unit TEXT)",
+    );
     return {
+      marketScope: () => {
+        const row = db
+          .prepare("SELECT league,patch,unit FROM market_display WHERE id=1")
+          .get();
+        return {
+          league: String(row?.league ?? ""),
+          patch: String(row?.patch ?? ""),
+          unit: row?.unit === "Div" ? ("Div" as const) : ("Ex" as const),
+        };
+      },
+      setMarketScope: (scope: import("./prices").Scope) => {
+        db.prepare("INSERT OR REPLACE INTO market_display VALUES(1,?,?,?)").run(
+          scope.league,
+          scope.patch,
+          scope.unit,
+        );
+      },
       read: () => normalize(read.get()),
       save: (value: Preferences) => {
         save.run(value.size, value.corner);

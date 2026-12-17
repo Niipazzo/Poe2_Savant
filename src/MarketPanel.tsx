@@ -1,0 +1,414 @@
+import { useEffect, useState } from "react";
+import type { MarketData } from "./market";
+import {
+  materials,
+  parsePrices,
+  types,
+  isUnit,
+  decimal,
+  type Unit,
+  type RequestMarket,
+  type Scope,
+  type Valuation,
+} from "./prices";
+
+const labels = {
+  "As-is": "Sell now estimate",
+  Listing: "Comparable listing",
+  Sale: "Confirmed sale",
+  Hit: "Successful craft estimate",
+  Miss: "Failed craft estimate",
+};
+function money(n: number | null, unit: Unit) {
+  return n === null
+    ? "Rate missing"
+    : n.toLocaleString("en-US", { maximumSignificantDigits: 9 }) + " " + unit;
+}
+function UnitSelect({
+  unit,
+  change,
+}: {
+  unit: Unit;
+  change: (u: Unit) => void;
+}) {
+  return (
+    <select
+      value={unit}
+      onChange={(e) => {
+        if (isUnit(e.target.value)) change(e.target.value);
+      }}
+    >
+      <option>Ex</option>
+      <option>Div</option>
+    </select>
+  );
+}
+function PriceEditor({
+  data,
+  send,
+}: {
+  data: MarketData;
+  send: (r: RequestMarket) => Promise<boolean>;
+}) {
+  const [bulk, setBulk] = useState(false);
+  const [name, setName] = useState("Divine Orb");
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState<Unit>("Ex");
+  const [paste, setPaste] = useState("");
+  const raw = bulk
+    ? paste
+    : [name, amount, name === "Divine Orb" ? "Ex" : currency].join(",");
+  let warning = "",
+    count = 0;
+  if (bulk ? paste : amount) {
+    try {
+      count = parsePrices(raw).length;
+    } catch (error) {
+      warning = error instanceof Error ? error.message : "Invalid prices";
+    }
+  }
+  const rows = data.rates.filter(
+    (r, i, all) => all.findIndex((other) => other.name === r.name) === i,
+  );
+  const save = async () => {
+    if (
+      await send({
+        op: "save",
+        entry: { kind: "rates", raw, source: bulk ? "paste" : "manual" },
+      })
+    ) {
+      setPaste("");
+      setAmount("");
+      setBulk(false);
+    }
+  };
+  return (
+    <>
+      <div className="market-line">
+        <h2>{bulk ? "Import prices" : "Unit price"}</h2>
+        <button onClick={() => setBulk(!bulk)}>
+          {bulk ? "Single price" : "Bulk import"}
+        </button>
+      </div>
+      {bulk ? (
+        <>
+          <label>
+            Price rows
+            <textarea
+              rows={4}
+              maxLength={8192}
+              placeholder={"Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div"}
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+            />
+          </label>
+          <p>
+            Paste name, unit price and Ex or Div. Use commas or tabs, one row
+            per material without headers. Quote Divine Orb in Ex.
+          </p>
+          <details>
+            <summary>Supported names</summary>
+            {materials.map((m) => (
+              <div key={m}>{m}</div>
+            ))}
+          </details>
+        </>
+      ) : (
+        <>
+          <label>
+            Currency or material
+            <select value={name} onChange={(e) => setName(e.target.value)}>
+              {materials.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <div className="market-line">
+            <label>
+              Price for one
+              <input
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            {name === "Divine Orb" ? (
+              <b>Exalted Orbs</b>
+            ) : (
+              <label>
+                Currency
+                <UnitSelect unit={currency} change={setCurrency} />
+              </label>
+            )}
+          </div>
+        </>
+      )}
+      {warning && <p role="alert">{warning}</p>}
+      <button className="preview" disabled={!count} onClick={() => void save()}>
+        {bulk
+          ? "Import " + count + (count === 1 ? " price" : " prices")
+          : "Save price"}
+      </button>
+      <h2>Latest prices · {data.scope.unit}</h2>
+      {!rows.length && (
+        <p>
+          No prices yet. Start with the price of one Divine Orb in Exalted Orbs.
+        </p>
+      )}
+      {rows.map((r) => (
+        <div key={r.name} className="quote">
+          <strong>{r.name}</strong>
+          <b>{money(data.costs[r.name] ?? null, data.scope.unit)}</b>
+          <small>
+            {money(r.price, r.currency)} · {r.source} ·{" "}
+            {new Date(r.at).toLocaleString()}
+          </small>
+        </div>
+      ))}
+      {data.rates.length > rows.length && (
+        <details>
+          <summary>Price history</summary>
+          {data.rates.map((r, i) => (
+            <div key={i}>
+              {r.name} · {money(r.price, r.currency)} · {r.source} ·{" "}
+              {new Date(r.at).toLocaleString()}
+            </div>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+
+type Send = (request: RequestMarket) => Promise<boolean>;
+function EquipmentEditor({ data, send }: { data: MarketData; send: Send }) {
+  const [type, setType] = useState<Valuation>("As-is");
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
+  const [currency, setCurrency] = useState(data.scope.unit);
+  const pin = data.pin;
+  let valid = false;
+  try {
+    valid = decimal(value) >= 0;
+  } catch {
+    /* Keep the draft editable. */
+  }
+  async function save() {
+    if (
+      pin &&
+      (await send({
+        op: "save",
+        entry: { kind: "item", id: pin.id, type, currency, value, note },
+      }))
+    ) {
+      setValue("");
+      setNote("");
+    }
+  }
+  return (
+    <>
+      <div className="market-line">
+        <h2>Pinned item</h2>
+        <button
+          disabled={!!(value || note)}
+          onClick={() => void send({ op: "pin" })}
+        >
+          Use latest scan
+        </button>
+      </div>
+      {!pin ? (
+        <p>Scan an item and select Use latest scan.</p>
+      ) : (
+        <>
+          <details>
+            <summary>
+              <strong>{pin.name}</strong> · Level {pin.level}
+            </summary>
+            {pin.mods.map((m, i) => (
+              <div key={i}>{m}</div>
+            ))}
+          </details>
+          {!data.compatible ? (
+            <p role="alert">
+              Match the pinned item’s league ({pin.league || "unspecified"}) and
+              patch ({pin.patch || "unspecified"}) in Market settings.
+            </p>
+          ) : (
+            <>
+              <label>
+                Observation
+                <select
+                  value={type}
+                  onChange={(e) => {
+                    const t = types.find((t) => t === e.target.value);
+                    if (t) setType(t);
+                  }}
+                >
+                  {types.map((t) => (
+                    <option key={t} value={t}>
+                      {labels[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="market-line">
+                <label>
+                  Value
+                  <input
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Currency
+                  <UnitSelect unit={currency} change={setCurrency} />
+                </label>
+              </div>
+              <label>
+                {type === "As-is"
+                  ? "Optional note"
+                  : type === "Listing" || type === "Sale"
+                    ? "Comparable item and source"
+                    : "Craft and expected result"}
+                <input
+                  maxLength={240}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+              {value && !valid && (
+                <p role="alert">Enter a non-negative decimal amount.</p>
+              )}
+              <div className="market-line">
+                <button
+                  className="preview"
+                  disabled={!valid || (type !== "As-is" && !note.trim())}
+                  onClick={() => void save()}
+                >
+                  Save observation
+                </button>
+                <button
+                  onClick={() => {
+                    setValue("");
+                    setNote("");
+                  }}
+                >
+                  Clear draft
+                </button>
+              </div>
+              <h2>Observations · {data.items.length}</h2>
+              {data.items.map((r) => (
+                <div key={r.id} className="quote">
+                  <strong>{labels[r.type]}</strong>
+                  <b>{money(r.converted, data.scope.unit)}</b>
+                  <small>
+                    {money(r.original, r.currency)} · {r.source} ·{" "}
+                    {new Date(r.at).toLocaleString()}
+                  </small>
+                  {r.note && <small>{r.note}</small>}
+                </div>
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+function Display({ scope, send }: { scope: Scope; send: Send }) {
+  const [draft, set] = useState(scope);
+  return (
+    <details>
+      <summary>
+        Market settings · {scope.unit} · {scope.league || "League unset"} ·{" "}
+        {scope.patch || "Patch unset"}
+      </summary>
+      <div className="market-line">
+        <label>
+          League
+          <input
+            maxLength={64}
+            value={draft.league}
+            onChange={(e) => set({ ...draft, league: e.target.value })}
+          />
+        </label>
+        <label>
+          Patch
+          <input
+            maxLength={32}
+            value={draft.patch}
+            onChange={(e) => set({ ...draft, patch: e.target.value })}
+          />
+        </label>
+        <label>
+          Display
+          <UnitSelect
+            unit={draft.unit}
+            change={(unit) => set({ ...draft, unit })}
+          />
+        </label>
+      </div>
+      <p>
+        Only matching observations appear. Blank fields keep untagged data
+        separate.
+      </p>
+      <button onClick={() => void send({ op: "scope", scope: draft })}>
+        Apply settings
+      </button>
+    </details>
+  );
+}
+export function MarketPanel() {
+  const [item, setItem] = useState(false);
+  const [data, setData] = useState<MarketData>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function send(request: RequestMarket) {
+    setError(false);
+    setBusy(true);
+    try {
+      setData(await window.savant.market(request));
+      return true;
+    } catch {
+      setError(true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void send({ op: "pin" });
+  }, []);
+  return (
+    <>
+      <h1>Local market</h1>
+      {error && (
+        <p role="alert">
+          Couldn’t update local prices. Reopen Market to check saved data.
+        </p>
+      )}
+      {data && (
+        <fieldset disabled={busy}>
+          <nav>
+            <button aria-pressed={!item} onClick={() => setItem(false)}>
+              Prices
+            </button>
+            <button aria-pressed={item} onClick={() => setItem(true)}>
+              Equipment
+            </button>
+          </nav>
+          <Display scope={data.scope} send={send} />
+          <div hidden={item}>
+            <PriceEditor data={data} send={send} />
+          </div>
+          <div hidden={!item}>
+            <EquipmentEditor key={data.pin?.id} data={data} send={send} />
+          </div>
+        </fieldset>
+      )}
+    </>
+  );
+}

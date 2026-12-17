@@ -351,3 +351,114 @@ legend {
     margin-top: 0.25em;
   }
 }
+.settings-nav,
+.market-line,
+.market nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-nav .brand {
+  white-space: nowrap;
+  flex: 1;
+  justify-content: flex-start;
+}
+.settings-nav button,
+.market button {
+  padding: 0 14px;
+  height: 32px;
+}
+.market {
+  overflow: auto;
+  scrollbar-color: #826e4c #16191c;
+}
+.market fieldset {
+  min-width: 0;
+}
+.market nav > button,
+.market-line > label:first-child {
+  flex: 1;
+}
+.market nav > button {
+  height: 36px;
+}
+.market details {
+  font-size: 13px;
+  color: #c5c6c6;
+  margin: 13px 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.market summary {
+  cursor: pointer;
+  color: #deb574;
+}
+.market h2 {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  margin: 18px 0 12px;
+}
+.market label {
+  display: block;
+  color: #bac2ca;
+  font-size: 13px;
+  margin: 9px 0;
+  min-width: 0;
+}
+.market input,
+.market select,
+.market textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #ffffff32;
+  background: #0f1215;
+  color: #eee8dd;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  border-radius: 5px;
+  padding: 8px;
+  user-select: text;
+}
+.market input:focus,
+.market select:focus,
+.market textarea:focus {
+  outline: 1px solid #deb574;
+}
+.market textarea {
+  resize: vertical;
+}
+.market p {
+  line-height: 1.45;
+  margin: 8px 0 12px;
+}
+.market [role="alert"] {
+  color: #ffb798;
+}
+.market button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.market button.preview {
+  height: 37px;
+  width: 100%;
+  margin: 6px 0;
+}
+.market .quote {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid #ffffff1a;
+  user-select: text;
+}
+.market b {
+  color: #8edaca;
+}
+.market small {
+  grid-column: 1/-1;
+  color: #afb9c2;
+  overflow-wrap: anywhere;
+}
