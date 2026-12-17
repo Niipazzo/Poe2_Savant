@@ -11,6 +11,16 @@ describe("SQLite @smoke", () => {
     try {
       const store = openPreferences(path);
       expect(store.read().size).toBe("Medium");
+      const profiles = store.profiles();
+      expect(profiles.active).toBe("Balanced");
+      expect(store.marketScope().unit).toBe("Ex");
+      profiles.Balanced = { trade: 0 };
+      profiles.Aggressive = { trade: 120 };
+      profiles.active = "Aggressive";
+      store.saveProfiles(profiles);
+      expect(() =>
+        store.saveProfiles({ ...profiles, Balanced: { loss: -1 } }),
+      ).toThrow();
       const prefs = { size: "Large", corner: "Bottom left" } as const;
       store.save(prefs);
       store.setShortcut("");
@@ -21,6 +31,7 @@ describe("SQLite @smoke", () => {
       store.setShortcut("1");
       store.close();
       const next = openPreferences(path);
+      expect(next.profiles()).toEqual(profiles);
       expect(next.read()).toEqual(prefs);
       expect(next.shortcut()).toBe("2");
       next.setShortcut("2");
