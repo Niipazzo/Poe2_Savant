@@ -13,9 +13,16 @@ describe("SQLite @smoke", () => {
       expect(store.read().size).toBe("Medium");
       const prefs = { size: "Large", corner: "Bottom left" } as const;
       store.save(prefs);
+      store.setShortcut("");
+      const legacy = new DatabaseSync(path);
+      legacy.exec("UPDATE inspection SET letter='Q'");
+      legacy.close();
+      expect(store.shortcut()).toBe("");
+      store.setShortcut("1");
       store.close();
       const next = openPreferences(path);
       expect(next.read()).toEqual(prefs);
+      expect(next.shortcut()).toBe("1");
       next.close();
       const db = new DatabaseSync(path);
       db.exec("PRAGMA user_version=99");

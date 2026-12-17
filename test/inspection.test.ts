@@ -78,3 +78,20 @@ it("accepts identical text from distinct fresh copies", async () => {
   await inspect();
   expect(read).toHaveBeenCalledTimes(2);
 });
+it("waits for Alt release and cancels if focus changes", async () => {
+  let pid = 1;
+  const copy = vi.fn(() => true);
+  const io = {
+    game: () => pid,
+    release: () => {
+      pid = 2;
+      return Promise.resolve(true);
+    },
+    copy,
+    sequence: () => 1,
+    wait: () => Promise.resolve(),
+    read: () => normal,
+  };
+  await inspector(io, vi.fn())();
+  expect(copy).not.toHaveBeenCalled();
+});

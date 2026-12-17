@@ -120,6 +120,14 @@ export function shortcuts(
   const inspect = inspector(
     {
       game,
+      async release() {
+        const deadline = Date.now() + 1500;
+        while (Number(key(18)) & 0x8000) {
+          if (Date.now() >= deadline || !current) return false;
+          await delay(12);
+        }
+        return Boolean(current);
+      },
       sequence: () => Number(sequence()),
       copy,
       read,
@@ -142,8 +150,8 @@ export function shortcuts(
       }
     }
     const vk = next.charCodeAt(0);
-    // MOD_CONTROL and MOD_NOREPEAT
-    if (next && !register(handle, vk, 0x4002, vk)) return false;
+    // MOD_ALT and MOD_NOREPEAT
+    if (next && !register(handle, vk, 0x4001, vk)) return false;
     try {
       save();
     } catch {

@@ -50,15 +50,17 @@ export function openPreferences(path: string) {
         const letter = db
           .prepare("SELECT letter FROM inspection WHERE id=1")
           .get()?.letter;
-        return typeof letter === "string" && /^[DIQ]$/.test(letter)
-          ? letter
+        return typeof letter === "string" && /^Alt\+[EQ1]$/.test(letter)
+          ? letter.slice(4)
           : "";
       },
       setShortcut: (letter: string) => {
         db.exec(
           "CREATE TABLE IF NOT EXISTS inspection(id INTEGER PRIMARY KEY CHECK(id=1),letter TEXT NOT NULL)",
         );
-        db.prepare("INSERT OR REPLACE INTO inspection VALUES(1,?)").run(letter);
+        db.prepare("INSERT OR REPLACE INTO inspection VALUES(1,?)").run(
+          letter ? "Alt+" + letter : "",
+        );
       },
       close: () => db.close(),
     };

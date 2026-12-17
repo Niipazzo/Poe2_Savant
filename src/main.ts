@@ -192,7 +192,7 @@ async function start() {
         event.sender !== settings.webContents ||
         event.senderFrame !== settings.webContents.mainFrame ||
         typeof input !== "string" ||
-        !["", "D", "Q", "I"].includes(input)
+        !["", "E", "Q", "1"].includes(input)
       )
         throw new Error("Invalid shortcut");
       conflict = !keys.bind(input, () => prefs.setShortcut(input));

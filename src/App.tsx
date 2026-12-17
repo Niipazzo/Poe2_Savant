@@ -85,13 +85,13 @@ function Shortcut() {
         with the hovered item and reads it once on this PC.
       </p>
       <div>
-        {["", "D", "I", "Q"].map((letter) => (
+        {["", "E", "Q", "1"].map((letter) => (
           <button
             key={letter}
             aria-pressed={state?.letter === letter}
             onClick={() => void change(letter)}
           >
-            {letter ? "Ctrl+" + letter : "Off"}
+            {letter ? "Alt+" + letter : "Off"}
           </button>
         ))}
       </div>
@@ -180,7 +180,7 @@ function Settings({
 }
 
 const messages = {
-  Reading: "Reading hovered equipment…",
+  Reading: "Release Alt to inspect…",
   Failed: "No fresh item. Hover equipment and try again.",
   Invalid: "Couldn’t read this item.",
   Language: "Only English item text is supported.",
@@ -269,7 +269,7 @@ function Overlay({ prefs }: { prefs: Preferences }) {
             <h1>Ready to inspect</h1>
             <p>
               {letter
-                ? "Hover equipment and press Ctrl+" + letter
+                ? "Hover equipment and press Alt+" + letter
                 : "Enable a shortcut in Settings"}
             </p>
           </div>

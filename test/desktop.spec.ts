@@ -44,23 +44,33 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await expect(
       settings.getByRole("button", { name: "Medium" }),
     ).toHaveAttribute("aria-pressed", "true");
-    await settings.getByRole("button", { name: "Ctrl+I" }).click();
+    await expect(settings.getByRole("button", { name: /^Alt\+/ })).toHaveText([
+      "Alt+E",
+      "Alt+Q",
+      "Alt+1",
+    ]);
+    for (const name of ["Alt+1", "Alt+E"]) {
+      await settings.getByRole("button", { name }).click();
+      await expect(
+        page.getByText("Hover equipment and press " + name),
+      ).toBeVisible();
+    }
     await expect(
-      page.getByText("Hover equipment and press Ctrl+I"),
+      page.getByText("Hover equipment and press Alt+E"),
     ).toBeVisible();
     const reserved = await app.evaluate(({ globalShortcut }) =>
-      globalShortcut.register("Control+Q", () => undefined),
+      globalShortcut.register("Alt+Q", () => undefined),
     );
     try {
-      await settings.getByRole("button", { name: "Ctrl+Q" }).click();
+      await settings.getByRole("button", { name: "Alt+Q" }).click();
       await expect(settings.getByRole("alert")).toBeVisible();
       await expect(
-        settings.getByRole("button", { name: "Ctrl+I" }),
+        settings.getByRole("button", { name: "Alt+E" }),
       ).toHaveAttribute("aria-pressed", "true");
     } finally {
       if (reserved)
         await app.evaluate(({ globalShortcut }) =>
-          globalShortcut.unregister("Control+Q"),
+          globalShortcut.unregister("Alt+Q"),
         );
     }
     await settings.getByRole("button", { name: "Large" }).click();
@@ -95,7 +105,7 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     );
     await expect.poll(bounds).toEqual(after);
     await expect(
-      (await overlay()).getByText("Hover equipment and press Ctrl+I"),
+      (await overlay()).getByText("Hover equipment and press Alt+E"),
     ).toBeVisible();
     const view = await overlay();
     const send = (result: ReturnType<typeof parseItem>) =>

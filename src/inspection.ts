@@ -1,6 +1,7 @@
 import { parseItem, type Inspection } from "./parser";
 type Source = {
   game: () => number;
+  release?: () => Promise<boolean>;
   sequence: () => number;
   copy: () => boolean;
   wait: () => Promise<void>;
@@ -15,6 +16,8 @@ export function inspector(io: Source, show: (result: Inspection) => void) {
       const pid = io.game();
       if (!pid) return;
       show({ status: "Reading" });
+      if (io.release && !(await io.release())) throw new Error();
+      if (io.game() !== pid) throw new Error();
       const before = io.sequence();
       if (!before || io.game() !== pid || !io.copy()) throw new Error();
       await io.wait();
