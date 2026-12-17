@@ -79,7 +79,7 @@ it("isolates replacements and gaps, records misses and never spends on a scan", 
   );
   const other = stage(s, snap(spanBoots));
   expect(() => apply(other, confirm)).toThrow();
-  expect(apply(other, { op: "ignore" }).current).toEqual(first);
+  expect(other).toBe(s);
   const skipped = stage(s, pair);
   expect(() => apply(skipped, confirm)).toThrow();
   const reconciled = apply(skipped, {
@@ -110,7 +110,9 @@ it("only suggests the recommended essence when the observed range fits", () => {
 });
 it("does not mix test and live scans or replace unresolved steps", () => {
   const pending = stage(start(first), { ...fast, source: "paste" });
-  expect(stage(pending, pair)).toBe(pending);
+  expect(pending.pending).toBeNull();
+  const changed = stage(pending, fast);
+  expect(stage(changed, pair)).toBe(changed);
   expect(() => apply(pending, { ...confirm, explicit: true })).toThrow();
   const skipped = stage(start(first), pair);
   const unverified = apply(skipped, {
@@ -121,4 +123,14 @@ it("does not mix test and live scans or replace unresolved steps", () => {
   });
   expect(unverified.events[0]?.outcome).toEqual("unknown");
   expect(balance(unverified).remaining).toBeNull();
+});
+
+it("archives only confirmed steps when resetting a pending craft", () => {
+  const confirmed = apply(stage(start(first), fast), confirm);
+  const reset = apply(stage(confirmed, pair), { op: "reset" });
+  expect(reset.pending).toBeNull();
+  expect(reset.current).toEqual(fast);
+  expect(reset.closed).toBeTruthy();
+  expect(reset.events.map((e) => e.kind)).toEqual(["attempt", "stop"]);
+  expect(balance(reset)).toEqual(balance(confirmed));
 });

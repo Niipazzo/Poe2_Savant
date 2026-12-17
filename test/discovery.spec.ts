@@ -747,6 +747,18 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.getByText("History · 0")).toBeVisible();
           await paste(route.start);
           await expect(panel.getByText("Review change")).toHaveCount(0);
+          await paste(spanBoots);
+          await expect(
+            panel.getByText(/Latest scan is separate/),
+          ).toBeVisible();
+          await expect(panel.locator(".pending")).toHaveCount(0);
+          await paste(route.fast);
+          await click("Reset craft");
+          await click("Confirm reset");
+          await expect(panel.getByText(/Session archived/)).toBeVisible();
+          await expect(panel.locator(".pending")).toHaveCount(0);
+          await paste(route.start);
+          await click("Start session");
           await paste(route.fast);
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Transmutation",

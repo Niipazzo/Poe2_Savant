@@ -465,7 +465,15 @@ async function start() {
               if (proposed !== session) await persist(proposed);
             }
             if (token !== revision || quitting) return;
-            if (session && !session.closed && session.pending)
+            const tracking =
+              !!session &&
+              !session.closed &&
+              compatible(session.current, candidate);
+            if (
+              tracking &&
+              session?.pending &&
+              compatible(session.current, session.pending)
+            )
               value.decision = {
                 verdict: "Manual Review",
                 reason:
@@ -497,7 +505,7 @@ async function start() {
                 divineEx: data.exchange,
                 pinnedMatches: pinned?.id === data.pin?.id,
               });
-            const budget = session && !session.closed ? balance(session) : null;
+            const budget = tracking && session ? balance(session) : null;
             report +=
               "\n" +
               JSON.stringify({
@@ -506,7 +514,7 @@ async function start() {
                 pending: !!session?.pending,
                 budget,
               });
-            if (candidate && session && !session.closed && session.pending)
+            if (tracking && session?.pending)
               candidate = { ...candidate, decision: value.decision };
             publish();
             overlay.webContents.send("estimate", {
