@@ -1,6 +1,8 @@
 import { test, expect, _electron } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { parseItem } from "../src/parser";
+import { rare } from "./item-samples";
 import { join } from "node:path";
 
 test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
@@ -42,6 +44,35 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await expect(
       settings.getByRole("button", { name: "Medium" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(settings.getByRole("button", { name: /^Alt\+/ })).toHaveText([
+      "Alt+E",
+      "Alt+Q",
+      "Alt+1",
+    ]);
+    for (const name of ["Alt+1", "Alt+E"]) {
+      await settings.getByRole("button", { name }).click();
+      await expect(
+        page.getByText("Hover equipment and press " + name),
+      ).toBeVisible();
+    }
+    await expect(
+      page.getByText("Hover equipment and press Alt+E"),
+    ).toBeVisible();
+    const reserved = await app.evaluate(({ globalShortcut }) =>
+      globalShortcut.register("Alt+Q", () => undefined),
+    );
+    try {
+      await settings.getByRole("button", { name: "Alt+Q" }).click();
+      await expect(settings.getByRole("alert")).toBeVisible();
+      await expect(
+        settings.getByRole("button", { name: "Alt+E" }),
+      ).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      if (reserved)
+        await app.evaluate(({ globalShortcut }) =>
+          globalShortcut.unregister("Alt+Q"),
+        );
+    }
     await settings.getByRole("button", { name: "Large" }).click();
     await expect(page.locator("main")).toHaveCSS("font-size", "16px");
     await settings.getByRole("button", { name: "Bottom left" }).click();
@@ -73,6 +104,24 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       "16px",
     );
     await expect.poll(bounds).toEqual(after);
+    await expect(
+      (await overlay()).getByText("Hover equipment and press Alt+E"),
+    ).toBeVisible();
+    const view = await overlay();
+    const send = (result: ReturnType<typeof parseItem>) =>
+      app.evaluate(({ BrowserWindow }, message) => {
+        BrowserWindow.getAllWindows()
+          .find((w) => !w.isFocusable())
+          ?.webContents.send("inspection", message);
+      }, result);
+    await send(parseItem(rare));
+    await expect(
+      view.getByRole("heading", { name: "Rune Loop" }),
+    ).toBeVisible();
+    await expect(view.getByText("Implicit", { exact: true })).toBeAttached();
+    await send(parseItem(""));
+    await expect(view.getByText("Couldn’t read this item.")).toBeVisible();
+    await expect(view.getByText("Rune Loop")).toHaveCount(0);
   } finally {
     await app.close();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });

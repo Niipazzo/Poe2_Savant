@@ -38,6 +38,30 @@ export function openPreferences(path: string) {
       save: (value: Preferences) => {
         save.run(value.size, value.corner);
       },
+      shortcut: () => {
+        if (
+          !db
+            .prepare(
+              "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='inspection'",
+            )
+            .get()
+        )
+          return "";
+        const letter = db
+          .prepare("SELECT letter FROM inspection WHERE id=1")
+          .get()?.letter;
+        return typeof letter === "string" && /^Alt\+[EQ1]$/.test(letter)
+          ? letter.slice(4)
+          : "";
+      },
+      setShortcut: (letter: string) => {
+        db.exec(
+          "CREATE TABLE IF NOT EXISTS inspection(id INTEGER PRIMARY KEY CHECK(id=1),letter TEXT NOT NULL)",
+        );
+        db.prepare("INSERT OR REPLACE INTO inspection VALUES(1,?)").run(
+          letter ? "Alt+" + letter : "",
+        );
+      },
       close: () => db.close(),
     };
   } catch (error) {

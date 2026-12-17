@@ -1,0 +1,149 @@
+const equipment = new Set(
+  "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms".split(
+    "|",
+  ),
+);
+type Modifier = {
+  text: string;
+  type: string | null;
+  tier: number | null;
+  values: number[];
+  evidence: string | null;
+};
+export function parseItem(input: string) {
+  const invalid = { status: "Invalid" } as const;
+  const unsupported = { status: "Unsupported" } as const;
+  if (!input.trim() || input.length > 32768 || input.includes("\0"))
+    return invalid;
+  const lines = input
+    .trim()
+    .replaceAll("\r", "")
+    .split("\n")
+    .map((line) => line.trim());
+  const [first = "", second = "", name = "", other = ""] = lines;
+  if (!first.startsWith("Item Class: "))
+    return /[:：]/.test(first) && /[:：]/.test(second)
+      ? ({ status: "Language" } as const)
+      : invalid;
+  const category = first.slice(12);
+  const rarity = second.match(/^Rarity: (.+)$/)?.[1];
+  if (!rarity || !name || name === "--------") return invalid;
+  if (
+    !equipment.has(category) ||
+    !["Normal", "Magic", "Rare"].includes(rarity) ||
+    lines.some((l) => /^(?:Twice )?Corrupted$/.test(l))
+  )
+    return unsupported;
+  if (
+    lines[rarity === "Rare" ? 4 : 3] !== "--------" ||
+    (rarity === "Rare" && (!other || other === "--------"))
+  )
+    return invalid;
+  const levelIndex = lines.findIndex((l) => /^Item Level: \d+$/.test(l));
+  const level = Number(lines[levelIndex]?.slice(12));
+  if (
+    !Number.isSafeInteger(level) ||
+    level < 1 ||
+    level > 100 ||
+    lines.filter((l) => l.startsWith("Item Level:")).length !== 1
+  )
+    return invalid;
+  const properties: string[] = [],
+    requirements: string[] = [],
+    restrictions: string[] = [],
+    mods: Modifier[] = [];
+  let base = rarity === "Rare" ? other : name;
+  let evidence: string | null = null;
+  let type: string | null = null;
+  let tier: number | null = null;
+  let hasAffix = false;
+  let requires = false;
+  for (const [i, line] of lines.entries()) {
+    if (i < (rarity === "Rare" ? 4 : 3) || !line || i === levelIndex) continue;
+    if (line === "--------") {
+      requires = false;
+      evidence = null;
+      type = null;
+      tier = null;
+      continue;
+    }
+    if (
+      /^(Unidentified|Mirrored|Split|Unmodifiable|Fractured Item|Sanctified|Desecrated|Synthesised Item)$/.test(
+        line,
+      )
+    ) {
+      restrictions.push(line);
+      continue;
+    }
+    if (/^Require(?:s|ments):/.test(line)) requires = true;
+    if (requires) {
+      requirements.push(line);
+      continue;
+    }
+    if (/^Note:/.test(line)) continue;
+    if (i < levelIndex || line.startsWith("Sockets:")) {
+      properties.push(line);
+      continue;
+    }
+    if (line.startsWith("{") && line.endsWith("}")) {
+      evidence = line;
+      type =
+        line.match(
+          /^\{ (Prefix|Suffix|Implicit|Enchant|Rune|Fractured|Scourge)\b/,
+        )?.[1] ?? null;
+      tier = Number(line.match(/Tier: (\d+)/)?.[1]) || null;
+      const affix = line.match(/"([^"]+)"/)?.[1];
+      if (affix && type === "Prefix" && base.startsWith(affix + " ")) {
+        base = base.slice(affix.length + 1);
+        hasAffix = true;
+      }
+      if (affix && type === "Suffix" && base.endsWith(" " + affix)) {
+        base = base.slice(0, -affix.length - 1);
+        hasAffix = true;
+      }
+      continue;
+    }
+    const values = Array.from(
+      line.replace(/\([-+.\d–—% ]+\)/g, "").matchAll(/[+-]?\d+(?:\.\d+)?/g),
+      (m) => Number(m[0]),
+    );
+    if (!values.every(Number.isFinite)) return invalid;
+    mods.push({
+      text: line,
+      type: type ?? (line.endsWith("(implicit)") ? "Implicit" : null),
+      tier,
+      values,
+      evidence,
+    });
+  }
+  const unresolved = rarity === "Magic" && !hasAffix;
+  return {
+    status: "Item" as const,
+    category,
+    rarity,
+    name,
+    base: unresolved ? null : base.replace(/^Superior /, ""),
+    level,
+    properties,
+    requirements,
+    restrictions,
+    mods,
+  };
+}
+export type Inspection =
+  | ReturnType<typeof parseItem>
+  | {
+      status:
+        | "Reading"
+        | "Failed"
+        | "Focus"
+        | "Held"
+        | "Blocked"
+        | "Unchanged"
+        | "Busy"
+        | "Owner"
+        | "Unverified"
+        | "Replaced"
+        | "NoText"
+        | "NoSequence";
+    };

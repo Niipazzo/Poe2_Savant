@@ -14,6 +14,8 @@ import { overlaySize, position, trayMenu } from "./desktop";
 
 import { openStorage } from "./storage";
 
+import { shortcuts } from "./windows";
+
 async function start() {
   const root = process.env.LOCALAPPDATA;
   if (!root) throw new Error("Local application data unavailable");
@@ -68,9 +70,12 @@ async function start() {
     });
   }
   restrict(overlay);
+  let expanded = false;
   const arrange = () => {
     const value = prefs.read();
     const size = overlaySize(value.size);
+    if (expanded)
+      size.height = Math.min(440, screen.getPrimaryDisplay().workArea.height);
     overlay.setBounds({
       ...size,
       ...position(screen.getPrimaryDisplay().workArea, size, value.corner),
@@ -86,7 +91,7 @@ async function start() {
     if (!settings) {
       const win = new BrowserWindow({
         width: 448,
-        height: 436,
+        height: 594,
         useContentSize: true,
         icon,
         title: "Savant preferences",
@@ -172,6 +177,35 @@ async function start() {
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
 
+  const keys = shortcuts(overlay, (result) => {
+    if (quitting || overlay.isDestroyed()) return;
+    expanded = result.status === "Item";
+    overlay.webContents.send("inspection", result);
+    if (result.status === "Reading") hide();
+    else show();
+  });
+  app.on("before-quit", keys.close);
+  let conflict = false;
+  ipcMain.handle("shortcut", (event, input: unknown) => {
+    if (input !== undefined) {
+      if (
+        !settings ||
+        event.sender !== settings.webContents ||
+        event.senderFrame !== settings.webContents.mainFrame ||
+        typeof input !== "string" ||
+        !["", "E", "Q", "1"].includes(input)
+      )
+        throw new Error("Invalid shortcut");
+      conflict = !keys.bind(input, () => prefs.setShortcut(input));
+      if (!conflict) {
+        expanded = false;
+        arrange();
+        overlay.webContents.send("shortcut:update", keys.active());
+      }
+    }
+    return { letter: keys.active(), conflict };
+  });
+  conflict = !keys.bind(prefs.shortcut(), () => undefined);
   await overlay.loadFile(page);
   const tray = new Tray(icon);
   tray.setToolTip("PoE2 Savant");

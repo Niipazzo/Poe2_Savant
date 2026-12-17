@@ -53,6 +53,11 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
   try {
     await cp("dist", join(install, "dist"), { recursive: true });
     await cp("assets", join(install, "assets"), { recursive: true });
+    for (const pkg of ["koffi", "@koromix/koffi-win32-x64"]) {
+      await cp(join("node_modules", pkg), join(install, "node_modules", pkg), {
+        recursive: true,
+      });
+    }
     const manifest = join(install, "package.json");
     await cp("package.json", manifest);
     await mkdir(home);
