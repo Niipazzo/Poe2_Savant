@@ -14,6 +14,8 @@ import { overlaySize, position, trayMenu } from "./desktop";
 
 import { openStorage } from "./storage";
 
+import { analyse } from "./catalogue";
+import { loadCatalogue } from "./definitions";
 import { shortcuts } from "./windows";
 
 async function start() {
@@ -35,6 +37,7 @@ async function start() {
     join(home, "knowledge.sqlite"),
     join(workerRoot, "storage-worker.js"),
   );
+  const book = await loadCatalogue(storage);
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
   const webPreferences = {
@@ -180,7 +183,12 @@ async function start() {
   const keys = shortcuts(overlay, (result) => {
     if (quitting || overlay.isDestroyed()) return;
     expanded = result.status === "Item";
-    overlay.webContents.send("inspection", result);
+    overlay.webContents.send(
+      "inspection",
+      result.status === "Item"
+        ? { ...result, summary: analyse(result, book) }
+        : result,
+    );
     if (result.status === "Reading") hide();
     else show();
   });
