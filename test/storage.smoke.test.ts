@@ -336,6 +336,49 @@ describe("knowledge @smoke", () => {
       await after.close();
     }
   });
+  it("persists league-specific raw hours and commits a refresh atomically", async () => {
+    const db = await open();
+    const row = {
+      league: "Standard",
+      market_pair: ["Metadata/B", "Metadata/A"],
+      volume_traded: { "Metadata/A": 7, "Metadata/B": 2 },
+    };
+    const response = () =>
+      Response.json({ next_change_id: 3600, markets: [row] });
+    try {
+      await loadPrices(db, vi.fn().mockResolvedValueOnce(response()))(3600000);
+    } finally {
+      await db.close();
+    }
+    const after = await open();
+    try {
+      const key = "poe2:3600000:Standard";
+      const record = await after.get("digest", key);
+      expect(record).toMatchObject({
+        pairs: [["Metadata/A", "Metadata/B", 7, 2]],
+      });
+      const snapshot = await marketBook(after).read(
+        { league: "Standard", patch: "", unit: "Ex" },
+        null,
+      );
+      expect(snapshot.feed).toMatchObject({
+        items: 2,
+        pairs: 1,
+        count: 0,
+        failed: false,
+      });
+      if (record?.kind !== "digest") throw Error("Missing digest");
+      await expect(
+        after.save([
+          { ...record, pairs: [["Metadata/A", "Metadata/B", 9, 9]] },
+          { ...record, pairs: [["x", "y", -1, 3]] },
+        ]),
+      ).rejects.toThrow();
+      expect(await after.get("digest", key)).toEqual(record);
+    } finally {
+      await after.close();
+    }
+  });
   it("keeps the GGG snapshot separate from manual quotes across restarts", async () => {
     const scope = { league: exchangeLeague, patch: "", unit: "Ex" } as const;
     const db = await open();

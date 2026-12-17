@@ -55,7 +55,7 @@ globalThis.fetch=async()=>{
  if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
  const currency="Metadata/Items/Currency/Currency"
 const ex=currency+"AddModToRare"
-const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3]].map(([key,n])=>({league:"Conquerors of Wraeclast",market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
+const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3],["ModValues",100,"Standard"],["ModValues",5,"Private (PL12345)"]].map(([key,n,league="Conquerors of Wraeclast"])=>({league,market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
 }
 shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
@@ -549,6 +549,18 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(refresh).toBeDisabled();
           await expect(
             panel.getByText("0.015 Div", { exact: true }),
+          ).toBeVisible();
+          expect(await requests()).toBe(1);
+          const leagues = panel.getByLabel("Saved exchange league");
+          await expect(leagues.locator("option")).toHaveCount(2);
+          await leagues.selectOption("Standard");
+          await expect(panel.getByText(/2 items saved · 1 pair/)).toBeVisible();
+          await expect(
+            panel.getByText("0.015 Div", { exact: true }),
+          ).toHaveCount(0);
+          await leagues.selectOption("Conquerors of Wraeclast");
+          await expect(
+            panel.getByText(/3 items saved · 2 pairs/),
           ).toBeVisible();
           expect(await requests()).toBe(1);
           await panel.clock.fastForward(3601000);

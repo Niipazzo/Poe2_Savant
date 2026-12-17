@@ -20,7 +20,11 @@ export type Stat = {
   ranges: [number, number][];
 };
 type Quote = { source: string; at: number };
+export type TradePair = [string, string, number, number];
 export type Feed = {
+  leagues?: string[];
+  pairs?: number;
+  items?: number;
   kind: "feed";
   id: string;
   league: string;
@@ -39,6 +43,8 @@ export type Knowledge = {
 } & (
   | { kind: "craft"; state: Session }
   | Feed
+  | { kind: "digest"; league: string; at: number; pairs: TradePair[] }
+  | { kind: "catalogue"; league: string; lastSeen: Record<string, number> }
   | { kind: "base"; name: string; classification: string; properties: Fields }
   | {
       kind: "modifier";
@@ -128,10 +134,42 @@ export function isRecord(input: unknown): input is Knowledge {
   switch (r.kind) {
     case "craft":
       return validSession(r.state);
+    case "digest":
+      return (
+        dated &&
+        text(r.league) &&
+        r.id === "poe2:" + String(r.at) + ":" + String(r.league) &&
+        Array.isArray(r.pairs) &&
+        r.pairs.length > 0 &&
+        r.pairs.every(
+          (v: unknown) =>
+            Array.isArray(v) &&
+            v.length === 4 &&
+            text(v[0]) &&
+            text(v[1]) &&
+            v[0] < v[1] &&
+            v
+              .slice(2)
+              .every((n: unknown) => amount(n) && Number.isSafeInteger(n)),
+        )
+      );
+    case "catalogue":
+      return (
+        text(r.league) &&
+        r.id === "poe2:" + String(r.league) &&
+        fields(r.lastSeen) &&
+        Object.entries(r.lastSeen as Record<string, unknown>).every(
+          ([key, v]) => text(key) && amount(v) && Number.isSafeInteger(v),
+        )
+      );
     case "feed":
       return (
         dated &&
         text(r.league) &&
+        (r.leagues === undefined ||
+          (Array.isArray(r.leagues) && r.leagues.every(text))) &&
+        (r.items === undefined || amount(r.items)) &&
+        (r.pairs === undefined || amount(r.pairs)) &&
         amount(r.next) &&
         (r.checked === undefined || amount(r.checked)) &&
         typeof r.failed === "boolean" &&

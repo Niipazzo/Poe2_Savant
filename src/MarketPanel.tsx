@@ -513,15 +513,49 @@ function Refresh({
 }) {
   const { provider, feed } = data;
   const waiting = provider && now < provider.next;
-  const saved = provider && provider.count > 0;
+  const saved = provider && (provider.count > 0 || !!provider.items);
   const stale =
     provider && (provider.legacy || provider.failed || now >= provider.staleAt);
   return (
     <div className="pool">
-      <strong>GGG · {exchangeLeague}</strong>
+      <strong>GGG · {provider?.league ?? exchangeLeague}</strong>
+      {provider?.leagues?.length ? (
+        <>
+          <label>
+            Saved exchange league
+            <select
+              disabled={locked}
+              value={feed?.league ?? ""}
+              onChange={(e) =>
+                void send({
+                  op: "scope",
+                  scope: { ...data.scope, league: e.target.value, patch: "" },
+                })
+              }
+            >
+              {!feed && (
+                <option disabled value="">
+                  Choose saved league
+                </option>
+              )}
+              {provider.leagues.map((league) => (
+                <option key={league}>{league}</option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {provider.items} items saved · {provider.pairs}{" "}
+            {provider.pairs === 1 ? "pair" : "pairs"} in snapshot
+          </p>
+          <small>
+            Switch locally without a patch filter. Refresh updates all public
+            leagues.
+          </small>
+        </>
+      ) : null}
       {saved ? (
         <p>
-          {stale ? "Stale prices" : "Saved locally"} · {provider.count}{" "}
+          {stale ? "Stale prices" : "Saved locally"} · {provider.count} priced
           currencies
           <br />
           {provider.legacy ? "Legacy poe.ninja snapshot" : "Hour ending"}{" "}
@@ -545,7 +579,7 @@ function Refresh({
           onClick={() =>
             void send({
               op: "scope",
-              scope: { ...data.scope, league: exchangeLeague, patch: "" },
+              scope: { ...data.scope, league: provider.league, patch: "" },
             })
           }
         >
@@ -787,7 +821,7 @@ export function MarketPanel({ direct }: { direct: number }) {
                 </button>
               </nav>
               <Display
-                key={data.feed ? "exchange" : "local"}
+                key={data.feed?.league ?? "local"}
                 locked={priceDirty || itemDirty}
                 scope={data.scope}
                 send={send}

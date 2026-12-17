@@ -1,8 +1,8 @@
-import type { Feed, Knowledge } from "./records";
+import type { Feed, Knowledge, TradePair } from "./records";
 import { exchangeLeague, type Price } from "./prices";
 
 const endpoint = "https://web.poecdn.com/api/currency-exchange/poe2/";
-const id = "ggg:poe2:currency:" + exchangeLeague;
+const feedKey = (league: string) => "ggg:poe2:currency:" + league;
 const hour = 3600000;
 export function feedStatus(feed: Feed) {
   const checked = feed.checked ?? feed.at;
@@ -12,8 +12,12 @@ export function feedStatus(feed: Feed) {
     staleAt: checked + hour,
     next: feed.next,
     failed: feed.failed,
+    league: feed.league,
+    leagues: feed.leagues,
+    items: feed.items,
+    pairs: feed.pairs,
     count: feed.prices.length,
-    legacy: feed.prices.every((p) => p.legacy),
+    legacy: feed.prices.length > 0 && feed.prices.every((p) => p.legacy),
   };
 }
 const object = (x: unknown): x is Record<string, unknown> =>
@@ -30,56 +34,81 @@ function currency(id: string) {
   const key = code.slice(8);
   return Object.hasOwn(ids, key) ? ids[key] : undefined;
 }
-export function parseOverview(data: unknown, end: number): Price[] {
+function readMarkets(data: unknown, end: number) {
   if (
     !object(data) ||
     data.next_change_id !== end ||
     !Array.isArray(data.markets)
   )
     throw Error("No completed hour");
-  const quotes = new Map<string, Map<string, number>>();
+  const groups = new Map<string, Map<string, TradePair>>();
   for (const m of data.markets as unknown[]) {
     if (
       !object(m) ||
-      m.league !== exchangeLeague ||
+      typeof m.league !== "string" ||
+      !m.league.trim() ||
+      m.league.includes("\0") ||
+      /\(PL\d+\)/i.test(m.league) ||
       !Array.isArray(m.market_pair) ||
+      m.market_pair.length !== 2 ||
       !object(m.volume_traded)
     )
       continue;
-    const pair = m.market_pair as unknown[];
-    for (const [a, b] of [
-      [pair[0], pair[1]],
-      [pair[1], pair[0]],
-    ]) {
-      if (
-        typeof a !== "string" ||
-        typeof b !== "string" ||
-        !a.startsWith(prefix) ||
-        !b.startsWith(prefix)
-      )
-        continue;
-      const name = currency(a),
-        unit = currency(b);
-      const x = m.volume_traded[a],
-        y = m.volume_traded[b];
-      if (
-        !name ||
-        name === unit ||
-        (unit !== "Exalted Orb" && unit !== "Divine Orb") ||
-        !positive(x) ||
-        !positive(y) ||
-        !Number.isSafeInteger(x) ||
-        !Number.isSafeInteger(y)
-      )
-        continue;
+    const [a, b] = m.market_pair as unknown[];
+    if (
+      typeof a !== "string" ||
+      typeof b !== "string" ||
+      a === b ||
+      ![a, b].every((v) => v.trim() && !v.includes("\0"))
+    )
+      continue;
+    const x = m.volume_traded[a],
+      y = m.volume_traded[b];
+    if (
+      typeof x !== "number" ||
+      x < 0 ||
+      typeof y !== "number" ||
+      y < 0 ||
+      !Number.isSafeInteger(x) ||
+      !Number.isSafeInteger(y)
+    )
+      continue;
+    const pair: TradePair = a < b ? [a, b, x, y] : [b, a, y, x];
+    const group = groups.get(m.league) ?? new Map<string, TradePair>();
+    const key = pair[0] + "\0" + pair[1];
+    if (group.has(key)) throw Error("Duplicate market");
+    group.set(key, pair);
+    groups.set(m.league, group);
+  }
+  if (!groups.size) throw Error("No public markets");
+  return groups;
+}
+export function parseOverview(data: unknown, end: number) {
+  const group = readMarkets(data, end).get(exchangeLeague);
+  if (!group) throw Error("Missing league");
+  return pricePairs([...group.values()]);
+}
+function pricePairs(pairs: TradePair[]): Price[] {
+  const quotes = new Map<string, Map<string, number>>();
+  for (const [a, b, x, y] of pairs) {
+    // A listed market can have stock but no trades during this hour.
+    if (!x || !y) continue;
+    if (!a.startsWith(prefix) || !b.startsWith(prefix)) continue;
+    const left = currency(a),
+      right = currency(b);
+    if (!left || !right || left === right) continue;
+    for (const [name, unit, price] of [
+      [left, right, y / x],
+      [right, left, x / y],
+    ] as const) {
+      if (unit !== "Exalted Orb" && unit !== "Divine Orb") continue;
       const map = quotes.get(name) ?? new Map<string, number>();
-      if (map.has(unit)) throw Error("Duplicate market");
-      map.set(unit, y / x);
+      map.set(unit, price);
       quotes.set(name, map);
     }
   }
   const rate = quotes.get("Divine Orb")?.get("Exalted Orb");
-  if (!rate) throw Error("Missing Divine exchange");
+  if (!rate) return [];
   const prices: Price[] = [{ name: "Exalted Orb", price: 1, currency: "Ex" }];
   for (const [name, map] of quotes) {
     if (name === "Exalted Orb") continue;
@@ -89,14 +118,20 @@ export function parseOverview(data: unknown, end: number): Price[] {
   return prices;
 }
 type Store = {
-  get: (kind: "feed", id: string) => Promise<Knowledge | undefined>;
-  save: (rows: Feed[]) => Promise<void>;
+  get: (
+    kind: "feed" | "catalogue",
+    id: string,
+  ) => Promise<Knowledge | undefined>;
+  save: (rows: Knowledge[]) => Promise<void>;
 };
-export async function savedPrices(db: Store) {
+export async function savedPrices(db: Store, league = exchangeLeague) {
+  const id = feedKey(league);
   const current = await db.get("feed", id);
   const row =
     current ??
-    (await db.get("feed", "poe.ninja:poe2:currency:" + exchangeLeague));
+    (league !== exchangeLeague
+      ? undefined
+      : await db.get("feed", "poe.ninja:poe2:currency:" + exchangeLeague));
   if (row?.kind === "feed" && row.id.startsWith("poe.ninja"))
     return {
       ...row,
@@ -108,11 +143,76 @@ export async function savedPrices(db: Store) {
         retainedAt: p.retainedAt ?? row.at,
       })),
     };
-  return row?.kind === "feed" && row.league === exchangeLeague
-    ? row
-    : undefined;
+  return row?.kind === "feed" && row.league === league ? row : undefined;
 }
 
+async function importHour(
+  db: Store,
+  old: Feed | undefined,
+  data: unknown,
+  end: number,
+  checked: number,
+  next: number,
+) {
+  const groups = readMarkets(data, end),
+    at = end * 1000;
+  if (old && old.at > at && !old.prices.every((p) => p.legacy))
+    throw Error("Out of order hour");
+  const leagues = [
+    ...new Set([...(old?.leagues ?? []), ...groups.keys()]),
+  ].sort();
+  const rows: Knowledge[] = [];
+  let primary: Feed | undefined;
+  for (const league of new Set([exchangeLeague, ...leagues])) {
+    const prior =
+      league === exchangeLeague ? old : await savedPrices(db, league);
+    const pairs = [...(groups.get(league)?.values() ?? [])];
+    let items = prior?.items ?? 0;
+    if (pairs.length) {
+      const key = "poe2:" + league;
+      const previous = await db.get("catalogue", key);
+      const lastSeen = new Map(
+        Object.entries(previous?.kind === "catalogue" ? previous.lastSeen : {}),
+      );
+      for (const [a, b] of pairs)
+        for (const item of [a, b])
+          lastSeen.set(item, Math.max(lastSeen.get(item) ?? 0, at));
+      items = lastSeen.size;
+      rows.push(
+        {
+          kind: "catalogue",
+          id: key,
+          league,
+          lastSeen: Object.fromEntries(lastSeen),
+        },
+        { kind: "digest", id: "poe2:" + at + ":" + league, league, at, pairs },
+      );
+    }
+    const prices: Feed["prices"] = pricePairs(pairs);
+    const current = new Set(prices.map((p) => p.name));
+    for (const p of prior?.prices ?? [])
+      if (prior && !current.has(p.name))
+        prices.push({ ...p, retainedAt: p.retainedAt ?? prior.at });
+    const row: Feed = {
+      kind: "feed",
+      id: feedKey(league),
+      league,
+      at,
+      checked,
+      next,
+      failed: false,
+      etag: "",
+      prices,
+      leagues,
+      items,
+      pairs: pairs.length,
+    };
+    if (league === exchangeLeague) primary = row;
+    rows.push(row);
+  }
+  if (!primary) throw Error("Missing primary feed");
+  return { primary, rows };
+}
 function delay(headers: Headers, now: number) {
   const retry = headers.get("retry-after") ?? "";
   const retryMs = /^\d+$/.test(retry)
@@ -131,6 +231,7 @@ export function loadPrices(db: Store, request?: typeof fetch) {
     if (old && old.next > now()) return old;
     let wait = 0;
     let row: Feed;
+    let batch: Knowledge[] | undefined;
     try {
       const end = Math.floor(now() / hour) * 3600;
       const response = await (request ?? fetch)(endpoint + (end - 3600), {
@@ -159,37 +260,22 @@ export function loadPrices(db: Store, request?: typeof fetch) {
           Number(response.headers.get("content-length")) > 24000000
         )
           throw Error("Exchange unavailable");
-        const prices: Feed["prices"] = parseOverview(
+        const result = await importHour(
+          db,
+          old,
           await response.json(),
           end,
-        );
-        // A partial response must not erase a currency or give its old quote a new date.
-        if (old) {
-          const current = new Set(prices.map((price) => price.name));
-          for (const prior of old.prices) {
-            if (
-              !current.has(prior.name) &&
-              Object.values(ids).includes(prior.name)
-            )
-              prices.push({ ...prior, retainedAt: prior.retainedAt ?? old.at });
-          }
-        }
-        row = {
-          kind: "feed",
-          id,
-          league: exchangeLeague,
-          at: end * 1000,
-          checked: received,
+          received,
           next,
-          failed: false,
-          etag: response.headers.get("etag") ?? "",
-          prices,
-        };
+        );
+        row = result.primary;
+        batch = result.rows;
       }
     } catch {
       row = {
+        ...old,
         kind: "feed",
-        id,
+        id: feedKey(exchangeLeague),
         league: exchangeLeague,
         at: old?.at ?? 0,
         checked: old?.checked ?? old?.at ?? 0,
@@ -199,7 +285,7 @@ export function loadPrices(db: Store, request?: typeof fetch) {
         prices: old?.prices ?? [],
       };
     }
-    await db.save([row]);
+    await db.save(batch ?? [row]);
     return row;
   }
   return (now?: number) =>

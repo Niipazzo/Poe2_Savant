@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { loadPrices, parseOverview } from "../src/exchange";
 import { materials, exchangeLeague, ids } from "../src/prices";
-import type { Feed } from "../src/records";
+import type { Knowledge } from "../src/records";
 const hour = 3600000,
   now = 10 * hour;
 const pair = (
@@ -52,11 +52,11 @@ it.each([
   expect(() => parseOverview(input, 36000)).toThrow(),
 );
 it("only requests the preceding hour on demand, coalesces, retains old prices and honours throttling", async () => {
-  let stored: Feed | undefined;
+  const saved = new Map<string, Knowledge>();
   const db = {
-    get: () => Promise.resolve(stored),
-    save: (rows: Feed[]) => {
-      stored = rows[0];
+    get: (_kind: string, id: string) => Promise.resolve(saved.get(id)),
+    save: (rows: Knowledge[]) => {
+      for (const r of rows) saved.set(r.id, r);
       return Promise.resolve();
     },
   };
@@ -91,4 +91,55 @@ it("only requests the preceding hour on demand, coalesces, retains old prices an
   expect(failed.next).toBe(now + 5 * hour);
   expect(failed.prices).toEqual(second.prices);
   expect((await run(now + 5 * hour)).failed).toBe(true);
+});
+
+it("retains unmapped IDs and exact volumes across sparse public hours without a Divine market", async () => {
+  const rows = new Map<string, Knowledge>();
+  const db = {
+    get: (_kind: string, id: string) => Promise.resolve(rows.get(id)),
+    save: (batch: Knowledge[]) => {
+      for (const r of batch) rows.set(r.id, r);
+      return Promise.resolve();
+    },
+  };
+  const point = (i: number) => "Metadata/Items/Gems/Unknown" + i;
+  const markets = Array.from({ length: 699 }, (_, i) => ({
+    league: exchangeLeague,
+    market_pair: [point(i + 1), point(0)],
+    volume_traded: { [point(0)]: 5, [point(i + 1)]: i === 698 ? 0 : 2 },
+  }));
+  const first = {
+    next_change_id: 36000,
+    markets: [
+      ...markets,
+      pair("A", "B", 1, 2, "Standard"),
+      pair("A", "B", 1, 2, "Guild (PL12345)"),
+    ],
+  };
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(first))
+    .mockResolvedValueOnce(
+      Response.json({
+        ...first,
+        next_change_id: 39600,
+        markets: markets.slice(0, 1),
+      }),
+    );
+  const run = loadPrices(db, get);
+  expect(await run(now)).toMatchObject({
+    failed: false,
+    items: 700,
+    pairs: 699,
+    leagues: [exchangeLeague, "Standard"],
+  });
+  const digest = rows.get("poe2:36000000:" + exchangeLeague);
+  if (digest?.kind !== "digest") throw Error("Missing hour");
+  expect(digest.pairs).toContainEqual([point(0), point(1), 5, 2]);
+  expect(await run(now + hour)).toMatchObject({ items: 700, pairs: 1 });
+  expect(rows.get("poe2:" + exchangeLeague)).toMatchObject({
+    lastSeen: { [point(0)]: now + hour, [point(699)]: now },
+  });
+  expect(rows.get("poe2:36000000:" + exchangeLeague)).toBe(digest);
+  expect(JSON.stringify([...rows.values()])).not.toContain("PL12345");
 });

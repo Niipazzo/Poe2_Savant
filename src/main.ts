@@ -495,9 +495,14 @@ async function start() {
     if (input.op === "exchange") {
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
-      if (feed.prices.length) {
+      if (!feed.failed && (feed.prices.length || feed.leagues?.length)) {
+        const selected = prefs.marketScope().league;
         prefs.setMarketScope({
-          league: exchangeLeague,
+          league: feed.leagues?.includes(selected)
+            ? selected
+            : feed.leagues?.includes(exchangeLeague)
+              ? exchangeLeague
+              : (feed.leagues?.[0] ?? exchangeLeague),
           patch: "",
           unit: prefs.marketScope().unit,
         });
