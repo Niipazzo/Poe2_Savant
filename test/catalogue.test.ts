@@ -80,3 +80,16 @@ it("never recommends candidates on restricted or overfilled items", () => {
     inspect(rare + '{ Suffix Modifier "Mystery" }\n+3 to Mystery'),
   ).toMatchObject({ open: null, eligible: null });
 });
+it("rejects orphaned affix headers", () => {
+  const orphan = boots + '\n{ Suffix Modifier "of the Penguin" }';
+  expect(parseItem(orphan).status).toBe("Invalid");
+  expect(parseItem(orphan + "\n--------\nMirrored").status).toBe("Invalid");
+});
+it("flags duplicate exclusive groups without claiming spare slots", () => {
+  const double = inspect(
+    boots.replace("14", "20") +
+      '\n{ Prefix Modifier "Sprinter\'s" }\n15% increased Movement Speed',
+  );
+  expect(double).toMatchObject({ open: null, eligible: null });
+  expect(double.lines[1]?.conflict).toBe(true);
+});

@@ -68,14 +68,17 @@ export function analyse(item: Item, book: typeof catalogue) {
       Array.from(m.text.matchAll(range), (r) => r[1] + "–" + r[2]),
     );
     const bounds = definition.ranges.filter(([a, b]) => a !== b).map(format);
+    const duplicate = occupied.has(definition.group);
+    if (duplicate) certain = false;
     const conflict =
+      duplicate ||
       item.level < definition.level ||
       definition.ranges.some(
         ([min, max], i) =>
           values[i] === undefined || values[i] < min || values[i] > max,
       ) ||
       (copied.length > 0 && copied.join() !== bounds.join());
-    if (conflict || occupied.has(definition.group)) complete = false;
+    if (conflict) complete = false;
     occupied.add(definition.group);
     details.set(id, { definition, conflict });
   }

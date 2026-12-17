@@ -56,6 +56,7 @@ export function parseItem(input: string) {
     mods: Modifier[] = [];
   let base = rarity === "Rare" ? other : name;
   let header = 0;
+  let awaitingStat = false;
   let evidence: string | null = null;
   let type: string | null = null;
   let tier: number | null = null;
@@ -64,6 +65,7 @@ export function parseItem(input: string) {
   for (const [i, line] of lines.entries()) {
     if (i < (rarity === "Rare" ? 4 : 3) || !line || i === levelIndex) continue;
     if (line === "--------") {
+      if (awaitingStat) return invalid;
       requires = false;
       evidence = null;
       type = null;
@@ -89,6 +91,8 @@ export function parseItem(input: string) {
       continue;
     }
     if (line.startsWith("{") && line.endsWith("}")) {
+      if (awaitingStat) return invalid;
+      awaitingStat = true;
       header = i;
       evidence = line;
       type =
@@ -112,6 +116,7 @@ export function parseItem(input: string) {
       (m) => Number(m[0]),
     );
     if (!values.every(Number.isFinite)) return invalid;
+    awaitingStat = false;
     mods.push({
       instance: evidence ? header : i,
       text: line,
@@ -121,6 +126,7 @@ export function parseItem(input: string) {
       evidence,
     });
   }
+  if (awaitingStat) return invalid;
   const unresolved = rarity === "Magic" && !hasAffix;
   return {
     status: "Item" as const,
