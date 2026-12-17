@@ -1,6 +1,6 @@
 import { test, expect, _electron } from "@playwright/test";
 import { build } from "esbuild";
-import { mkdtemp, cp, rm } from "node:fs/promises";
+import { mkdtemp, cp, rm, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -31,6 +31,20 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
         {
           name: "fixture",
           setup(b) {
+            b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
+              loader: "ts",
+              contents: (await readFile(path, "utf8")).replace(
+                "async function read(scope: Scope, pin: Pin | null) {",
+                (match) =>
+                  match +
+                  `
+if(globalThis.hold){
+globalThis.hold=false;
+await new Promise((_,reject)=>{globalThis.fail=()=>reject(Error("test"))});
+}
+`,
+              ),
+            }));
             b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
               resolveDir: resolve("src"),
               contents: `
@@ -90,6 +104,22 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await expect(error).toBeVisible();
         }
         await scan(rare);
+        const details = view.getByRole("button", {
+          name: "Details",
+          exact: true,
+        });
+        await expect(details).toBeVisible();
+        await expect(view.locator(".inspection-grid")).toHaveCount(0);
+        await expect(view.getByText("Confidence · Low")).toBeVisible();
+        await details.click();
+        await expect(
+          view.getByRole("button", { name: "Collapse" }),
+        ).toBeVisible();
+        expect(
+          await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows()[0]?.isFocused(),
+          ),
+        ).toBe(false);
         if (!restart) {
           await expect(
             view.getByText("1 new modifier line recorded locally."),
@@ -201,6 +231,8 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           ).toBeVisible();
           await toggle();
           await scan(trap);
+          await expect(details).toBeVisible();
+          await details.click();
           await expect.poll(visible).toBe(true);
           await expect(
             view.getByText("3 new modifier lines recorded locally."),
@@ -387,6 +419,9 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await observe("GreaterHigh", "125");
           await expect(view.getByText("Craft", { exact: true })).toBeVisible();
           await expect(view.locator(".verdict")).toContainText("+55 Ex");
+          await expect(view.locator(".next")).toContainText("and rescan");
+          await expect(view.locator(".verdict svg")).toBeVisible();
+          await expect(view.getByText("Confidence · Supported")).toBeVisible();
           await click("Risk profiles");
           await panel
             .getByRole("textbox", { name: /^Maximum investment/ })
@@ -551,6 +586,26 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await panel.clock.fastForward(7202000);
           await expect(refresh).toBeEnabled();
           expect(await requests()).toBe(2);
+          const delay = () =>
+            app.evaluate(() => Reflect.set(globalThis, "hold", true));
+          const fail = () =>
+            app.evaluate(() =>
+              (Reflect.get(globalThis, "fail") as () => void)(),
+            );
+          await delay();
+          await scan(route.start);
+          await expect(view.getByText(/Preliminary/)).toBeVisible();
+          await scan(route.fast);
+          await expect(view.locator(".verdict")).toBeVisible();
+          await fail();
+          await expect(view.getByText(/Local evaluation failed/)).toHaveCount(
+            0,
+          );
+          await delay();
+          await scan(route.start);
+          await expect(view.getByText(/Preliminary/)).toBeVisible();
+          await fail();
+          await expect(view.getByText(/Local evaluation failed/)).toBeVisible();
         }
       } finally {
         await app.close();
