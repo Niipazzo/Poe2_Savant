@@ -111,6 +111,9 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         await expect(details).toBeVisible();
         await expect(view.locator(".inspection-grid")).toHaveCount(0);
         await expect(view.getByText("Confidence · Low")).toBeVisible();
+        await expect(
+          view.getByText("Review details before spending"),
+        ).toBeVisible();
         await details.click();
         await expect(
           view.getByRole("button", { name: "Collapse" }),

@@ -447,7 +447,7 @@ function Details({
       </section>
     );
   return (
-    <article className="item" key={result.name}>
+    <article className="item" key={result.itemText}>
       <h1>{result.name}</h1>
       <p>
         {result.rarity} ·{" "}
@@ -465,7 +465,7 @@ function Details({
         <Discovery key={result.notice.id} notice={result.notice} />
       )}
       {expanded && (
-        <div className="inspection-grid" key={result.itemText}>
+        <div className="inspection-grid">
           <div>
             {decision && result.guidance && (
               <Crafting data={result.guidance} decision={decision} />
@@ -669,7 +669,9 @@ function Overlay({ prefs }: { prefs: Preferences }) {
           <i />{" "}
           {result?.status === "Item"
             ? assessment
-              ? "Local assessment"
+              ? assessment.decision.verdict === "Manual Review"
+                ? "Review details before spending"
+                : "Local assessment"
               : "Analysis pending"
             : "Local inspection"}
         </span>
