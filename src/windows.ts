@@ -2,7 +2,7 @@ import koffi from "koffi";
 import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
 import { inspector } from "./inspection";
-import type { Inspection } from "./parser";
+import { parseItem, type Inspection } from "./parser";
 
 const user = koffi.load("user32.dll");
 const kernel = koffi.load("kernel32.dll");
@@ -109,27 +109,62 @@ function copy() {
     () => delay(25),
   );
 }
+type ClipboardState = {
+  foreground: number;
+  generation: number;
+  writer: number | null;
+};
+
+// A missing owner HWND is distinct from a nonzero HWND whose PID lookup failed.
+export function readFreshItem(
+  id: number,
+  expected: number,
+  state: ClipboardState,
+  readText: () => string | null | { status: "NoText" },
+) {
+  if (state.generation !== expected || state.foreground !== id)
+    return { status: "Replaced" } as const;
+  if (state.writer !== null && state.writer !== id)
+    return { status: "Owner" } as const;
+  const text = readText();
+  if (state.writer === null && typeof text === "string") {
+    const result = parseItem(text);
+    if (result.status !== "Item") return { status: "Unverified" } as const;
+  }
+  return text;
+}
+
+function readText() {
+  const data = Number(getData(13)); // CF_UNICODETEXT
+  if (!data) return { status: "NoText" } as const;
+  const length = Number(size(data));
+  if (length < 2 || length > 65538) return null;
+  const pointer: unknown = lock(data);
+  if (!pointer) return null;
+  try {
+    return (
+      koffi.decode.string16(pointer, Math.floor(length / 2)).split("\0")[0] ??
+      null
+    );
+  } finally {
+    unlock(data);
+  }
+}
+
 function read(id: number, expected: number) {
   if (!openClipboard(0)) return { status: "Busy" } as const;
   try {
-    // Verify the writer and generation while holding the clipboard lock.
-    if (sequence() !== expected || game() !== id)
-      return { status: "Replaced" } as const;
-    if (pid(Number(owner())) !== id) return { status: "Owner" } as const;
-    const data = Number(getData(13)); // CF_UNICODETEXT
-    if (!data) return { status: "NoText" } as const;
-    const length = Number(size(data));
-    if (length < 2 || length > 65538) return null;
-    const pointer: unknown = lock(data);
-    if (!pointer) return null;
-    try {
-      return (
-        koffi.decode.string16(pointer, Math.floor(length / 2)).split("\0")[0] ??
-        null
-      );
-    } finally {
-      unlock(data);
-    }
+    const window = Number(owner());
+    return readFreshItem(
+      id,
+      expected,
+      {
+        foreground: game(),
+        generation: Number(sequence()),
+        writer: window === 0 ? null : pid(window),
+      },
+      readText,
+    );
   } finally {
     closeClipboard();
   }

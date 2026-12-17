@@ -8,7 +8,10 @@ type Source = {
   read: (
     pid: number,
     sequence: number,
-  ) => string | null | { status: "Owner" | "Replaced" | "Busy" | "NoText" };
+  ) =>
+    | string
+    | null
+    | { status: "Owner" | "Unverified" | "Replaced" | "Busy" | "NoText" };
 };
 export function inspector(io: Source, show: (result: Inspection) => void) {
   let busy = false;

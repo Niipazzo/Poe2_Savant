@@ -142,6 +142,7 @@ export type Inspection =
         | "Unchanged"
         | "Busy"
         | "Owner"
+        | "Unverified"
         | "Replaced"
         | "NoText"
         | "NoSequence";

@@ -188,7 +188,10 @@ const messages = {
   Unchanged: "PoE2 didn’t update the clipboard. Try Ctrl+C on this item.",
   Busy: "Clipboard busy. Try again.",
   Replaced: "Clipboard changed again during the copy.",
-  Owner: "Windows couldn’t confirm PoE2 as the clipboard owner.",
+  Owner:
+    "Another or unidentified window owns the copy. Pause clipboard tools and retry.",
+  Unverified:
+    "No clipboard owner. The copy wasn’t recognised as English equipment.",
   NoText: "Clipboard updated without item text.",
   NoSequence: "Windows clipboard tracking unavailable.",
   Invalid: "Couldn’t read this item.",
