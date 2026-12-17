@@ -13,6 +13,8 @@ const names = new Map(
 );
 
 const labels = new Map([
+  [currency + "OmenOnAbyssRerollOptions", "Omen of Abyssal Echoes"],
+  [currency + "OmenOnAnnulRemoveAbyssMod", "Omen of Light"],
   [prefix + "Identification", "Scroll of Wisdom"],
   [prefix + "VerisiumMetal1", "Verisium"],
   [prefix + "AfflictionShard", "Simulacrum Splinter"],

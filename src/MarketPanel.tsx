@@ -2,7 +2,7 @@ import { byVolume, displayName, type MarketQuote } from "./consensus";
 import { Workbench } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
 import { currencyPrice, convert, exchangeLeague } from "./prices";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MarketData } from "./market";
 import {
   materials,
@@ -179,7 +179,52 @@ function PriceEditor({
     </>
   );
 }
-function PriceList({ data, now }: { data: MarketData; now: number }) {
+const defaults = [
+  "Divine Orb",
+  "Chaos Orb",
+  "Vaal Orb",
+  "Orb of Alchemy",
+  "Perfect Orb of Augmentation",
+  "Perfect Orb of Transmutation",
+  "Omen of Abyssal Echoes",
+  "Omen of Light",
+];
+const groups = ["All", "Essentials", "Crafting"];
+function PriceList({
+  data,
+  now,
+  active,
+}: {
+  data: MarketData;
+  now: number;
+  active: boolean;
+}) {
+  const [pins, setPins] = useState<[string, number][]>([]);
+  const [failed, fail] = useState(false);
+  const [group, select] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  function savePin(name?: string, value?: number) {
+    void window.savant
+      .pins(name, value)
+      .then((rows) => {
+        setPins(rows);
+        fail(false);
+      })
+      .catch(() => fail(true));
+  }
+  useEffect(() => savePin(), []);
+  useEffect(() => {
+    if (active) {
+      input.current?.focus();
+      input.current?.select();
+    }
+  }, [active]);
+  const order = new Map(defaults.map((name, i) => [name, i < 4 ? 1 : 2]));
+  for (const [name, value] of pins) order.set(name, value);
+  const priority = (q: MarketQuote) => order.get(displayName(q.id)) ?? 0;
+  const rank = new Map([...order.keys()].map((name, i) => [name, i]));
+
   const [query, filter] = useState("");
   const [limit, show] = useState(60);
   const latest = new Map<string, MarketData["rates"][number]>();
@@ -199,39 +244,91 @@ function PriceList({ data, now }: { data: MarketData; now: number }) {
       });
   const term = query.trim().toLowerCase();
   const found = rows
-    .sort(byVolume)
-    .filter(
-      (q) =>
-        rows.length <= 5 ||
-        [q.name, q.id, displayName(q.id)].some((v) =>
-          v.toLowerCase().includes(term),
-        ),
+    .filter((q) => {
+      if (group && priority(q) !== group) return false;
+      const name = displayName(q.id);
+      const search = [
+        q.name,
+        q.id,
+        name,
+        name.replace("Perfect Orb of", "T3").replace("Greater Orb of", "T2"),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return term.split(/\s+/).every((word) => search.includes(word));
+    })
+    .sort(
+      (a, b) =>
+        (priority(a) || 3) - (priority(b) || 3) ||
+        (priority(a)
+          ? (rank.get(displayName(a.id)) ?? 0) -
+            (rank.get(displayName(b.id)) ?? 0)
+          : byVolume(a, b)),
     );
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+    show(60);
+  }, [query, group, data.scope.league]);
   const divisorRate = latest.get("Divine Orb");
   const isStale = (rate: MarketData["rates"][number]) =>
     rate.source.includes("Stale") ||
     now - rate.at >= 3600000 ||
     (rate.source === "GGG" &&
       (data.feed?.failed || now >= (data.feed?.staleAt ?? Infinity)));
-  const converted = data.scope.unit === "Div";
+  const [displayUnit, setDisplayUnit] = useState<Unit>();
+  const unit = displayUnit ?? data.scope.unit;
+  const converted = unit === "Div";
   const divisor = data.quotes.find((q) => q.name === "Divine Orb");
   return (
     <div className="bench-card currency-list">
-      <h2>Latest prices · {data.scope.unit}</h2>
-      {rows.length > 5 && (
+      <div className="price-title">
+        <h2>Latest prices</h2>
+        <div
+          className="pin-tabs unit-switch"
+          role="group"
+          aria-label="Show prices in"
+        >
+          {(["Ex", "Div"] as const).map((option) => (
+            <button
+              key={option}
+              aria-pressed={unit === option}
+              onClick={() => setDisplayUnit(option)}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="quick-find">
         <label>
           Find currency
           <input
             type="search"
+            ref={input}
             value={query}
             onChange={(e) => {
               filter(e.target.value);
               show(60);
             }}
-            placeholder="Name or metadata ID"
+            placeholder="Name, ID or tier · try t3 aug"
           />
         </label>
-      )}
+        <div className="pin-tabs">
+          {groups.map((label, i) => (
+            <button
+              key={i}
+              aria-pressed={group === i}
+              onClick={() => {
+                select(i);
+                input.current?.focus();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {failed && <p role="alert">Could not save currency pins.</p>}
       {!rows.length ? (
         <p>
           No prices yet. Start with the price of one Divine Orb in Exalted Orbs.
@@ -245,105 +342,127 @@ function PriceList({ data, now }: { data: MarketData; now: number }) {
           <span>Price</span>
         </div>
       )}
-      {found.slice(0, limit).map((q) => {
-        const r = latest.get(q.name);
-        const value = r
-          ? convert(r.price, r.currency, data.scope.unit, data.exchange)
-          : null;
-        const at = r?.at ?? data.snapshotAt;
-        const stale =
-          !!r &&
-          (isStale(r) ||
-            (r.currency !== data.scope.unit &&
-              !!divisorRate &&
-              isStale(divisorRate)));
-        const source =
-          r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
-        return (
-          <details className="rate-row" key={q.id}>
-            <summary>
-              <strong>{displayName(q.id)}</strong>
-              <span>{q.units?.toLocaleString("en-US") ?? "—"}</span>
-              <b>{currencyPrice(value, data.scope.unit)}</b>
-              <small>
-                {source}
-                {stale && !source.includes("Stale") ? " · Stale" : ""}
-                {at !== undefined
-                  ? " · " +
-                    Math.max(0, Math.floor((now - at) / 60000)) +
-                    " min ago"
-                  : ""}
-                {converted &&
-                r?.currency === "Ex" &&
-                divisor &&
-                data.exchangeSource === "GGG"
-                  ? " · Div: " + divisor.confidence
-                  : ""}
-              </small>
-            </summary>
-            <div className="rate-evidence">
-              {r && (
-                <div>
-                  {r.source} · {currencyPrice(r.price, r.currency)} ·{" "}
-                  {new Date(r.at).toLocaleString()}
-                </div>
-              )}
-              {data.snapshotAt !== undefined && names.has(q.name) && (
-                <>
+      <div className="rate-scroll" ref={list}>
+        {found.slice(0, limit).map((q) => {
+          const r = latest.get(q.name);
+          const value = r
+            ? convert(r.price, r.currency, unit, data.exchange)
+            : null;
+          const at = r?.at ?? data.snapshotAt;
+          const stale =
+            !!r &&
+            (isStale(r) ||
+              (r.currency !== unit && !!divisorRate && isStale(divisorRate)));
+          const source =
+            r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
+          return (
+            <details className="rate-row" key={q.id}>
+              <summary>
+                <strong
+                  data-group={priority(q)}
+                  title={priority(q) ? groups[priority(q)] : undefined}
+                >
+                  {displayName(q.id)}
+                </strong>
+                <span>{q.units?.toLocaleString("en-US") ?? "—"}</span>
+                <b>{currencyPrice(value, unit)}</b>
+                <small>
+                  {source}
+                  {stale && !source.includes("Stale") ? " · Stale" : ""}
+                  {at !== undefined
+                    ? " · " +
+                      Math.max(0, Math.floor((now - at) / 60000)) +
+                      " min ago"
+                    : ""}
+                  {converted &&
+                  r?.currency === "Ex" &&
+                  divisor &&
+                  data.exchangeSource === "GGG"
+                    ? " · Div: " + divisor.confidence
+                    : ""}
+                </small>
+              </summary>
+              <div className="rate-evidence">
+                <label>
+                  Pin group
+                  <select
+                    value={priority(q)}
+                    onChange={(e) =>
+                      savePin(displayName(q.id), Number(e.target.value))
+                    }
+                  >
+                    <option value="0">Unpinned</option>
+                    <option value="1">Essentials</option>
+                    <option value="2">Crafting</option>
+                  </select>
+                </label>
+                {r && (
                   <div>
-                    GGG · PoE2 · {data.scope.league} · Hour ending{" "}
-                    {new Date(data.snapshotAt).toLocaleString()}
+                    {r.source} · {currencyPrice(r.price, r.currency)} ·{" "}
+                    {new Date(r.at).toLocaleString()}
                   </div>
-                  <small>{q.id}</small>
-                  {q.routes.map((path) => (
-                    <p key={path.legs[0]?.[1]}>
-                      {path.legs
-                        .map(
-                          ([a, b, x, y]) =>
-                            x.toLocaleString("en-US") +
-                            " " +
-                            displayName(a) +
-                            " → " +
-                            y.toLocaleString("en-US") +
-                            " " +
-                            displayName(b),
-                        )
-                        .join(" · ")}{" "}
-                      · {currencyPrice(path.price, "Ex")}
-                      {path.thin ? " · Thin" : ""}
-                      {path.price === q.price ? " · GGG estimate" : ""}
-                    </p>
-                  ))}
-                  {!q.routes.length && q.confidence !== "Reference" && (
-                    <p>No current conversion path with positive volume.</p>
-                  )}
-                  {q.confidence === "Reference" && (
-                    <p>Exalted Orb is the unit of account.</p>
-                  )}
-                </>
-              )}
-            </div>
-          </details>
-        );
-      })}
-      {found.length > limit && (
-        <button className="preview" onClick={() => show(limit + 60)}>
-          Show more · {found.length - limit} remaining
-        </button>
-      )}
-      {data.rates.length > latest.size && (
-        <details>
-          <summary>Price history</summary>
-          {data.rates
-            .filter((r) => latest.get(r.name) !== r)
-            .map((r, i) => (
-              <div key={i}>
-                {displayName(r.name)} · {currencyPrice(r.price, r.currency)} ·{" "}
-                {r.source} · {new Date(r.at).toLocaleString()}
+                )}
+                {data.snapshotAt !== undefined && names.has(q.name) && (
+                  <>
+                    <div>
+                      GGG · PoE2 · {data.scope.league} · Hour ending{" "}
+                      {new Date(data.snapshotAt).toLocaleString()}
+                    </div>
+                    <small>{q.id}</small>
+                    {q.routes.map((path) => (
+                      <p key={path.legs[0]?.[1]}>
+                        {path.legs
+                          .map(
+                            ([a, b, x, y]) =>
+                              x.toLocaleString("en-US") +
+                              " " +
+                              displayName(a) +
+                              " → " +
+                              y.toLocaleString("en-US") +
+                              " " +
+                              displayName(b),
+                          )
+                          .join(" · ")}{" "}
+                        ·{" "}
+                        {currencyPrice(
+                          convert(path.price, "Ex", unit, data.exchange),
+                          unit,
+                        )}
+                        {path.thin ? " · Thin" : ""}
+                        {path.price === q.price ? " · GGG estimate" : ""}
+                      </p>
+                    ))}
+                    {!q.routes.length && q.confidence !== "Reference" && (
+                      <p>No current conversion path with positive volume.</p>
+                    )}
+                    {q.confidence === "Reference" && (
+                      <p>Exalted Orb is the unit of account.</p>
+                    )}
+                  </>
+                )}
               </div>
-            ))}
-        </details>
-      )}
+            </details>
+          );
+        })}
+        {found.length > limit && (
+          <button className="preview" onClick={() => show(limit + 60)}>
+            Show more · {found.length - limit} remaining
+          </button>
+        )}
+        {data.rates.length > latest.size && (
+          <details>
+            <summary>Price history</summary>
+            {data.rates
+              .filter((r) => latest.get(r.name) !== r)
+              .map((r, i) => (
+                <div key={i}>
+                  {displayName(r.name)} · {currencyPrice(r.price, r.currency)} ·{" "}
+                  {r.source} · {new Date(r.at).toLocaleString()}
+                </div>
+              ))}
+          </details>
+        )}
+      </div>{" "}
     </div>
   );
 }
@@ -965,7 +1084,7 @@ export function MarketPanel({ page }: { page: MarketPage }) {
         </div>
         {data && (
           <div className="rates-pane" hidden={item || risk}>
-            <PriceList data={data} now={now} />
+            <PriceList active={!item && !risk} data={data} now={now} />
           </div>
         )}
         <div className="session-pane" hidden={!item}>

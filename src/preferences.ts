@@ -40,7 +40,30 @@ export function openPreferences(path: string) {
     db.exec(
       "CREATE TABLE IF NOT EXISTS financial (id INTEGER PRIMARY KEY CHECK(id=1), profiles TEXT NOT NULL)",
     );
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS currency_pins(name TEXT PRIMARY KEY, category INTEGER NOT NULL)",
+    );
     return {
+      pins: (name?: unknown, category?: unknown) => {
+        if (name !== undefined) {
+          if (
+            typeof name !== "string" ||
+            !name ||
+            name.length > 512 ||
+            typeof category !== "number" ||
+            ![0, 1, 2].includes(category)
+          )
+            throw Error("Invalid pin");
+          db.prepare("INSERT OR REPLACE INTO currency_pins VALUES(?,?)").run(
+            name,
+            category,
+          );
+        }
+        return db
+          .prepare("SELECT name,category FROM currency_pins ORDER BY rowid")
+          .all()
+          .map((row) => [String(row.name), Number(row.category)] as const);
+      },
       profiles: () => {
         const row = db
           .prepare("SELECT profiles FROM financial WHERE id=1")
@@ -90,6 +113,7 @@ export function openPreferences(path: string) {
           .prepare("SELECT letter FROM inspection WHERE id=1")
           .get()?.letter;
         // Keep the existing opt-in while freeing Alt+1 for visibility.
+        if (letter === "Ctrl+C") return letter;
         if (letter === "Alt+1") return "2";
         return typeof letter === "string" && /^Alt\+[EQ2]$/.test(letter)
           ? letter.slice(4)
@@ -100,7 +124,7 @@ export function openPreferences(path: string) {
           "CREATE TABLE IF NOT EXISTS inspection(id INTEGER PRIMARY KEY CHECK(id=1),letter TEXT NOT NULL)",
         );
         db.prepare("INSERT OR REPLACE INTO inspection VALUES(1,?)").run(
-          letter ? "Alt+" + letter : "",
+          letter === "Ctrl+C" ? letter : letter ? "Alt+" + letter : "",
         );
       },
       close: () => db.close(),

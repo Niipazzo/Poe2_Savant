@@ -36,6 +36,12 @@ function glyph(path: string) {
     );
   };
 }
+const Hammer = glyph("M3 20l10-10 2 2L5 22zM8 5l4-3 10 10-4 4-4-5z");
+const Coins = glyph(
+  "M3 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0M3 6v5c0 4 16 4 16 0V6M3 11v5c0 4 16 4 16 0v-5",
+);
+const shortcutLabel = (letter: string) =>
+  letter === "Ctrl+C" ? letter : "Alt+" + letter;
 const Settings2 = glyph(
   "M3 7h3m5 0h10M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 17h10m5 0h3m-8 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
 );
@@ -89,17 +95,17 @@ function Shortcut() {
     <fieldset disabled={busy || !state} className="shortcut">
       <legend>Inspect hovered item</legend>
       <p>
-        Reserves a global shortcut. In PoE2, each press replaces your clipboard
-        with the hovered item and reads it once on this PC.
+        Alt shortcuts copy the hovered item. Ctrl+C reads your own fresh PoE2
+        item copy locally.
       </p>
       <div>
-        {["", "E", "Q", "2"].map((letter) => (
+        {["", "E", "Q", "2", "Ctrl+C"].map((letter) => (
           <button
             key={letter}
             aria-pressed={state?.letter === letter}
             onClick={() => void change(letter)}
           >
-            {letter ? "Alt+" + letter : "Off"}
+            {letter ? shortcutLabel(letter) : "Off"}
           </button>
         ))}
       </div>
@@ -128,14 +134,30 @@ function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<"Overlay" | MarketPage>(
-    location.hash === "#workbench" ? "Market" : "Overlay",
+    location.hash === "#currencies"
+      ? "Currencies"
+      : location.hash === "#workbench"
+        ? "Market"
+        : "Overlay",
   );
   const [opened, markOpened] = useState(page !== "Overlay");
   function navigate(next: typeof page) {
     if (next !== "Overlay") markOpened(true);
     setPage(next);
+    if (next === "Currencies")
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLInputElement>(".currency-list input")
+          ?.select(),
+      );
   }
-  useEffect(() => api.onOpenBench(() => navigate("Market")), []);
+  useEffect(
+    () =>
+      api.onOpenBench((currency) =>
+        navigate(currency ? "Currencies" : "Market"),
+      ),
+    [],
+  );
   const overlay = page === "Overlay";
   const navigation = (
     <div className="settings-nav">
@@ -629,8 +651,19 @@ function Overlay({ prefs }: { prefs: Preferences }) {
     <main data-expanded={expanded} className={"overlay " + prefs.size}>
       <header>
         <Brand />
-        <button className="copy-report" onClick={() => api.openBench()}>
-          Workbench
+        <button
+          aria-label="Currencies"
+          title="Currencies (Alt+3)"
+          onClick={() => api.openBench(true)}
+        >
+          <Coins />
+        </button>
+        <button
+          aria-label="Workbench"
+          title="Workbench (Alt+4)"
+          onClick={() => api.openBench()}
+        >
+          <Hammer />
         </button>
         {result?.status === "Item" && assessment?.reportId !== undefined && (
           <CopyReport key={assessment.reportId} id={assessment.reportId} />
@@ -662,7 +695,7 @@ function Overlay({ prefs }: { prefs: Preferences }) {
             <h1>Ready to inspect</h1>
             <p>
               {letter
-                ? "Hover equipment and press Alt+" + letter
+                ? "Hover equipment and press " + shortcutLabel(letter)
                 : "Enable a shortcut in Settings"}
             </p>
           </div>
@@ -723,7 +756,9 @@ function App() {
   if (error)
     return <main role="alert">Preferences unavailable. Restart Savant.</main>;
   if (!prefs) return null;
-  return location.hash === "#settings" || location.hash === "#workbench" ? (
+  return location.hash === "#currencies" ||
+    location.hash === "#settings" ||
+    location.hash === "#workbench" ? (
     <Settings prefs={prefs} update={setPrefs} />
   ) : (
     <Overlay prefs={prefs} />
