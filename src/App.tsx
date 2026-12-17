@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import type { Inspection } from "./parser";
 import type { Bridge } from "./preload";
 import type { Preferences } from "./preferences";
 import "./app.css";
@@ -62,6 +63,46 @@ function Brand() {
   );
 }
 
+function Shortcut() {
+  const [state, set] = useState<{ letter: string; conflict: boolean }>();
+  const [busy, working] = useState(false);
+  useEffect(() => {
+    void api.shortcut().then(set);
+  }, []);
+  async function change(letter: string) {
+    working(true);
+    try {
+      set(await api.shortcut(letter));
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <fieldset disabled={busy || !state} className="shortcut">
+      <legend>Inspect hovered equipment</legend>
+      <p>
+        Reserves a global shortcut. In PoE2, each press replaces your clipboard
+        with the hovered item and reads it once on this PC.
+      </p>
+      <div>
+        {["", "D", "I", "Q"].map((letter) => (
+          <button
+            key={letter}
+            aria-pressed={state?.letter === letter}
+            onClick={() => void change(letter)}
+          >
+            {letter ? "Ctrl+" + letter : "Off"}
+          </button>
+        ))}
+      </div>
+      {state?.conflict && (
+        <small role="alert">
+          Shortcut unavailable. Choose another or turn it off.
+        </small>
+      )}
+    </fieldset>
+  );
+}
 function Settings({
   prefs,
   update,
@@ -116,6 +157,7 @@ function Settings({
           ))}
         </div>
       </fieldset>
+      <Shortcut />
       <footer>
         <span role="status">
           {error ? (
@@ -137,7 +179,65 @@ function Settings({
   );
 }
 
+const messages = {
+  Reading: "Reading hovered equipment…",
+  Failed: "No fresh item. Hover equipment and try again.",
+  Invalid: "Couldn’t read this item.",
+  Language: "Only English item text is supported.",
+  Unsupported: "This item is outside the supported equipment types.",
+};
+function Details({ result }: { result: Inspection }) {
+  if (result.status !== "Item")
+    return (
+      <section>
+        <p role="status">{messages[result.status]}</p>
+      </section>
+    );
+  return (
+    <article className="item">
+      <h1>{result.name}</h1>
+      <p>
+        {result.rarity} ·{" "}
+        {result.base && result.base !== result.name
+          ? result.base
+          : result.category}{" "}
+        · Level {result.level}
+      </p>
+      {!result.base && <p>Base unresolved</p>}
+      {[
+        ...result.properties,
+        ...result.requirements,
+        ...result.restrictions,
+      ].map((line, i) => (
+        <div key={i}>{line}</div>
+      ))}
+      {result.mods.map((mod, i) => (
+        <div className="mod" key={i}>
+          <small>
+            {mod.type ?? "Unclassified"}
+            {mod.tier ? " · T" + mod.tier : ""}
+          </small>
+          {mod.text}
+        </div>
+      ))}
+    </article>
+  );
+}
 function Overlay({ prefs }: { prefs: Preferences }) {
+  const [result, setResult] = useState<Inspection>();
+  const [letter, setLetter] = useState("");
+  useEffect(() => {
+    const off = api.inspect(setResult);
+    const unsubscribe = api.onShortcut((value) => {
+      setLetter(value);
+      setResult(undefined);
+    });
+    void api.shortcut().then((state) => setLetter(state.letter));
+    return () => {
+      off();
+      unsubscribe();
+    };
+  }, []);
   return (
     <main className={"overlay " + prefs.size}>
       <header>
@@ -157,19 +257,30 @@ function Overlay({ prefs }: { prefs: Preferences }) {
           <X />
         </button>
       </header>
-      <section>
-        <div className="seal">
-          <Scan />
-          <i />
-        </div>
-        <div>
-          <h1>Ready to inspect</h1>
-          <p>Item analysis coming soon</p>
-        </div>
-      </section>
+      {result ? (
+        <Details result={result} />
+      ) : (
+        <section>
+          <div className="seal">
+            <Scan />
+            <i />
+          </div>
+          <div>
+            <h1>Ready to inspect</h1>
+            <p>
+              {letter
+                ? "Hover equipment and press Ctrl+" + letter
+                : "Enable a shortcut in Settings"}
+            </p>
+          </div>
+        </section>
+      )}
       <footer>
         <span>
-          <i /> Desktop preview
+          <i />{" "}
+          {result?.status === "Item"
+            ? "Inspection only · No valuation"
+            : "Local inspection"}
         </span>
         <button onClick={() => api.settings()}>Settings</button>
       </footer>

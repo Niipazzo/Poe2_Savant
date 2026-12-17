@@ -225,3 +225,47 @@ legend {
 .settings button.preview:hover {
   background: #f6d79f;
 }
+.shortcut p {
+  font-size: 13px;
+  color: #c3c6c7;
+  line-height: 1.45;
+  margin: 0 0 10px;
+}
+.shortcut div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.shortcut small {
+  display: block;
+  color: #ffb798;
+  margin-top: 6px;
+}
+.item {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1em 1.4em;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  scrollbar-color: #826e4c #16191c;
+}
+.item h1 {
+  font:
+    600 1.35em Georgia,
+    serif;
+  color: #ffda99;
+  margin: 0;
+}
+.item p {
+  margin: 0.35em 0 0.8em;
+  color: #bdc4ca;
+}
+.mod {
+  padding-top: 0.45em;
+  color: #adccfb;
+}
+.mod small {
+  display: block;
+  color: #aea89b;
+}

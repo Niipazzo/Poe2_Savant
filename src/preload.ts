@@ -1,7 +1,27 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { Preferences } from "./preferences";
 
+import type { Inspection } from "./parser";
 const bridge = {
+  shortcut: (letter?: string): Promise<{ letter: string; conflict: boolean }> =>
+    ipcRenderer.invoke("shortcut", letter) as Promise<{
+      letter: string;
+      conflict: boolean;
+    }>,
+  onShortcut: (fn: (letter: string) => void) => {
+    const receive = (_: unknown, letter: string) => fn(letter);
+    ipcRenderer.on("shortcut:update", receive);
+    return () => {
+      ipcRenderer.off("shortcut:update", receive);
+    };
+  },
+  inspect: (fn: (result: Inspection) => void) => {
+    const receive = (_: unknown, result: Inspection) => fn(result);
+    ipcRenderer.on("inspection", receive);
+    return () => {
+      ipcRenderer.off("inspection", receive);
+    };
+  },
   read: (): Promise<Preferences> =>
     ipcRenderer.invoke("preferences:read") as Promise<Preferences>,
   save: (value: Preferences): Promise<boolean> =>

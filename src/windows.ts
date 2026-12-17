@@ -1,0 +1,165 @@
+import koffi from "koffi";
+import { setTimeout as delay } from "node:timers/promises";
+import type { BrowserWindow } from "electron";
+import { inspector } from "./inspection";
+import type { Inspection } from "./parser";
+
+const user = koffi.load("user32.dll");
+const kernel = koffi.load("kernel32.dll");
+const foreground = user.func("uintptr_t GetForegroundWindow()");
+const title = user.func("int GetWindowTextW(uintptr_t,void *,int)");
+const processId = user.func(
+  "uint32_t GetWindowThreadProcessId(uintptr_t, void *)",
+);
+const openProcess = kernel.func(
+  "uintptr_t OpenProcess(uint32_t, int, uint32_t)",
+);
+const imageName = kernel.func(
+  "int QueryFullProcessImageNameW(uintptr_t,uint32_t,void *,void *)",
+);
+const closeHandle = kernel.func("int CloseHandle(uintptr_t)");
+const key = user.func("int16_t GetAsyncKeyState(int)");
+const send = user.func("uint32_t SendInput(uint32_t,void *,int)");
+const sequence = user.func("uint32_t GetClipboardSequenceNumber()");
+const owner = user.func("uintptr_t GetClipboardOwner()");
+const openClipboard = user.func("int OpenClipboard(uintptr_t)");
+const getData = user.func("uintptr_t GetClipboardData(uint32_t)");
+const closeClipboard = user.func("int CloseClipboard()");
+const size = kernel.func("size_t GlobalSize(uintptr_t)");
+const lock = kernel.func("void *GlobalLock(uintptr_t)");
+const unlock = kernel.func("int GlobalUnlock(uintptr_t)");
+const register = user.func(
+  "int RegisterHotKey(uintptr_t,int,uint32_t,uint32_t)",
+);
+const unregister = user.func("int UnregisterHotKey(uintptr_t,int)");
+
+function pid(window: number) {
+  const buf = Buffer.alloc(4);
+  if (window) processId(window, buf);
+  return buf.readUInt32LE();
+}
+export function game() {
+  const window = Number(foreground());
+  const name = Buffer.alloc(512);
+  const count = Number(title(window, name, 256));
+  if (!/^Path of Exile 2\b/i.test(name.toString("utf16le", 0, count * 2)))
+    return 0;
+  const id = pid(window);
+  const handle = Number(openProcess(0x1000, 0, id)); // PROCESS_QUERY_LIMITED_INFORMATION
+  if (!handle) return 0;
+  try {
+    const path = Buffer.alloc(4096),
+      length = Buffer.alloc(4);
+    length.writeUInt32LE(path.length / 2);
+    if (!imageName(handle, 0, path, length)) return 0;
+    return /\\PathOfExile(?:2)?(?:_x64)?(?:Steam|_EGS)?\.exe$/i.test(
+      path.toString("utf16le", 0, length.readUInt32LE() * 2),
+    )
+      ? id
+      : 0;
+  } finally {
+    closeHandle(handle);
+  }
+}
+export function copyKeys(ctrlHeld: boolean) {
+  const events = ctrlHeld
+    ? [
+        [67, 0],
+        [67, 2],
+      ]
+    : [
+        [17, 0],
+        [67, 0],
+        [67, 2],
+        [17, 2],
+      ];
+  // Win64 INPUT is 40 bytes. KEYBDINPUT begins at offset 8.
+  const bytes = Buffer.alloc(events.length * 40);
+  events.forEach(([vk, flags], i) => {
+    bytes.writeUInt32LE(1, i * 40);
+    bytes.writeUInt16LE(vk!, i * 40 + 8);
+    bytes.writeUInt32LE(flags!, i * 40 + 12);
+  });
+  return bytes;
+}
+function copy() {
+  const down = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
+  if ([16, 18, 91, 92, 67].some(down)) return false;
+  const bytes = copyKeys(down(17));
+  return send(bytes.length / 40, bytes, 40) === bytes.length / 40;
+}
+function read(id: number, expected: number) {
+  if (!openClipboard(0)) return null;
+  try {
+    // Verify the writer and generation while holding the clipboard lock.
+    if (pid(Number(owner())) !== id || sequence() !== expected || game() !== id)
+      return null;
+    const data = Number(getData(13)); // CF_UNICODETEXT
+    if (!data) return null;
+    const length = Number(size(data));
+    if (length < 2 || length > 65538) return null;
+    const pointer: unknown = lock(data);
+    if (!pointer) return null;
+    try {
+      return (
+        koffi.decode.string16(pointer, Math.floor(length / 2)).split("\0")[0] ??
+        null
+      );
+    } finally {
+      unlock(data);
+    }
+  } finally {
+    closeClipboard();
+  }
+}
+export function shortcuts(
+  win: BrowserWindow,
+  report: (result: Inspection) => void,
+) {
+  const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
+  const inspect = inspector(
+    {
+      game,
+      sequence: () => Number(sequence()),
+      copy,
+      read,
+      wait: () => delay(150),
+    },
+    report,
+  );
+  let current = "";
+  win.hookWindowMessage(0x312, (param) => {
+    if (current && param.readUInt32LE() === current.charCodeAt(0))
+      void inspect();
+  });
+  function bind(next: string, save: () => void) {
+    if (next === current) {
+      try {
+        save();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    const vk = next.charCodeAt(0);
+    // MOD_CONTROL and MOD_NOREPEAT
+    if (next && !register(handle, vk, 0x4002, vk)) return false;
+    try {
+      save();
+    } catch {
+      if (next) unregister(handle, vk);
+      return false;
+    }
+    if (current) unregister(handle, current.charCodeAt(0));
+    current = next;
+    return true;
+  }
+  return {
+    bind,
+    active: () => current,
+    close: () => {
+      if (current) unregister(handle, current.charCodeAt(0));
+      current = "";
+    },
+  };
+}

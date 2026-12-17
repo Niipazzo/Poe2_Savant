@@ -17,6 +17,13 @@ On Windows 11 x64 use the Node version in `.nvmrc`. Run `npm ci`, then `npm star
 2. On Windows, use an isolated account or a temporary LOCALAPPDATA directory. Save Large and Bottom left in the previous portable build and quit. Replace the EXE with the new build and check that both settings persist. Expect `savant.sqlite` and `knowledge.sqlite` under `%LOCALAPPDATA%\PoE2Savant`.
 3. With the app closed, seed the temporary knowledge file using the smoke fixture and compiled worker. Record the file hash. Launch offline and quit, then repeat after replacing the EXE with a compatible build and moving it to another folder. Check the same profile, unchanged hash, settings and indexed results. Monitor outbound requests for the synthetic observation. Keep real player data out of test evidence.
 
+## Hotkey inspection (issue #3)
+
+1. Run `npx vitest run test/parser.test.ts test/inspection.test.ts` and the full unit, smoke and desktop suites. The attributed third-party samples cover one normal helmet, one magic maul and one rare ring. Record the count of independently verified items matching every expected field divided by supported items tested, with class and patch coverage. Three samples cannot establish the 99% target across equipment.
+2. Launch the portable build with an isolated Windows profile. Confirm inspection starts off. Settings explains clipboard replacement and reserves the chosen Ctrl+D, Ctrl+I or Ctrl+Q globally, even outside the game. Check conflicts preserve the active shortcut. Restart, then turn inspection off to release the shortcut.
+3. For live verification use an English PoE2 client. Save anything important from the clipboard first. Enable one shortcut. Hover each rarity and press once. Compare equipment class, name, base, requirements, level, modifiers, rolls, affix evidence and flags to the item. Missing evidence should stay unknown. Check focus, dismissal and local latency.
+4. Repeat on the same item, hold the key, hover empty space and switch away during copy. Check stale results disappear on failed inspections. There should be no game input outside PoE2, background reads, automatic retries or network requests. Check [GGG policy](https://www.pathofexile.com/developer/docs#policy) before changing this behaviour. A client with an unrecognised title, executable or clipboard owner may fail closed. Record client version and distribution for any mismatch.
+
 The following item checks apply as the corresponding features ship.
 
 ## What to check
