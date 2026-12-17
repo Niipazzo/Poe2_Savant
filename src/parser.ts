@@ -176,6 +176,7 @@ export type Inspection =
   | import("./scanPrice").TradeScan
   | import("./scanPrice").PriceResult
   | (ReturnType<typeof parseItem> & {
+      pool?: import("./pools").PoolView & { preview: boolean };
       summary?: Summary;
       guidance?: Guidance;
       notice?: Notice;

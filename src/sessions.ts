@@ -36,6 +36,7 @@ export function makeSnapshot(
 export type Snapshot = ReturnType<typeof makeSnapshot>;
 export type Command =
   | { op: "ignore" }
+  | { op: "reset" }
   | { op: "stop"; reason: string }
   | { op: "correct"; step: number; cost: number }
   | {
@@ -117,7 +118,13 @@ export function compatible(a: Snapshot, b: Snapshot) {
   );
 }
 export function stage(s: Session, after: Snapshot): Session {
-  if (s.closed || s.pending || same(s.current, after)) return s;
+  if (
+    s.closed ||
+    s.pending ||
+    !compatible(s.current, after) ||
+    same(s.current, after)
+  )
+    return s;
   return { ...s, pending: after, revision: s.revision + 1 };
 }
 export function suggest(s: Session) {
@@ -171,6 +178,7 @@ const validCost = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e12;
 const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
+export const resetReason = "Session archived after reset";
 export function apply(s: Session, cmd: Command): Session {
   if (s.closed) throw Error("Session closed");
   const next = { ...s, revision: s.revision + 1 };
@@ -189,6 +197,8 @@ export function apply(s: Session, cmd: Command): Session {
     corrects: null,
     deviation: false,
   };
+  if (cmd.op === "reset")
+    return apply({ ...s, pending: null }, { op: "stop", reason: resetReason });
   if (cmd.op === "ignore" && s.pending) return { ...next, pending: null };
   if (cmd.op === "stop") {
     if (!reason(cmd.reason) || s.pending)

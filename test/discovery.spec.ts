@@ -180,6 +180,11 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           }
           await view.getByText("Actions and evidence").click();
           await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
+          await scan(route.start);
+          await view.getByText(/^Modifier pool/).click();
+          await expect(view.getByText(/Preview only/)).toBeVisible();
+          await view.getByText(/^Prefix · \d+ tiers/).click();
+          await expect(view.getByText(/Weight Unknown/).first()).toBeVisible();
           await scan(route.start + "\nPatch: 9.0");
           await expect(view.getByText("Unverified patch 9.0.")).toBeVisible();
           await view.getByText("Actions and evidence").click();
@@ -315,11 +320,11 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             .click();
           await header.getByRole("button", { name: "Currencies" }).click();
           await expect(paste).toHaveValue("Divine Orb,240,Ex\nBad,1,Div");
-          await panel.getByText(/Market settings/).click();
+          await panel.getByText(/^Market settings/).click();
           await expect(
             panel.getByLabel("Patch", { exact: true }),
           ).toBeDisabled();
-          await panel.getByText(/Market settings/).click();
+          await panel.getByText(/^Market settings/).click();
           await expect(panel.getByText(/Row 2 needs/)).toBeVisible();
           await paste.fill("Divine Orb,240,Ex\nPerfect Regal Orb,0.25,Div");
           await panel.getByRole("button", { name: "Import 2 prices" }).click();
@@ -347,11 +352,11 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             expect(lines).toBe(1);
           }
           await panel.getByLabel("Value", { exact: true }).fill("75");
-          await panel.getByText(/Market settings/).click();
+          await panel.getByText(/^Market settings/).click();
           await expect(
             panel.getByLabel("League", { exact: true }),
           ).toBeDisabled();
-          await panel.getByText(/Market settings/).click();
+          await panel.getByText(/^Market settings/).click();
           await scan(route.hit);
           await expect(
             view.getByRole("heading", { name: "Quiet Step" }),
@@ -388,10 +393,10 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             panel.getByRole("button", { name, exact: true }).click();
           await click("Use latest scan");
           const patch = async (value: string) => {
-            await panel.getByText(/Market settings/).click();
+            await panel.getByText(/^Market settings/).click();
             await panel.getByLabel("Patch", { exact: true }).fill(value);
             await click("Apply settings");
-            await panel.getByText(/Market settings/).click();
+            await panel.getByText(/^Market settings/).click();
           };
           await patch("0.5.5");
           await click("Currencies");
@@ -522,7 +527,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           expect(await requests()).toBe(0);
         } else {
           await expect(view.getByText(/Your estimate · 75 Ex/)).toBeVisible();
-          await panel.getByText(/Market settings/).click();
+          await panel.getByText(/^Market settings/).click();
           await panel
             .getByRole("combobox", { name: "Display" })
             .selectOption("Div");
@@ -688,7 +693,7 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
       await expect(
         panel.getByRole("button", { name: "Refresh from GGG" }),
       ).toBeDisabled();
-      await panel.getByText(/Market settings/).click();
+      await panel.getByText(/^Market settings/).click();
       await panel.getByLabel("League", { exact: true }).fill("Other");
       await panel.getByRole("button", { name: "Apply settings" }).click();
       await expect(panel.getByText("0.02 Div", { exact: true })).toHaveCount(0);
@@ -742,6 +747,18 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.getByText("History · 0")).toBeVisible();
           await paste(route.start);
           await expect(panel.getByText("Review change")).toHaveCount(0);
+          await paste(spanBoots);
+          await expect(
+            panel.getByText(/Latest scan is separate/),
+          ).toBeVisible();
+          await expect(panel.locator(".pending")).toHaveCount(0);
+          await paste(route.fast);
+          await click("Reset craft");
+          await click("Confirm reset");
+          await expect(panel.getByText(/Session archived/)).toBeVisible();
+          await expect(panel.locator(".pending")).toHaveCount(0);
+          await paste(route.start);
+          await click("Start session");
           await paste(route.fast);
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Transmutation",

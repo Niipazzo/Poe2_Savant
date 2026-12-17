@@ -966,3 +966,18 @@ legend {
   padding: 3px 8px;
   font-size: 12px;
 }
+
+.pool {
+  overflow-wrap: anywhere;
+}
+.pool details {
+  margin: 8px 0;
+}
+.tier-row {
+  padding: 7px 0;
+  border-top: 1px solid #ffffff19;
+}
+.tier-row small,
+.pool small {
+  color: #bac2ca;
+}

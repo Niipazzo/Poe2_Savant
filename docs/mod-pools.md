@@ -21,7 +21,28 @@ The guarantee concerns the affix, never the sale. Supply the as-is value and pla
 
 [PoE2DB](https://poe2db.tw/us/Boots_str) warns that spawn weights are unavailable in game files. In the pinned PoB data, the movement speed eligibility flags are binary. For example, filtering the Rough Greaves prefix groups for item level 65 yields 42 candidate tiers, including one meeting the 30% speed goal. This does **not** establish a 1/42 chance. [Craft of Exile](https://www.craftofexile.com/weightings?game=poe2) describes inference using recombinators and possible patch drift. [LazyPoe2](https://github.com/andyanthoine/LazyPoe2) is another useful reference for displaying odds, with shared sources. Agreement from a downstream application is insufficient independent validation.
 
-## Proposed local database extension
+## Inspecting a reference pool (#33)
+
+Open Details → Modifier pool. Prefix and suffix lists show minimum item level, affix, roll text, modifier group, tags and weight reliability. The list is a reference for ordinary modifiers before currency-specific rules. It never supplies probabilities or changes the existing crafting verdict. A normal item shows potential base tiers. On magic and rare items the resolver checks free sides and blocks occupied groups, including modifiers that add exclusion tags.
+
+Use a matching item or Market patch and league. Absent scope shows an explicit preview using the supplied patch or the 1.0 reference. A disagreement, ambiguous tags, incompatible patch or conflicting observed affix stops resolution. League-specific revisions take precedence over general revisions. Both current sources are general. Neither proves special league mechanics.
+
+### Sources and limits
+
+| Reference | Revision | Base records | Positive eligibility rows |
+|---|---|---:|---:|
+| [1.0 export](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2725) | [732031f](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data) | 1,895 | 1,588 |
+| [0.5.5 export](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2505) | [49e9392](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/49e93925dcb79024175c58d25befadab67b4dd44/src/Data) | 1,821 | 1,655 |
+
+Reviewed 2026-12-17. Both exports cover 31 equipment classes. Records include special variants. Some have no matching ordinary affixes. A tier row is a source modifier ID, never a rank inferred from a copied roll. The first matching spawn tag determines eligibility. No numeric random weights were verified. The model keeps unknown, confirmed (including zero) and estimated values distinct. An estimate carries method, sample count and interval. The parent revision supplies provenance and reuse information.
+
+GGG credits appear in the generated files. No redistribution of the raw exports or bulk normalized data is assumed. The package includes only curated boots reference facts as fallback. For a private local build, place the pinned ModItem.lua and the 26 base files named in tools/pool-reference.mjs together under a directory named by the full commit hash. Run `node tools/pool-reference.mjs <parent> <commit>`. The builder parses text without executing Lua. Put the resulting file under the local Savant profile as `pool-<commit>.json`. Only reviewed SHA-256 payloads load. SQLite retains each immutable revision independently, including while offline. No import replaces an existing record, personal observation, or price.
+
+### Verification
+
+On each snapshot, level 65 Rough Greaves expose 42 prefix tiers. Blood Span (Cinched Boots, level 79) excludes its four occupied groups and exposes 29 prefix and 68 suffix tiers. Magic boots with both sides occupied show no open slots. These checks cover eligibility only.
+
+## Further database work
 
 1. Build immutable snapshots offline. Index by game patch, data revision, base tags, action and variant, side, item level and modifier group. Include blocked groups, item restrictions, tier bounds, source revision, content hash, retrieval date and reuse permission. Keep raw third-party exports out of releases unless permission covers redistribution.
 2. Keep membership and probability evidence distinct. A weight record needs method, estimate, uncertainty interval, sample count, provenance and status (unknown, inferred, verified, disputed or obsolete). Missing weight differs from a verified zero. Track explicit guarantees separately.
@@ -29,4 +50,4 @@ The guarantee concerns the affix, never the sale. Supply the as-is value and pla
 4. Use #11 confirmed before/action/after events for prospective validation. Include failures, exclusions and repeated attempts, deduplicate rescans, quarantine uncertain identity and separate patches. Compare held-out outcomes and independent reference cases. Retain uncertainty until competing plausible distributions agree on the verdict.
 5. Import approved snapshots in a transaction after schema and integrity checks. Preserve previous revisions for rollback. Bind outcomes to the snapshot used at evaluation. Reject an unknown patch or mismatched revision for probability advice. No background downloads or gameplay AI.
 
-This extension is a design proposal. The current build stores the versioned catalogue and ships the bounded essence rules in code. It does not import estimated random weights.
+Incremental activation and rollback belong to #34. Action-specific pools and probability normalization belong to #38.

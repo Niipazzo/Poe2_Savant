@@ -1,3 +1,5 @@
+import { loadPools } from "./poolStorage";
+import { resolvePool } from "./pools";
 import { assessMarket } from "./evaluation";
 import { limits } from "./financial";
 import type { Guidance } from "./strategies";
@@ -68,6 +70,7 @@ async function start() {
     join(workerRoot, "storage-worker.js"),
   );
   const book = await loadCatalogue(storage);
+  const pools = await loadPools(home, storage);
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
   const webPreferences = {
@@ -462,7 +465,15 @@ async function start() {
               if (proposed !== session) await persist(proposed);
             }
             if (token !== revision || quitting) return;
-            if (session && !session.closed && session.pending)
+            const tracking =
+              !!session &&
+              !session.closed &&
+              compatible(session.current, candidate);
+            if (
+              tracking &&
+              session?.pending &&
+              compatible(session.current, session.pending)
+            )
               value.decision = {
                 verdict: "Manual Review",
                 reason:
@@ -494,7 +505,7 @@ async function start() {
                 divineEx: data.exchange,
                 pinnedMatches: pinned?.id === data.pin?.id,
               });
-            const budget = session && !session.closed ? balance(session) : null;
+            const budget = tracking && session ? balance(session) : null;
             report +=
               "\n" +
               JSON.stringify({
@@ -503,7 +514,7 @@ async function start() {
                 pending: !!session?.pending,
                 budget,
               });
-            if (candidate && session && !session.closed && session.pending)
+            if (tracking && session?.pending)
               candidate = { ...candidate, decision: value.decision };
             publish();
             overlay.webContents.send("estimate", {
@@ -700,8 +711,16 @@ async function start() {
       lastSuccess = latest;
       publishLatest();
       const summary = analyse(result, book);
+      const scope = prefs.marketScope();
+      const preview =
+        !(scope.patch || result.patch) || !(scope.league || result.league);
+      const pool = resolvePool(pools, result, {
+        patch: scope.patch || result.patch || "1.0",
+        league: scope.league || result.league || (preview ? "General" : ""),
+      });
       const item = {
         ...result,
+        pool: { ...pool, preview },
         summary,
         ...(summary.base || result.category === "Boots"
           ? { guidance: guide(result, summary) }
@@ -713,6 +732,13 @@ async function start() {
         catalogueRevision +
         "\n" +
         JSON.stringify({
+          pool: {
+            context: pool.context,
+            revision: pool.revision,
+            preview,
+            candidates: pool.rows.length,
+            reason: pool.reason,
+          },
           base: summary.base,
           slots: summary.open,
           mods: summary.lines.map((l, i) => [

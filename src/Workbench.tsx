@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   balance,
+  resetReason,
   compatible,
   same,
   suggest,
@@ -20,7 +21,8 @@ function Item({ snap }: { snap: Snapshot }) {
         {snap.item.name} · i{snap.item.level}
       </strong>
       <small>
-        {snap.item.rarity} · {snap.item.base} · {ex(snap.value)}
+        {snap.item.rarity} · {snap.item.base} ·{" "}
+        {snap.value === null ? "No price" : ex(snap.value)}
       </small>
       {snap.item.mods.map((m, i) => (
         <div key={i}>{m.text}</div>
@@ -265,7 +267,9 @@ function History({ s, send }: { s: Session; send: Send }) {
 function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
   const s = data.session;
   const [reason, note] = useState("");
+  const [reset, askReset] = useState(false);
   const totals = s && balance(s);
+  const separate = s && data.latest && !compatible(s.current, data.latest);
   return (
     <div className="bench-card">
       <h2>Crafting session</h2>
@@ -275,8 +279,9 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             {data.latest
               ? "Start with " +
                 data.latest.item.name +
-                " at " +
-                ex(data.latest.value) +
+                (data.latest.value === null
+                  ? " · No starting price"
+                  : " at " + ex(data.latest.value)) +
                 "."
               : "Scan or paste equipment to start."}
           </p>
@@ -289,7 +294,34 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           </button>
         </>
       )}
-      {s && totals && (
+      {s?.closed === resetReason && (
+        <p role="status">Session archived. Confirmed history was saved.</p>
+      )}
+      {s && !s.closed && (
+        <>
+          <h3>Tracking · {s.current.item.name}</h3>
+          {separate && (
+            <p role="status">
+              Latest scan is separate. This craft has not changed.
+            </p>
+          )}
+          {reset ? (
+            <>
+              <p>
+                Archive this craft and discard any unconfirmed change? Confirmed
+                steps and costs stay saved.
+              </p>
+              <button onClick={() => send({ op: "reset" })}>
+                Confirm reset
+              </button>{" "}
+              <button onClick={() => askReset(false)}>Cancel</button>
+            </>
+          ) : (
+            <button onClick={() => askReset(true)}>Reset craft</button>
+          )}
+        </>
+      )}
+      {s && totals && s.closed !== resetReason && (
         <>
           <div className="totals">
             <span>
@@ -303,7 +335,12 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             </span>
           </div>
           <details>
-            <summary>Starting item · {ex(s.initial.value)}</summary>
+            <summary>
+              Starting item · {s.initial.item.name} ·{" "}
+              {s.initial.value === null
+                ? "No starting price"
+                : "Starting price " + ex(s.initial.value)}
+            </summary>
             <Item snap={s.initial} />
           </details>
           {s.closed ? (
@@ -313,7 +350,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           ) : (
             <>
               <Item snap={s.current} />
-              {data.latest && !same(s.current, data.latest) && (
+              {data.latest && !separate && !same(s.current, data.latest) && (
                 <button onClick={() => send({ op: "review" })}>
                   Review latest scan
                 </button>

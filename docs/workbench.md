@@ -32,7 +32,7 @@ Item Level: 70
 30% increased Movement Speed
 ```
 
-Only confirm actions you actually performed in a game session. Pasted snapshots are marked separately. Missing intermediate observations can be recorded as a gap with a total cost. No individual outcomes are inferred for that gap. Ignore unrelated scans. A different base, level, source or market requires returning to the original item or starting a separate session. The initial budget stays fixed. A tighter profile can further restrict a future craft.
+Only confirm actions you actually performed in a game session. Pasted snapshots are marked separately. Missing intermediate observations can be recorded as a gap with a total cost. No individual outcomes are inferred for that gap. Unrelated scans remain separate from the active session. Use **Reset craft** and **Confirm reset** to archive the session with its confirmed costs and discard any unconfirmed change. The latest inspection remains available to start a new session. A different base, level, source or market requires returning to the original item or starting a separate session. The initial budget stays fixed. A tighter profile can further restrict a future craft.
 
 ## Currency rates
 
