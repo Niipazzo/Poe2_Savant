@@ -11,6 +11,12 @@ On Windows 11 x64 use the Node version in `.nvmrc`. Run `npm ci`, then `npm star
 3. Switch Medium to Large and Top right to Bottom left. Confirm immediate changes. Quit from the tray and verify the app exits. Replace the EXE with a compatible build and relaunch under the same account. Verify both settings persist.
 4. Record foreground behaviour and idle CPU and RAM for the combined processes. Compare with the provisional targets in [Quality](quality.md#responsive-analysis).
 
+## Local storage (issue #2)
+
+1. Run `npm run test:smoke` to check all seven record types, indexed offline lookups, rollback and byte preservation for unsupported databases. Run `npm run test:e2e` to exercise a version change and relocation with a temporary profile.
+2. On Windows, use an isolated account or a temporary LOCALAPPDATA directory. Save Large and Bottom left in the previous portable build and quit. Replace the EXE with the new build and check that both settings persist. Expect `savant.sqlite` and `knowledge.sqlite` under `%LOCALAPPDATA%\PoE2Savant`.
+3. With the app closed, seed the temporary knowledge file using the smoke fixture and compiled worker. Record the file hash. Launch offline and quit, then repeat after replacing the EXE with a compatible build and moving it to another folder. Check the same profile, unchanged hash, settings and indexed results. Monitor outbound requests for the synthetic observation. Keep real player data out of test evidence.
+
 The following item checks apply as the corresponding features ship.
 
 ## What to check

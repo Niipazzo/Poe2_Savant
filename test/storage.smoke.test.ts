@@ -1,0 +1,148 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { openStorage } from "../src/storage";
+import type { Knowledge } from "../src/records";
+const session = {
+  kind: "session",
+  id: "s",
+  initial: "plain",
+  current: "rare",
+  valuation: null,
+  spent: 3,
+  currency: "ex",
+} as const;
+const history = {
+  kind: "history",
+  id: "h",
+  session: "s",
+  action: "upgrade",
+  cost: 3,
+  currency: "ex",
+  outcome: "rare",
+  at: 20,
+} as const;
+const rows: Knowledge[] = [
+  {
+    kind: "base",
+    id: "b",
+    name: "Ring",
+    classification: "Jewellery",
+    properties: { level: 4 },
+  },
+  {
+    kind: "modifier",
+    id: "m",
+    classification: "prefix",
+    metadata: {},
+    verified: false,
+  },
+  {
+    kind: "observation",
+    id: "o",
+    text: "private +7",
+    values: [7],
+    item: "Ring",
+    at: 12,
+  },
+  {
+    kind: "market",
+    id: "p",
+    equipment: "b",
+    price: 10,
+    currency: "ex",
+    at: 13,
+    source: "manual",
+    league: "Standard",
+    patch: "1",
+  },
+  {
+    kind: "currency",
+    id: "r",
+    pair: "div/ex",
+    rate: 234,
+    source: "manual",
+    at: 14,
+  },
+  session,
+  history,
+];
+describe("knowledge @smoke", () => {
+  let dir: string, path: string;
+  const open = () => openStorage(path, resolve("dist/storage-worker.js"));
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "knowledge-"));
+    path = join(dir, "knowledge.sqlite");
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  it("reopens all categories and looks up equipment and prices offline", async () => {
+    const db = await open();
+    try {
+      await db.save(rows);
+    } finally {
+      await db.close();
+    }
+    const reopened = await open();
+    try {
+      for (const row of rows)
+        expect(await reopened.get(row.kind, row.id)).toEqual(row);
+      expect(await reopened.find("base", "Ring")).toEqual([rows[0]]);
+      expect(await reopened.find("market", "b")).toEqual([rows[3]]);
+      expect(await reopened.find("history", "s")).toEqual([history]);
+    } finally {
+      await reopened.close();
+    }
+    const check = new DatabaseSync(path, { readOnly: true });
+    try {
+      const plan = check.prepare(
+        "EXPLAIN QUERY PLAN SELECT data FROM records WHERE kind=? AND lookup=? ORDER BY (data->>'at') DESC",
+      );
+      for (const kind of ["base", "market"])
+        expect(plan.get(kind, "key")?.detail).toContain("by_lookup");
+    } finally {
+      check.close();
+    }
+    await expect(reopened.get("session", "s")).rejects.toThrow();
+  });
+  it("rolls back a session change on missing history parent", async () => {
+    const db = await open();
+    try {
+      await db.save([session]);
+      await expect(
+        db.save([
+          { ...session, spent: 17 },
+          { ...history, session: "missing" },
+        ]),
+      ).rejects.toThrow();
+      expect(await db.get("session", "s")).toEqual(session);
+      expect(await db.get("history", "h")).toBeUndefined();
+    } finally {
+      await db.close();
+    }
+  });
+  it("preserves empty files owned by another application", async () => {
+    const db = new DatabaseSync(path);
+    db.exec("PRAGMA application_id=1234");
+    db.close();
+    const before = await readFile(path);
+    await expect(open()).rejects.toThrow();
+    expect(await readFile(path)).toEqual(before);
+  });
+  it.each([0, 1, 2])(
+    "refuses foreign schema %i without changing bytes",
+    async (version) => {
+      const db = new DatabaseSync(path);
+      db.exec(
+        `CREATE TABLE foreign_data(x); INSERT INTO foreign_data VALUES(1); PRAGMA user_version=${version}`,
+      );
+      db.close();
+      const before = await readFile(path);
+      await expect(open()).rejects.toThrow();
+      expect(await readFile(path)).toEqual(before);
+    },
+  );
+});
