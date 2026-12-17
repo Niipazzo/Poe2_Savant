@@ -49,3 +49,25 @@ it("keeps listings separate by variant, corruption and league", () => {
   expect(rows[0]?.at).toBe(15);
   expect(new Set(rows.map((r) => r.key)).size).toBe(3);
 });
+
+it("keeps all fifteen groups reachable, including exceptions to path rules", () => {
+  const sample = {
+    Currency: "Currency/CurrencyModValues",
+    Fragments: "MapFragments/VaultKeyBreach",
+    "Abyssal Bones": "SoulCores/AmanamusGaze",
+    "Uncut Gems": "Gems/SupportGemUncut2",
+    "Lineage Gems": "Gems/SupportOlrothsConviction",
+    Essences: "Currency/CurrencyEssenceLife",
+    "Soul Cores": "SoulCores/ThesisOfSouls",
+    Idols: "SoulCores/CarvedMajesty",
+    Runes: "SoulCores/RuneCold",
+    Omens: "Expedition/Expedition2LogbookMedved",
+    Expedition: "Expedition/Expedition2Logbook",
+    "Liquid Emotions": "Currency/DistilledEmotion1",
+    Catalysts: "MapFragments/CurrencyBreachFragment",
+    Verisium: "Currency/CurrencyVerisiumMetal1",
+    "Forgemarks & Bloodmarks": "Currency/ConquerorsBloodmoon",
+  };
+  for (const [category, path] of Object.entries(sample))
+    expect(describeItem(base + path).category).toBe(category);
+});

@@ -317,7 +317,9 @@ function PriceList({
     ...categories,
     ...new Set(listings.map((x) => "Listings · " + x.category)),
   ];
-  const term = query.trim().toLowerCase();
+  const normalizeSearch = (text: string) =>
+    text.toLowerCase().replace(/['’]/g, "");
+  const term = normalizeSearch(query.trim());
   const tokens = term.split(/\s+/);
   const matches = rows
     .map(present)
@@ -328,16 +330,20 @@ function PriceList({
         (status === "Unpriced" && value !== null)
       )
         return false;
-      const search = [
-        q.name,
-        offer?.id ?? q.id,
-        label,
-        offer ? "" : legacyLabel(q.id),
-        label.replace("Perfect Orb of", "T3").replace("Greater Orb of", "T2"),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return tokens.every((word) => search.includes(word));
+      const search = normalizeSearch(
+        [
+          q.name,
+          offer?.id ?? q.id,
+          label,
+          offer ? "" : legacyLabel(q.id),
+          label.replace("Perfect Orb of", "T3").replace("Greater Orb of", "T2"),
+        ].join(" "),
+      );
+      return tokens.every((word) =>
+        offer && (word === "corrupted" || word === "uncorrupted")
+          ? offer.corrupted === (word === "corrupted")
+          : search.includes(word),
+      );
     });
   const counts = new Map<string, number>();
   for (const row of matches)
@@ -884,21 +890,21 @@ function Display({
   );
 }
 // Repaint labels only. No timer or connectivity event can request prices.
-function useMarketClock(provider: MarketData["provider"]) {
+function useMarketClock(data: MarketData | undefined | null) {
   const [, tick] = useState(0);
   const now = Date.now();
   useEffect(() => {
-    if (!provider) return;
-    const next = Math.min(
-      ...[provider.staleAt, provider.next].filter((t) => t > now),
-    );
-    if (!Number.isFinite(next) && !provider.items) return;
+    if (!data) return;
+    const provider = data.provider;
+    const next = provider
+      ? Math.min(...[provider.staleAt, provider.next].filter((t) => t > now))
+      : Infinity;
     const timer = setTimeout(
       () => tick((n) => n + 1),
       Math.max(1, Math.min(next - Date.now(), 60000)),
     );
     return () => clearTimeout(timer);
-  }, [provider, now]);
+  }, [data, now]);
   return now;
 }
 
@@ -1172,7 +1178,7 @@ export function MarketPanel({ page }: { page: MarketPage }) {
   const item = page === "Market";
   const risk = page === "Risk profiles";
   const [data, setData] = useState<MarketData>();
-  const now = useMarketClock(data?.provider ?? null);
+  const now = useMarketClock(data);
   const stale = !!data?.feed && (data.feed.failed || now >= data.feed.staleAt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);

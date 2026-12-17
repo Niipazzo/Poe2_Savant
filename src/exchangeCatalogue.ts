@@ -81,7 +81,7 @@ export function describeItem(id: string) {
         gem[2] +
         ")"
       : legacyLabel(id)
-          .replace(/^Currency (?=.)/, "")
+          .replace(/^(Currency |Support Gem )(?=.)/, "")
           .replace(/([a-zA-Z])(\d+)/g, "$1 $2"));
   return { id, category, label, derived: !exact, version: revision.version };
 }
