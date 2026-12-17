@@ -372,6 +372,20 @@ describe("knowledge @smoke", () => {
       const data = await book.read(scope, null);
       expect(data.costs["Orb of Augmentation"]).toBe(3);
       expect(data.costs["Chaos Orb"]).toBe(9);
+      expect(data.feed?.staleAt).toBe(3610000);
+      get.mockRejectedValueOnce(Error("offline"));
+      await loadPrices(next, get)(8000000);
+      const offline = await book.read(scope, null);
+      expect(offline.costs["Orb of Augmentation"]).toBe(3);
+      expect(offline.feed).toMatchObject({
+        failed: true,
+        at: 10000,
+        checked: 10000,
+      });
+      expect(
+        (await book.read({ ...scope, unit: "Div" }, null)).costs["Chaos Orb"],
+      ).toBe(0.045);
+      expect(get).toHaveBeenCalledTimes(2);
       expect(
         (await book.read({ ...scope, league: "Other" }, null)).rates,
       ).toHaveLength(0);

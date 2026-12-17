@@ -5,6 +5,17 @@ const endpoint =
   "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Conquerors%20of%20Wraeclast&type=Currency";
 const id = "poe.ninja:poe2:currency:" + ninjaLeague;
 const hour = 3600000;
+export function feedStatus(feed: Feed) {
+  const checked = feed.checked ?? feed.at;
+  return {
+    at: feed.at,
+    checked,
+    staleAt: checked + hour,
+    next: feed.next,
+    failed: feed.failed,
+    count: feed.prices.length,
+  };
+}
 const object = (x: unknown): x is Record<string, unknown> =>
   x !== null && typeof x === "object";
 const positive = (x: unknown): x is number =>
@@ -91,9 +102,10 @@ function delay(headers: Headers, now: number) {
 }
 export function loadPrices(db: Store, request: typeof fetch = fetch) {
   let pending: Promise<Feed> | undefined;
-  async function refresh(now: number) {
+  async function refresh(fixed?: number) {
     const old = await savedPrices(db);
-    if (old && old.next > now) return old;
+    const now = () => fixed ?? Date.now();
+    if (old && old.next > now()) return old;
     let wait = 0;
     let row: Feed;
     try {
@@ -107,12 +119,24 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
           ...(old?.etag ? { "If-None-Match": old.etag } : {}),
         },
       });
-      wait = delay(response.headers, now);
-      if (response.headers.get("cache-control")?.includes("no-store"))
+      const received = now();
+      wait = delay(response.headers, received);
+      if (
+        response.headers
+          .get("cache-control")
+          ?.toLowerCase()
+          .includes("no-store")
+      )
         throw Error("Uncacheable");
-      const next = now + Math.max(hour, wait);
+      const next = received + Math.max(hour, wait);
       if (response.status === 304 && old?.prices.length)
-        row = { ...old, at: now, next, failed: false };
+        row = {
+          ...old,
+          checked: received,
+          etag: response.headers.get("etag") ?? old.etag,
+          next,
+          failed: false,
+        };
       else {
         if (
           response.status !== 200 ||
@@ -120,12 +144,21 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
           Number(response.headers.get("content-length")) > 2000000
         )
           throw Error("Exchange unavailable");
-        const prices = parseOverview(await response.json());
+        const prices: Feed["prices"] = parseOverview(await response.json());
+        // A partial response must not erase a currency or give its old quote a new date.
+        if (old) {
+          const current = new Set(prices.map((price) => price.name));
+          for (const prior of old.prices) {
+            if (!current.has(prior.name))
+              prices.push({ ...prior, retainedAt: prior.retainedAt ?? old.at });
+          }
+        }
         row = {
           kind: "feed",
           id,
           league: ninjaLeague,
-          at: now,
+          at: received,
+          checked: received,
           next,
           failed: false,
           etag: response.headers.get("etag") ?? "",
@@ -138,7 +171,8 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
         id,
         league: ninjaLeague,
         at: old?.at ?? 0,
-        next: now + Math.max(300000, wait),
+        checked: old?.checked ?? old?.at ?? 0,
+        next: now() + Math.max(300000, wait),
         failed: true,
         etag: old?.etag ?? "",
         prices: old?.prices ?? [],
@@ -147,7 +181,7 @@ export function loadPrices(db: Store, request: typeof fetch = fetch) {
     await db.save([row]);
     return row;
   }
-  return (now = Date.now()) =>
+  return (now?: number) =>
     (pending ??= refresh(now).finally(() => {
       pending = undefined;
     }));

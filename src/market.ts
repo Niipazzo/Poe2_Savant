@@ -1,4 +1,4 @@
-import { savedPrices } from "./ninja";
+import { savedPrices, feedStatus } from "./ninja";
 import { ninjaLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
 import type { Equipment } from "./crafting";
@@ -176,19 +176,20 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         return [];
       return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
     });
+    const saved = await savedPrices(db);
     const feed =
-      scope.league === ninjaLeague && !scope.patch
-        ? await savedPrices(db)
-        : undefined;
+      scope.league === ninjaLeague && !scope.patch ? saved : undefined;
     const rates = [
       ...manual,
       ...(feed?.prices ?? []).map((r) => ({
         ...r,
-        source: "poe.ninja",
-        at: feed?.at ?? 0,
+        source:
+          r.retainedAt === undefined ? "poe.ninja" : "poe.ninja · Stale price",
+        at: r.retainedAt ?? feed?.at ?? 0,
       })),
     ].sort((a, b) => b.at - a.at);
-    const exchange = rates.find((r) => r.name === "Divine Orb")?.price ?? null;
+    const rate = rates.find((r) => r.name === "Divine Orb");
+    const exchange = rate?.price ?? null;
     const costs: Record<string, number | null> = {
       "Exalted Orb": convert(1, "Ex", scope.unit, exchange),
     };
@@ -228,18 +229,13 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
       costs,
       exchange,
       rates,
-      feed: feed?.prices.length
-        ? {
-            at: feed.at,
-            next: feed.next,
-            failed: feed.failed,
-            count: feed.prices.length,
-          }
-        : null,
+      exchangeSource: rate?.source,
+      provider: saved ? feedStatus(saved) : null,
+      feed: feed?.prices.length ? feedStatus(feed) : null,
     };
   }
   return { save, read, estimate };
 }
-export type MarketData = { notice?: string } & Awaited<
+export type MarketData = Awaited<
   ReturnType<ReturnType<typeof marketBook>["read"]>
 >;

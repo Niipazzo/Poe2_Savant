@@ -24,10 +24,11 @@ export type Feed = {
   id: string;
   league: string;
   at: number;
+  checked?: number;
   next: number;
   failed: boolean;
   etag: string;
-  prices: Price[];
+  prices: (Price & { retainedAt?: number })[];
 };
 export type Knowledge = {
   id: string;
@@ -128,6 +129,7 @@ export function isRecord(input: unknown): input is Knowledge {
         dated &&
         text(r.league) &&
         amount(r.next) &&
+        (r.checked === undefined || amount(r.checked)) &&
         typeof r.failed === "boolean" &&
         typeof r.etag === "string" &&
         Array.isArray(r.prices) &&
@@ -140,6 +142,7 @@ export function isRecord(input: unknown): input is Knowledge {
             "price" in v &&
             amount(v.price) &&
             v.price > 0 &&
+            (!("retainedAt" in v) || amount(v.retainedAt)) &&
             "currency" in v &&
             (v.currency === "Ex" || v.currency === "Div"),
         )

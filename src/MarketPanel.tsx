@@ -428,11 +428,102 @@ function Display({
     </details>
   );
 }
+// Repaint labels only. No timer or connectivity event can request prices.
+function useMarketClock(provider: MarketData["provider"]) {
+  const [, tick] = useState(0);
+  const now = Date.now();
+  useEffect(() => {
+    if (!provider) return;
+    const next = Math.min(
+      ...[provider.staleAt, provider.next].filter((t) => t > now),
+    );
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => tick((n) => n + 1),
+      Math.max(1, Math.min(next - Date.now(), 60000)),
+    );
+    return () => clearTimeout(timer);
+  }, [provider, now]);
+  return now;
+}
+
+function Refresh({
+  data,
+  now,
+  locked,
+  send,
+}: {
+  data: MarketData;
+  now: number;
+  locked: boolean;
+  send: Send;
+}) {
+  const { provider, feed } = data;
+  const waiting = provider && now < provider.next;
+  const saved = provider && provider.count > 0;
+  const stale = provider && (provider.failed || now >= provider.staleAt);
+  return (
+    <div className="pool">
+      <strong>poe.ninja · {ninjaLeague}</strong>
+      {saved ? (
+        <p>
+          {stale ? "Stale prices" : "Saved locally"} · {provider.count}{" "}
+          currencies
+          <br />
+          Checked {new Date(provider.checked).toLocaleString()}
+        </p>
+      ) : (
+        <p>
+          Loads this league without a patch filter. Other markets stay separate.
+        </p>
+      )}
+      {provider?.failed && (
+        <p role="status">
+          Refresh failed.{" "}
+          {saved ? "Saved prices remain available." : "No saved prices yet."}
+        </p>
+      )}
+      {saved && !feed ? (
+        <button
+          className="preview"
+          disabled={locked}
+          onClick={() =>
+            void send({
+              op: "scope",
+              scope: { ...data.scope, league: ninjaLeague, patch: "" },
+            })
+          }
+        >
+          Use saved prices
+        </button>
+      ) : (
+        <button
+          className="preview"
+          disabled={locked || !!waiting}
+          onClick={() => void send({ op: "ninja" })}
+        >
+          {feed ? "Refresh from poe.ninja" : "Load from poe.ninja"}
+        </button>
+      )}
+      {locked ? (
+        <small>Save or clear drafts to change prices.</small>
+      ) : waiting ? (
+        <small>
+          Manual refresh available {new Date(provider.next).toLocaleString()}
+        </small>
+      ) : (
+        <small>Updates only when you request them.</small>
+      )}
+    </div>
+  );
+}
 export function MarketPanel() {
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
   const [item, setItem] = useState(false);
   const [data, setData] = useState<MarketData>();
+  const now = useMarketClock(data?.provider ?? null);
+  const stale = !!data?.feed && (data.feed.failed || now >= data.feed.staleAt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function send(request: RequestMarket) {
@@ -476,37 +567,23 @@ export function MarketPanel() {
             send={send}
           />
           <div hidden={item}>
-            <div className="pool">
-              <strong>poe.ninja · {ninjaLeague}</strong>
-              <p>
-                {data.feed
-                  ? (data.feed.failed || Date.now() >= data.feed.next
-                      ? "Stale · "
-                      : "Checked · ") + new Date(data.feed.at).toLocaleString()
-                  : "Loads this league without a patch filter. Your saved observations stay separate."}
-              </p>
-              <button
-                className="preview"
-                disabled={priceDirty || itemDirty}
-                onClick={() => void send({ op: "ninja" })}
-              >
-                {busy
-                  ? "Loading…"
-                  : data.feed
-                    ? "Refresh from poe.ninja"
-                    : "Load from poe.ninja"}
-              </button>
-              {(priceDirty || itemDirty) && (
-                <small>Save or clear drafts to load this league.</small>
-              )}
-              {data.notice && <p role="status">{data.notice}</p>}
-              {data.feed && !data.notice && (
-                <small>{data.feed.count} currencies · Hourly cache</small>
-              )}
-            </div>
+            <Refresh
+              data={data}
+              now={now}
+              locked={priceDirty || itemDirty}
+              send={send}
+            />
             <PriceEditor dirty={priceDraft} data={data} send={send} />
           </div>
           <div hidden={!item}>
+            {stale &&
+              data.exchangeSource === "poe.ninja" &&
+              data.items.some((row) => row.currency !== data.scope.unit) && (
+                <p role="status">
+                  Stale prices · Converted values use the saved poe.ninja
+                  exchange rate.
+                </p>
+              )}
             <EquipmentEditor
               dirty={itemDraft}
               key={data.pin?.id}

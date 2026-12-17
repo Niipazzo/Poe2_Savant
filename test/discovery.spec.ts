@@ -35,6 +35,15 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
               resolveDir: resolve("src"),
               contents: `
 import {clipboard,shell} from "electron"
+globalThis.requests=0
+globalThis.fetch=async()=>{
+ globalThis.requests++;
+ if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
+ return Response.json({
+ core:{primary:"divine",rates:{exalted:200}},
+ items:[{id:"divine",name:"Divine Orb"},{id:"exalted",name:"Exalted Orb"},{id:"aug",name:"Orb of Augmentation"}],
+ lines:[{id:"divine",primaryValue:1},{id:"exalted",primaryValue:.005},{id:"aug",primaryValue:.015}]})
+}
 shell.openExternal=async(url)=>{globalThis.opened=url}
 clipboard.writeText=async(text)=>{globalThis.copied=text}
 import {parseItem} from "./parser"
@@ -56,6 +65,8 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
     for (const restart of [false, true]) {
       const app = await launch();
       try {
+        const requests = () =>
+          app.evaluate(() => Reflect.get(globalThis, "requests") as number);
         const view = await app.firstWindow();
         await expect(view.getByText("Ready to inspect")).toBeVisible();
         const scan = (text: string) =>
@@ -281,10 +292,92 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
           await panel.getByLabel("League", { exact: true }).fill("Other");
           await panel.getByRole("button", { name: "Apply settings" }).click();
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);
+          await panel
+            .getByRole("button", { name: "Prices", exact: true })
+            .click();
+          await panel.clock.install();
+          expect(await requests()).toBe(0);
+          await panel
+            .getByRole("button", { name: "Load from poe.ninja" })
+            .click();
+          const refresh = panel.getByRole("button", {
+            name: "Refresh from poe.ninja",
+          });
+          await expect(refresh).toBeDisabled();
+          await expect(
+            panel.getByText("0.015 Div", { exact: true }),
+          ).toBeVisible();
+          expect(await requests()).toBe(1);
+          await panel.clock.fastForward(3601000);
+          await expect(refresh).toBeEnabled();
+          await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
+          await panel
+            .getByRole("button", { name: "Equipment", exact: true })
+            .click();
+          await panel.getByLabel("Value", { exact: true }).fill("100");
+          await panel
+            .getByRole("combobox", { name: "Currency", exact: true })
+            .selectOption("Ex");
+          await panel.getByRole("button", { name: "Save observation" }).click();
+          await expect(
+            panel.getByText("0.5 Div", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            panel.getByText(/Converted values use the saved/),
+          ).toBeVisible();
+          await panel
+            .getByRole("button", { name: "Prices", exact: true })
+            .click();
+          await panel.evaluate(() => window.dispatchEvent(new Event("online")));
+          await scan(route.start);
+          await scan(route.fast);
+          await expect(
+            view.getByText("Possible step · Augmentation"),
+          ).toBeVisible();
+          expect(await requests()).toBe(1);
+          await app.evaluate(() => {
+            const original = Date.now;
+            Date.now = () => original() + 3601000;
+          });
+          await refresh.click();
+          await expect(panel.getByText(/Refresh failed/).first()).toBeVisible();
+          await expect(refresh).toBeDisabled();
+          expect(await requests()).toBe(2);
+          await panel.clock.fastForward(7202000);
+          await expect(refresh).toBeEnabled();
+          expect(await requests()).toBe(2);
         }
       } finally {
         await app.close();
       }
+    }
+    const offline = await launch();
+    try {
+      const view = await offline.firstWindow();
+      const next = offline.waitForEvent("window");
+      await view.getByRole("button", { name: "Settings" }).last().click();
+      const panel = await next;
+      await panel.getByRole("button", { name: "Market", exact: true }).click();
+      await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
+      await expect(panel.getByText("0.015 Div", { exact: true })).toBeVisible();
+      await expect(
+        panel.getByRole("button", { name: "Refresh from poe.ninja" }),
+      ).toBeDisabled();
+      await panel.getByText(/Market settings/).click();
+      await panel.getByLabel("League", { exact: true }).fill("Other");
+      await panel.getByRole("button", { name: "Apply settings" }).click();
+      await expect(panel.getByText("0.015 Div", { exact: true })).toHaveCount(
+        0,
+      );
+      await panel.getByRole("button", { name: "Use saved prices" }).click();
+      await expect(panel.getByText("0.015 Div", { exact: true })).toBeVisible();
+      expect(
+        await offline.evaluate(
+          () => Reflect.get(globalThis, "requests") as number,
+        ),
+      ).toBe(0);
+    } finally {
+      await offline.close();
     }
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
