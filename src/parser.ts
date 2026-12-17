@@ -1,3 +1,4 @@
+import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import type { Summary } from "./catalogue";
 const supportedClasses = new Set(
@@ -163,7 +164,11 @@ export function parseItem(input: string) {
   };
 }
 export type Inspection =
-  | (ReturnType<typeof parseItem> & { summary?: Summary; notice?: Notice })
+  | (ReturnType<typeof parseItem> & {
+      summary?: Summary;
+      guidance?: Guidance;
+      notice?: Notice;
+    })
   | {
       status:
         | "Reading"

@@ -76,3 +76,44 @@ Grants Skill: Shrapnel Trap
 Adds 11(1-12) to 177(154-212) Lightning Damage
 { Suffix Modifier "of Nourishment" (Tier: 1) — Life, Attack }
 Grants 5 Life per Enemy Hit`;
+// Synthetic beginner boots route. The final two snapshots are alternative rolls.
+const speed = `{ Prefix Modifier "Cheetah's" }
+30% increased Movement Speed`;
+const fire = `{ Suffix Modifier "of the Volcano" }
++35(31-35)% to Fire Resistance`;
+function boots(rarity: string, name: string, ...mods: string[]) {
+  return [
+    "Item Class: Boots",
+    "Rarity: " + rarity,
+    name,
+    "--------",
+    "Item Level: 70",
+    "--------",
+    ...mods,
+  ].join("\n");
+}
+export const route = {
+  start: boots("Normal", "Rough Greaves"),
+  fast: boots("Magic", "Cheetah's Rough Greaves", speed),
+  resist: boots("Magic", "Rough Greaves of the Volcano", fire),
+  pair: boots("Magic", "Cheetah's Rough Greaves of the Volcano", speed, fire),
+  hit: boots(
+    "Rare",
+    "Quiet Step\nRough Greaves",
+    speed,
+    fire,
+    '{ Prefix Modifier "Robust" }\n+90(80-99) to maximum Life',
+  ),
+  miss: boots(
+    "Rare",
+    "Dark Step\nRough Greaves",
+    speed,
+    fire,
+    '{ Suffix Modifier "of the Brute" }\n+8(5-8) to Strength',
+  ),
+  weak: boots(
+    "Magic",
+    "Runner's Rough Greaves",
+    '{ Prefix Modifier "Runner\'s" }\n10% increased Movement Speed',
+  ),
+};

@@ -1,3 +1,4 @@
+import { guide } from "./strategies";
 import { discoveries, tracker } from "./discovery";
 import {
   app,
@@ -228,7 +229,13 @@ async function start() {
       expanded = result.status === "Item";
       if (result.status === "Item") {
         const summary = analyse(result, book);
-        const item = { ...result, summary };
+        const item = {
+          ...result,
+          summary,
+          ...(summary.base || result.category === "Boots"
+            ? { guidance: guide(result, summary) }
+            : {}),
+        };
         const rows = discoveries(result, summary, Date.now());
         if (rows.length) {
           const id = journal.start(rows, (notice) => {

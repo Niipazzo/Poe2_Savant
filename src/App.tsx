@@ -1,3 +1,4 @@
+import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -265,6 +266,54 @@ function Discovery({ notice }: { notice: Notice }) {
     </aside>
   );
 }
+function Crafting({ data, reviewing }: { data: Guidance; reviewing: boolean }) {
+  const { strategy, reference, next, actions, reason, outcome } = data;
+  const titles = {
+    success: "Stop · Target met",
+    partial: "Stop · Partial result",
+    failure: "Stop · Target missed",
+    unknown: "No matching route",
+    progress: "Review this step",
+  };
+  return (
+    <div className="pool">
+      {strategy && <small>Boots · {strategy.name}</small>}
+      <div>
+        <strong>{next ? "Use " + next.name : titles[outcome]}</strong>
+      </div>
+      <div>{reason}</div>
+      {next && <div>Apply once manually, then rescan.</div>}
+      <small>{!reviewing && "Manual Review · "}No price or budget check.</small>
+      <details>
+        <summary>Actions and evidence</summary>
+        {strategy && <p>Goal · {strategy.target}</p>}
+        {data.issue ? (
+          <div>All three actions withheld.</div>
+        ) : (
+          actions.map((action) => (
+            <div key={action.id}>
+              {action.name} · {action.reason ?? "Eligible"}
+            </div>
+          ))
+        )}
+        <p>
+          Reference patch {reference.patch} ·{" "}
+          {data.snapshot.patch
+            ? "provided in scan"
+            : "game version unconfirmed"}
+        </p>
+        <small>
+          {strategy && <>Savant route v{strategy.revision} · </>}
+          {reference.catalogue}
+          <br />
+          {reference.currency}
+          <br />
+          {reference.modifiers}
+        </small>
+      </details>
+    </div>
+  );
+}
 function Details({ result }: { result: Inspection }) {
   if (result.status !== "Item")
     return (
@@ -289,6 +338,9 @@ function Details({ result }: { result: Inspection }) {
       </p>
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
+      )}
+      {result.guidance && (
+        <Crafting data={result.guidance} reviewing={!!result.notice} />
       )}
       {!result.base && <p>Base unresolved</p>}
       {result.summary && (
@@ -443,7 +495,7 @@ function Overlay({ prefs }: { prefs: Preferences }) {
         <span>
           <i />{" "}
           {result?.status === "Item"
-            ? "Inspection only · No valuation"
+            ? "Manual guidance · No valuation"
             : "Local inspection"}
         </span>
         <button onClick={() => api.settings()}>Settings</button>

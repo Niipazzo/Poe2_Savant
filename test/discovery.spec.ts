@@ -3,7 +3,7 @@ import { build } from "esbuild";
 import { mkdtemp, cp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { rare, trap, waystone } from "./item-samples";
+import { rare, trap, waystone, route } from "./item-samples";
 
 test("discovery, distinct confirmation and restart @e2e", async () => {
   const root = await mkdtemp(join(tmpdir(), "savant-discovery-"));
@@ -112,7 +112,24 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
             win.on("hide", () => transitions.push("hide"));
             win.on("show", () => transitions.push("show"));
           });
+          for (const [text, heading] of [
+            [route.start, "Use Orb of Transmutation"],
+            [route.fast, "Use Orb of Augmentation"],
+            [route.pair, "Use Regal Orb"],
+            [route.hit, "Stop · Target met"],
+            [route.pair, "Use Regal Orb"],
+            [route.miss, "Stop · Partial result"],
+            [route.weak, "Stop · Target missed"],
+          ] as const) {
+            await scan(text);
+            await expect(
+              view.getByText(heading, { exact: true }),
+            ).toBeVisible();
+          }
+          await view.getByText("Actions and evidence").click();
+          await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
           await scan(waystone);
+          await expect(view.getByText("Actions and evidence")).toHaveCount(0);
           await expect(
             view.getByText("4 new modifier lines recorded locally."),
           ).toBeVisible();
