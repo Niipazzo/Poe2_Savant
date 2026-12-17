@@ -48,6 +48,16 @@ On each snapshot, level 65 Rough Greaves expose 42 prefix tiers. Blood Span (Cin
 2. Keep membership and probability evidence distinct. A weight record needs method, estimate, uncertainty interval, sample count, provenance and status (unknown, inferred, verified, disputed or obsolete). Missing weight differs from a verified zero. Track explicit guarantees separately.
 3. Validate complete eligible pools after exclusions and action rules. Check group selection, tier selection and within-tier roll distributions separately. The [0.5.0 update](https://poe2db.tw/us/Version_0.5.0) changed Greater Augmentation's floor, illustrating why patch-specific rules matter. Never normalize partial pools or assume equal odds.
 4. Use #11 confirmed before/action/after events for prospective validation. Include failures, exclusions and repeated attempts, deduplicate rescans, quarantine uncertain identity and separate patches. Compare held-out outcomes and independent reference cases. Retain uncertainty until competing plausible distributions agree on the verdict.
-5. Import approved snapshots in a transaction after schema and integrity checks. Preserve previous revisions for rollback. Bind outcomes to the snapshot used at evaluation. Reject an unknown patch or mismatched revision for probability advice. No background downloads or gameplay AI.
+5. Import approved snapshots in a transaction after schema and integrity checks. Preserve previous revisions for rollback. Bind outcomes to the snapshot used at evaluation. Reject an unknown patch or mismatched revision for probability advice. Regular builds perform no background reference downloads. No gameplay AI.
 
-Incremental activation and rollback belong to #34. Action-specific pools and probability normalization belong to #38.
+Action-specific pools and probability normalization belong to #38.
+
+## Development knowledge builder (#34)
+
+Run `npm run build:dev` for the private Windows package. Regular `npm run build` omits the acquisition worker. No package includes acquired exports. The private worker checks the latest [Path of Building PoE2 modifier export](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/commits/dev/src/Data/ModItem.lua) five seconds after startup if due, then checks hourly whether a day has elapsed. HTTP failures defer retries for at least an hour and respect longer provider limits. Currency updates remain manual.
+
+The fixed repository, GitHub commit verification and explicit patch title identify eligible exports. GitHub verification alone grants no redistribution rights. A changed ModItem revision triggers a download of the supported base files at the same commit. Base-only edits await the next modifier export. Parse Lua as text locally. Check coverage and identity before activating. Keep changed or removed definitions within the same patch inactive for review. New patches stay separate. No probability estimates follow from these records.
+
+The worker writes only to developer-pools.sqlite under the Savant data directory. Each manifest references hashed records. Recheck hashes before committing the new active revision in one transaction. Keep the previous selection on failure. Before upgrading an existing schema, make a sibling .bak and check its integrity and version. If recovery is required, close Savant, preserve the failed file and restore the checked backup with the matching application version. No player database migration is needed.
+
+There is no upload path. Shared data will require server-side publisher authorisation and provenance validation before publication. Keep private reference material and player data local.

@@ -103,6 +103,7 @@ async function start() {
         ...view,
         busy: false,
         canUndo: false,
+        unavailable: true,
         status: "Builder unavailable. Saved references retained.",
       };
     });
@@ -117,7 +118,11 @@ async function start() {
       )
         throw Error("Invalid settings request");
       if (command === "check" || command === "undo") {
-        if (!view.busy && (command === "check" || view.canUndo)) {
+        if (
+          !view.unavailable &&
+          !view.busy &&
+          (command === "check" || view.canUndo)
+        ) {
           view = { ...view, busy: true };
           builder.postMessage(command);
         }

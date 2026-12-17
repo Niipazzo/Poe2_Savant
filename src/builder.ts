@@ -73,7 +73,11 @@ async function check() {
       "/commits?path=src/Data/ModItem.lua&per_page=1",
     store.get("etag"),
   );
-  if (response.status === 304) return store.get("result") || "Up to date";
+  const unchanged = () =>
+    store.get("result").startsWith("Quarantined")
+      ? store.get("result")
+      : "No new export · Current selection retained";
+  if (response.status === 304) return unchanged();
   const entries: unknown = await response.json();
   const commit: unknown = Array.isArray(entries) ? entries[0] : null;
   if (
@@ -93,11 +97,14 @@ async function check() {
   const title =
     typeof info?.message === "string" ? info.message.split("\n")[0] : "";
   const patch = title
-    ?.match(/^(?:Export (\d+\.\d+(?:\.\d+)?)\b|(\d+\.\d+(?:\.\d+)?) Export\b)/i)
+    ?.match(
+      /^(?:Export (\d+\.\d+(?:\.\d+)?)(?=\s|$)|(\d+\.\d+(?:\.\d+)?) Export\b)/i,
+    )
     ?.slice(1)
     .find(Boolean);
   function finish(message: string) {
     store.set("result", message);
+    store.set("seen", revision);
     store.set("etag", response.headers.get("etag") ?? "");
     return message;
   }
@@ -105,6 +112,11 @@ async function check() {
     finish(store.log("Quarantined · " + revision.slice(0, 10) + " · " + why));
   if (!patch || info.verification?.verified !== true)
     return reject("Unverified commit or patch");
+  if (
+    store.get("seen") === revision &&
+    !store.get("result").startsWith("Quarantined")
+  )
+    return finish(unchanged());
   const data = new Map<string, string>();
   for (const name of ["ModItem", ...files]) {
     const part = await request(
@@ -183,6 +195,8 @@ async function run(undo = false) {
     status = undo ? store.rollback() : await check();
     if (!undo) store.set("checked", String(Date.now()));
   } catch (error) {
+    if (!undo && Number(store.get("retry")) < Date.now())
+      store.set("retry", String(Date.now() + 3600000));
     status =
       "Last reference retained · " +
       (error instanceof Error ? error.message : "Check failed");

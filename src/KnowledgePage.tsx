@@ -8,6 +8,7 @@ export function KnowledgePage() {
   function refresh(cmd?: "check" | "undo") {
     void read(cmd).then(
       (v) => {
+        if (v.busy || !v.canUndo) ask(false);
         set(v);
         fail(false);
       },
@@ -27,7 +28,7 @@ export function KnowledgePage() {
           <h2>Modifier references · Development</h2>
           <button
             className="preview"
-            disabled={!view || view.busy}
+            disabled={!view || view.busy || view.unavailable}
             onClick={() => refresh("check")}
           >
             Check for updates

@@ -60,3 +60,29 @@ it("rolls back interrupted migration and restores a validated previous database 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("isolates conflicting base variants and interrupted activation", () => {
+  const db = new DatabaseSync(":memory:");
+  const store = openUpdates(db);
+  store.install(pool);
+  expect(
+    store.install({
+      ...next,
+      bases: [...pool.bases, { ...pool.bases[0]!, tags: ["changed"] }],
+    }),
+  ).toContain("Quarantined");
+  expect(
+    db
+      .prepare("SELECT count(*) n FROM state WHERE id LIKE 'quarantine:%'")
+      .get()?.n,
+  ).toBe(1);
+  db.exec(
+    "CREATE TRIGGER stop BEFORE INSERT ON activations BEGIN SELECT RAISE(ABORT,'interrupted'); END;",
+  );
+  expect(() => store.install(next)).toThrow("interrupted");
+  expect(store.active()[0]?.revision).toBe(pool.revision);
+  expect(db.prepare("SELECT count(*) n FROM revisions").get()?.n).toBe(1);
+  db.exec("DROP TRIGGER stop");
+  expect(store.install(next)).toContain("1 new");
+  db.close();
+});

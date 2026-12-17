@@ -113,7 +113,11 @@ export function openUpdates(db: DatabaseSync, path = ":memory:") {
     const { bases, mods, ...meta } = pool;
     const { patch, revision } = meta;
     const quarantine = (why: string) =>
-      log("Quarantined · " + revision.slice(0, 10) + " · " + why);
+      atomic(db, () => {
+        const payload = JSON.stringify({ why, pool });
+        set("quarantine:" + digest(payload), payload);
+        return log("Quarantined · " + revision.slice(0, 10) + " · " + why);
+      });
     if (
       !/^[a-f0-9]{40}$/.test(revision) ||
       meta.source !== origin + revision + "/src/Data" ||
@@ -158,9 +162,16 @@ export function openUpdates(db: DatabaseSync, path = ":memory:") {
     const current = previous ? read(String(previous)) : baseline;
     if (current) {
       const incoming = new Map(mods.map((m) => [m.id, JSON.stringify(m)]));
+      const identity = (b: Pool["bases"][number]) =>
+        JSON.stringify([b.name, b.category]);
+      const known = new Set(current.bases.map(identity));
+      const oldBases = new Set(current.bases.map((b) => JSON.stringify(b)));
       const baseSet = new Set(bases.map((b) => JSON.stringify(b)));
       if (
         current.patch !== patch ||
+        bases.some(
+          (b) => known.has(identity(b)) && !oldBases.has(JSON.stringify(b)),
+        ) ||
         current.mods.some((m) => incoming.get(m.id) !== JSON.stringify(m)) ||
         current.bases.some((b) => !baseSet.has(JSON.stringify(b)))
       )
