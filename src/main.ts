@@ -320,6 +320,7 @@ async function start() {
     event.preventDefault();
     if (quitting) return;
     void queue
+      .then(() => evidence.flush())
       .then(() => storage.close())
       .catch(() =>
         dialog.showErrorBox(

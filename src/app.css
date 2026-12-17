@@ -1004,22 +1004,22 @@ legend {
   color: #bac2ca;
   margin-right: 12px;
 }
-.knowledge .evidence {
+.knowledge .modifier-review {
   margin-top: 12px;
   overflow-wrap: anywhere;
   user-select: text;
 }
-.evidence details {
+.modifier-review details {
   padding: 12px 0;
   border-top: 1px solid #ffffff22;
 }
-.evidence summary {
+.modifier-review summary {
   color: #ebc987;
   cursor: pointer;
   margin-bottom: 8px;
 }
-.evidence pre,
-.evidence textarea {
+.modifier-review pre,
+.modifier-review textarea {
   background: #121618;
   color: #e3e5e6;
   border: 1px solid #ffffff22;
@@ -1027,12 +1027,31 @@ legend {
   border-radius: 6px;
   white-space: pre-wrap;
 }
-.evidence textarea {
+.modifier-review textarea {
   width: 100%;
   box-sizing: border-box;
   resize: vertical;
   margin-bottom: 8px;
 }
-.evidence h2 {
+.modifier-review h2 {
   flex: 1;
+}
+
+.modifier-review .market-line {
+  flex-wrap: wrap;
+}
+.modifier-review .market-line h2 {
+  flex: 1 0 200px;
+}
+.modifier-review .market-line select {
+  width: 160px;
+}
+.knowledge .market-line button {
+  white-space: nowrap;
+  flex: none;
+  width: auto;
+}
+.modifier-review pre {
+  max-height: 220px;
+  overflow: auto;
 }

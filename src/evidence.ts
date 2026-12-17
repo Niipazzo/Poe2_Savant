@@ -28,6 +28,7 @@ export type Evidence = {
   checks: Check[];
   at: number;
   notes: string[];
+  previous?: { revision: string; checks: Check[] }[];
 };
 const hash = (x: unknown) =>
   createHash("sha256").update(JSON.stringify(x)).digest("hex");
@@ -116,7 +117,7 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
     if (!name) continue;
     if (
       !/^\{ (Prefix|Suffix) Modifier /.test(first.evidence ?? "") ||
-      item.restrictions.length
+      item.restrictions.some((r) => r !== "Desecrated")
     ) {
       c.reason = "Special modifier or restricted item";
       continue;
@@ -175,16 +176,23 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
       .filter(([other]) => other !== c)
       .map(([, other]) => other);
     const all = new Set([...tags, ...others.flatMap((o) => o.adds)]);
-    if (
-      others.some((o) => o.group === t.group) ||
-      others.filter((o) => o.side === t.side).length >= max
-    ) {
+    if (others.some((o) => o.group === t.group)) {
       c.state = "Conflict";
       c.reason = "Incompatible modifier combination";
     } else if (!allowed(t, all)) {
       c.state = "Conflict";
       c.reason = "Ineligible base or modifier tags";
     }
+  }
+  const sides = [...instances.values()].map((lines) => lines[0]!.type);
+  for (const side of ["Prefix", "Suffix"]) {
+    if (sides.filter((s) => s === side).length <= max) continue;
+    checks.forEach((c, i) => {
+      if (sides[i] === side) {
+        c.state = "Conflict";
+        c.reason = "Too many " + side.toLowerCase() + " modifiers";
+      }
+    });
   }
   const revision = book?.revision ?? "none";
   const context = {
@@ -236,6 +244,22 @@ function decode(row: Knowledge | undefined) {
     throw Error("Invalid evidence");
   return parsed;
 }
+function revised(row: Evidence, report: Report) {
+  if (
+    row.revision === report.revision &&
+    JSON.stringify(row.checks) === JSON.stringify(report.checks)
+  )
+    return row;
+  return {
+    ...row,
+    checks: report.checks,
+    revision: report.revision,
+    previous: [
+      ...(row.previous ?? []),
+      { revision: row.revision, checks: row.checks },
+    ],
+  };
+}
 export function evidenceJournal(db: Store, books: () => Pool[]) {
   let tail = Promise.resolve();
   function serial<T>(fn: () => Promise<T>) {
@@ -247,11 +271,17 @@ export function evidenceJournal(db: Store, books: () => Pool[]) {
     return result;
   }
   return {
+    flush: () => tail,
     save: (report: Report) =>
       serial(async () => {
         if (!report.checks.length) return;
         const prior = await db.get("modifier", report.id);
-        if (prior) return;
+        if (prior) {
+          const row = decode(prior);
+          const next = revised(row, report);
+          if (next !== row) await db.save([record(next)]);
+          return;
+        }
         await db.save([record({ ...report, at: Date.now(), notes: [] })]);
       }),
     list: () =>
@@ -276,7 +306,7 @@ export function evidenceJournal(db: Store, books: () => Pool[]) {
           " · " +
           report.checks.map((c) => c.state).join(", ");
         notes.push(message + (note.trim() ? " · " + note.trim() : ""));
-        await db.save([record({ ...row, ...report, notes })]);
+        await db.save([record({ ...revised(row, report), notes })]);
         return report;
       }),
   };

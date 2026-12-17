@@ -142,7 +142,7 @@ function ReviewQueue() {
     );
   });
   return (
-    <div className="bench-card evidence">
+    <div className="bench-card modifier-review">
       <div className="market-line">
         <h2>Modifier evidence · {visible.length}</h2>
         <select
@@ -197,6 +197,14 @@ function ReviewQueue() {
           ))}
           <small>{row.checks[0]?.source}</small>
           <pre>{row.text}</pre>
+          {row.previous?.map((v, i) => (
+            <p key={i}>
+              Previous reference · {v.revision} ·{" "}
+              {v.checks
+                .map((c) => c.name + " " + c.state + " (" + c.reason + ")")
+                .join(" / ")}
+            </p>
+          ))}
           {row.notes.map((note, i) => (
             <p key={i}>{note}</p>
           ))}

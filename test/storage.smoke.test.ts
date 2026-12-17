@@ -124,6 +124,17 @@ Item Level: 80
       const [row] = await journal.list();
       expect(row?.text).toBe(text);
       expect(row?.notes).toHaveLength(1);
+      await journal.save(evaluateEvidence(item, report.scope, []));
+      const changed = await journal.list();
+      expect(changed).toHaveLength(1);
+      expect(changed[0]).toMatchObject({
+        at: row?.at,
+        notes: row?.notes,
+        text,
+        revision: "none",
+      });
+      expect(changed[0]?.previous?.[0]?.checks[0]?.state).toBe("Conflict");
+      expect(changed[0]?.checks[0]?.state).toBe("Pending");
       expect(row?.checks[0]?.state).toBe("Conflict");
       expect(await reopened.get("modifier", report.id)).toMatchObject({
         verified: false,

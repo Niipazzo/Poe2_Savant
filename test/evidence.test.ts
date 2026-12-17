@@ -77,3 +77,31 @@ it("compares entire multiline instances including signed descending decimal rang
     ),
   ).toBe(false);
 });
+
+it("checks ordinary modifiers alongside a desecrated suffix and counts unknown affixes", () => {
+  const check = (text: string) =>
+    evaluateEvidence(boots(text), scope, [reference]).checks;
+  const other =
+    '{ Desecrated Suffix Modifier "of Archaeology" (Tier: 1) }\n17(15-18)% increased Rarity of Items found';
+  expect(
+    check(speed.replace("Tier: 2", "Tier: 3") + "\n" + other).map(
+      (c) => c.state,
+    ),
+  ).toEqual(["Conflict", "Pending"]);
+  const extra = '{ Prefix Modifier "Novel" (Tier: 1) }\n+12 to Novelty';
+  const item = boots(speed + "\n" + extra);
+  expect(
+    evaluateEvidence({ ...item, rarity: "Magic" }, scope, [
+      reference,
+    ]).checks.map((c) => c.state),
+  ).toEqual(["Conflict", "Conflict"]);
+});
+it("flags a known affix on an ineligible base", () => {
+  const book = {
+    ...reference,
+    bases: [{ name: "Rough Greaves", category: "Boots", tags: ["other"] }],
+  };
+  expect(evaluateEvidence(boots(), scope, [book]).checks[0]?.reason).toContain(
+    "Ineligible",
+  );
+});
