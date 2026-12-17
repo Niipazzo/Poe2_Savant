@@ -71,8 +71,31 @@ function storage(path: string) {
       !row.id.startsWith(row.item + ":")
     )
       throw new Error("Invalid observation");
-    return recordOnce.run(row.id, JSON.stringify(row)).changes === 1;
+    if (recordOnce.run(row.id, JSON.stringify(row)).changes === 1)
+      return { row, added: true };
+    const existing = decode(read.get("observation", row.id)!);
+    if (
+      existing.kind !== "observation" ||
+      !existing.context ||
+      existing.identity !== row.identity ||
+      existing.item !== row.item
+    )
+      throw new Error("Observation identity mismatch");
+    // More detailed copies fill gaps without changing the first sighting or creating another item.
+    const context = existing.context;
+    const before = JSON.stringify(context);
+    context.base ??= row.context.base;
+    context.affix ??= row.context.affix;
+    context.tier ??= row.context.tier;
+    context.evidence ??= row.context.evidence;
+    if (before !== JSON.stringify(context))
+      insert.run("observation", row.id, JSON.stringify(existing));
+    return { row: existing, added: false };
   }
+  const canonical = (entry: Observation) =>
+    entry.source === "player-confirmed"
+      ? entry.id.slice(0, entry.id.lastIndexOf(":"))
+      : entry.id;
   function statsFor(row: Observation, added: boolean): Stat {
     const ranges: [number, number][] = row.values.map((n) => [n, n]);
     const identities = new Set<string>();
@@ -83,6 +106,12 @@ function storage(path: string) {
         sample.values.length !== ranges.length
       )
         throw new Error("Inconsistent observation");
+      // A confirmed identical copy stays counted if a later scan resolves its affix.
+      if (
+        sample.context?.affix !== row.context?.affix &&
+        canonical(sample) !== canonical(row)
+      )
+        continue;
       identities.add(sample.identity ?? sample.id);
       sample.values.forEach((value, i) => {
         const pair = ranges[i]!;
@@ -108,10 +137,8 @@ function storage(path: string) {
         db.exec("BEGIN");
         try {
           if (request.op === "observe") {
-            const added = request.rows.map(insertObservation);
-            const stats = request.rows.map((row, i) =>
-              statsFor(row, added[i]!),
-            );
+            const saved = request.rows.map(insertObservation);
+            const stats = saved.map(({ row, added }) => statsFor(row, added));
             db.exec("COMMIT");
             return { stats };
           }

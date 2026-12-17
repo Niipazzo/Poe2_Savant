@@ -91,3 +91,15 @@ it("preserves both rolls for repeated lines of the same shape", () => {
     [4, 7],
   ]);
 });
+it("separates opposite signs and preserves identical lines under different headers", () => {
+  expect(scan(sample.replace("-2.5", "+2.5"))[0]?.item).not.toEqual(
+    scan(sample)[0]?.item,
+  );
+  const rows = scan(
+    normal +
+      '--------\n{ Prefix Modifier "Misty" }\n+3 to Mystery\n{ Suffix Modifier "of Mystery" }\n+3 to Mystery',
+  );
+  expect(rows.map((row) => row.context?.affix)).toEqual(["Prefix", "Suffix"]);
+  expect(rows[0]?.id).not.toBe(rows[1]?.id);
+  expect(rows[0]?.identity).toBe(rows[1]?.identity);
+});

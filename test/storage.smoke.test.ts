@@ -84,6 +84,47 @@ describe("knowledge @smoke", () => {
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
+  it("enriches a repeated plain copy with advanced evidence without recounting", async () => {
+    const sample = (header: string, at: number) => {
+      const item = parseItem(
+        "Item Class: Boots\nRarity: Magic\nMisty Iron Greaves\n--------\nItem Level: 80\n--------\n" +
+          header +
+          "+3 to Mystery",
+      );
+      if (item.status !== "Item") throw new Error();
+      return discoveries(item, analyse(item, catalogue), at);
+    };
+    const plain = sample("", 100);
+    const advanced = sample('{ Prefix Modifier "Misty" (Tier: 4) }\n', 200);
+    const db = await open();
+    try {
+      await db.observe(plain);
+      expect(await db.observe(advanced)).toMatchObject([
+        { count: 1, added: false },
+      ]);
+      await db.observe(plain);
+      expect(await db.get("observation", plain[0]!.id)).toMatchObject({
+        at: 100,
+        context: { base: "Iron Greaves", affix: "Prefix", tier: 4 },
+      });
+      const row = plain[0]!;
+      expect(
+        await db.observe([
+          {
+            ...row,
+            source: "player-confirmed",
+            identity: "another",
+            id: row.id + ":another",
+          },
+        ]),
+      ).toMatchObject([{ count: 2 }]);
+      expect(await db.observe(advanced)).toMatchObject([
+        { count: 2, added: false },
+      ]);
+    } finally {
+      await db.close();
+    }
+  });
   it("deduplicates across races and restart while retaining empirical bounds", async () => {
     function sample(value: number, at: number) {
       const item = parseItem(

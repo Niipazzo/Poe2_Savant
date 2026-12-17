@@ -37,16 +37,19 @@ export function discoveries(item: Item, summary: Summary, at: number) {
     [...restrictions].sort(),
     item.mods.map((m) => clean(m.text)).sort(),
   ]);
-  const rows = new Map<string, Observation & { line: number }>();
+  const rows: (Observation & { line: number })[] = [];
+  const occurrences = new Map<string, number>();
   for (const [i, mod] of item.mods.entries()) {
     if (summary.lines[i]?.group) continue;
     const family =
       mod.type === "Prefix" || mod.type === "Suffix" ? null : mod.type;
-    const template = clean(mod.text).replace(/[+-]?\d+(?:\.\d+)?/g, "#");
+    const template = clean(mod.text).replace(/\d+(?:\.\d+)?/g, "#");
     const key = "observed:1:" + hash([...scope, family, template]);
-    const id = key + ":" + fingerprint + ":" + hash(mod.values);
-    if (rows.has(id)) continue;
-    rows.set(id, {
+    const series = key + ":" + fingerprint + ":" + hash(mod.values);
+    const index = occurrences.get(series) ?? 0;
+    occurrences.set(series, index + 1);
+    const id = series + ":" + index;
+    rows.push({
       line: i,
       identity: fingerprint,
       kind: "observation",
@@ -73,7 +76,7 @@ export function discoveries(item: Item, summary: Summary, at: number) {
       },
     });
   }
-  return [...rows.values()];
+  return rows;
 }
 
 export type Notice = {
