@@ -9,10 +9,12 @@ const canon = (s: string) =>
 const numbers = (s: string) =>
   [...s.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
 const shape = (s: string) => s.replace(/\d+(?:\.\d+)?/g, "#");
-function similar(a: string, b: string) {
+function similar(a: string, b: string, tolerance: number) {
   if (shape(a) !== shape(b)) return false;
   const n = numbers(b);
-  return numbers(a).every((x, i) => Math.abs(x - n[i]!) <= Math.abs(x) * 0.1);
+  return numbers(a).every(
+    (x, i) => Math.abs(x - n[i]!) <= Math.abs(x) * tolerance,
+  );
 }
 export type Band = {
   low: number;
@@ -21,16 +23,63 @@ export type Band = {
   count: number;
   oldest: number;
   wide: boolean;
+  examples: Sample[];
 };
-export type Comparison = { current: Band | null; added: Record<string, Band> };
+type Sample = {
+  price: number;
+  at: number;
+  amount: number;
+  unit: string;
+  distance: number;
+  matched: number | null;
+  shown: number | null;
+};
+const day = 86400000;
+function frozenRate(row: Evidence) {
+  if (row.unit === "Exalted") return 1;
+  const name =
+    (
+      {
+        Alchemy: "Orb of Alchemy",
+        Annulment: "Orb of Annulment",
+        Mirror: "Mirror of Kalandra",
+      } as Record<string, string>
+    )[row.unit] ?? row.unit + " Orb";
+  const lookup = (key: string) =>
+    row.context.rates?.find(
+      (r) =>
+        r.name === key &&
+        r.at <= row.context.at &&
+        row.context.at - r.at < day &&
+        r.price > 0,
+    );
+  const rate = lookup(name);
+  if (rate?.currency === "Ex") return rate.price;
+  const div = lookup("Divine Orb");
+  if (rate?.currency === "Div" && div?.currency === "Ex")
+    return rate.price * div.price;
+  return undefined;
+}
+export type Comparison = {
+  nearby: Band | null;
+  previous: Band | null;
+  validation: { count: number; within: number } | null;
+  current: Band | null;
+  added: Record<string, Band>;
+};
 export function compareAsks(
   item: Equipment,
   scope: { league: string; patch: string },
   rows: Evidence[],
   now: number,
-  rates: Record<string, number | null>,
 ): Comparison {
-  const out: Comparison = { current: null, added: {} };
+  const out: Comparison = {
+    current: null,
+    added: {},
+    nearby: null,
+    previous: null,
+    validation: null,
+  };
   if (
     !scope.patch ||
     !scope.league ||
@@ -44,15 +93,20 @@ export function compareAsks(
   const quality = item.properties
     .find((x) => x.startsWith("Quality"))
     ?.match(/\d+%/)?.[0];
-  const buckets = new Map<string, Map<string, { price: number; at: number }>>();
+  const buckets = new Map<string, Map<string, Sample>>();
   for (const row of rows) {
     const ctx = row.context;
+    const historical = now - ctx.at >= day;
     if (
+      (historical &&
+        row.reviewed &&
+        (!row.reviewedAt || row.reviewedAt > now - day)) ||
+      (row.reviewedAt ?? 0) > now ||
       ctx.patch !== scope.patch ||
       ctx.league !== scope.league ||
       !Number.isFinite(ctx.at) ||
       ctx.at > now ||
-      now - ctx.at >= 86400000 ||
+      now - ctx.at >= 2 * day ||
       row.ambiguous ||
       row.corrupted ||
       reviewState(row).pending ||
@@ -60,21 +114,10 @@ export function compareAsks(
       Math.abs(item.level - row.level) > 5 ||
       quality !== row.quality?.match(/\d+%/)?.[0] ||
       row.mods.length < item.mods.length ||
-      row.mods.length > item.mods.length + 1
+      row.mods.length > item.mods.length + 2
     )
       continue;
-    const rate =
-      row.unit === "Exalted"
-        ? 1
-        : rates[
-            (
-              {
-                Alchemy: "Orb of Alchemy",
-                Annulment: "Orb of Annulment",
-                Mirror: "Mirror of Kalandra",
-              } as Record<string, string>
-            )[row.unit] ?? row.unit + " Orb"
-          ];
+    const rate = frozenRate(row);
     if (
       !rate ||
       rate <= 0 ||
@@ -84,33 +127,74 @@ export function compareAsks(
       continue;
     const rest = row.mods.map((m, i) => ({
       line: canon(m),
+      tier: Number(row.tiers[i]?.slice(1)),
       side: row.tiers[i]?.[0]?.toUpperCase(),
     }));
-    if (
-      !item.mods.every((m) => {
-        const idx = rest.findIndex(
+    let distance = Math.abs(item.level - row.level) / 100,
+      near = false;
+    for (const m of item.mods) {
+      const line = canon(m.text);
+      const candidates = rest
+        .filter(
           (r) =>
-            similar(canon(m.text), r.line) &&
-            (!r.side || r.side === m.type?.[0]),
-        );
-        if (idx < 0) return false;
-        rest.splice(idx, 1);
-        return true;
-      })
+            similar(line, r.line, 0.2) &&
+            (m.type === "Implicit" ? !r.side : r.side === m.type?.[0]),
+        )
+        .map((r) => {
+          const tier = m.tier && r.tier ? Math.abs(m.tier - r.tier) : 0;
+          const n = numbers(r.line);
+          const delta = Math.max(
+            0,
+            ...numbers(line).map(
+              (v, i) => Math.abs(v - n[i]!) / Math.max(1, v),
+            ),
+          );
+          return { r, tier, delta, score: delta + tier * 0.1 };
+        })
+        .sort((a, b) => a.score - b.score);
+      const best = candidates[0];
+      if (!best || best.tier > 1) {
+        distance = Infinity;
+        break;
+      }
+      near ||= best.delta > 0.1 || best.tier > 0;
+      distance += best.score;
+      rest.splice(rest.indexOf(best.r), 1);
+    }
+    if (!Number.isFinite(distance)) continue;
+    const extra = rest[0];
+    if (
+      extra &&
+      (rest.some((r) => !["P", "S"].includes(r.side ?? "")) ||
+        near ||
+        historical)
     )
       continue;
-    const extra = rest[0];
-    if (extra && !["P", "S"].includes(extra.side ?? "")) continue;
-    const key = extra ? shape(extra.line) : "";
-    const bucket =
-      buckets.get(key) ?? new Map<string, { price: number; at: number }>();
+    if (historical && near) continue;
+    const key = historical
+      ? "@previous"
+      : near
+        ? "@near"
+        : rest
+            .map((r) => shape(r.line))
+            .sort()
+            .join(" & ");
+    const bucket = buckets.get(key) ?? new Map<string, Sample>();
     const fingerprint = JSON.stringify([
       canon(row.name),
       row.level,
       row.mods.map(canon).sort(),
     ]);
     if (!bucket.has(fingerprint) || bucket.get(fingerprint)!.at < ctx.at)
-      bucket.set(fingerprint, { price: rate * row.amount, at: ctx.at });
+      bucket.set(fingerprint, {
+        price: rate * row.amount,
+        at: ctx.at,
+        amount: row.amount,
+        unit: row.unit,
+        distance,
+        matched: row.search?.matched ?? null,
+        shown: row.search?.shown ?? null,
+      });
     buckets.set(key, bucket);
   }
   for (const [key, bucket] of buckets) {
@@ -129,9 +213,36 @@ export function compareAsks(
         2,
       oldest: Math.min(...values.map((v) => v.at)),
       wide: high > low * 2,
+      examples: [...values]
+        .sort((a, b) => a.distance - b.distance || b.at - a.at)
+        .slice(0, 5),
     };
-    if (key) out.added[key] = band;
+    if (key === "@previous") out.previous = band;
+    else if (key === "@near") out.nearby = band;
+    else if (key) out.added[key] = band;
     else out.current = band;
+  }
+  const prior = out.previous;
+  if (prior && !prior.wide) {
+    const seen = new Set(
+      rows
+        .filter((row) => row.context.at <= now - day)
+        .map((row) =>
+          JSON.stringify([
+            canon(row.name),
+            row.level,
+            row.mods.map(canon).sort(),
+          ]),
+        ),
+    );
+    const later = [...(buckets.get("") ?? [])].filter(([id]) => !seen.has(id));
+    if (later.length)
+      out.validation = {
+        count: later.length,
+        within: later.filter(
+          ([, v]) => v.price >= prior.low && v.price <= prior.high,
+        ).length,
+      };
   }
   return out;
 }

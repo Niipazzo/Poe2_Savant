@@ -525,19 +525,26 @@ function Recommendation({
         </div>
       )}
       <div>{hint ?? decision.reason}</div>
-      {value.next?.comparison?.current && (
-        <small>
-          Similar asks ·{" "}
-          {new PriceDisplay(value.display).format(
-            value.next.comparison.current.low,
-          )}{" "}
-          –{" "}
-          {new PriceDisplay(value.display).format(
-            value.next.comparison.current.high,
-          )}{" "}
-          · {value.next.comparison.current.count} listings
-          {value.next.comparison.current.wide ? " · wide spread" : ""}
-        </small>
+      {value.next?.comparison?.current?.wide ? (
+        <small>Manual Review · similar asks vary by more than 2×</small>
+      ) : (
+        value.next?.comparison?.current && (
+          <small>
+            Similar asks ·{" "}
+            {new PriceDisplay(value.display).format(
+              value.next.comparison.current.low,
+            )}{" "}
+            –{" "}
+            {new PriceDisplay(value.display).format(
+              value.next.comparison.current.high,
+            )}{" "}
+            · {value.next.comparison.current.count} listings · oldest{" "}
+            {Math.floor(
+              (Date.now() - value.next.comparison.current.oldest) / 3600000,
+            )}
+            h ago
+          </small>
+        )
       )}
       <div className="evidence">
         <span

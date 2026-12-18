@@ -160,6 +160,7 @@ export function openCaptures(file: string) {
         ),
       initialConfidence: old.initialConfidence ?? classify(old),
       reviewed: true,
+      reviewedAt: Date.now(),
       agreement: false,
       verifiedPrice: false,
     });

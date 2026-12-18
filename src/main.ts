@@ -679,20 +679,12 @@ async function start() {
               checked.at >= sell.at &&
               (checked.converted === null ||
                 checked.converted !== sell.converted);
-            const ratesForAsks = stale
-              ? {}
-              : Object.fromEntries(
-                  Object.entries(prices).filter(
-                    ([name]) => !staleCosts.includes(name),
-                  ),
-                );
             const comparison = data.compatible
               ? localAsks(
                   join(home, "captures.sqlite"),
                   scan,
                   scope,
                   Date.now(),
-                  ratesForAsks,
                 )
               : undefined;
             const chaos =
@@ -768,6 +760,13 @@ async function start() {
               chaos?.expiry ?? Infinity,
               ...[
                 comparison?.current,
+                comparison?.nearby,
+                comparison?.previous
+                  ? {
+                      ...comparison.previous,
+                      oldest: comparison.previous.oldest + 86400000,
+                    }
+                  : null,
                 ...Object.values(comparison?.added ?? {}),
               ].map((b) => (b ? b.oldest + 86400000 : Infinity)),
               sell && value.next.sale !== null ? sell.at + 3600000 : Infinity,

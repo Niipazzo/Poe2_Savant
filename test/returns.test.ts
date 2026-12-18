@@ -109,7 +109,6 @@ it("matches whole listings with comparable rolls and no duplicate or stale evide
       { ...ask, context: { ...ctx, patch: "other" } },
     ],
     200,
-    {},
   );
   expect(result.current).toMatchObject({
     count: 3,
@@ -117,8 +116,8 @@ it("matches whole listings with comparable rolls and no duplicate or stale evide
     low: 20,
     high: 24,
   });
-  expect(compareAsks(item, ctx, rows, 86400200, {}).current).toBeNull();
-  expect(compareAsks(item, ctx, rows.slice(0, 2), 200, {}).current).toBeNull();
+  expect(compareAsks(item, ctx, rows, 86400200).current).toBeNull();
+  expect(compareAsks(item, ctx, rows.slice(0, 2), 200).current).toBeNull();
 });
 import { outcomeTree } from "../src/returnPlans";
 it("recomputes expected spend and risk with recovery, and refuses unknown odds", () => {
@@ -181,7 +180,14 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
         const extra = i >= 3 && i < 6;
         insert.run(
           JSON.stringify({
-            context: { patch: "1.0", league: "L", at: 100 },
+            context: {
+              patch: "1.0",
+              league: "L",
+              at: 100,
+              rates: [
+                { name: "Divine Orb", price: 10, currency: "Ex", at: 90 },
+              ],
+            },
             name: "Name " + i,
             level: item.level,
             base: i >= 6 ? "Other" : item.base,
@@ -200,10 +206,10 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
       db.close();
     }
     const scope = { league: "L", patch: "1.0" };
-    const result = localAsks(file, item, scope, 200, { "Divine Orb": 10 });
+    const result = localAsks(file, item, scope, 200);
     expect(result?.current?.median).toBe(20);
     expect(result?.added["+#% to cold resistance"]?.median).toBe(50);
-    expect(localAsks(file, item, scope, 200, {})?.current).toBeNull();
+    expect(localAsks(file, item, scope, 99)?.current).toBeNull();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -214,4 +220,67 @@ it("names the projectile roll without exposing its internal group key", () => {
     "Bow Attacks · Surpassing chance to fire an additional Projectile",
   );
   expect(modifierLabel("IncreasedLife")).toBe("Increased Life");
+});
+it("uses frozen asks, separates weaker rolls and checks distinct later asks", () => {
+  const item = parseItem(route.hit);
+  if (item.status !== "Item") throw Error();
+  const day = 86400000,
+    scope = { league: "L", patch: "1.0" };
+  const ask = (i: number, at: number, amount = 2) => {
+    return {
+      name: "Item" + i,
+      level: item.level,
+      base: item.base,
+      mods: item.mods.map((m) => m.text),
+      tiers: ["P2", "S1", "P1"],
+      reviewed: true,
+      reviewedAt: at,
+      unit: "Divine",
+      amount,
+      context: {
+        ...scope,
+        at,
+        rates: [{ name: "Divine Orb", price: 10, currency: "Ex", at }],
+      },
+    } as unknown as Evidence;
+  };
+  const old = [1, 2, 3].map((i) => ask(i, 1)),
+    fresh = [1, 4, 5].map((i) => ask(i, day + 1));
+  const nearby = [6, 7, 8].map((i) => ({
+    ...ask(i, day + 1),
+    mods: fresh[0]!.mods.map((s) => s.replace("30%", "25%")),
+  }));
+  const run = (rows: Evidence[]) => compareAsks(item, scope, rows, 2 * day);
+  const pairs = fresh.map((r) => ({
+    ...r,
+    mods: [...r.mods, "+25 to Strength", "+33 to Intelligence"],
+    tiers: [...r.tiers, "S2", "S1"],
+  }));
+  expect(run(pairs).added["+# to intelligence & +# to strength"]?.count).toBe(
+    3,
+  );
+  expect(
+    run(
+      fresh.map((r) => ({
+        ...r,
+        context: {
+          ...r.context,
+          rates: r.context.rates.map((q) => ({ ...q, at: day + 2 })),
+        },
+      })),
+    ).current,
+  ).toBeNull();
+  const result = run([...old, ...fresh, ...nearby, ask(9, 2 * day + 1)]);
+  expect(result.current).toMatchObject({ median: 20, count: 3 });
+  expect(result.nearby?.count).toBe(3);
+  expect(result.previous?.median).toBe(20);
+  expect(result.validation).toMatchObject({ count: 2, within: 2 });
+  expect(
+    run([...old.map((r) => ({ ...r, reviewedAt: 2 * day })), ...fresh])
+      .previous,
+  ).toBeNull();
+  expect(
+    run(fresh.map((r) => ({ ...r, context: { ...r.context, rates: [] } })))
+      .current,
+  ).toBeNull();
 });

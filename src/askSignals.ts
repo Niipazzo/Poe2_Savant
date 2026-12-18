@@ -45,27 +45,32 @@ export function localAsks(
   item: Equipment,
   scope: { league: string; patch: string },
   now: number,
-  rates: Record<string, number | null>,
 ): Comparison | undefined {
   if (!existsSync(file) || !scope.patch || !scope.league || !item.base) return;
   try {
     const db = new DatabaseSync(file, { readOnly: true });
     try {
       if (db.prepare("PRAGMA user_version").get()?.user_version !== 1) return;
-      const rows = db
-        .prepare(
-          `SELECT payload FROM (SELECT payload,id FROM asks ORDER BY id DESC LIMIT 3000)
+      const window = db.prepare(
+        `SELECT payload FROM (SELECT payload,id FROM asks ORDER BY id DESC LIMIT 3000)
  WHERE json_valid(payload) AND lower(json_extract(payload,'$.base'))=lower(?)
  AND json_extract(payload,'$.context.league')=? AND json_extract(payload,'$.context.patch')=?
- AND json_extract(payload,'$.context.at')>? ORDER BY id DESC LIMIT 250`,
-        )
-        .all(item.base, scope.league, scope.patch, now - 86400000);
+ AND json_extract(payload,'$.context.at')>? AND json_extract(payload,'$.context.at')<=? ORDER BY id DESC LIMIT 250`,
+      );
+      const rows = [0, 86400000].flatMap((offset) =>
+        window.all(
+          item.base,
+          scope.league,
+          scope.patch,
+          now - offset - 86400000,
+          now - offset,
+        ),
+      );
       return compareAsks(
         item,
         scope,
         rows.map((r) => JSON.parse(String(r.payload)) as Evidence),
         now,
-        rates,
       );
     } finally {
       db.close();
