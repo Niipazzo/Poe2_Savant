@@ -75,10 +75,16 @@ export async function recognise(frame: Frame) {
       return (await read(box, threshold, 3, true))[0]?.text ?? "";
     }
     const header = await line([1540, 19, 370, 42]);
-    if (!header.includes("SEARCH RESULTS")) throw Error("layout");
+
     const counts = /SHOWING\s+(\d+) RESULTS\s*[(]?(\d+) MATCHED/.exec(
       await line([1540, 74, 370, 34], 85),
     );
+    // All checks use the same frame. Text contrast varies with display settings.
+    if (!header.includes("SEARCH RESULTS") && !counts) {
+      const alternate = await line([1500, 10, 450, 54], 0);
+      if (!alternate.replace(/\s/g, "").includes("SEARCHRESULTS"))
+        throw Error("layout");
+    }
     const filters = [
       ...(await read([55, 232, 759, 362])),
       ...(await read([55, 594, 759, 456])),

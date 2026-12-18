@@ -32,11 +32,11 @@ export function captureService(
         reject(Error("Stopped"));
       });
       job.once("error", () => reject(Error("Worker failed")));
-      job.once("message", (value: Result | null) => {
+      job.once("message", (value: Result | { failure: string }) => {
         clearTimeout(timer);
         void job.terminate();
-        if (value) resolve(value);
-        else reject(Error("Unavailable"));
+        if ("failure" in value) reject(Error(value.failure));
+        else resolve(value);
       });
     });
   }
@@ -46,17 +46,25 @@ export function captureService(
     busy = true;
     status = "Reading visible asks…";
     notify();
+    let stage = "Windows";
     void (async () => {
       const frame = get();
+      stage = "Market settings";
       const scope = await context();
+      stage = "Processing";
       if (token !== generation) return;
       const result = await run({ scan: { frame, context: scope } });
       if (token === generation) status = result.status;
     })()
-      .catch(() => {
-        if (token === generation)
-          status =
-            "Capture failed. Check foreground game, English Search Results and 16:9 layout.";
+      .catch((error: unknown) => {
+        if (token !== generation) return;
+        const reason =
+          stage === "Market settings"
+            ? "Could not load local exchange rates."
+            : error instanceof Error
+              ? error.message
+              : "Unavailable";
+        status = "Capture failed · " + stage + " · " + reason;
       })
       .finally(() => {
         busy = false;

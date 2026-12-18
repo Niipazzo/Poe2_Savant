@@ -90,7 +90,11 @@ export function Captures() {
       ) : (
         view?.status &&
         !["Ready · Alt+5", "Disabled"].includes(view.status) && (
-          <p role="status">{view.status}</p>
+          <p
+            role={view.status.startsWith("Capture failed") ? "alert" : "status"}
+          >
+            {view.status}
+          </p>
         )
       )}
       {view && (
