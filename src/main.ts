@@ -1121,7 +1121,8 @@ async function start() {
           throw Error("Cannot start");
         await persist(startSession(candidate));
       } else {
-        if (!session || session.closed) throw Error("No session");
+        if (!session || (session.closed && cmd.op !== "edit"))
+          throw Error("No session");
         if (cmd.op === "review") {
           if (!candidate || session.pending) throw Error("No candidate");
           await persist(stage(session, candidate));

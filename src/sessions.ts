@@ -89,6 +89,7 @@ export function revealSide(s: Session) {
     : null;
 }
 export type Command =
+  | { op: "edit"; step: number; action: StepAction }
   | { op: "reveal"; echo: boolean; cost: number | null }
   | { op: "ignore" }
   | { op: "reset" }
@@ -104,7 +105,19 @@ export type Command =
       explicit?: boolean;
     }
   | { op: "gap"; reason: string; cost: number | null };
+type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  revisionOfStep?: Pick<
+    EventRow,
+    | "currency"
+    | "quantity"
+    | "additional"
+    | "additionalQuantities"
+    | "outcome"
+    | "reason"
+    | "deviation"
+    | "kind"
+  >;
   id: string;
   step: number;
   at: number;
@@ -246,6 +259,23 @@ export function stepChanges(e: EventRow) {
     t.replace(/\([-+.\d–—% ]+\)/g, ""),
   );
 }
+export function effectiveSteps(s: Session) {
+  const rows = new Map<number, EventRow>();
+  for (const e of s.events) {
+    if (e.kind !== "correction") {
+      rows.set(e.step, e);
+      continue;
+    }
+    const original = e.corrects && rows.get(e.corrects);
+    if (original)
+      rows.set(original.step, {
+        ...original,
+        ...e.revisionOfStep,
+        cost: e.cost,
+      });
+  }
+  return [...rows.values()];
+}
 export function recordedCosts(s: Session) {
   const costs = new Map<number, number | null>();
   for (const e of s.events) {
@@ -277,6 +307,56 @@ const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
 export function apply(s: Session, cmd: Command): Session {
+  if (cmd.op === "edit") {
+    const prior = s.events.find((e) => e.step === cmd.step);
+    if (
+      !prior?.after ||
+      !["attempt", "gap"].includes(prior.kind) ||
+      !["confirm", "reveal", "gap"].includes(cmd.action?.op)
+    )
+      throw Error("Invalid step edit");
+    // Validate against the original scan pair using the same rules as recording.
+    const review = {
+      ...s,
+      current: prior.before,
+      pending: prior.after,
+      events: [],
+      closed: null,
+    };
+    const row = apply(review, cmd.action).events[0]!;
+    const {
+      currency,
+      quantity,
+      additional,
+      additionalQuantities,
+      outcome,
+      reason,
+      deviation,
+      kind,
+    } = row;
+    const correction: EventRow = {
+      ...row,
+      step: s.events.length + 1,
+      kind: "correction",
+      corrects: prior.step,
+      after: null,
+      revisionOfStep: {
+        currency,
+        quantity,
+        additional: additional ?? [],
+        additionalQuantities: additionalQuantities ?? [],
+        outcome,
+        reason,
+        deviation,
+        kind,
+      },
+    };
+    return {
+      ...s,
+      revision: s.revision + 1,
+      events: [...s.events, correction],
+    };
+  }
   if (s.closed) throw Error("Session closed");
   const next = { ...s, revision: s.revision + 1 };
   const event: EventRow = {

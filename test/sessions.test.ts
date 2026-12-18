@@ -227,3 +227,44 @@ it("maps trusted quotes by resource ID and separates indicative replacement cost
     recordedCosts(apply(s, { op: "correct", step: 1, cost: 5 })).get(1),
   ).toBe(5);
 });
+import { effectiveSteps, sessionRows } from "../src/sessions";
+it("revises closed craft inputs without rewriting scans, closing reason or original charges", () => {
+  const original = apply(stage(start(first), fast), confirm);
+  const closed = apply(original, { op: "stop", reason: "Finished" });
+  const action = {
+    ...confirm,
+    currency: "Greater Orb of Augmentation",
+    explicit: true,
+    cost: null,
+  };
+  const edited = apply(closed, { op: "edit", step: 1, action });
+  expect(edited.closed).toBe("Finished");
+  expect(edited.current).toBe(closed.current);
+  expect(edited.events[0]).toEqual(original.events[0]);
+  expect(balance(edited).remaining).toBeNull();
+  expect(effectiveSteps(edited)[0]?.currency).toBe(action.currency);
+  const corrected = apply(edited, {
+    op: "edit",
+    step: 1,
+    action: {
+      ...action,
+      currency: "Omen of Sinistral Necromancy",
+      additional: ["Preserved Rib"],
+      cost: 17,
+    },
+  });
+  expect(balance(corrected).spent).toBe(17);
+  expect(effectiveSteps(corrected)[0]?.additional).toEqual(["Preserved Rib"]);
+  expect(sessionRows(corrected).map((r) => r.state.revision)).toEqual([
+    corrected.revision,
+    corrected.revision,
+  ]);
+  expect(() => apply(closed, { op: "edit", step: 2, action })).toThrow();
+  expect(() =>
+    apply(closed, {
+      op: "edit",
+      step: 1,
+      action: { ...action, currency: "Fake" },
+    }),
+  ).toThrow();
+});

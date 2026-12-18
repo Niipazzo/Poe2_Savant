@@ -11,6 +11,7 @@ import {
   sessionTotal,
   stepChanges,
   recordedCosts,
+  effectiveSteps,
   balance,
   resetReason,
   compatible,
@@ -159,26 +160,52 @@ function CurrencyField({
   );
 }
 function Pending({
+  original,
   s,
   data,
   send,
 }: {
+  original?: Session["events"][number];
   s: Session;
   data: BenchState;
   send: Send;
 }) {
   const p = s.pending!;
-  const guess = suggest(s);
+  const guess = original ? null : suggest(s);
   const side = revealSide(s);
-  const [mode, choose] = useState<"free" | "echo" | "other" | null>(null);
+  const [mode, choose] = useState<"free" | "echo" | "other" | null>(
+    original
+      ? original.outcome === "revealed"
+        ? original.currency
+          ? "echo"
+          : "free"
+        : "other"
+      : null,
+  );
   const reveal = !!side && mode !== "other";
   const [tags, setTags] = useState(() =>
-    guess ? [{ name: guess.currency, qty: "1" }] : [],
+    original
+      ? original.currency
+        ? [
+            { name: original.currency, qty: String(original.quantity) },
+            ...(original.additional ?? []).map((name, i) => ({
+              name,
+              qty: String(original.additionalQuantities?.[i] ?? 1),
+            })),
+          ]
+        : []
+      : guess
+        ? [{ name: guess.currency, qty: "1" }]
+        : [],
   );
-  const [edited, edit] = useState<string>();
+  const [edited, edit] = useState<string | undefined>(
+    original ? String(original.cost ?? "") : undefined,
+  );
   const [confirm, ack] = useState(false);
-  const [reason, note] = useState("");
-  const [gap, skip] = useState(false);
+  const [reason, note] = useState(
+    original?.kind === "gap" ? (original.reason ?? "") : "",
+  );
+  const [gap, skip] = useState(original?.kind === "gap");
   const match = compatible(s.current, p);
   const names = tags.map((t) => t.name);
   const currency = names[0] ?? "";
@@ -207,7 +234,7 @@ function Pending({
 
   const amount =
     edited ??
-    (!gap && rate && Number.isSafeInteger(units)
+    (!original && !gap && rate && Number.isSafeInteger(units)
       ? String(Number(rate.toFixed(8)))
       : "");
   const total = cost(amount);
@@ -215,8 +242,8 @@ function Pending({
     !extra.length && !!guess && guess.currency === currency && units === 1;
   return (
     <div className="pending">
-      <h3>Review change</h3>
-      {data.latest && !same(p, data.latest) && (
+      <h3>{original ? "Edit step #" + original.step : "Review change"}</h3>
+      {!original && data.latest && !same(p, data.latest) && (
         <p role="status">
           A newer scan is available. This review still shows the earlier pair.
         </p>
@@ -266,11 +293,13 @@ function Pending({
           )}
           {!reveal && (
             <>
-              <p>
-                {guess
-                  ? "Likely step · " + guess.currency + " · " + guess.outcome
-                  : "Sequence uncertain. Check the item and account for skipped actions."}
-              </p>
+              {!original && (
+                <p>
+                  {guess
+                    ? "Likely step · " + guess.currency + " · " + guess.outcome
+                    : "Sequence uncertain. Check the item and account for skipped actions."}
+                </p>
+              )}
               <button
                 aria-pressed={gap}
                 onClick={() => {
@@ -352,20 +381,22 @@ function Pending({
                 />
               </label>
               <small>
-                {total === null
-                  ? hint && !gap
-                    ? "Uncertain quote · ≈ " +
-                      hint.toFixed(2) +
-                      " Ex · verify before entering."
-                    : "Budget unknown until corrected."
-                  : edited === undefined && rate && !gap
-                    ? data.stale ||
-                      p.stale ||
-                      names.some((n) => p.staleCosts.includes(n)) ||
-                      Date.now() - p.at >= 3600000
-                      ? "Stale quote. Check the total."
-                      : "Suggested from saved prices. Check the total."
-                    : "Enter the actual total. Blank means unknown."}
+                {original
+                  ? "Enter the actual historical total or leave blank for unknown. Changing inputs clears the old cost."
+                  : total === null
+                    ? hint && !gap
+                      ? "Uncertain quote · ≈ " +
+                        hint.toFixed(2) +
+                        " Ex · verify before entering."
+                      : "Budget unknown until corrected."
+                    : edited === undefined && rate && !gap
+                      ? data.stale ||
+                        p.stale ||
+                        names.some((n) => p.staleCosts.includes(n)) ||
+                        Date.now() - p.at >= 3600000
+                        ? "Stale quote. Check the total."
+                        : "Suggested from saved prices. Check the total."
+                      : "Enter the actual total. Blank means unknown."}
               </small>
             </>
           )}
@@ -413,15 +444,19 @@ function Pending({
               )
             }
           >
-            {reveal
-              ? "Confirm reveal"
-              : gap
-                ? "Record gap and resume"
-                : "Confirm craft"}
+            {original
+              ? "Save changes"
+              : reveal
+                ? "Confirm reveal"
+                : gap
+                  ? "Record gap and resume"
+                  : "Confirm craft"}
           </button>
         </>
       )}
-      <button onClick={() => send({ op: "ignore" })}>Ignore this scan</button>
+      <button onClick={() => send({ op: "ignore" })}>
+        {original ? "Cancel" : "Ignore this scan"}
+      </button>
     </div>
   );
 }
@@ -435,6 +470,8 @@ function History({
   data: BenchState;
 }) {
   const recorded = recordedCosts(s);
+  const [editing, openEditor] = useState(0);
+  const steps = effectiveSteps(s);
   const market = data.latest?.scope;
   const rates =
     market &&
@@ -448,8 +485,9 @@ function History({
   const [value, edit] = useState("");
   return (
     <>
-      <h3>History · {s.events.length}</h3>
-      {[...s.events].reverse().map((e) => {
+      <h3>History · {steps.length}</h3>
+      {steps.reverse().map((e) => {
+        const revisions = s.events.filter((row) => row.corrects === e.step);
         const paid = recorded.get(e.step);
         const replacement =
           paid === null && e.currency
@@ -501,6 +539,31 @@ function History({
                   ? display.format(paid)
                   : ""}
             </b>
+            {s.closed && e.after && (
+              <button
+                aria-label={"Edit step " + e.step}
+                onClick={() => openEditor(e.step)}
+              >
+                Edit
+              </button>
+            )}
+            {editing === e.step && e.after && (
+              <Pending
+                key={e.id}
+                s={{ ...s, current: e.before, pending: e.after }}
+                original={e}
+                data={data}
+                send={(action) => {
+                  if (
+                    action.op === "confirm" ||
+                    action.op === "gap" ||
+                    action.op === "reveal"
+                  )
+                    send({ op: "edit", step: e.step, action });
+                  openEditor(0);
+                }}
+              />
+            )}
             {!s.closed &&
               (e.kind === "attempt" || e.kind === "gap") &&
               (step === e.step ? (
@@ -533,8 +596,19 @@ function History({
                 </button>
               ))}
             <details className="event-evidence">
-              <summary>Evidence</summary>
-              <pre>{JSON.stringify(e, null, 2)}</pre>
+              <summary>Evidence{revisions.length ? " · edited" : ""}</summary>
+              <pre>
+                {JSON.stringify(
+                  revisions.length
+                    ? {
+                        original: s.events.find((row) => row.step === e.step),
+                        revisions,
+                      }
+                    : e,
+                  null,
+                  2,
+                )}
+              </pre>
             </details>
           </div>
         );

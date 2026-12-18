@@ -1052,6 +1052,21 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
             "Movement Speed",
           );
           await panel.screenshot({ path: info.outputPath("closed.png") });
+          await click("Edit step 3");
+          await click("Remove Orb of Augmentation");
+          const input = panel.getByLabel("Actual currency");
+          await input.fill("greater aug");
+          await input.press("Enter");
+          await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("9");
+          await panel.getByLabel(/I verified this is the same item/).check();
+          await click("Save changes");
+          await expect(
+            panel
+              .locator(".event-step")
+              .filter({ hasText: "Greater Orb of Augmentation" }),
+          ).toHaveCount(1);
+          await expect(panel.locator(".totals")).toContainText("12 Ex");
+          await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
           await paste(
             trail.slice(0, trail.lastIndexOf("{ Desecrated")) +
               "Desecrated Suffix",
