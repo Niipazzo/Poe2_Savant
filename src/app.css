@@ -1526,3 +1526,31 @@ legend {
 .inspection-layout .technique > div b {
   font-size: 13px;
 }
+.captures details {
+  border-top: 1px solid #394047;
+  padding: 14px 0;
+}
+.captures summary {
+  cursor: pointer;
+  color: #deb978;
+}
+.captures form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.captures input[type="number"] {
+  width: 90px;
+}
+.captures textarea {
+  width: 100%;
+  background: #101416;
+  color: #eee;
+  padding: 10px;
+}
+.settings-nav .segments {
+  flex-wrap: wrap;
+}
+.settings-nav .segments button {
+  padding: 0 10px;
+}

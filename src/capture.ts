@@ -1,0 +1,161 @@
+export type Line = { text: string; y: number; confidence: number };
+export const units = [
+  "Chaos",
+  "Divine",
+  "Exalted",
+  "Regal",
+  "Alchemy",
+  "Vaal",
+  "Annulment",
+  "Mirror",
+];
+export function clean(s: string) {
+  return s.trim().toUpperCase().replace(/\s+/g, " ");
+}
+const title = /^[A-Z][A-Z '\-]{2,48}$/;
+export function listings(input: Line[]) {
+  const lines = input.map((l) => ({
+    ...l,
+    text: clean(l.text)
+      .replace(/\[(?=[A-Z])/g, "I")
+      .replace(/^ITEM LEVEL: §/, "ITEM LEVEL: 8"),
+  }));
+  return lines.flatMap(({ text, y }, i) => {
+    const level = Number(/^ITEM LEVEL:?\s*(\d{1,2})$/.exec(text)?.[1]);
+    const quality = /^QUALITY [({][A-Z ]+\): \+\d+%$/.test(
+      lines[i - 1]?.text ?? "",
+    )
+      ? lines[i - 1]!.text
+      : null;
+    const start = i - (quality ? 3 : 2);
+    const name = lines[start]?.text ?? "",
+      base = lines[start + 1]?.text ?? "";
+    let corrupted: true | null = null;
+    if (
+      !level ||
+      !title.test(name) ||
+      !title.test(base) ||
+      y - lines[start]!.y > 125
+    )
+      return [];
+    const mods: string[] = [],
+      positions: number[] = [];
+    let unknown = 0,
+      derived = false;
+    for (const l of lines.slice(i + 1)) {
+      if (l.text === "CORRUPTED") {
+        corrupted = true;
+        continue;
+      }
+      if (l.text.includes("ITEM LEVEL")) break;
+      const ask = /^[~“\- ]*B[{JF/|\\][O0]\s+(\d+(?:\.\d+)?)\s+([A-Z]+)$/.exec(
+        l.text,
+      );
+      if (ask) {
+        const unit = units.find((u) => u.toUpperCase() === ask[2]);
+        if (!unit || !Number(ask[1]) || !mods.length || l.y - y > 850) break;
+        return [
+          {
+            quality,
+            corrupted,
+            name,
+            base,
+            level,
+            y,
+            end: l.y,
+            mods,
+            positions,
+            unknown,
+            amount: Number(ask[1]),
+            unit,
+            confidence: Math.round(
+              Math.min(...lines.slice(start, i + 1).map((a) => a.confidence)),
+            ),
+          },
+        ];
+      }
+      if (/TOTAL ELEMENTAL RESISTANCE|^S[A-Z]{1,3}:\s?\d/.test(l.text)) {
+        derived = true;
+        continue;
+      }
+      if (derived || /^REQUIRES/.test(l.text)) continue;
+      if (
+        /^[+\-]?\d[\d.%]* [A-Z][A-Z %'+\d\-]{2,86}$/.test(l.text) ||
+        /^ALLOCATES [A-Z ]+$/.test(l.text)
+      ) {
+        mods.push(l.text);
+        positions.push(l.y);
+      } else unknown++;
+    }
+    return [];
+  });
+}
+export type Ask = ReturnType<typeof listings>[number];
+export function identity(a: Ask) {
+  return JSON.stringify([
+    a.name,
+    a.base,
+    a.quality,
+    a.corrupted,
+    a.level,
+    a.mods,
+    a.amount,
+    a.unit,
+  ]);
+}
+export type Context = {
+  league: string;
+  patch: string;
+  at: number;
+  rates: {
+    name: string;
+    price: number;
+    currency: string;
+    at: number;
+    source: string;
+  }[];
+};
+export type Row = Ask & {
+  tiers: (string | null)[];
+  verifiedPrice: boolean;
+  agreement: boolean;
+  age: string | null;
+};
+export type Search = {
+  matched: number | null;
+  shown: number | null;
+  filters: string[];
+  category: string | null;
+  sort: null;
+  coverage: "visible only";
+  resolution: string;
+};
+export type Evidence = Row & {
+  kind: "ask";
+  version: 1;
+  id: number;
+  context: Context;
+  search: Search;
+  reviewed: boolean;
+  seen: number;
+  last: number;
+  ambiguous: boolean;
+};
+export type CaptureView = {
+  enabled: boolean;
+  busy: boolean;
+  status: string;
+  rows: Evidence[];
+};
+export type CaptureCommand =
+  | { enable: boolean }
+  | { remove: number }
+  | {
+      edit: number;
+      name: string;
+      base: string;
+      level: number;
+      amount: number;
+      unit: string;
+      mods: string[];
+    };

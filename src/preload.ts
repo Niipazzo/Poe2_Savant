@@ -1,3 +1,4 @@
+import type { CaptureCommand, CaptureView } from "./capture";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
 import type { Assessment } from "./evaluation";
@@ -10,6 +11,14 @@ import type { Preferences } from "./preferences";
 import type { Inspection } from "./parser";
 import type { BenchState, Operation } from "./sessions";
 const bridge = {
+  captures: (command?: CaptureCommand) =>
+    ipcRenderer.invoke("captures", command) as Promise<CaptureView>,
+  onCapture: (fn: () => void) => {
+    ipcRenderer.on("captures:update", fn);
+    return () => {
+      ipcRenderer.off("captures:update", fn);
+    };
+  },
   knowledge:
     typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__
       ? (cmd?: "check" | "undo") =>

@@ -44,6 +44,13 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       .toBe(true);
     const settings = app.windows().find((w) => w.url().endsWith("#settings"));
     if (!settings) throw new Error("No settings window");
+    await settings.getByRole("button", { name: "Market", exact: true }).click();
+    await expect(
+      settings.getByRole("button", { name: "Enable Alt+5 for this session" }),
+    ).toBeVisible();
+    await settings
+      .getByRole("button", { name: "Overlay", exact: true })
+      .click();
     const pair = settings.getByRole("button", { name: "Chaos / Div" });
     await pair.click();
     await expect(pair).toHaveAttribute("aria-pressed", "true");
