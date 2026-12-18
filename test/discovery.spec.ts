@@ -1048,6 +1048,22 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
             .fill("Goal reached");
           await click("Close session");
           await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+          await paste(
+            trail.slice(0, trail.lastIndexOf("{ Desecrated")) +
+              "Desecrated Suffix",
+          );
+          await click("Start session");
+          await paste(trail);
+          await click("Omen of Abyssal Echoes");
+          await expect(
+            panel.getByLabel("Total cost (Ex)", { exact: true }),
+          ).toBeVisible();
+          await click("Free · 0 Ex");
+          await panel.getByLabel(/I verified this is the same item/).check();
+          await click("Confirm reveal");
+          await expect(panel.locator(".event").first()).toContainText(
+            "Reveal desecrated suffix · Free",
+          );
         }
         expect(await overlayVisible()).toBe(false);
         await app.evaluate(({ BrowserWindow }) =>

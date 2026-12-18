@@ -1764,3 +1764,14 @@ legend {
 .currency-entry button.highlight {
   border-color: #e4b761;
 }
+.reveal-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.reveal-choices button[aria-pressed="true"] {
+  color: #ffd78a;
+  border-color: #bc9556;
+  background: #302614;
+}

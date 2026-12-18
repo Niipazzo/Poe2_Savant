@@ -164,3 +164,40 @@ it("totals tag quantities and rejects invalid secondary counts", () => {
     }),
   ).toThrow();
 });
+import { trail } from "./item-samples";
+import { revealSide, echoName } from "../src/sessions";
+it.each(["Prefix", "Suffix"])(
+  "recognises a %s reveal and distinguishes free from unpriced Echo",
+  (side) => {
+    const after = trail.replace("Desecrated Suffix", "Desecrated " + side);
+    const before =
+      after.slice(0, after.lastIndexOf("{ Desecrated")) + "Desecrated " + side;
+    const pending = stage(start(snap(before)), snap(after));
+    expect(revealSide(pending)).toBe(side);
+    const free = apply(pending, { op: "reveal", echo: false, cost: 0 });
+    expect(balance(free)).toEqual({ spent: 0, remaining: 150 });
+    expect(free.events[0]).toMatchObject({
+      currency: null,
+      outcome: "revealed",
+      cost: 0,
+    });
+    const paid = apply(pending, { op: "reveal", echo: true, cost: 7 });
+    expect(paid.events[0]).toMatchObject({
+      currency: echoName,
+      quantity: 1,
+      cost: 7,
+    });
+    expect(
+      balance(apply(pending, { op: "reveal", echo: true, cost: null }))
+        .remaining,
+    ).toBeNull();
+    expect(() =>
+      apply(pending, { op: "reveal", echo: false, cost: 7 }),
+    ).toThrow();
+    expect(
+      revealSide(
+        stage(start(snap(before)), snap(after.replace("19.3(", "19.4("))),
+      ),
+    ).toBeNull();
+  },
+);

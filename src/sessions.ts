@@ -57,7 +57,39 @@ export function makeSnapshot(
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
+export const echoName = "Omen of Abyssal Echoes";
+export function revealSide(s: Session) {
+  const after = s.pending;
+  if (!after || !compatible(s.current, after)) return null;
+  const before = s.current.item;
+  if (before.name !== after.item.name || before.rarity !== after.item.rarity)
+    return null;
+  const hidden = before.mods.filter((m) =>
+    /^Desecrated (Prefix|Suffix)$/i.test(m.text),
+  );
+  if (hidden.length !== 1) return null;
+  const side = /prefix/i.test(hidden[0]!.text) ? "Prefix" : "Suffix";
+  const remaining = [...after.item.mods];
+  for (const m of before.mods) {
+    if (m === hidden[0]) continue;
+    const i = remaining.findIndex(
+      (r) => r.type === m.type && r.text === m.text,
+    );
+    if (i < 0) return null;
+    remaining.splice(i, 1);
+  }
+  return new Set(remaining.map((m) => m.instance)).size === 1 &&
+    remaining.every(
+      (m) =>
+        m.type === side &&
+        m.evidence?.startsWith("{ Desecrated " + side + " Modifier") &&
+        !/^Desecrated (Prefix|Suffix)$/i.test(m.text),
+    )
+    ? side
+    : null;
+}
 export type Command =
+  | { op: "reveal"; echo: boolean; cost: number | null }
   | { op: "ignore" }
   | { op: "reset" }
   | { op: "stop"; reason: string }
@@ -258,7 +290,21 @@ export function apply(s: Session, cmd: Command): Session {
       throw Error("Review item identity and spending");
     event.cost = cmd.cost;
     event.after = after;
-    if (cmd.op === "gap") {
+    if (cmd.op === "reveal") {
+      const side = revealSide(s);
+      if (
+        !side ||
+        typeof cmd.echo !== "boolean" ||
+        (!cmd.echo && cmd.cost !== 0)
+      )
+        throw Error("Check reveal and spending");
+      event.reason = "Reveal desecrated " + side.toLowerCase();
+      event.outcome = "revealed";
+      if (cmd.echo) {
+        event.currency = echoName;
+        event.quantity = 1;
+      }
+    } else if (cmd.op === "gap") {
       if (!reason(cmd.reason)) throw Error("Describe missing steps");
       event.kind = "gap";
       event.reason = cmd.reason.trim();

@@ -5,6 +5,8 @@ import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
 import {
+  revealSide,
+  echoName,
   currencies,
   sessionTotal,
   balance,
@@ -165,6 +167,9 @@ function Pending({
 }) {
   const p = s.pending!;
   const guess = suggest(s);
+  const side = revealSide(s);
+  const [mode, choose] = useState<"free" | "echo" | "other" | null>(null);
+  const reveal = !!side && mode !== "other";
   const [tags, setTags] = useState(() =>
     guess ? [{ name: guess.currency, qty: "1" }] : [],
   );
@@ -223,100 +228,134 @@ function Pending({
         </p>
       ) : (
         <>
-          <p>
-            {guess
-              ? "Likely step · " + guess.currency + " · " + guess.outcome
-              : "Sequence uncertain. Check the item and account for skipped actions."}
-          </p>
-          <button
-            aria-pressed={gap}
-            onClick={() => {
-              skip(!gap);
-              edit(undefined);
-              ack(false);
-            }}
-          >
-            {gap ? "Return to single action" : "Reconcile missing steps"}
-          </button>
-          {gap ? (
-            <label>
-              Missing actions and identity evidence
-              <input
-                value={reason}
-                maxLength={240}
-                onChange={(e) => note(e.target.value)}
-              />
-            </label>
-          ) : (
-            <div className="action-inputs">
-              <CurrencyField
-                full={tags.length >= 9}
-                onChange={(name) =>
-                  change(
-                    names.includes(name)
-                      ? tags.map((t) =>
-                          t.name === name
-                            ? { name, qty: String(Number(t.qty) + 1) }
-                            : t,
-                        )
-                      : [...tags, { name, qty: "1" }],
-                  )
-                }
-              />
-              <div className="currency-tags">
-                {tags.map(({ name, qty }) => (
-                  <span key={name}>
-                    {name} ×
-                    <input
-                      aria-label={"Quantity of " + name}
-                      inputMode="numeric"
-                      value={qty}
-                      size={Math.max(1, qty.length)}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (/^\d{0,6}$/.test(v) && Number(v) <= 100000)
-                          change(
-                            tags.map((t) =>
-                              t.name === name ? { name, qty: v } : t,
-                            ),
-                          );
-                      }}
-                    />
-                    <button
-                      type="button"
-                      aria-label={"Remove " + name}
-                      onClick={() =>
-                        change(tags.filter((t) => t.name !== name))
-                      }
-                    >
-                      ×
-                    </button>
-                  </span>
+          {side && (
+            <>
+              <h4>Reveal desecrated {side.toLowerCase()}</h4>
+              <div className="reveal-choices">
+                {(["free", "echo", "other"] as const).map((x) => (
+                  <button
+                    key={x}
+                    aria-pressed={mode === x}
+                    onClick={() => {
+                      choose(x);
+                      skip(false);
+                      change(
+                        x === "echo" ? [{ name: echoName, qty: "1" }] : [],
+                      );
+                    }}
+                  >
+                    {x === "free"
+                      ? "Free · 0 Ex"
+                      : x === "echo"
+                        ? echoName
+                        : "Other action"}
+                  </button>
                 ))}
               </div>
-            </div>
+            </>
           )}
-          <label>
-            Total cost (Ex)
-            <input
-              value={amount}
-              placeholder="Unknown"
-              onChange={(e) => edit(e.target.value)}
-            />
-          </label>
-          <small>
-            {total === null
-              ? "Budget unknown until corrected."
-              : edited === undefined && rate && !gap
-                ? data.stale ||
-                  p.stale ||
-                  names.some((n) => p.staleCosts.includes(n)) ||
-                  Date.now() - p.at >= 3600000
-                  ? "Stale quote. Check the total."
-                  : "Suggested from saved prices. Check the total."
-                : "Enter the actual total. Blank means unknown."}
-          </small>
-          {(!ok || gap) && (
+          {!reveal && (
+            <>
+              <p>
+                {guess
+                  ? "Likely step · " + guess.currency + " · " + guess.outcome
+                  : "Sequence uncertain. Check the item and account for skipped actions."}
+              </p>
+              <button
+                aria-pressed={gap}
+                onClick={() => {
+                  skip(!gap);
+                  edit(undefined);
+                  ack(false);
+                }}
+              >
+                {gap ? "Return to single action" : "Reconcile missing steps"}
+              </button>
+              {gap ? (
+                <label>
+                  Missing actions and identity evidence
+                  <input
+                    value={reason}
+                    maxLength={240}
+                    onChange={(e) => note(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <div className="action-inputs">
+                  <CurrencyField
+                    full={tags.length >= 9}
+                    onChange={(name) =>
+                      change(
+                        names.includes(name)
+                          ? tags.map((t) =>
+                              t.name === name
+                                ? { name, qty: String(Number(t.qty) + 1) }
+                                : t,
+                            )
+                          : [...tags, { name, qty: "1" }],
+                      )
+                    }
+                  />
+                  <div className="currency-tags">
+                    {tags.map(({ name, qty }) => (
+                      <span key={name}>
+                        {name} ×
+                        <input
+                          aria-label={"Quantity of " + name}
+                          inputMode="numeric"
+                          value={qty}
+                          size={Math.max(1, qty.length)}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (/^\d{0,6}$/.test(v) && Number(v) <= 100000)
+                              change(
+                                tags.map((t) =>
+                                  t.name === name ? { name, qty: v } : t,
+                                ),
+                              );
+                          }}
+                        />
+                        <button
+                          type="button"
+                          aria-label={"Remove " + name}
+                          onClick={() =>
+                            change(tags.filter((t) => t.name !== name))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          {(!reveal || mode === "echo") && (
+            <>
+              <label>
+                Total cost (Ex)
+                <input
+                  value={amount}
+                  placeholder="Unknown"
+                  onChange={(e) => edit(e.target.value)}
+                />
+              </label>
+              <small>
+                {total === null
+                  ? "Budget unknown until corrected."
+                  : edited === undefined && rate && !gap
+                    ? data.stale ||
+                      p.stale ||
+                      names.some((n) => p.staleCosts.includes(n)) ||
+                      Date.now() - p.at >= 3600000
+                      ? "Stale quote. Check the total."
+                      : "Suggested from saved prices. Check the total."
+                    : "Enter the actual total. Blank means unknown."}
+              </small>
+            </>
+          )}
+          {(reveal || !ok || gap) && (!reveal || mode !== null) && (
             <label>
               <input
                 type="checkbox"
@@ -329,30 +368,42 @@ function Pending({
           <button
             className="preview"
             disabled={
-              Number.isNaN(total) ||
-              (gap
-                ? !confirm || !reason.trim()
-                : names.some((n) => !currencies.includes(n)) ||
-                  !valid ||
-                  (!ok && !confirm))
+              reveal
+                ? !mode || !confirm || (mode === "echo" && Number.isNaN(total))
+                : Number.isNaN(total) ||
+                  (gap
+                    ? !confirm || !reason.trim()
+                    : names.some((n) => !currencies.includes(n)) ||
+                      !valid ||
+                      (!ok && !confirm))
             }
             onClick={() =>
               send(
-                gap
-                  ? { op: "gap", reason, cost: total }
-                  : {
-                      op: "confirm",
-                      currency,
-                      additional: extra,
-                      additionalQuantities: quantities.slice(1),
-                      quantity: units,
-                      cost: total,
-                      explicit: confirm,
-                    },
+                reveal
+                  ? {
+                      op: "reveal",
+                      echo: mode === "echo",
+                      cost: mode === "free" ? 0 : total,
+                    }
+                  : gap
+                    ? { op: "gap", reason, cost: total }
+                    : {
+                        op: "confirm",
+                        currency,
+                        additional: extra,
+                        additionalQuantities: quantities.slice(1),
+                        quantity: units,
+                        cost: total,
+                        explicit: confirm,
+                      },
               )
             }
           >
-            {gap ? "Record gap and resume" : "Confirm craft"}
+            {reveal
+              ? "Confirm reveal"
+              : gap
+                ? "Record gap and resume"
+                : "Confirm craft"}
           </button>
         </>
       )}
@@ -371,16 +422,18 @@ function History({ s, send }: { s: Session; send: Send }) {
         <div key={e.id} className="event">
           <strong>
             #{e.step} ·{" "}
-            {e.currency
-              ? [
-                  e.quantity + " × " + e.currency,
-                  ...(e.additional ?? []).map(
-                    (n, i) => (e.additionalQuantities?.[i] ?? 1) + " × " + n,
-                  ),
-                ].join(" + ")
-              : e.corrects
-                ? "Correction to #" + e.corrects
-                : e.kind}
+            {e.outcome === "revealed"
+              ? e.reason + " · " + (e.currency ?? "Free")
+              : e.currency
+                ? [
+                    e.quantity + " × " + e.currency,
+                    ...(e.additional ?? []).map(
+                      (n, i) => (e.additionalQuantities?.[i] ?? 1) + " × " + n,
+                    ),
+                  ].join(" + ")
+                : e.corrects
+                  ? "Correction to #" + e.corrects
+                  : e.kind}
           </strong>
           <small>
             {new Date(e.at).toLocaleString()} · {e.reason ?? e.outcome}
