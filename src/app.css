@@ -1706,3 +1706,26 @@ legend {
   max-height: 180px;
   overflow: auto;
 }
+.extra-entry {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  gap: 10px;
+  align-items: end;
+}
+.currency-entry {
+  min-width: 0;
+}
+.currency-entry > div {
+  max-height: 150px;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+}
+.currency-entry button {
+  text-align: left;
+  white-space: normal;
+}
+.currency-entry button.highlight {
+  border-color: #e4b761;
+}

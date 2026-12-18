@@ -1,9 +1,12 @@
 import { usePriceDisplay } from "./PriceContext";
+import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
 import {
+  currencies,
+  sessionTotal,
   balance,
   resetReason,
   compatible,
@@ -14,7 +17,7 @@ import {
   type Session,
   type Snapshot,
 } from "./sessions";
-import { decimal, materials } from "./prices";
+import { decimal } from "./prices";
 type Send = (cmd: Operation) => void;
 
 function Item({
@@ -55,6 +58,99 @@ function cost(text: string) {
     return NaN;
   }
 }
+function CurrencyField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (name: string) => void;
+}) {
+  const [open, show] = useState(false);
+  const [active, focus] = useState(0);
+  const selected = currencies.includes(value);
+  const filtered = currencies.filter(
+    (n) =>
+      selected ||
+      value
+        .toLowerCase()
+        .trim()
+        .split(/\s+/)
+        .every((w) => n.toLowerCase().includes(w)),
+  );
+  function select(n: string) {
+    onChange(n);
+    show(false);
+    focus(0);
+  }
+  return (
+    <div className="currency-entry">
+      <label>
+        {label}
+        <input
+          value={value}
+          placeholder="Type to filter"
+          autoComplete="off"
+          onFocus={(e) => {
+            e.target.select();
+            show(true);
+            focus(0);
+          }}
+          onClick={() => show(true)}
+          onBlur={() => show(false)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            show(true);
+            focus(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              show(false);
+            }
+            if (e.key === "Enter" && open && filtered[active]) {
+              e.preventDefault();
+              select(selected && active === 0 ? value : filtered[active]);
+            }
+            if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              show(true);
+              const i = Math.max(
+                0,
+                Math.min(
+                  filtered.length - 1,
+                  active + (e.key === "ArrowDown" ? 1 : -1),
+                ),
+              );
+              focus(i);
+              e.currentTarget.parentElement?.nextElementSibling?.children[
+                i
+              ]?.scrollIntoView({ block: "nearest" });
+            }
+          }}
+        />
+      </label>
+      {open && (
+        <div>
+          {filtered.length
+            ? filtered.map((n, i) => (
+                <button
+                  type="button"
+                  className={i === active ? "highlight" : ""}
+                  key={n}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => select(n)}
+                >
+                  {n}
+                </button>
+              ))
+            : "No matching currency"}
+        </div>
+      )}
+    </div>
+  );
+}
 function Pending({
   s,
   data,
@@ -73,15 +169,25 @@ function Pending({
   const [reason, note] = useState("");
   const [gap, skip] = useState(false);
   const match = compatible(s.current, p);
-  const rate = p.costs[currency];
+  const [extra, add] = useState<string[]>([]);
+  const names = [currency, ...extra];
   const units = Number(quantity);
+  const rate = sessionTotal(names, units, data.costs);
+  function change(names: string[]) {
+    set(names[0]!);
+    add(names.slice(1));
+    edit(undefined);
+    ack(false);
+  }
+
   const amount =
     edited ??
     (!gap && rate && Number.isSafeInteger(units)
-      ? String(Number((rate * units).toFixed(8)))
+      ? String(Number(rate.toFixed(8)))
       : "");
   const total = cost(amount);
-  const ok = !!guess && guess.currency === currency && units === 1;
+  const ok =
+    !extra.length && !!guess && guess.currency === currency && units === 1;
   return (
     <div className="pending">
       <h3>Review change</h3>
@@ -133,22 +239,11 @@ function Pending({
             </label>
           ) : (
             <div className="action-inputs">
-              <label>
-                Actual currency
-                <select
-                  value={currency}
-                  onChange={(e) => {
-                    set(e.target.value);
-                    edit(undefined);
-                    ack(false);
-                  }}
-                >
-                  <option value="">Select a currency</option>
-                  {[...materials, "Exalted Orb", "Other / unknown"].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
+              <CurrencyField
+                label="Actual currency"
+                value={currency}
+                onChange={(n) => change([n, ...extra])}
+              />
               <label>
                 Quantity
                 <input
@@ -160,6 +255,28 @@ function Pending({
                   }}
                 />
               </label>
+              {extra.map((x, i) => (
+                <div className="extra-entry" key={i}>
+                  <CurrencyField
+                    label={"Additional currency " + (i + 1) + " × 1"}
+                    value={x}
+                    onChange={(n) =>
+                      change(names.map((v, j) => (j === i + 1 ? n : v)))
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => change(names.filter((_, j) => j !== i + 1))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              {extra.length < 8 && (
+                <button type="button" onClick={() => change([...names, ""])}>
+                  + Add currency
+                </button>
+              )}
             </div>
           )}
           <label>
@@ -174,8 +291,9 @@ function Pending({
             {total === null
               ? "Budget unknown until corrected."
               : edited === undefined && rate && !gap
-                ? p.stale ||
-                  p.staleCosts.includes(currency) ||
+                ? data.stale ||
+                  p.stale ||
+                  names.some((n) => p.staleCosts.includes(n)) ||
                   Date.now() - p.at >= 3600000
                   ? "Stale quote. Check the total."
                   : "Suggested from saved prices. Check the total."
@@ -197,7 +315,7 @@ function Pending({
               Number.isNaN(total) ||
               (gap
                 ? !confirm || !reason.trim()
-                : !currency ||
+                : names.some((n) => !currencies.includes(n)) ||
                   !Number.isSafeInteger(units) ||
                   units < 1 ||
                   (!ok && !confirm))
@@ -209,6 +327,7 @@ function Pending({
                   : {
                       op: "confirm",
                       currency,
+                      additional: extra,
                       quantity: units,
                       cost: total,
                       explicit: confirm,
@@ -236,7 +355,10 @@ function History({ s, send }: { s: Session; send: Send }) {
           <strong>
             #{e.step} ·{" "}
             {e.currency
-              ? e.quantity + " × " + e.currency
+              ? [
+                  e.quantity + " × " + e.currency,
+                  ...(e.additional ?? []).map((n) => "1 × " + n),
+                ].join(" + ")
               : e.corrects
                 ? "Correction to #" + e.corrects
                 : e.kind}
@@ -368,6 +490,19 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             </summary>
             <Item snap={s.initial} />
           </details>
+          {!s.closed &&
+            data.latest &&
+            same(s.pending ?? s.current, data.latest) &&
+            data.next &&
+            data.rollView &&
+            data.advice && (
+              <NextCraft
+                key={data.next.scanId}
+                context={data.next}
+                view={data.rollView}
+                advice={data.advice}
+              />
+            )}
           {s.closed ? (
             <p>Closed · {s.closed}</p>
           ) : s.pending ? (

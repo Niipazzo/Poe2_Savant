@@ -980,6 +980,20 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Transmutation",
           );
+          const field = panel.getByLabel("Actual currency");
+          await field.fill("sin nec");
+          await field.press("Enter");
+          await expect(field).toHaveValue("Omen of Sinistral Necromancy");
+          await click("+ Add currency");
+          const second = panel.getByLabel(/Additional currency 1/);
+          await second.fill("rib");
+          await panel
+            .getByRole("button", { name: "Preserved Rib", exact: true })
+            .click();
+          await expect(second).toHaveValue("Preserved Rib");
+          await panel.locator(".extra-entry button").click();
+          await field.fill("Orb of Transmutation");
+          await field.blur();
           await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("5");
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("145 Ex");

@@ -2,7 +2,29 @@ import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
 import type { Assessment } from "./evaluation";
 import type { Scope } from "./prices";
+import { resourceNames } from "./resources";
 import { materials } from "./prices";
+export const currencies = [
+  ...new Set([
+    ...materials,
+    "Exalted Orb",
+    ...resourceNames.values(),
+    "Other / unknown",
+  ]),
+].sort();
+export function sessionTotal(
+  names: string[],
+  quantity: number,
+  costs: Snapshot["costs"],
+) {
+  let total = 0;
+  for (const [i, n] of names.entries()) {
+    const price = costs[n];
+    if (!price || price <= 0 || !Number.isFinite(price)) return null;
+    total += price * (i === 0 ? quantity : 1);
+  }
+  return total;
+}
 import { compareStep, type Guidance } from "./strategies";
 
 export function makeSnapshot(
@@ -42,6 +64,7 @@ export type Command =
   | {
       op: "confirm";
       currency: string;
+      additional?: string[];
       quantity: number;
       cost: number | null;
       explicit?: boolean;
@@ -56,6 +79,7 @@ type EventRow = {
   after: Snapshot | null;
   quantity: number | null;
   currency: string | null;
+  additional?: string[];
   cost: number | null;
   outcome: string;
   reason: string | null;
@@ -104,7 +128,10 @@ export function same(a: Snapshot, b: Snapshot) {
   ];
   return JSON.stringify(key(a)) === JSON.stringify(key(b));
 }
-export function compatible(a: Snapshot, b: Snapshot) {
+export function compatible(
+  a: Snapshot,
+  b: Pick<Snapshot, "scope" | "source" | "item">,
+) {
   return (
     a.source === b.source &&
     !!a.item.base &&
@@ -236,19 +263,27 @@ export function apply(s: Session, cmd: Command): Session {
       const proposal = suggest(s);
       if (
         (!proposal && cmd.explicit !== true) ||
-        ![...materials, "Exalted Orb", "Other / unknown"].includes(
-          cmd.currency,
-        ) ||
+        !currencies.includes(cmd.currency) ||
+        (cmd.additional !== undefined &&
+          (!Array.isArray(cmd.additional) ||
+            cmd.additional.length > 8 ||
+            cmd.additional.some((n) => !currencies.includes(n)) ||
+            (cmd.additional.length > 0 && cmd.explicit !== true))) ||
         !Number.isSafeInteger(cmd.quantity) ||
         cmd.quantity < 1 ||
         cmd.quantity > 100000
       )
         throw Error("Confirm the actual action");
       event.currency = cmd.currency;
+      if (cmd.additional?.length) event.additional = [...cmd.additional];
       event.quantity = cmd.quantity;
       event.deviation =
-        cmd.currency !== proposal?.currency || cmd.quantity !== 1;
-      event.outcome = proposal?.outcome ?? "unknown";
+        !!cmd.additional?.length ||
+        cmd.currency !== proposal?.currency ||
+        cmd.quantity !== 1;
+      event.outcome = cmd.additional?.length
+        ? "unknown"
+        : (proposal?.outcome ?? "unknown");
     } else throw Error("Invalid command");
     next.current = after;
     next.pending = null;
@@ -288,6 +323,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  next?: Assessment["next"];
   advice?: import("./techniques").Advice;
   rollView?: import("./actionPools").View;
   gameVersion?: string;

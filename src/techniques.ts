@@ -1,3 +1,4 @@
+import { alternativesFor } from "./craftTargets";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import {
   bloodOptions,
@@ -82,7 +83,12 @@ type Option = ReturnType<typeof quote> & {
   detail: string;
   kind: "Guaranteed" | "Random" | "Removal" | "Quality" | "Check";
 };
-export type Advice = { rows: Option[]; limits: string[]; preview: boolean };
+export type Advice = {
+  alternatives?: ReturnType<typeof alternativesFor>;
+  rows: Option[];
+  limits: string[];
+  preview: boolean;
+};
 const groups: Record<string, string[]> = {
   "the Body": ["IncreasedLife"],
   "the Mind": ["IncreasedMana"],
@@ -122,7 +128,12 @@ export function techniques(
 ): Advice {
   const rows: Option[] = [],
     limits: string[] = [];
-  const report = { rows, limits, preview: !!view.preview };
+  const report = {
+    rows,
+    limits,
+    alternatives: alternativesFor(item),
+    preview: !!view.preview,
+  };
   const { input } = view;
   const block = scopeBlock(view);
   const estimate = (names: string[]) => quote(names, prices);

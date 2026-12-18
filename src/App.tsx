@@ -597,7 +597,7 @@ function Details({
         (result.pool?.input?.patch === "1.0" ||
           decision?.verdict === "Manual Review") && (
           <>
-            {result.pool && !result.pool.preview && assessment.next ? (
+            {result.pool && assessment.next ? (
               <NextCraft
                 key={assessment.next.scanId}
                 view={result.pool}

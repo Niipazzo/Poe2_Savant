@@ -1,3 +1,4 @@
+import { alternativeReason } from "./craftTargets";
 import type { View } from "./actionPools";
 import { library, matchRecipes } from "./recipes";
 import { price, type Advice } from "./techniques";
@@ -77,30 +78,35 @@ export function rankNext(
             : row.kind === "Quality"
               ? "Replaces other quality."
               : row.caution;
-        const reason = blocked
-          ? "Protected rolls at risk"
-          : row.cost === null
-            ? price(row)
-            : c.budget === null
-              ? "Unknown remaining budget"
-              : row.cost > c.budget
-                ? "Over budget"
-                : "";
-        const priority = permanent
-          ? 9
-          : risk.length
-            ? 8
-            : row.kind === "Quality"
-              ? 7
-              : recipe.category || recipe.base || recipe.required
-                ? 0
-                : m.id === "R-OPEN-ALCH-JUNK-BASE"
-                  ? 6
-                  : m.id === "R-ESSENCE-MAGIC-TO-RARE"
-                    ? 4
-                    : row.inputs.length > 1
-                      ? 5
-                      : 2;
+        const hybrid = alternativeReason(row.name, advice.alternatives);
+        const reason = hybrid
+          ? hybrid
+          : blocked
+            ? "Protected rolls at risk"
+            : row.cost === null
+              ? price(row)
+              : c.budget === null
+                ? "Unknown remaining budget"
+                : row.cost > c.budget
+                  ? "Over budget"
+                  : "";
+        const priority = hybrid
+          ? 10
+          : permanent
+            ? 9
+            : risk.length
+              ? 8
+              : row.kind === "Quality"
+                ? 7
+                : recipe.category || recipe.base || recipe.required
+                  ? 0
+                  : m.id === "R-OPEN-ALCH-JUNK-BASE"
+                    ? 6
+                    : m.id === "R-ESSENCE-MAGIC-TO-RARE"
+                      ? 4
+                      : row.inputs.length > 1
+                        ? 5
+                        : 2;
         return { recipe, row, warning, reason, priority };
       });
     })

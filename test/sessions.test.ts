@@ -134,3 +134,17 @@ it("archives only confirmed steps when resetting a pending craft", () => {
   expect(reset.events.map((e) => e.kind)).toEqual(["attempt", "stop"]);
   expect(balance(reset)).toEqual(balance(confirmed));
 });
+it("records an omen and rib as one paid attempt", () => {
+  const pending = stage(start(first), fast);
+  const combined = {
+    ...confirm,
+    currency: "Omen of Sinistral Necromancy",
+    additional: ["Preserved Rib"],
+    explicit: true,
+  };
+  const s = apply(pending, combined);
+  expect(s.events[0]?.additional).toEqual(["Preserved Rib"]);
+  expect(balance(s).spent).toBe(5);
+  expect(s.events[0]?.outcome).toBe("unknown");
+  expect(() => apply(pending, { ...combined, additional: ["fake"] })).toThrow();
+});

@@ -1,3 +1,4 @@
+import { Glance } from "./Advice";
 import { useState } from "react";
 import type { View } from "./actionPools";
 import { rankNext, type Context } from "./nextCraft";
@@ -21,8 +22,10 @@ export function NextCraft({
   );
   const others = options.filter((o) => o !== first);
   return (
-    <div className="magic-paths next-craft">
-      {first ? (
+    <div className={view.preview ? "next-craft" : "magic-paths next-craft"}>
+      {view.preview ? (
+        <Glance advice={advice} />
+      ) : first ? (
         <>
           <strong>
             {first.row.name} · {price(first.row)}

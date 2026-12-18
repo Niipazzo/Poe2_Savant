@@ -349,7 +349,9 @@ async function start() {
   let source: "game" | "paste" = "game";
   let advice: BenchState["advice"];
   let rollView: BenchState["rollView"];
+  let nextPlan: BenchState["next"];
   let candidate: BenchState["latest"] = null;
+  let sessionRates: BenchState["costs"] = {};
   let prices: BenchState["costs"] = {};
   let stale = false;
 
@@ -366,10 +368,11 @@ async function start() {
     return {
       session,
       latest: candidate,
+      next: candidate ? nextPlan : undefined,
       ...(candidate && advice ? { advice } : {}),
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
-      costs: prices,
+      costs: sessionRates,
       token: revision,
       report,
       stale,
@@ -441,6 +444,7 @@ async function start() {
     const token = ++revision;
     report = "";
     candidate = null;
+    nextPlan = undefined;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) {
@@ -496,6 +500,15 @@ async function start() {
                   PriceDisplay.isStale(r, data.feed, Date.now()),
               )
               .map((r) => r.name);
+            sessionRates = { ...prices };
+            for (const q of data.quotes)
+              if (
+                q.confidence !== "Thin" &&
+                q.confidence !== "Conflict" &&
+                q.price &&
+                !Object.hasOwn(sessionRates, q.name)
+              )
+                sessionRates[q.name] = q.price;
             const current = () =>
               makeSnapshot(
                 scan!,
@@ -685,6 +698,7 @@ async function start() {
               });
             if (tracking && session?.pending)
               candidate = { ...candidate, decision: value.decision };
+            nextPlan = value.next;
             publish();
             overlay.webContents.send("estimate", {
               ...value,
@@ -716,6 +730,7 @@ async function start() {
             },
           });
           candidate = null;
+          nextPlan = undefined;
           publish();
         }
       });
@@ -990,7 +1005,19 @@ async function start() {
         });
       } else overlay.webContents.send("inspection", item);
     } else overlay.webContents.send("inspection", result);
-    if (!overlay.isVisible() && origin === "game") show();
+    const continuing =
+      result.status === "Item" &&
+      session &&
+      !session.closed &&
+      settings?.isVisible() &&
+      !settings.isMinimized() &&
+      compatible(session.current, {
+        item: result,
+        source: origin,
+        scope: currentMarket(),
+      });
+    if (continuing) hide();
+    else if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
   const keys = shortcuts(overlay, inspect, toggle, openBench);
