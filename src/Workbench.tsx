@@ -1,4 +1,4 @@
-import { ReturnPanel } from "./ReturnPanel";
+import { ReturnPanel, type Draft } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
 import { Simulation, type Target } from "./RouteExplorer";
 import { usePriceDisplay } from "./PriceContext";
@@ -886,6 +886,7 @@ export function Workbench({
       )
       .finally(() => lock(false));
   }
+  const [draft, setDraft] = useState<Draft>({ key: "", rows: [], pin: "" });
   const [saved, remember] = useState<Target>();
   const snap = data?.latest;
   const [detail, setDetail] = useState(false);
@@ -895,6 +896,8 @@ export function Workbench({
       {section === "Returns" &&
         (data && snap ? (
           <ReturnPanel
+            draft={draft}
+            setDraft={setDraft}
             key={data.session?.id ?? "standalone"}
             data={data}
             send={send}

@@ -570,7 +570,10 @@ async function start() {
                     ...policy,
                     investment: Math.max(
                       0,
-                      Math.min(policy.investment, budget.remaining),
+                      Math.min(
+                        policy.investment - budget.spent,
+                        budget.remaining,
+                      ),
                     ),
                   },
                   Date.now(),
@@ -706,8 +709,8 @@ async function start() {
                 budget?.remaining === null
                   ? null
                   : Math.min(
-                      policy.investment,
-                      budget?.remaining ?? policy.investment,
+                      Math.max(0, policy.investment - (budget?.spent ?? 0)),
+                      Math.max(0, budget?.remaining ?? policy.investment),
                     ),
               sale:
                 data.compatible &&

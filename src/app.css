@@ -1958,3 +1958,31 @@ legend {
 .returns-panel strong {
   color: #e5c28d;
 }
+.bench-grid > .returns-panel {
+  width: 100%;
+}
+.return-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 18px;
+}
+.return-row .market-line input {
+  flex-basis: 70%;
+  color: #e5c28d;
+  font-weight: 600;
+}
+.return-row .market-line select {
+  flex-basis: 65%;
+  width: 100%;
+}
+.return-row .market-line input + select {
+  order: 3;
+  flex-basis: 100%;
+}
+.return-row .return-prices label {
+  flex-basis: 85px;
+}
+.returns-panel .return-row small {
+  display: block;
+  line-height: 1.55;
+}

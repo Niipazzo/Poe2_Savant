@@ -142,3 +142,69 @@ it("recomputes expected spend and risk with recovery, and refuses unknown odds",
   });
   expect(outcomeTree({ ...plan, p: null }, 2, 100, 10, 8, 50)).toBeNull();
 });
+it("stops a losing recovery and never treats stopping on a miss as a hit", () => {
+  const plan = {
+    name: "Transmute",
+    group: "Life",
+    effect: "Life",
+    p: 0.25,
+    verified: true,
+    recovery: "Body",
+  };
+  expect(outcomeTree(plan, 2, 100, null, 8, 50)).toBeNull();
+  const path = outcomeTree(plan, 2, 100, 45, 8, 50)!;
+  expect(returns(20, path)).toMatchObject({
+    spend: 2,
+    max: 2,
+    success: 25,
+    end: 58.75,
+  });
+});
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { localAsks } from "../src/askSignals";
+it("reads local converted asks beyond unrelated results and isolates one extra mod @smoke", () => {
+  const item = parseItem(route.hit);
+  if (item.status !== "Item") throw Error();
+  const dir = mkdtempSync(join(tmpdir(), "savant-comps-"));
+  const file = join(dir, "test.db");
+  try {
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(
+        "PRAGMA user_version=1; CREATE TABLE asks(id INTEGER PRIMARY KEY,payload TEXT NOT NULL)",
+      );
+      const insert = db.prepare("INSERT INTO asks(payload) VALUES (?)");
+      for (let i = 0; i < 206; i++) {
+        const extra = i >= 3 && i < 6;
+        insert.run(
+          JSON.stringify({
+            context: { patch: "1.0", league: "L", at: 100 },
+            name: "Name " + i,
+            level: item.level,
+            base: i >= 6 ? "Other" : item.base,
+            mods: [
+              ...item.mods.map((m) => m.text),
+              ...(extra ? ["+35% to Cold Resistance"] : []),
+            ],
+            tiers: ["P2", "S1", "P1", "S2"],
+            reviewed: true,
+            unit: "Divine",
+            amount: i + 1,
+          }),
+        );
+      }
+    } finally {
+      db.close();
+    }
+    const scope = { league: "L", patch: "1.0" };
+    const result = localAsks(file, item, scope, 200, { "Divine Orb": 10 });
+    expect(result?.current?.median).toBe(20);
+    expect(result?.added["+#% to cold resistance"]?.median).toBe(50);
+    expect(localAsks(file, item, scope, 200, {})?.current).toBeNull();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

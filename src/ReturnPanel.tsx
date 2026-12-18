@@ -55,10 +55,15 @@ function defaults(
     );
   return rows;
 }
+export type Draft = { key: string; rows: Picked[]; pin: string };
 export function ReturnPanel({
+  draft,
+  setDraft,
   data,
   send,
 }: {
+  draft: Draft;
+  setDraft: (d: Draft) => void;
   data: BenchState;
   send: (op: Operation) => void;
 }) {
@@ -70,16 +75,16 @@ export function ReturnPanel({
   const money = (n: number | null) => display.format(n);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [status, setStatus] = useState("Checking eligible actions…");
-  const [draft, setDraft] = useState<{ key: string; rows: Picked[] }>({
-    key: "",
-    rows: [],
-  });
-  const [localPin, pin] = useState("");
-  const key = JSON.stringify([snap.item.itemText, snap.scope, snap.source]);
+  const key = JSON.stringify([
+    session?.id ?? context?.scanId,
+    snap.item.itemText,
+    snap.scope,
+    snap.source,
+  ]);
   const related = !session || (!session.pending && same(session.current, snap));
   const pinned = related ? session?.target : null;
   const selected =
-    pinned?.group ?? (!session && draft.key === key ? localPin : "");
+    pinned?.group ?? (!session && draft.key === key ? draft.pin : "");
   useEffect(() => {
     setPlans([]);
     if (!view?.input || !related) {
@@ -126,6 +131,7 @@ export function ReturnPanel({
   function change(i: number, update: Partial<Picked>) {
     setDraft({
       key,
+      pin: selected,
       rows: rows.map((r, j) => (i === j ? { ...r, ...update } : r)),
     });
   }
@@ -142,7 +148,9 @@ export function ReturnPanel({
           Number(b.p === 1) - Number(a.p === 1) ||
           (quote(a.name) ?? Infinity) - (quote(b.name) ?? Infinity),
       );
-    const plan = options.find((p) => method(p) === r.method) ?? options[0];
+    const plan = r.method
+      ? options.find((p) => method(p) === r.method)
+      : options[0];
     const cost = plan ? quote(plan.name) : null,
       extra = plan?.recovery ? quote(plan.recovery) : 0;
     const hit = moneyInput(r.hit),
@@ -159,13 +167,14 @@ export function ReturnPanel({
       context?.saleUncertain ||
       (session && balance(session).estimated)
     );
+    const netMiss = plan?.recovery
+      ? miss !== null && recovered !== null && extra !== null
+        ? Math.max(miss, recovered - extra)
+        : null
+      : miss;
     const threshold =
-      sale !== null &&
-      cost !== null &&
-      hit !== null &&
-      miss !== null &&
-      !plan?.recovery
-        ? breakEven(sale, cost, hit, miss)
+      sale !== null && cost !== null && hit !== null && netMiss !== null
+        ? breakEven(sale, cost, hit, netMiss)
         : null;
     return {
       id: String(i),
@@ -192,8 +201,7 @@ export function ReturnPanel({
     if (session)
       send({ op: "target", target: group ? { group, label: title } : null });
     else {
-      pin(group);
-      setDraft({ key, rows });
+      setDraft({ key, rows, pin: group });
     }
   }
   function range(b: Band) {
@@ -250,7 +258,8 @@ export function ReturnPanel({
           (sale === null
             ? "Manual Review · add a current sell-now estimate in Item prices."
             : current
-              ? "Best supported choice · " + current.label
+              ? (selected ? "Pinned · " : "Best supported choice · ") +
+                current.label
               : selected
                 ? "Pinned target needs review."
                 : result.rows.length &&
@@ -284,147 +293,187 @@ export function ReturnPanel({
             in Ex for this scan. Hit means any tier in the selected group. No
             odds are inferred from listings.
           </small>
-          {evaluated.map(
-            (
-              { r, id, options, plan, cost, threshold, extra, miss, recovered },
-              i,
-            ) => {
-              const { stats, reason } = result.rows.find(
-                (row) => row.id === id,
-              )!;
-              const locked = selected === r.group;
-              const field = (
-                k: "hit" | "miss" | "recovered",
-                title: string,
-              ) => (
-                <label>
-                  {title}
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="Unknown"
-                    value={r[k]}
-                    onChange={(e) => change(i, { [k]: e.target.value })}
-                  />
-                </label>
-              );
-              return (
-                <div key={id} className="return-row">
-                  <div className="market-line">
+          <div className="return-grid">
+            {evaluated.map(
+              (
+                {
+                  r,
+                  id,
+                  options,
+                  plan,
+                  cost,
+                  threshold,
+                  extra,
+                  miss,
+                  recovered,
+                },
+                i,
+              ) => {
+                const { stats, reason } = result.rows.find(
+                  (row) => row.id === id,
+                )!;
+                const locked = selected === r.group;
+                const similar = view?.input?.tiers
+                  .filter((t) => t.group === r.group && t.lines.length === 1)
+                  .map(
+                    (t) =>
+                      context?.comparison?.added[
+                        t.lines[0]!.toLowerCase().replace(/\d+(?:\.\d+)?/g, "#")
+                      ],
+                  )
+                  .find((b) => !!b);
+                const field = (
+                  k: "hit" | "miss" | "recovered",
+                  title: string,
+                ) => (
+                  <label>
+                    {title}
                     <input
-                      aria-label={"Target name " + (i + 1)}
-                      maxLength={60}
-                      disabled={locked}
-                      value={r.label}
-                      onChange={(e) => change(i, { label: e.target.value })}
-                    />
-                    <select
-                      aria-label={"Modifier " + (i + 1)}
-                      disabled={locked}
-                      value={r.group}
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="Unknown"
+                      value={r[k]}
                       onChange={(e) =>
                         change(i, {
-                          ...blank,
-                          group: e.target.value,
-                          label: label(e.target.value),
+                          method: plan ? method(plan) : "",
+                          [k]: e.target.value,
                         })
                       }
-                    >
-                      {[...new Set([r.group, ...groups])].map((g) => (
-                        <option
-                          disabled={rows.some(
-                            (other, j) => i !== j && other.group === g,
-                          )}
-                          key={g}
-                          value={g}
-                        >
-                          {label(g)}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      disabled={locked || !r.label.trim()}
-                      onClick={() => toggle(r.group, r.label.trim())}
-                    >
-                      {locked ? "Pinned" : "Pin"}
-                    </button>
-                  </div>
-                  {plan && (
-                    <>
-                      <div className="market-line">
-                        <select
-                          aria-label={"Route " + (i + 1)}
-                          value={method(plan)}
-                          onChange={(e) =>
-                            change(i, {
-                              method: e.target.value,
-                              hit: "",
-                              miss: "",
-                              recovered: "",
-                            })
-                          }
-                        >
-                          {options.map((p) => (
-                            <option key={method(p)} value={method(p)}>
-                              {method(p)}
-                            </option>
-                          ))}
-                        </select>
-                        <span>
-                          {uncertain(plan.name) ? "≈ " : ""}
-                          {money(cost)}
-                          {plan.recovery
-                            ? " + " + money(extra) + " on miss"
-                            : ""}
-                        </span>
-                      </div>
-                      <small>
-                        {plan.effect} ·{" "}
-                        {plan.p === null
-                          ? "Odds unknown"
-                          : pct(plan.p * 100) + " initial hit"}
-                        {sale !== null && cost !== null
-                          ? " · Recover at least " +
-                            money(sale + cost) +
-                            " on a direct hit"
-                          : ""}
-                      </small>
-                      <div className="return-prices">
-                        {field("hit", "Hit (Ex)")}
-                        {plan.p !== 1 && field("miss", "Miss (Ex)")}
-                        {plan.recovery && field("recovered", "Recovered (Ex)")}
-                      </div>
-                      {threshold !== null && plan.p !== 1 && (
-                        <p>Break-even hit rate · {pct(threshold * 100)}</p>
-                      )}
-                      {plan.recovery &&
-                        miss !== null &&
-                        recovered !== null &&
-                        extra !== null && (
-                          <p>
-                            {recovered - extra > miss
-                              ? "Recovery adds " +
-                                money(recovered - extra - miss)
-                              : "Stop on miss · recovery does not improve the proceeds."}
-                          </p>
-                        )}
-                      <strong>{reason || "Within profile"}</strong>
-                      {stats && (
+                    />
+                  </label>
+                );
+                return (
+                  <div key={id} className="return-row">
+                    <div className="market-line">
+                      <input
+                        aria-label={"Target name " + (i + 1)}
+                        maxLength={60}
+                        disabled={locked}
+                        value={r.label}
+                        onChange={(e) => change(i, { label: e.target.value })}
+                      />
+                      <select
+                        aria-label={"Modifier " + (i + 1)}
+                        disabled={locked}
+                        value={r.group}
+                        onChange={(e) =>
+                          change(i, {
+                            ...blank,
+                            group: e.target.value,
+                            label: label(e.target.value),
+                          })
+                        }
+                      >
+                        {[...new Set([r.group, ...groups])].map((g) => (
+                          <option
+                            disabled={rows.some(
+                              (other, j) => i !== j && other.group === g,
+                            )}
+                            key={g}
+                            value={g}
+                          >
+                            {label(g)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        disabled={locked || !r.label.trim()}
+                        onClick={() => toggle(r.group, r.label.trim())}
+                      >
+                        {locked ? "Pinned" : "Pin"}
+                      </button>
+                    </div>
+                    {!plan && (
+                      <small>Unavailable · check the current item.</small>
+                    )}
+                    {plan && (
+                      <>
+                        <div className="market-line">
+                          <select
+                            aria-label={"Route " + (i + 1)}
+                            value={method(plan)}
+                            onChange={(e) =>
+                              change(i, {
+                                method: e.target.value,
+                                hit: "",
+                                miss: "",
+                                recovered: "",
+                              })
+                            }
+                          >
+                            {options.map((p) => (
+                              <option key={method(p)} value={method(p)}>
+                                {method(p)}
+                              </option>
+                            ))}
+                          </select>
+                          <span>
+                            {uncertain(plan.name) ? "≈ " : ""}
+                            {money(cost)}
+                            {plan.recovery
+                              ? " + " + money(extra) + " on miss"
+                              : ""}
+                          </span>
+                        </div>
                         <small>
-                          Expected value {money(stats.end)} · Spend{" "}
-                          {money(stats.spend)} (max {money(stats.max)}) · Profit{" "}
-                          {money(stats.profit)} · ROI{" "}
-                          {stats.roi === null ? "—" : pct(stats.roi)} · Success{" "}
-                          {pct(stats.success)} · Loss {pct(stats.loss)}
+                          {plan.effect} ·{" "}
+                          {plan.p === null
+                            ? "Odds unknown"
+                            : pct(plan.p * 100) + " initial hit"}
+                          {sale !== null && cost !== null
+                            ? " · Recover at least " +
+                              money(sale + cost) +
+                              " on a direct hit"
+                            : ""}
                         </small>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            },
-          )}
+                        {similar && (
+                          <small>
+                            With this stat, all tiers · {range(similar)}
+                            {cost !== null && sale !== null && !similar.wide
+                              ? " · Median ask less cost and sell-now " +
+                                money(similar.median - cost - sale)
+                              : ""}
+                          </small>
+                        )}
+                        <div className="return-prices">
+                          {field("hit", "Hit (Ex)")}
+                          {plan.p !== 1 && field("miss", "Miss (Ex)")}
+                          {plan.recovery &&
+                            field("recovered", "Recovered (Ex)")}
+                        </div>
+                        {threshold !== null && plan.p !== 1 && (
+                          <p>Break-even hit rate · {pct(threshold * 100)}</p>
+                        )}
+                        {plan.recovery &&
+                          miss !== null &&
+                          recovered !== null &&
+                          extra !== null && (
+                            <p>
+                              {recovered - extra > miss
+                                ? "Recovery adds " +
+                                  money(recovered - extra - miss)
+                                : "Stop on miss · recovery does not improve the proceeds."}
+                            </p>
+                          )}
+                        <strong>{reason || "Within profile"}</strong>
+                        {stats && (
+                          <small>
+                            Expected value {money(stats.end)} · Spend{" "}
+                            {money(stats.spend)} (max {money(stats.max)}) ·
+                            Profit {money(stats.profit)} · ROI{" "}
+                            {stats.roi === null ? "—" : pct(stats.roi)} ·
+                            Success {pct(stats.success)} · Loss{" "}
+                            {pct(stats.loss)}
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              },
+            )}
+          </div>
         </>
       )}
     </div>

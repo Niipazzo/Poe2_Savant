@@ -99,7 +99,15 @@ export function outcomeTree(
   ];
   if (plan.p < 1) {
     if (plan.recovery) {
-      if (extra === null || recovered === null) return null;
+      if (extra === null || recovered === null || miss === null) return null;
+      if (recovered - extra <= miss)
+        return {
+          cost,
+          branches: [
+            ...branches,
+            { p: 1 - plan.p, next: { value: miss, success: false } },
+          ],
+        };
       branches.push({
         p: 1 - plan.p,
         next: {

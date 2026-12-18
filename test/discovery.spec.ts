@@ -368,7 +368,7 @@ Patch: 1.0
         const sections = panel.getByRole("navigation", {
           name: "Crafting sections",
         });
-        await expect(sections.getByRole("button")).toHaveCount(4);
+        await expect(sections.getByRole("button")).toHaveCount(5);
         await expect(
           sections.getByRole("button", { name: "Overview" }),
         ).toHaveAttribute("aria-pressed", "true");
