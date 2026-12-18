@@ -1172,14 +1172,38 @@ legend {
 .upgrade-options h3 {
   margin: 12px 0;
 }
-.upgrade-options > div {
+.upgrade-options .technique {
+  border-top: 1px solid #ffffff12;
+  padding: 9px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.upgrade-options .technique > span {
+  display: block;
+  color: #a6e2d9;
+  margin-top: 3px;
+}
+.upgrade-options summary,
+.developer-tools summary {
+  cursor: pointer;
+  color: #f1ce96;
+  font-size: 13px;
+  margin: 9px 0;
+}
+.upgrade-options input {
+  width: 100%;
+}
+.upgrade-options small {
+  display: block;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+.upgrade-options .technique > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px solid #ffffff12;
-  padding: 8px 0;
-  font-size: 13px;
+  flex-wrap: wrap;
 }
 .upgrade-options > div small {
   margin: 2px 0 0;

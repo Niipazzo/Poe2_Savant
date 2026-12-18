@@ -1,3 +1,4 @@
+import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
 import { PoolDetails } from "./PoolDetails";
@@ -548,15 +549,9 @@ function Details({
       ) : (
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
-      {result.guidance?.upgrades?.length && decision?.verdict !== "Craft" ? (
-        <div className="magic-paths">
-          {result.guidance.context.preview ? "Preview · " : ""}
-          {result.guidance.upgrades.length > 1
-            ? "Essence of the Body · targeted Life / "
-            : "Compatible essence · targeted affix / "}
-          Regal Orb · random affix
-        </div>
-      ) : null}
+      {assessment?.advice && decision?.verdict === "Manual Review" && (
+        <Glance advice={assessment.advice} />
+      )}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
       )}

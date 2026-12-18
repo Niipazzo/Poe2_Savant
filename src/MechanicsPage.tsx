@@ -32,7 +32,18 @@ export function MechanicsPage() {
   const snap = data?.latest;
   const ctx = snap?.guide.context;
   const rows = rules
-    .map((rule) => ({ rule, ...availability(rule, snap) }))
+    .map((rule) => {
+      const matched = data?.advice?.rows.find(
+        (r) => r.kind !== "Check" && r.inputs.some((i) => i.name === rule.name),
+      );
+      if (matched && !data?.advice?.preview && !rule.action)
+        return {
+          rule,
+          state: "Eligible",
+          why: matched.name + " · " + matched.detail,
+        };
+      return { rule, ...availability(rule, snap) };
+    })
     .filter(
       ({ rule: r, state }) =>
         (!family || r.family === family) &&
@@ -49,7 +60,7 @@ export function MechanicsPage() {
         <div>
           <h1>Crafting mechanics</h1>
           <small>
-            {exchangeLeague} · Patch {currentPatch} · Revision 1
+            {exchangeLeague} · Patch {currentPatch} · Revision 2
           </small>
         </div>
         <div className="mechanic-counts">
@@ -79,7 +90,7 @@ export function MechanicsPage() {
                 : ctx.patch !== currentPatch
                   ? "No catalogue for this patch."
                   : snap.guide.issue ||
-                    "Base actions only. Active omens and roll chances are unchecked.")}
+                    "Check active omens in game. Roll chances may be unknown.")}
           </>
         ) : (
           "Scan equipment with Alt+2 or paste an item in Crafting to check available actions."

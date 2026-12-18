@@ -470,9 +470,14 @@ Patch: 1.0
               .locator(".mechanic-list")
               .getByText("Regal Orb", { exact: true }),
           ).toBeVisible();
-          await expect(panel.locator(".mechanic-list details")).toHaveCount(1);
+          await expect(
+            panel
+              .locator(".mechanic-list")
+              .getByText("Omen of Sinistral Coronation", { exact: true }),
+          ).toBeVisible();
           await click("Crafting");
 
+          await panel.getByText("Developer tools", { exact: true }).click();
           const outcome = panel.locator(".outcome");
           await outcome.locator("summary").click();
           await outcome.getByLabel("Find outcome").fill("Robust");
@@ -498,6 +503,15 @@ Patch: 1.0
           await rollPanel.getByLabel("Minimum target roll").fill("90");
           await expect(rollPanel.locator(".roll-odds")).toContainText(
             "Unknown",
+          );
+          await scan(route.pair);
+          await scan(sandals);
+          await expect(view.locator(".magic-paths")).toContainText("100–119");
+          await expect(panel.locator(".upgrade-options")).toContainText(
+            "Regal Orb",
+          );
+          await expect(panel.locator(".upgrade-options")).toContainText(
+            "Essence of the Body",
           );
           await scan(route.pair);
           await patch("0.5.5");
@@ -576,11 +590,8 @@ Patch: 1.0
             view.getByText(/conflicts with the sell-now/),
           ).toBeVisible();
           await scan(sandals);
-          await expect(panel.locator(".upgrade-options")).toContainText(
-            "Regal Orb",
-          );
-          await expect(panel.locator(".upgrade-options")).toContainText(
-            "Essence of the Body",
+          await expect(view.locator(".magic-paths")).not.toContainText(
+            "100–119",
           );
           await expect(
             panel.locator(".inspection-card .scan strong"),

@@ -1,3 +1,4 @@
+import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
@@ -386,39 +387,6 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
     </div>
   );
 }
-function Upgrades({ snap }: { snap: Snapshot }) {
-  const { upgrades, context } = snap.guide;
-  if (!upgrades?.length) return null;
-  return (
-    <div className="upgrade-options">
-      <h3>Magic → Rare{context.preview ? " · Preview" : ""}</h3>
-      {upgrades.map(({ name, effect }) => {
-        const price = snap.costs[name];
-        return (
-          <div key={name}>
-            <span>
-              {name}
-              <small>{effect}</small>
-            </span>
-            <b>
-              {price == null ? "—" : ex(price)}
-              {price != null && snap.staleCosts.includes(name) ? " *" : ""}
-            </b>
-          </div>
-        );
-      })}
-      <small>
-        {upgrades.length > 1
-          ? "Essences target Life. Check compatibility in game. "
-          : "A compatible essence can target a different modifier. Check its class and conflicts. "}
-        {snap.staleCosts.some((n) => upgrades.some((u) => u.name === n))
-          ? "* Stale price. "
-          : ""}
-        {context.preview ? "Confirm patch and league." : ""}
-      </small>
-    </div>
-  );
-}
 export function Workbench() {
   const [data, update] = useState<BenchState>();
   const [text, set] = useState("");
@@ -467,13 +435,21 @@ export function Workbench() {
           <>
             <Item snap={snap} />
             {snap.source === "paste" && <small>Pasted test item</small>}
-            <Upgrades snap={snap} />
-            {data?.rollView && (
-              <Outcome
-                key={"outcome:" + snap.item.itemText}
-                snap={snap}
-                view={data.rollView}
+            {data?.advice && (
+              <Methods
+                key={"methods:" + snap.item.itemText}
+                advice={data.advice}
               />
+            )}
+            {data?.rollView && (
+              <details className="developer-tools">
+                <summary>Developer tools</summary>
+                <Outcome
+                  key={"outcome:" + snap.item.itemText}
+                  snap={snap}
+                  view={data.rollView}
+                />
+              </details>
             )}
             {data?.rollView && (
               <PoolDetails

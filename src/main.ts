@@ -1,3 +1,4 @@
+import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
 import { detectGame } from "./gameVersion";
 import { evaluateEvidence } from "./evidence";
@@ -341,6 +342,7 @@ async function start() {
   let session = stored?.kind === "craft" ? stored.state : null;
   let scan: Equipment | undefined;
   let source: "game" | "paste" = "game";
+  let advice: BenchState["advice"];
   let rollView: BenchState["rollView"];
   let candidate: BenchState["latest"] = null;
   let prices: BenchState["costs"] = {};
@@ -359,6 +361,7 @@ async function start() {
     return {
       session,
       latest: candidate,
+      ...(candidate && advice ? { advice } : {}),
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: prices,
@@ -539,6 +542,14 @@ async function start() {
                   : "Crafting outcomes are unverified for this scope.",
               };
             }
+            advice = rollView
+              ? techniques(scan, rollView, {
+                  costs: prices,
+                  quotes: data.quotes,
+                  stale,
+                  staleCosts,
+                })
+              : undefined;
             candidate = current();
             if (
               session &&
@@ -623,6 +634,7 @@ async function start() {
             publish();
             overlay.webContents.send("estimate", {
               ...value,
+              advice,
               reportId: token,
               budget,
             });
