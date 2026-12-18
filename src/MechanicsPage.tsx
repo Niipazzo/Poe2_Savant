@@ -69,9 +69,9 @@ export function MechanicsPage() {
           "Inspection unavailable"
         ) : snap && ctx ? (
           <>
-            <strong>{snap.item.name}</strong> · {snap.item.rarity} · iLvl{" "}
-            {snap.item.level} · {ctx.league || "League unset"} ·{" "}
-            {ctx.patch || "Patch unset"}
+            <strong data-rarity={snap.item.rarity}>{snap.item.name}</strong> ·{" "}
+            {snap.item.rarity} · iLvl {snap.item.level} ·{" "}
+            {ctx.league || "League unset"} · {ctx.patch || "Patch unset"}
             <br />
             {ctx.error ||
               (ctx.preview
@@ -82,7 +82,7 @@ export function MechanicsPage() {
                     "Base actions only. Active omens and roll chances are unchecked.")}
           </>
         ) : (
-          "Scan equipment with Alt+2 or paste an item in Market to check available actions."
+          "Scan equipment with Alt+2 or paste an item in Crafting to check available actions."
         )}
       </div>
       <div className="mechanic-tools">

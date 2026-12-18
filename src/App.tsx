@@ -142,7 +142,7 @@ function Settings({
     location.hash === "#currencies"
       ? "Currencies"
       : location.hash === "#workbench"
-        ? "Market"
+        ? "Crafting"
         : "Overlay",
   );
   const [opened, markOpened] = useState(page !== "Overlay");
@@ -160,7 +160,7 @@ function Settings({
   useEffect(
     () =>
       api.onOpenBench((currency) =>
-        navigate(currency ? "Currencies" : "Market"),
+        navigate(currency ? "Currencies" : "Crafting"),
       ),
     [],
   );
@@ -172,7 +172,7 @@ function Settings({
         {(
           [
             "Overlay",
-            "Market",
+            "Crafting",
             "Currencies",
             "Mechanics",
             "Risk profiles",
@@ -222,7 +222,7 @@ function Settings({
           <MarketPanel
             page={
               page === "Overlay" || page === "Knowledge" || page === "Mechanics"
-                ? "Market"
+                ? "Crafting"
                 : page
             }
           />
@@ -535,7 +535,7 @@ function Details({
     );
   return (
     <article className="item" key={result.itemText}>
-      <h1>{result.name}</h1>
+      <h1 data-rarity={result.rarity}>{result.name}</h1>
       <p>
         {result.rarity} ·{" "}
         {result.base && result.base !== result.name
@@ -548,6 +548,15 @@ function Details({
       ) : (
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
+      {result.guidance?.upgrades?.length && decision?.verdict !== "Craft" ? (
+        <div className="magic-paths">
+          {result.guidance.context.preview ? "Preview · " : ""}
+          {result.guidance.upgrades.length > 1
+            ? "Essence of the Body · targeted Life / "
+            : "Compatible essence · targeted affix / "}
+          Regal Orb · random affix
+        </div>
+      ) : null}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
       )}

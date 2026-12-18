@@ -596,7 +596,7 @@ legend {
 }
 .bench-grid {
   display: grid;
-  grid-template-columns: minmax(350px, 1.05fr) minmax(270px, 0.9fr) minmax(
+  grid-template-columns: minmax(340px, 1.15fr) minmax(350px, 1fr) minmax(
       320px,
       1fr
     );
@@ -1148,4 +1148,51 @@ legend {
 }
 .mechanic-list dd {
   margin: 0;
+}
+
+.item h1[data-rarity="Magic"],
+.market [data-rarity="Magic"],
+.bench-card .scan strong[data-rarity="Magic"] {
+  color: #8ca7ff;
+}
+.session-pane .inspection-card {
+  order: -1;
+}
+.bench-card .scan strong {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.upgrade-options {
+  margin: 8px 0;
+  padding: 0 12px 4px;
+  background: #111619;
+  border-radius: 7px;
+  border: 1px solid #ffffff12;
+}
+.upgrade-options h3 {
+  margin: 12px 0;
+}
+.upgrade-options > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #ffffff12;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.upgrade-options > div small {
+  margin: 2px 0 0;
+  color: #aab8c6;
+}
+.upgrade-options b {
+  white-space: nowrap;
+  color: #8edaca;
+  font-variant-numeric: tabular-nums;
+}
+.magic-paths {
+  color: #93dbcd;
+  line-height: 1.4;
+  margin-top: 5px;
+  font-size: 0.95em;
 }

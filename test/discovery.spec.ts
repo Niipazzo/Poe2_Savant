@@ -288,7 +288,7 @@ Patch: 1.0
         const switcher = header.getByRole("navigation");
         const button = await switcher.boundingBox();
         await panel
-          .getByRole("button", { name: "Market", exact: true })
+          .getByRole("button", { name: "Crafting", exact: true })
           .click();
         await panel.getByRole("button", { name: "Risk profiles" }).click();
         const profile = panel.getByRole("combobox", {
@@ -355,10 +355,12 @@ Patch: 1.0
           ).toBeVisible();
         }
         await panel
-          .getByRole("button", { name: "Market", exact: true })
+          .getByRole("button", { name: "Crafting", exact: true })
           .click();
         await expect(
-          panel.getByText("Rough Greaves", { exact: true }),
+          panel
+            .locator(".bench-grid > .bench-card")
+            .getByText("Rough Greaves", { exact: true }),
         ).toBeVisible();
         if (!restart) {
           expect(await header.boundingBox()).toEqual(original);
@@ -405,7 +407,9 @@ Patch: 1.0
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);
           await panel.getByRole("button", { name: "Use latest scan" }).click();
           await expect(
-            panel.getByText("Quiet Step", { exact: true }),
+            panel
+              .locator(".bench-grid > .bench-card")
+              .getByText("Quiet Step", { exact: true }),
           ).toBeVisible();
           await expect(panel.getByText("75 Ex", { exact: true })).toHaveCount(
             0,
@@ -446,11 +450,13 @@ Patch: 1.0
           await expect(
             panel.getByText("Sanguar Resin", { exact: true }),
           ).toBeVisible();
-          await click("Market");
+          await click("Crafting");
           await patch("1.0");
           await click("Mechanics");
           await expect(
-            panel.getByText(/Confirm patch and league/),
+            panel
+              .locator(".mechanic-scan")
+              .filter({ hasText: /Confirm patch and league/ }),
           ).toBeVisible();
           await scan(
             route.pair.replace(
@@ -465,7 +471,7 @@ Patch: 1.0
               .getByText("Regal Orb", { exact: true }),
           ).toBeVisible();
           await expect(panel.locator(".mechanic-list details")).toHaveCount(1);
-          await click("Market");
+          await click("Crafting");
           await scan(route.pair);
           await patch("0.5.5");
           await click("Currencies");
@@ -476,7 +482,7 @@ Patch: 1.0
               "Essence of the Body,5,Ex\nGreater Essence of the Body,40,Ex",
             );
           await click("Import 2 prices");
-          await click("Market");
+          await click("Crafting");
           const observe = async (type: string, amount: string) => {
             await panel
               .getByRole("combobox", { name: "Observation" })
@@ -523,10 +529,12 @@ Patch: 1.0
             route.hit +
               '\n{ Prefix Modifier "Beryl" }\n+12(10-14) to maximum Mana\n{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance\n{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance',
           );
-          await click("Market");
+          await click("Crafting");
           await click("Use latest scan");
           await expect(
-            panel.getByText("Quiet Step", { exact: true }),
+            panel
+              .locator(".bench-grid > .bench-card")
+              .getByText("Quiet Step", { exact: true }),
           ).toBeVisible();
           await observe("As-is", "5");
           await expect(
@@ -541,6 +549,15 @@ Patch: 1.0
             view.getByText(/conflicts with the sell-now/),
           ).toBeVisible();
           await scan(sandals);
+          await expect(panel.locator(".upgrade-options")).toContainText(
+            "Regal Orb",
+          );
+          await expect(panel.locator(".upgrade-options")).toContainText(
+            "Essence of the Body",
+          );
+          await expect(
+            panel.locator(".inspection-card .scan strong"),
+          ).toHaveCSS("color", "rgb(140, 167, 255)");
           await click("Use latest scan");
           await scan(spanBoots);
           await expect(
@@ -554,7 +571,9 @@ Patch: 1.0
             panel.getByRole("checkbox", { name: /Save to Gazelle/ }),
           ).toHaveCount(0);
           await expect(
-            panel.getByText("Blood Span", { exact: true }),
+            panel
+              .locator(".bench-grid > .bench-card")
+              .getByText("Blood Span", { exact: true }),
           ).toBeVisible();
           await observe("As-is", "1");
           await panel
@@ -615,7 +634,7 @@ Patch: 1.0
           ).not.toContainText("Div");
           await panel.getByRole("button", { name: "Discard" }).click();
           await panel
-            .getByRole("button", { name: "Market", exact: true })
+            .getByRole("button", { name: "Crafting", exact: true })
             .click();
           await expect(
             panel.getByLabel("League", { exact: true }),
@@ -694,7 +713,7 @@ Patch: 1.0
           await expect(refresh).toBeEnabled();
           await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
           await panel
-            .getByRole("button", { name: "Market", exact: true })
+            .getByRole("button", { name: "Crafting", exact: true })
             .click();
           await panel.getByLabel("Value", { exact: true }).fill("100");
           await panel
@@ -817,6 +836,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
         ).toBeVisible();
         const click = (name: string) =>
           panel.getByRole("button", { name, exact: true }).click();
+        await panel.getByText("Paste equipment", { exact: true }).click();
         const paste = async (item: string) => {
           await panel.getByLabel("Paste item text").fill(item);
           await click("Inspect pasted item");

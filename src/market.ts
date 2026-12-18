@@ -47,6 +47,7 @@ export function pinItem(item: Equipment): Pin {
     .digest("hex");
   return {
     id: "scan:1:" + digest,
+    rarity,
     name,
     level,
     mods: mods.map((m) => m.text),

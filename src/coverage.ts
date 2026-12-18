@@ -519,7 +519,7 @@ export const sourceURLs = new Set([
 type Scan = Pick<Snapshot, "item" | "guide">;
 export function availability(rule: Rule, snap?: Scan | null) {
   const review = (why: string) => ({ state: "Review", why });
-  if (!snap) return review("Scan equipment or paste it in Market.");
+  if (!snap) return review("Scan equipment or paste it in Crafting.");
   const { guide: g } = snap;
   if (g.context.error) return review(g.context.error);
   if (g.context.preview)

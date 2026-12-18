@@ -71,6 +71,7 @@ export type Valuation = (typeof types)[number];
 export type Unit = "Ex" | "Div";
 export type Scope = { league: string; patch: string; unit: Unit };
 export type Pin = {
+  rarity?: string;
   id: string;
   name: string;
   level: number;

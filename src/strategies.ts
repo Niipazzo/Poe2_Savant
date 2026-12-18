@@ -107,7 +107,7 @@ function describeBoots(item: Equipment, summary: Summary) {
       title: "Magic slots full",
       reason:
         known +
-        "Augmentation has no free slot. The 30% speed target requires item level 65. Regal keeps the existing prefix.",
+        "Both Magic slots are full. Upgrading keeps this speed roll. The 30% target requires item level 65.",
     };
   if (item.rarity !== "Rare") return null;
   if (full)
@@ -156,7 +156,25 @@ export function guide(
     : evaluate(item, summary);
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
+  // A legal upgrade is independent of the starter route and its profitability.
+  const upgrades: { name: string; effect: string }[] = [];
+  if (actions.some((a) => a.id === "regal" && !a.reason)) {
+    if (
+      item.category === "Boots" &&
+      !summary.blocked.includes("IncreasedLife")
+    ) {
+      upgrades.push(
+        { name: "Essence of the Body", effect: "+80–99 maximum Life" },
+        {
+          name: "Greater Essence of the Body",
+          effect: "+100–119 maximum Life",
+        },
+      );
+    }
+    upgrades.push({ name: "Regal Orb", effect: "Add one random modifier" });
+  }
   return {
+    upgrades,
     unresolved: summary.lines.some((line) => line.group === null),
     fullRare:
       item.rarity === "Rare" &&
