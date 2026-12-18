@@ -182,3 +182,28 @@ it("keeps description numbering out of mods and supports correcting a missing ti
     tiers: [null, "P1", null],
   });
 });
+it("keeps comma-separated defence stats and their tier positions on Agony Locket", () => {
+  const mod = "25% increased Global Armour, Evasion and Energy Shield";
+  const [item] = listings(
+    rows([
+      "Agony Locket",
+      "Gold Amulet",
+      "Quality (Defence Modifiers): +20%",
+      "Item Level: 80",
+      "19% increased Rarity of Items found",
+      "+50 to Spirit",
+      "+106 to maximum Energy Shield",
+      "+3 to Level of all Projectile Skills",
+      "+16% to all Elemental Resistances",
+      mod,
+      "+40% to Cold Resistance",
+      "Sum: 244",
+      "+88% total Elemental Resistance",
+      "~b/o 170 Divine",
+    ]),
+  );
+  expect(item?.mods[5]).toBe(mod.toUpperCase());
+  expect(item?.positions[5]).toBe(150 + 9 * 23);
+  expect(item?.mods).toHaveLength(7);
+  expect(item).toMatchObject({ amount: 170, unit: "Divine", unknown: 0 });
+});

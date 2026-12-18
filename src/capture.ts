@@ -88,7 +88,7 @@ export function listings(input: Line[]) {
       }
       if (derived || /^REQUIRES/.test(l.text)) continue;
       if (
-        /^[+\-]?\d[\d.%]* [A-Z][A-Z %'+\d\-]{2,86}$/.test(l.text) ||
+        /^[+\-]?\d[\d.%]* [A-Z][A-Z %',+\d\-]{2,86}$/.test(l.text) ||
         /^ALLOCATES [A-Z ]+$/.test(l.text)
       ) {
         mods.push(l.text);
