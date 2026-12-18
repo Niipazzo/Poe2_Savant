@@ -29,6 +29,18 @@ export type RollModel = {
 };
 type RuleOut = { tier: Tier; reason: string };
 export type View = PoolView & { preview?: boolean };
+export function scopeBlock(pool: View) {
+  const { input } = pool;
+  if (!input) return pool.reason;
+  if (
+    input.patch !== currentPatch ||
+    (!pool.preview && input.league !== exchangeLeague)
+  )
+    return "No matching action rules for this patch and league.";
+  return input.restriction
+    ? "Unverified restriction · " + input.restriction
+    : "";
+}
 export function actionPool(
   pool: View,
   action: Action,
@@ -55,13 +67,8 @@ export function actionPool(
     floor,
   });
   if (!input) return result(pool.reason);
-  if (
-    input.patch !== currentPatch ||
-    (!pool.preview && input.league !== exchangeLeague)
-  )
-    return result("No matching action rules for this patch and league.");
-  if (input.restriction)
-    return result("Unverified restriction · " + input.restriction);
+  const block = scopeBlock(pool);
+  if (block) return result(block);
   if (input.rarity !== rule.from)
     return result("Requires " + rule.from + " equipment.");
   if (input.level < floor)

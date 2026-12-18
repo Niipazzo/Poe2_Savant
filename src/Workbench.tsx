@@ -1,3 +1,4 @@
+import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
 import {
@@ -467,6 +468,13 @@ export function Workbench() {
             <Item snap={snap} />
             {snap.source === "paste" && <small>Pasted test item</small>}
             <Upgrades snap={snap} />
+            {data?.rollView && (
+              <Outcome
+                key={"outcome:" + snap.item.itemText}
+                snap={snap}
+                view={data.rollView}
+              />
+            )}
             {data?.rollView && (
               <PoolDetails
                 pool={data.rollView}

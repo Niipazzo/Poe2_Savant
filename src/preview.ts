@@ -1,0 +1,139 @@
+import { actionPool, scopeBlock, rolls, type View } from "./actionPools";
+import { type Tier, allowed } from "./pools";
+import { type Variant } from "./crafting";
+
+export const actions = [
+  ...rolls,
+  { id: "chaos", name: "Chaos Orb", from: "Rare", to: "Rare" },
+  { id: "alchemy", name: "Orb of Alchemy", from: "Normal", to: "Rare" },
+  { id: "annul", name: "Orb of Annulment", from: "Magic or Rare", to: "Same" },
+  { id: "divine", name: "Divine Orb", from: "Magic or Rare", to: "Same" },
+] as const;
+export type Step = (typeof actions)[number]["id"];
+export type Selection = {
+  variant?: Variant;
+  remove?: number | undefined;
+  ids?: string[];
+  edge?: "low" | "high";
+};
+export function tiered(step: Step) {
+  return step === "chaos" || rolls.some((r) => r.id === step);
+}
+// A selection describes a possible result, never a request to modify the live item.
+export function preview(view: View, step: Step, selection: Selection = {}) {
+  const { input } = view;
+  const { variant = "Base", remove, ids = [], edge } = selection;
+  const rule = actions.find((r) => r.id === step)!;
+  const currency = (variant === "Base" ? "" : variant + " ") + rule.name;
+  const before = input?.installed ?? [];
+  const after = [...before];
+  let tiers = input?.tiers ?? [];
+  let activeTags = input?.tags ?? [];
+  const originalIndices: (number | null)[] = before.map((_, i) => i);
+  const rarity = rule.to === "Same" ? input?.rarity : rule.to;
+  const values: number[] = [];
+  const result = (reason = "", choices: Tier[] = []) => ({
+    currency,
+    reason,
+    choices,
+    before,
+    originalIndices,
+    after,
+    values,
+    rarity,
+    used: reason ? 0 : 1,
+  });
+  if (!input) return result(view.reason);
+  const block = scopeBlock(view);
+  if (block) return result(block);
+  if (!rule.from.split(" or ").includes(input.rarity))
+    return result(
+      step === "alchemy" && input.rarity === "Magic"
+        ? "Magic Alchemy replacement rules unverified."
+        : "Requires " + rule.from + " equipment.",
+    );
+  if (!tiered(step) && variant !== "Base") return result("No tier variant.");
+
+  if (step === "divine") {
+    if (before.some((t) => t.bounds.length !== 1 || t.lines.length !== 1))
+      return result("Linked or missing ranges · Divine preview unavailable.");
+    if (!before.some((t) => t.bounds[0]![0] !== t.bounds[0]![1]))
+      return result("No variable explicit rolls.");
+    if (!edge) return result("Choose a roll example.");
+    for (const t of before)
+      values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
+    return result();
+  }
+  if (step === "annul" || step === "chaos") {
+    if (before.length < 2) return result("Last-affix removal unverified.");
+    if (
+      remove === undefined ||
+      !Number.isInteger(remove) ||
+      remove < 0 ||
+      !before[remove]
+    )
+      return result("Choose the affix that was removed.");
+    after.splice(remove, 1);
+    originalIndices.splice(remove, 1);
+    const tags = new Set([...input.baseTags, ...after.flatMap((t) => t.adds)]);
+    if (
+      after.some(
+        (t) =>
+          !allowed(
+            t,
+            new Set([
+              ...input.baseTags,
+              ...after.filter((x) => x !== t).flatMap((x) => x.adds),
+            ]),
+          ),
+      )
+    )
+      return result("Removal breaks a required spawn tag.");
+    if (step === "annul") return result();
+    activeTags = [...tags];
+    tiers = [...input.tiers, ...input.removalExtras].filter((t) =>
+      allowed(t, tags),
+    );
+  }
+  const count = step === "alchemy" ? 4 : 1;
+  if (ids.length > count) return result("Too many additions.");
+  for (let i = 0; i < count; i++) {
+    const occupied = { Prefix: 0, Suffix: 0 };
+    for (const t of after) occupied[t.side]++;
+    const add = step === "alchemy" || step === "chaos" ? "exalt" : step;
+    const pool = actionPool(
+      {
+        ...view,
+        blocked: after.map((t) => t.group),
+        input: {
+          ...input,
+          occupied,
+          tiers,
+          tags: activeTags,
+          rarity: add === "exalt" ? "Rare" : input.rarity,
+        },
+      },
+      add,
+      variant,
+    );
+    if (pool.reason) return result(pool.reason);
+    const choices = pool.rows.filter((t) =>
+      t.adds.every((tag) => activeTags.includes(tag)),
+    );
+    if (!choices.length)
+      return result(
+        "No verified additions in this reference. Tag changes and floor exceptions are unresolved.",
+      );
+    if (!ids[i])
+      return result(
+        "Choose " +
+          (count === 1 ? "an outcome." : "affix " + (i + 1) + " of 4."),
+        choices,
+      );
+    const chosen = choices.find((t) => t.id === ids[i]);
+    if (!chosen) return result("Ineligible modifier.");
+    after.push(chosen);
+    originalIndices.push(null);
+  }
+  return result();
+}
