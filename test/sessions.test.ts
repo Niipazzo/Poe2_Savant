@@ -148,3 +148,19 @@ it("records an omen and rib as one paid attempt", () => {
   expect(s.events[0]?.outcome).toBe("unknown");
   expect(() => apply(pending, { ...combined, additional: ["fake"] })).toThrow();
 });
+import { sessionTotal } from "../src/sessions";
+it("totals tag quantities and rejects invalid secondary counts", () => {
+  const names = ["Preserved Rib", "Omen of Sinistral Necromancy"];
+  expect(sessionTotal(names, 2, { [names[0]!]: 3, [names[1]!]: 5 }, [3])).toBe(
+    21,
+  );
+  expect(sessionTotal(names, 2, {}, [3])).toBeNull();
+  expect(() =>
+    apply(stage(start(first), fast), {
+      ...confirm,
+      explicit: true,
+      additional: ["Preserved Rib"],
+      additionalQuantities: [-1],
+    }),
+  ).toThrow();
+});

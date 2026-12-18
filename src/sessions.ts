@@ -16,12 +16,13 @@ export function sessionTotal(
   names: string[],
   quantity: number,
   costs: Snapshot["costs"],
+  additionalQuantities: number[] = [],
 ) {
   let total = 0;
   for (const [i, n] of names.entries()) {
     const price = costs[n];
     if (!price || price <= 0 || !Number.isFinite(price)) return null;
-    total += price * (i === 0 ? quantity : 1);
+    total += price * (i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1));
   }
   return total;
 }
@@ -65,6 +66,7 @@ export type Command =
       op: "confirm";
       currency: string;
       additional?: string[];
+      additionalQuantities?: number[];
       quantity: number;
       cost: number | null;
       explicit?: boolean;
@@ -80,6 +82,7 @@ type EventRow = {
   quantity: number | null;
   currency: string | null;
   additional?: string[];
+  additionalQuantities?: number[];
   cost: number | null;
   outcome: string;
   reason: string | null;
@@ -269,6 +272,12 @@ export function apply(s: Session, cmd: Command): Session {
             cmd.additional.length > 8 ||
             cmd.additional.some((n) => !currencies.includes(n)) ||
             (cmd.additional.length > 0 && cmd.explicit !== true))) ||
+        (cmd.additionalQuantities !== undefined &&
+          (!Array.isArray(cmd.additionalQuantities) ||
+            cmd.additionalQuantities.length !== cmd.additional?.length ||
+            cmd.additionalQuantities.some(
+              (q) => !Number.isSafeInteger(q) || q < 1 || q > 100000,
+            ))) ||
         !Number.isSafeInteger(cmd.quantity) ||
         cmd.quantity < 1 ||
         cmd.quantity > 100000
@@ -276,6 +285,8 @@ export function apply(s: Session, cmd: Command): Session {
         throw Error("Confirm the actual action");
       event.currency = cmd.currency;
       if (cmd.additional?.length) event.additional = [...cmd.additional];
+      if (cmd.additionalQuantities?.length)
+        event.additionalQuantities = [...cmd.additionalQuantities];
       event.quantity = cmd.quantity;
       event.deviation =
         !!cmd.additional?.length ||

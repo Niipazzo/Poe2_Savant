@@ -977,23 +977,33 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await paste(route.start);
           await click("Start session");
           await paste(route.fast);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Transmutation",
           );
           const field = panel.getByLabel("Actual currency");
           await field.fill("sin nec");
           await field.press("Enter");
-          await expect(field).toHaveValue("Omen of Sinistral Necromancy");
-          await click("+ Add currency");
-          const second = panel.getByLabel(/Additional currency 1/);
-          await second.fill("rib");
+          await expect(field).toHaveValue("");
+          await field.fill("rib");
           await panel
             .getByRole("button", { name: "Preserved Rib", exact: true })
             .click();
-          await expect(second).toHaveValue("Preserved Rib");
-          await panel.locator(".extra-entry button").click();
-          await field.fill("Orb of Transmutation");
-          await field.blur();
+          await field.fill("exalted orb");
+          await panel
+            .getByRole("button", { name: "Exalted Orb", exact: true })
+            .click();
+          await expect(panel.locator(".currency-tags > span")).toHaveCount(4);
+          await panel.getByLabel("Quantity of Orb of Transmutation").fill("2");
+          await panel.getByLabel("Quantity of Orb of Transmutation").fill("1");
+          for (const n of [
+            "Exalted Orb",
+            "Preserved Rib",
+            "Omen of Sinistral Necromancy",
+          ])
+            await panel
+              .getByRole("button", { name: "Remove " + n, exact: true })
+              .click();
+          await expect(panel.locator(".currency-tags > span")).toHaveCount(1);
           await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("5");
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("145 Ex");
@@ -1002,7 +1012,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await click("Apply cost");
           await expect(panel.locator(".totals")).toContainText("147 Ex");
           await paste(route.pair);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Augmentation",
           );
           await click("Item prices");
@@ -1015,7 +1025,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           );
           await panel.screenshot({ path: info.outputPath("bench.png") });
         } else {
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Augmentation",
           );
           await expect(panel.locator(".totals")).toContainText("147 Ex");
@@ -1025,7 +1035,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("Unknown");
           await paste(route.hit);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Regal Orb",
           );
           await click("Confirm craft");

@@ -59,38 +59,41 @@ function cost(text: string) {
   }
 }
 function CurrencyField({
-  label,
-  value,
   onChange,
+  full,
 }: {
-  label: string;
-  value: string;
   onChange: (name: string) => void;
+  full: boolean;
 }) {
+  const [value, query] = useState("");
   const [open, show] = useState(false);
   const [active, focus] = useState(0);
-  const selected = currencies.includes(value);
-  const filtered = currencies.filter(
-    (n) =>
-      selected ||
-      value
-        .toLowerCase()
-        .trim()
-        .split(/\s+/)
-        .every((w) => n.toLowerCase().includes(w)),
+
+  const filtered = currencies.filter((n) =>
+    value
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((w) => n.toLowerCase().includes(w)),
   );
   function select(n: string) {
     onChange(n);
+    query("");
     show(false);
     focus(0);
   }
   return (
     <div className="currency-entry">
       <label>
-        {label}
+        Actual currency
         <input
           value={value}
-          placeholder="Type to filter"
+          placeholder={
+            full
+              ? "Remove a currency to add another"
+              : "Type to find a currency"
+          }
+          disabled={full}
           autoComplete="off"
           onFocus={(e) => {
             e.target.select();
@@ -100,7 +103,7 @@ function CurrencyField({
           onClick={() => show(true)}
           onBlur={() => show(false)}
           onChange={(e) => {
-            onChange(e.target.value);
+            query(e.target.value);
             show(true);
             focus(0);
           }}
@@ -111,7 +114,7 @@ function CurrencyField({
             }
             if (e.key === "Enter" && open && filtered[active]) {
               e.preventDefault();
-              select(selected && active === 0 ? value : filtered[active]);
+              select(filtered[active]);
             }
             if (["ArrowDown", "ArrowUp"].includes(e.key)) {
               e.preventDefault();
@@ -162,20 +165,27 @@ function Pending({
 }) {
   const p = s.pending!;
   const guess = suggest(s);
-  const [currency, set] = useState(guess?.currency ?? "");
-  const [quantity, count] = useState("1");
+  const [tags, setTags] = useState(() =>
+    guess ? [{ name: guess.currency, qty: "1" }] : [],
+  );
   const [edited, edit] = useState<string>();
   const [confirm, ack] = useState(false);
   const [reason, note] = useState("");
   const [gap, skip] = useState(false);
   const match = compatible(s.current, p);
-  const [extra, add] = useState<string[]>([]);
-  const names = [currency, ...extra];
-  const units = Number(quantity);
-  const rate = sessionTotal(names, units, data.costs);
-  function change(names: string[]) {
-    set(names[0]!);
-    add(names.slice(1));
+  const names = tags.map((t) => t.name);
+  const currency = names[0] ?? "";
+  const extra = names.slice(1);
+  const quantities = tags.map((t) => Number(t.qty));
+  const units = quantities[0] ?? 0;
+  const valid =
+    units > 0 &&
+    quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
+  const rate = valid
+    ? sessionTotal(names, units, data.costs, quantities.slice(1))
+    : null;
+  function change(next: typeof tags) {
+    setTags(next);
     edit(undefined);
     ack(false);
   }
@@ -240,43 +250,50 @@ function Pending({
           ) : (
             <div className="action-inputs">
               <CurrencyField
-                label="Actual currency"
-                value={currency}
-                onChange={(n) => change([n, ...extra])}
+                full={tags.length >= 9}
+                onChange={(name) =>
+                  change(
+                    names.includes(name)
+                      ? tags.map((t) =>
+                          t.name === name
+                            ? { name, qty: String(Number(t.qty) + 1) }
+                            : t,
+                        )
+                      : [...tags, { name, qty: "1" }],
+                  )
+                }
               />
-              <label>
-                Quantity
-                <input
-                  value={quantity}
-                  onChange={(e) => {
-                    count(e.target.value);
-                    edit(undefined);
-                    ack(false);
-                  }}
-                />
-              </label>
-              {extra.map((x, i) => (
-                <div className="extra-entry" key={i}>
-                  <CurrencyField
-                    label={"Additional currency " + (i + 1) + " × 1"}
-                    value={x}
-                    onChange={(n) =>
-                      change(names.map((v, j) => (j === i + 1 ? n : v)))
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => change(names.filter((_, j) => j !== i + 1))}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-              {extra.length < 8 && (
-                <button type="button" onClick={() => change([...names, ""])}>
-                  + Add currency
-                </button>
-              )}
+              <div className="currency-tags">
+                {tags.map(({ name, qty }) => (
+                  <span key={name}>
+                    {name} ×
+                    <input
+                      aria-label={"Quantity of " + name}
+                      inputMode="numeric"
+                      value={qty}
+                      size={Math.max(1, qty.length)}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (/^\d{0,6}$/.test(v) && Number(v) <= 100000)
+                          change(
+                            tags.map((t) =>
+                              t.name === name ? { name, qty: v } : t,
+                            ),
+                          );
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={"Remove " + name}
+                      onClick={() =>
+                        change(tags.filter((t) => t.name !== name))
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
           <label>
@@ -316,8 +333,7 @@ function Pending({
               (gap
                 ? !confirm || !reason.trim()
                 : names.some((n) => !currencies.includes(n)) ||
-                  !Number.isSafeInteger(units) ||
-                  units < 1 ||
+                  !valid ||
                   (!ok && !confirm))
             }
             onClick={() =>
@@ -328,6 +344,7 @@ function Pending({
                       op: "confirm",
                       currency,
                       additional: extra,
+                      additionalQuantities: quantities.slice(1),
                       quantity: units,
                       cost: total,
                       explicit: confirm,
@@ -357,7 +374,9 @@ function History({ s, send }: { s: Session; send: Send }) {
             {e.currency
               ? [
                   e.quantity + " × " + e.currency,
-                  ...(e.additional ?? []).map((n) => "1 × " + n),
+                  ...(e.additional ?? []).map(
+                    (n, i) => (e.additionalQuantities?.[i] ?? 1) + " × " + n,
+                  ),
                 ].join(" + ")
               : e.corrects
                 ? "Correction to #" + e.corrects
