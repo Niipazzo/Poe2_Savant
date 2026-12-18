@@ -45,6 +45,13 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     const settings = app.windows().find((w) => w.url().endsWith("#settings"));
     if (!settings) throw new Error("No settings window");
     await settings.getByRole("button", { name: "Market", exact: true }).click();
+    const heading = settings.getByRole("heading", { name: "Market Capture" });
+    const search = settings.getByRole("textbox", { name: "Filter asks" });
+    await expect(search).toBeVisible();
+    expect((await search.boundingBox())!.y).toBeGreaterThan(
+      (await heading.boundingBox())!.y + (await heading.boundingBox())!.height,
+    );
+    expect((await search.boundingBox())!.width).toBeGreaterThan(200);
     await settings.getByRole("button", { name: "Review · 0" }).click();
     await expect(settings.getByText("Review queue empty")).toBeVisible();
     await expect(
@@ -56,6 +63,10 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await expect(
       settings.getByRole("button", { name: "Disable Alt+5" }),
     ).toBeVisible();
+    const help = settings.getByRole("button", { name: "Market Capture help" });
+    await expect(help).toHaveAttribute("aria-expanded", "false");
+    await help.click();
+    await expect(settings.getByText(/Alt\+5 reads/)).toBeVisible();
     await settings
       .getByRole("button", { name: "Overlay", exact: true })
       .click();

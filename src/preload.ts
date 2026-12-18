@@ -14,9 +14,10 @@ const bridge = {
   captures: (command?: CaptureCommand) =>
     ipcRenderer.invoke("captures", command) as Promise<CaptureView>,
   onCapture: (fn: () => void) => {
-    ipcRenderer.on("captures:update", fn);
+    const receive = () => fn();
+    ipcRenderer.on("captures:update", receive);
     return () => {
-      ipcRenderer.off("captures:update", fn);
+      ipcRenderer.off("captures:update", receive);
     };
   },
   knowledge:

@@ -1554,3 +1554,44 @@ legend {
 .settings-nav .segments button {
   padding: 0 10px;
 }
+.captures .capture-title,
+.captures .capture-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.captures .capture-title h1 {
+  margin: 0;
+  white-space: nowrap;
+}
+.captures .capture-title {
+  margin: 18px 0;
+}
+.captures .capture-toggle {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.captures button.capture-help {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  color: #dfbb83;
+}
+.captures .capture-tools {
+  margin: 16px 0;
+}
+.captures .capture-tools input {
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+  height: 41px;
+}
+.captures .capture-tools .segments {
+  margin-left: auto;
+}
+.captures #capture-guide {
+  color: #c3c6c8;
+  line-height: 1.55;
+}

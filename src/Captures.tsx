@@ -7,9 +7,11 @@ import {
 } from "./capture";
 export function Captures() {
   const [view, set] = useState<CaptureView>(),
-    [error, fail] = useState(false),
+    [error, fail] = useState(""),
     [filter, search] = useState("");
   const [queue, setQueue] = useState(false);
+  const [help, showHelp] = useState(false);
+  const expanded = help || view?.enabled === false;
   const seq = useRef(0);
   function load(command?: CaptureCommand) {
     const id = ++seq.current;
@@ -17,10 +19,19 @@ export function Captures() {
       (v) => {
         if (id === seq.current) {
           set(v);
-          fail(false);
+          fail("");
         }
       },
-      () => fail(true),
+      () => {
+        if (id === seq.current)
+          fail(
+            command && "edit" in command
+              ? "Couldn’t save this review. Check the edited fields."
+              : command
+                ? "Couldn’t update Market Capture. Retry the action."
+                : "Couldn’t refresh saved asks. Try again.",
+          );
+      },
     );
   }
   useEffect(() => {
@@ -39,35 +50,58 @@ export function Captures() {
       .includes(filter.toLowerCase()),
   );
   return (
-    <section className="captures">
-      <h1>Market Capture</h1>
-      <p>
-        Alt+5 reads the visible English market once while PoE2 is focused. Use
-        it only with Search Results open. Local OCR saves asking prices, item
-        details and visible filters. Images are discarded. No uploads or
-        automatic valuation.
+    <div className="captures">
+      <div className="capture-title">
+        <h1>Market Capture</h1>
+        {view?.enabled && (
+          <button
+            className="capture-help"
+            aria-label="Market Capture help"
+            aria-expanded={expanded}
+            aria-controls="capture-guide"
+            onClick={() => showHelp(!help)}
+          >
+            ?
+          </button>
+        )}
+        {view && (
+          <button
+            className="capture-toggle"
+            onClick={() => {
+              showHelp(false);
+              load({ enable: !view.enabled });
+            }}
+          >
+            {view.enabled ? "Disable Alt+5" : "Enable Alt+5 for this session"}
+          </button>
+        )}
+      </div>
+      <p id="capture-guide" hidden={!expanded}>
+        Alt+5 reads the visible English market once per press while PoE2 is
+        focused. Use it with Search Results open. Savant saves asking prices,
+        item details and visible filters locally. Hidden filters stay unknown.
+        Screenshots are discarded. Nothing is uploaded or used for automatic
+        valuation.
       </p>
-      {error && (
-        <p role="alert">
-          Couldn’t read or save market observations. Check edited fields and
-          retry.
-        </p>
+      {error ? (
+        <div role="alert">
+          {error} <button onClick={() => load()}>Refresh</button>
+        </div>
+      ) : (
+        view?.status &&
+        !["Ready · Alt+5", "Disabled"].includes(view.status) && (
+          <p role="status">{view.status}</p>
+        )
       )}
       {view && (
         <>
-          <div className="market-line">
-            <button onClick={() => load({ enable: !view.enabled })}>
-              {view.enabled ? "Disable Alt+5" : "Enable Alt+5 for this session"}
-            </button>
-            <span role="status">{view.status}</span>
+          <div className="capture-tools">
             <input
               aria-label="Filter asks"
               placeholder="Find item or modifier"
               value={filter}
               onChange={(e) => search(e.target.value)}
             />
-          </div>
-          <div className="market-line">
             <div className="segments">
               <button aria-pressed={!queue} onClick={() => setQueue(false)}>
                 All asks · {all.length}
@@ -76,11 +110,16 @@ export function Captures() {
                 Review · {pending.length}
               </button>
             </div>
-            <p>Visible filters only · Hidden conditions unknown</p>
           </div>
-          {queue && !rows.length && (
+          {!rows.length && (
             <p>
-              {pending.length ? "No matching reviews" : "Review queue empty"}
+              {filter
+                ? "No matching asks"
+                : queue
+                  ? "Review queue empty"
+                  : view.enabled
+                    ? "Press Alt+5 on market search results to capture your first listings."
+                    : "No saved asks yet."}
             </p>
           )}
           {rows.map((r) => (
@@ -175,6 +214,6 @@ export function Captures() {
           ))}
         </>
       )}
-    </section>
+    </div>
   );
 }
