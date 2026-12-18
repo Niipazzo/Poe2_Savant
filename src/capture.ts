@@ -235,6 +235,13 @@ export function reviewState(row: Evidence) {
   const result = row.initialConfidence ?? classify(row);
   return { ...result, pending: !row.reviewed && result.grade !== "High" };
 }
+export function groupAsks(rows: Evidence[]) {
+  const all = rows.map((r) => ({ ...r, assessment: reviewState(r) }));
+  return {
+    pending: all.filter((r) => r.assessment.pending),
+    processed: all.filter((r) => !r.assessment.pending),
+  };
+}
 export function description(
   row: Pick<Row, "tiers" | "mods"> &
     Partial<Pick<Row, "quality" | "corrupted">>,

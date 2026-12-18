@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
   rare,
+  rapidQuiver,
   trap,
   waystone,
   route,
@@ -111,6 +112,13 @@ return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:
             .toBe("Couldn’t read this item.");
           await expect(error).toBeVisible();
         }
+        await scan(rapidQuiver);
+        await expect(
+          view.getByText(
+            /Price check first.*T1.*Attack Speed.*T2.*Projectile Speed/,
+          ),
+        ).toBeVisible();
+        await expect(view.locator(".next-craft")).toHaveCount(0);
         await scan(rare);
         const details = view.getByRole("button", {
           name: "Details",
@@ -498,7 +506,33 @@ Patch: 1.0
           await click("Details");
           await click("Simulation");
           const sim = panel.locator(".simulation");
+          await expect(sim.getByText("Alternative routes")).toBeVisible();
+          const body = sim
+            .locator(".route-list button")
+            .filter({ hasText: "Essence of the Body" })
+            .first();
+          await expect(body).toContainText("Guaranteed mod");
+          await body.click();
+          await sim.locator(".sim-options button").first().click();
+          await expect(
+            sim.getByText(/Guaranteed prefix · rescan/),
+          ).toBeVisible();
+          await click("Reset simulation");
+          await expect(
+            sim
+              .locator(".route-list button")
+              .filter({ hasText: "Regal Orb" })
+              .first(),
+          ).toContainText("Regal Orb");
           await expect(sim.getByLabel("Next action")).toHaveValue("regal");
+          await sim
+            .locator(".route-list button")
+            .filter({ hasText: "Greater Regal Orb" })
+            .first()
+            .click();
+          await expect(sim.getByLabel("Next action")).toHaveValue(
+            "regal:Greater",
+          );
           await sim.locator(".sim-options button").first().click();
           await expect(sim.getByText(/Rare · Rough Greaves/)).toBeVisible();
           await click("Reset simulation");

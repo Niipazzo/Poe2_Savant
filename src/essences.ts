@@ -354,3 +354,61 @@ export const essences = facts.map(([name, i, side, effect]) => ({
   rare: name.startsWith("Perfect "),
   source: "https://poe2db.tw/us/" + name.replaceAll(" ", "_"),
 }));
+export const groups: Record<string, string[]> = {
+  "the Body": ["IncreasedLife"],
+  "the Mind": ["IncreasedMana"],
+  Insulation: ["FireResistance"],
+  Thawing: ["ColdResistance"],
+  Grounding: ["LightningResistance"],
+  Ruin: ["ChaosResistance"],
+  Abrasion: ["LocalPhysicalDamage"],
+  Flames: ["LocalFireDamage"],
+  Ice: ["LocalColdDamage"],
+  Electricity: ["LocalLightningDamage"],
+  Command: ["AlliesInPresenceAllDamage"],
+  Battle: ["LocalAccuracyRating", "IncreasedAccuracy"],
+  Haste: ["LocalIncreasedAttackSpeed"],
+  Alacrity: ["IncreasedCastSpeed"],
+  Seeking: ["LocalCriticalStrikeChance", "SpellCriticalStrikeChance"],
+  Opulence: ["ItemFoundRarityIncrease"],
+  Sorcery: [
+    "WandMoreSpellDamage",
+    "StaffMoreSpellDamage",
+    "FocusMoreSpellDamage",
+  ],
+  "the Infinite": ["Strength", "Dexterity", "Intelligence"],
+  Enhancement: [
+    "LocalPhysicalDamageReductionRatingPercent",
+    "LocalEvasionRatingIncreasePercent",
+    "LocalEnergyShieldPercent",
+    "LocalArmourAndEvasion",
+    "LocalArmourAndEnergyShield",
+    "LocalEvasionAndEnergyShield",
+  ],
+};
+
+export const uncertainEssence = (family: string) =>
+  family === "the Infinite" || family === "Enhancement";
+export function upgrades(
+  category: string,
+  blocked: string[],
+  occupied: Record<"Prefix" | "Suffix", number>,
+) {
+  return essences.flatMap((e) => {
+    if (
+      e.rare ||
+      !e.classes.includes(category) ||
+      occupied[e.side] >= (category === "Jewels" ? 2 : 3)
+    )
+      return [];
+    const family = e.name.split("Essence of ")[1]!;
+    const targets = groups[family];
+    if (
+      !targets ||
+      uncertainEssence(family) ||
+      targets.some((t) => blocked.includes(t))
+    )
+      return [];
+    return [{ ...e, targets }];
+  });
+}

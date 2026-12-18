@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import {
   description,
   parseDescription,
-  reviewState,
+  groupAsks,
   units,
   type CaptureView,
   type CaptureCommand,
@@ -113,19 +113,15 @@ export function Captures() {
     load();
     return off;
   }, []);
-  const all = (view?.rows ?? []).map((r) => ({
-    ...r,
-    assessment: reviewState(r),
-  }));
-  const pending = all.filter((r) => r.assessment.pending);
-  const rows = (queue ? pending : all).filter((r) =>
+  const all = view?.rows ?? [];
+  const { pending, processed } = groupAsks(all);
+  const matches = (r: (typeof all)[number]) =>
     (r.name + " " + r.base + " " + r.mods.join(" "))
       .toLowerCase()
-      .includes(filter.toLowerCase()),
-  );
-  const active = rows.filter((r) => !r.reviewed),
-    reviewed = rows.filter((r) => r.reviewed);
-  const renderRow = (r: (typeof all)[number]) => (
+      .includes(filter.toLowerCase());
+  const active = pending.filter(matches);
+  const complete = processed.filter(matches);
+  const renderRow = (r: (typeof pending)[number]) => (
     <details key={r.id}>
       <summary>
         <strong>
@@ -309,7 +305,7 @@ export function Captures() {
               </button>
             </div>
           </div>
-          {!rows.length && (
+          {!active.length && (queue || !complete.length) && (
             <p>
               {filter
                 ? "No matching asks"
@@ -321,10 +317,10 @@ export function Captures() {
             </p>
           )}
           {active.map(renderRow)}
-          {!queue && reviewed.length > 0 && (
+          {!queue && complete.length > 0 && (
             <details className="reviewed-asks">
-              <summary>Reviewed · {reviewed.length}</summary>
-              {reviewed.map(renderRow)}
+              <summary>Processed · {complete.length}</summary>
+              {complete.map(renderRow)}
             </details>
           )}
         </>

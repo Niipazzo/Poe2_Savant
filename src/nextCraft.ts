@@ -136,3 +136,68 @@ export function rankNext(
           : "");
   return { rolls, options, stop, first: stop ? undefined : options[0] };
 }
+
+export function quickCheck(
+  item: import("./crafting").Equipment,
+  view: View | undefined,
+  a: import("./evaluation").Assessment,
+) {
+  const c = a.next;
+  if (
+    item.rarity !== "Magic" ||
+    a.decision.verdict !== "Manual Review" ||
+    item.restrictions.length ||
+    !c ||
+    c.block ||
+    c.budget === null
+  )
+    return;
+  const rolls = [
+    ...new Map(
+      item.mods
+        .filter((m) => m.type === "Prefix" || m.type === "Suffix")
+        .map((m) => [m.instance, m]),
+    ).values(),
+  ];
+  if (rolls.length !== 2) return;
+  if (c.sale === null) {
+    if (!rolls.every((m) => m.tier === 1 || m.tier === 2)) return;
+    return (
+      "Price check first · " +
+      rolls
+        .sort((x, y) => x.tier! - y.tier!)
+        .map((m) => "T" + m.tier + " " + m.text.replace(/\([\d.-]+\)/g, ""))
+        .join(" · ")
+    );
+  }
+  const advice = a.advice;
+  if (
+    !view?.input ||
+    view.preview ||
+    !advice ||
+    advice.preview ||
+    c.sale >= c.trade
+  )
+    return;
+  const { options, stop } = rankNext(view, advice, c);
+  if (stop) return;
+  const eligible = options.filter(
+    (o) => !o.reason && !o.row.stale && !o.row.warning && o.row.cost !== null,
+  );
+  const essence = eligible.find(
+    (o) => o.row.kind === "Guaranteed" && o.row.name.includes("Essence of "),
+  );
+  const regal = eligible.find((o) => o.row.name === "Regal Orb");
+  const option = essence ?? regal;
+  if (!option) return;
+  const money = new PriceDisplay(a.display);
+  return (
+    "Compare " +
+    option.row.name +
+    " (" +
+    price(option.row) +
+    ") · resale threshold " +
+    money.format(Math.max(c.trade, c.sale + option.row.cost!)) +
+    " · profit unverified"
+  );
+}

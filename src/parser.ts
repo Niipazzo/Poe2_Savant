@@ -96,6 +96,11 @@ export function parseItem(input: string) {
       requirements.push(line);
       continue;
     }
+    if (
+      category === "Quivers" &&
+      line === "Can only be equipped if you are wielding a Bow."
+    )
+      continue;
     if (/^Note:/.test(line)) continue;
     if (
       category === "Waystones" &&

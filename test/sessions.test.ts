@@ -283,3 +283,59 @@ it("prices missing history for display without changing recorded spend", () => {
   expect(estimatedSpend(s, { [confirm.currency]: 3 })).toBe(3);
   expect(balance(s).remaining).toBeNull();
 });
+import { observations, routeBudget } from "../src/craftEvidence";
+it("uses only confirmed single-roll observations and blocks mismatched spend", () => {
+  const pending = stage(start(first), fast);
+  expect(routeBudget(pending, fast)).toBeNull();
+  expect(observations(pending)).toHaveLength(0);
+  const s = apply(pending, confirm);
+  expect(routeBudget(s, fast)).toBe(145);
+  expect(routeBudget(s, pair)).toBeNull();
+  expect(observations(s)).toHaveLength(1);
+  expect(
+    observations(apply(pending, { ...confirm, quantity: 2 })),
+  ).toHaveLength(0);
+  expect(
+    observations(
+      apply(stage(start(first), pair), { ...confirm, explicit: true }),
+    ),
+  ).toHaveLength(0);
+});
+it("recomputes evidence after edits without duplicating observations", () => {
+  const s = apply(stage(start(first), fast), confirm);
+  const edited = apply(s, {
+    op: "edit",
+    step: 1,
+    action: {
+      ...confirm,
+      currency: "Greater Orb of Transmutation",
+      explicit: true,
+    },
+  });
+  expect(observations(edited)).toHaveLength(1);
+  expect(observations(edited)[0]?.currency).toBe(
+    "Greater Orb of Transmutation",
+  );
+  expect(observations(edited)[0]?.id).toBe(observations(s)[0]?.id);
+  expect(
+    observations(
+      apply(s, {
+        op: "edit",
+        step: 1,
+        action: { op: "gap", reason: "Missed scan", cost: null },
+      }),
+    ),
+  ).toEqual([]);
+});
+it("keeps the previous craft archived when starting another", () => {
+  const old = apply(apply(stage(start(first), fast), confirm), {
+    op: "stop",
+    reason: "Finished",
+  });
+  const next = start(pair);
+  const db = new Map(
+    [...sessionRows(old), ...sessionRows(next)].map((r) => [r.id, r.state]),
+  );
+  expect(db.get(old.id)).toEqual(old);
+  expect(db.get("workbench:1")).toEqual(next);
+});

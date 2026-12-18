@@ -128,10 +128,14 @@ export function assess(
   patch: string,
   display = new PriceDisplay(),
 ): Decision {
-  if (g?.unresolved)
+  if (g?.unresolved) {
+    const context = !patch && !g.snapshot.patch ? " Patch unconfirmed." : "";
+    if (g.fullRare && g.title) return review(g.reason + context);
     return review(
-      "Check unidentified modifiers before relying on a valuation.",
+      "Some rolls are outside valuation coverage. Check the as-is price." +
+        context,
     );
+  }
   if (!g?.strategy || g.issue || g.outcome === "unknown")
     return review(g?.issue ?? "This item is outside verified boots coverage.");
   if (

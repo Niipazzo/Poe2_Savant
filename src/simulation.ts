@@ -1,3 +1,4 @@
+import { upgrades } from "./essences";
 import {
   actionPool,
   chance,
@@ -21,6 +22,7 @@ export type Config = {
 type Side = Tier["side"];
 type Mark = { index: number; name: string; blood: boolean };
 export type State = {
+  forced?: { effect: string; side: Side };
   installed: Tier[];
   original: (string | null)[];
   rarity: string;
@@ -40,6 +42,7 @@ type Choice = {
   inputs: string[];
   cost: number | null;
   warning: string;
+  essence?: ReturnType<typeof upgrades>[number];
 };
 type Result =
   | "Hit"
@@ -105,7 +108,7 @@ function rebuild(c: Config, s: State): View {
     input: { ...input, installed: s.installed, rarity: s.rarity, occupied },
   };
 }
-function choices(c: Config, s: State) {
+export function choices(c: Config, s: State) {
   const list: Choice[] = [];
   if (s.stop || !c.view.input) return list;
   const view = rebuild(c, s),
@@ -164,6 +167,22 @@ function choices(c: Config, s: State) {
         ["Orb of Annulment"],
         "Random removal can destroy any installed roll.",
       );
+    }
+    if (s.rarity === "Magic" && !s.hidden) {
+      for (const e of upgrades(i.category, view.blocked, i.occupied)) {
+        list.push({
+          id: "essence:" + e.name,
+          name: e.name,
+          inputs: [e.name],
+          cost: cost([e.name], c.prices),
+          warning:
+            "Magic → Rare · guaranteed " +
+            e.side.toLowerCase() +
+            " · " +
+            e.effect,
+          essence: e,
+        });
+      }
     }
     const bone = bones.find((b) => b.classes.split("|").includes(i.category));
     const open = sides.filter((side) => i.occupied[side] < 3);
@@ -313,7 +332,19 @@ export function expand(
   }
   if (id === "stop")
     push("Keep current state", "Stopped", { stop: "Stopped by player" });
-  else if (id === "echo")
+  else if (action.essence) {
+    const { effect, side, targets } = action.essence;
+    const matches = targets.includes(c.goal);
+    push(effect, matches ? (c.floor === 0 ? "Hit" : "Unknown") : "Miss", {
+      forced: { effect, side },
+      rarity: "Rare",
+      stop:
+        "Guaranteed " +
+        side.toLowerCase() +
+        " · rescan for actual roll" +
+        (matches && c.floor > 0 ? " · modifier level unverified" : ""),
+    });
+  } else if (id === "echo")
     push("Reroll choices once", "Prepared", { echo: true });
   else if (id === "reveal")
     push(
