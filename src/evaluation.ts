@@ -20,7 +20,11 @@ export type Assessment = {
   recipeCount?: number;
   advice?: import("./techniques").Advice;
   reportId?: number;
-  budget?: { spent: number; remaining: number | null } | null;
+  budget?: {
+    estimated?: boolean;
+    spent: number;
+    remaining: number | null;
+  } | null;
   decision: Decision;
   staleAt?: number;
   estimate: { price: number; currency: string; at: number } | null;

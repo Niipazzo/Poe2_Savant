@@ -1,0 +1,133 @@
+import { it, expect } from "vitest";
+import { parseItem } from "../src/parser";
+import { resolvePool, reference, type Tier } from "../src/pools";
+import { exchangeLeague } from "../src/prices";
+import { startTree, expand, type Config } from "../src/simulation";
+import { route } from "./item-samples";
+function config(text = route.start): Config {
+  const item = parseItem(text);
+  if (item.status !== "Item") throw Error();
+  const view = resolvePool([reference], item, {
+    league: exchangeLeague,
+    patch: "1.0",
+  });
+  return {
+    view,
+    goal: "MovementVelocity",
+    floor: 0,
+    prices: {
+      "Orb of Transmutation": 2,
+      "Orb of Augmentation": 3,
+      "Preserved Rib": 7,
+      "Omen of Abyssal Echoes": 11,
+      "Scarlet Hide": 9,
+      "Exalted Orb": 1,
+    },
+    uncertain: [],
+    limit: 80,
+  };
+}
+it("keeps hits, partial rolls, misses and truncated probability distinct", () => {
+  const c = config(),
+    i = c.view.input!;
+  i.tiers = [2, 3, 5].map((value, k): Tier => ({
+    ...reference.mods[0]!,
+    id: "t" + k,
+    group: k === 2 ? "other" : c.goal,
+    side: k === 2 ? "Suffix" : "Prefix",
+    adds: [],
+    level: 20 - k,
+    weight: { kind: "confirmed", value },
+  }));
+  i.model = {
+    patch: i.patch,
+    league: i.league,
+    base: i.base,
+    category: i.category,
+    level: i.level,
+    action: "transmute",
+    variant: "Base",
+    revision: reference.revision,
+    source: "fixture",
+    complete: true,
+    ids: i.tiers.map((t) => t.id),
+    selection: "flat",
+  };
+  c.floor = 20;
+  const root = startTree(c),
+    r = expand(c, root);
+  expect(r.branches.map((b) => [b.result, b.state.mass])).toEqual([
+    ["Hit", 0.2],
+    ["Partial", 0.3],
+    ["Miss", 0.5],
+  ]);
+  expect(r.branches[0]!.state.stop).toMatch(/target/i);
+  expect(r.branches[2]!.state.spent).toBe(2);
+  expect(root.installed).toHaveLength(0);
+  expect(expand({ ...c, limit: 2 }, root).unexplored).toBeCloseTo(0.5);
+  expect(expand(c, root, undefined, () => true).unexplored).toBe(1);
+  delete i.model;
+  expect(expand(c, root).unknown).toBe(1);
+});
+it("reserves, fills, then either reveals free or uses one Echo", () => {
+  const c = config(route.hit),
+    s = startTree(c);
+  const reserved = expand(c, s, "reserve").branches[0]!.state;
+  const preview = expand({ ...c, limit: 1 }, reserved, "exalt");
+  expect(preview.reason).toMatch(/Hidden modifier.*Branch limit/);
+  expect(preview.branches[0]?.result).toBe("Unknown");
+  expect(reserved.spent).toBe(7);
+  const filled = expand(c, reserved, "exalt").branches[0]!.state;
+  expect(filled.spent).toBe(8);
+  expect(expand(c, filled, "reveal").branches[0]!.state.spent).toBe(8);
+  const echo = expand(c, filled, "echo").branches[0]!.state;
+  expect(echo.spent).toBe(19);
+  expect(expand(c, echo).actions.some((a) => a.id === "echo")).toBe(false);
+});
+it("charges only committed marks and locks once", () => {
+  const c = config(route.hit),
+    s = startTree(c);
+  const first = expand(c, s, "mark:0:0").branches[0]!.state;
+  const two = expand(c, first, "mark:1:0").branches[0]!.state;
+  expect(two.spent).toBe(0);
+  const done = expand(c, two, "reforge").branches[0]!.state;
+  expect(done.spent).toBe(18);
+  expect(done.stop).toMatch(/irreversible/i);
+  expect(expand(c, done).actions).toHaveLength(0);
+});
+it("checks surviving groups, charges a miss once and stops repeated states", () => {
+  const c = config(route.fast);
+  c.goal = "NoSuchGroup";
+  const initial = startTree(c);
+  const miss = expand(c, initial, "augment").branches[0]!.state;
+  expect(structuredClone(miss).original).toEqual([...initial.original, null]);
+  expect(miss.spent).toBe(3);
+  const annul = expand(c, miss, "annul");
+  expect(annul.branches.some((b) => b.state.stop.includes("Repeated"))).toBe(
+    true,
+  );
+  const recovery = annul.branches.find((b) => !b.state.stop)!;
+  expect(recovery.state.original).toEqual([null]);
+  expect(recovery.state.spent).toBeNull();
+  expect(
+    expand(c, recovery.state, "augment").branches.every(
+      (b) => b.state.installed.filter((t) => t.side === "Prefix").length === 1,
+    ),
+  ).toBe(true);
+  expect(expand(c, miss, "augment").branches).toEqual([]);
+  expect(expand(c, miss, "stop").branches[0]!.state.spent).toBe(3);
+});
+it("does not charge for unused commitments or allow blocked targets", () => {
+  const c = config(route.hit),
+    s = startTree(c);
+  const m = expand(c, s, "mark:1:0").branches[0]!.state;
+  expect(expand(c, m, "mark:1:0").branches).toEqual([]);
+  expect(expand(c, m, "stop").branches[0]!.state.spent).toBe(0);
+  expect(
+    expand({ ...c, prices: {} }, m, "reforge").branches[0]!.state.spent,
+  ).toBeNull();
+  expect(
+    expand(c, { ...s, visited: Array<string>(9).fill("x") }, "reserve")
+      .branches[0]!.state.stop,
+  ).toMatch(/Depth/);
+});

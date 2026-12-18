@@ -1856,3 +1856,72 @@ legend {
   grid-column: 1/-1;
   min-width: 0;
 }
+.bench-grid > .simulation {
+  width: min(100%, 1080px);
+  font-size: 13px;
+}
+.simulation-controls,
+.sim-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.sim-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: 30px;
+}
+.simulation select,
+.simulation input {
+  width: 100%;
+  margin-top: 5px;
+}
+.simulation label {
+  min-width: 0;
+}
+.sim-roll {
+  margin: 5px 0;
+  color: #b9c9de;
+}
+.sim-roll b,
+.sim-options b {
+  color: #e6c382;
+}
+.sim-options button,
+.sim-back {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin: 5px 0;
+}
+.sim-options button small {
+  margin: 2px 0;
+  color: #9ed6cd;
+}
+.sim-options {
+  max-height: 48vh;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-right: 6px;
+}
+@media (max-width: 820px) {
+  .sim-columns,
+  .simulation-controls {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+.market .simulation .sim-options button,
+.market .simulation .sim-back {
+  height: auto;
+  min-height: 32px;
+  padding: 7px 10px;
+}
+.simulation-controls label,
+.simulation .sim-columns label {
+  display: block;
+}

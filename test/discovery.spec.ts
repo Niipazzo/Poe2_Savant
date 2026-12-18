@@ -360,7 +360,7 @@ Patch: 1.0
         const sections = panel.getByRole("navigation", {
           name: "Crafting sections",
         });
-        await expect(sections.getByRole("button")).toHaveCount(3);
+        await expect(sections.getByRole("button")).toHaveCount(4);
         await expect(
           sections.getByRole("button", { name: "Overview" }),
         ).toHaveAttribute("aria-pressed", "true");
@@ -496,6 +496,17 @@ Patch: 1.0
 
           await click("Overview");
           await click("Details");
+          await click("Simulation");
+          const sim = panel.locator(".simulation");
+          await expect(sim.getByLabel("Next action")).toHaveValue("regal");
+          await sim.locator(".sim-options button").first().click();
+          await expect(sim.getByText(/Rare · Rough Greaves/)).toBeVisible();
+          await click("Reset simulation");
+          await expect(sim.getByLabel("Next action")).toHaveValue("regal");
+          await panel.screenshot({
+            path: test.info().outputPath("guided.png"),
+          });
+          await click("Overview");
           const outcome = panel.locator(".outcome");
           await outcome.locator("summary").click();
           await outcome.getByLabel("Find outcome").fill("Robust");

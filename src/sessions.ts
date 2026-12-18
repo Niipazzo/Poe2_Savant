@@ -90,7 +90,7 @@ export function revealSide(s: Session) {
 }
 export type Command =
   | { op: "edit"; step: number; action: StepAction }
-  | { op: "reveal"; echo: boolean; cost: number | null }
+  | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
   | { op: "ignore" }
   | { op: "reset" }
   | { op: "stop"; reason: string }
@@ -103,10 +103,12 @@ export type Command =
       quantity: number;
       cost: number | null;
       explicit?: boolean;
+      estimated?: boolean;
     }
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  estimated?: boolean;
   revisionOfStep?: Pick<
     EventRow,
     | "currency"
@@ -240,9 +242,10 @@ export function sessionRates(
   for (const q of quotes) {
     const name = resourceNames.get(q.id) ?? q.name;
     if (!q.price || !currencies.includes(name) || rates[name] != null) continue;
-    if (q.confidence === "Conflict" || q.confidence === "Thin")
+    if (q.confidence === "Conflict" || q.confidence === "Thin") {
+      delete rates[name];
       indicative[name] = q.price;
-    else rates[name] = q.price;
+    } else rates[name] = q.price;
   }
   return { rates, indicative };
 }
@@ -271,6 +274,7 @@ export function effectiveSteps(s: Session) {
       rows.set(original.step, {
         ...original,
         ...e.revisionOfStep,
+        estimated: e.estimated === true,
         cost: e.cost,
       });
   }
@@ -296,6 +300,9 @@ export function balance(s: Session) {
   spent = Number(spent.toPrecision(14));
   return {
     spent,
+    ...(effectiveSteps(s).some((e) => e.estimated)
+      ? { estimated: true as const }
+      : {}),
     remaining: unknown
       ? null
       : Number((s.initial.policy.investment - spent).toPrecision(14)),
@@ -405,6 +412,12 @@ export function apply(s: Session, cmd: Command): Session {
       throw Error("Review item identity and spending");
     event.cost = cmd.cost;
     event.after = after;
+    if (
+      (cmd.op === "confirm" || (cmd.op === "reveal" && cmd.echo)) &&
+      cmd.estimated === true &&
+      cmd.cost !== null
+    )
+      event.estimated = true;
     if (cmd.op === "reveal") {
       const side = revealSide(s);
       if (
@@ -495,6 +508,8 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  rateScope?: Snapshot["scope"];
+  rateWarnings?: string[];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];
   advice?: import("./techniques").Advice;
@@ -513,4 +528,24 @@ export function sessionRows(state: Session) {
   const rows = [{ kind: "craft" as const, id: activeKey, state }];
   if (state.closed) rows.push({ kind: "craft", id: state.id, state });
   return rows;
+}
+export function estimatedSpend(s: Session, rates: Snapshot["costs"]) {
+  const paid = recordedCosts(s);
+  let total = 0;
+  for (const e of effectiveSteps(s)) {
+    if (!paid.has(e.step)) continue;
+    const amount =
+      paid.get(e.step) ??
+      (e.currency
+        ? sessionTotal(
+            [e.currency, ...(e.additional ?? [])],
+            e.quantity ?? 1,
+            rates,
+            e.additionalQuantities,
+          )
+        : null);
+    if (amount === null) return null;
+    total += amount;
+  }
+  return total;
 }
