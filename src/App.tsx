@@ -1,3 +1,4 @@
+import { modifierLabel } from "./modifierLabel";
 import { Captures } from "./Captures";
 import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
@@ -349,7 +350,7 @@ const messages = {
   Unsupported: "This item class or rarity isn’t supported.",
 };
 function readable(group: string) {
-  return group.replace(/([a-z])([A-Z])/g, "$1 $2");
+  return modifierLabel(group);
 }
 function Discovery({ notice }: { notice: Notice }) {
   const [asking, ask] = useState(false);
@@ -546,7 +547,11 @@ function Recommendation({
             ? "Your estimate · " +
               new PriceDisplay(value.display).format(
                 estimate.price,
-                estimate.currency === "Div" ? "Div" : "Ex",
+                estimate.currency === "Chaos"
+                  ? "Chaos"
+                  : estimate.currency === "Div"
+                    ? "Div"
+                    : "Ex",
               ) +
               " · " +
               (estimate.at > now + 60000

@@ -208,3 +208,10 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
     rmSync(dir, { recursive: true, force: true });
   }
 });
+import { modifierLabel } from "../src/modifierLabel";
+it("names the projectile roll without exposing its internal group key", () => {
+  expect(modifierLabel("AdditionalArrowChanceCanExceed100%")).toBe(
+    "Bow Attacks · Surpassing chance to fire an additional Projectile",
+  );
+  expect(modifierLabel("IncreasedLife")).toBe("Increased Life");
+});

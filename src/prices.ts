@@ -87,7 +87,7 @@ export type Entry =
       confirmAgainst?: string;
       type: Valuation;
       value: string;
-      currency: Unit;
+      currency: Unit | "Chaos";
       note: string;
     };
 export const exchangeLeague = "Conquerors of Wraeclast";

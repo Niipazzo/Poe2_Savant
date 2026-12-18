@@ -11,7 +11,7 @@ import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
 import { loadPools } from "./poolStorage";
 import { resolvePool } from "./pools";
-import { assessMarket } from "./evaluation";
+import { assessMarket, chaosConversion } from "./evaluation";
 import { limits } from "./financial";
 
 import { parseItem, type Inspection } from "./parser";
@@ -695,14 +695,19 @@ async function start() {
                   ratesForAsks,
                 )
               : undefined;
+            const chaos =
+              sell?.currency === "Chaos"
+                ? chaosConversion(data, Date.now())
+                : null;
             value.next = {
               comparison,
               saleUncertain:
-                !!sell &&
-                sell.currency === "Div" &&
-                (stale ||
-                  staleCosts.includes("Divine Orb") ||
-                  !prices["Divine Orb"]),
+                !!chaos?.reason ||
+                (!!sell &&
+                  sell.currency === "Div" &&
+                  (stale ||
+                    staleCosts.includes("Divine Orb") ||
+                    !prices["Divine Orb"])),
               scanId: inspectionId,
               trade: policy.trade,
               budget:
@@ -760,6 +765,7 @@ async function start() {
             });
             const expiry = Math.min(
               value.staleAt ?? Infinity,
+              chaos?.expiry ?? Infinity,
               ...[
                 comparison?.current,
                 ...Object.values(comparison?.added ?? {}),

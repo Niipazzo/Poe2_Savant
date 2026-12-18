@@ -9,7 +9,7 @@ const pct = (n: number | null) =>
   n === null ? "Unknown" : Number(n.toFixed(2)) + "%";
 const moneyInput = (s: string) =>
   s.trim() && Number.isFinite(+s) && +s >= 0 && +s <= 1e12 ? +s : null;
-const label = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
+import { modifierLabel as label } from "./modifierLabel";
 type Picked = {
   group: string;
   label: string;

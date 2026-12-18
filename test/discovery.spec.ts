@@ -669,6 +669,14 @@ Patch: 1.0
               panel.getByLabel("Value", { exact: true }),
             ).toHaveValue("");
           };
+          const saleUnit = panel.getByRole("combobox", {
+            name: "Currency",
+            exact: true,
+          });
+          await saleUnit.selectOption("Chaos");
+          await observe("As-is", "2.5");
+          await expect(view.locator(".verdict")).toContainText("2.5 Chaos");
+          await saleUnit.selectOption("Ex");
           await observe("As-is", "40");
           await observe("BodyLow", "100");
           await observe("BodyHigh", "105");

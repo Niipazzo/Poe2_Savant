@@ -1,3 +1,4 @@
+import { modifierLabel } from "./modifierLabel";
 import { alternativesFor } from "./craftTargets";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import {
@@ -255,7 +256,7 @@ export function techniques(
   const statsOf = (tiers: Tier[]) =>
     [...new Set(tiers.map((t) => t.group))]
       .slice(0, 4)
-      .map((g) => g.replace(/([a-z])([A-Z])/g, "$1 $2"))
+      .map(modifierLabel)
       .join(", ");
   const label = (t: Tier) =>
     [t.name, input.original[installed.indexOf(t)]].filter(Boolean).join(" · ");

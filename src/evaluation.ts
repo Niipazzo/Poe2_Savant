@@ -222,6 +222,41 @@ export function assess(
   };
 }
 
+export function chaosConversion(data: MarketData, now: number) {
+  const rate = data.rates.find((r) => r.name === "Chaos Orb");
+  const needed =
+    rate?.currency === "Div"
+      ? [rate, data.rates.find((r) => r.name === "Divine Orb")]
+      : [rate];
+  let expiry = Infinity;
+  for (const r of needed) {
+    if (!r)
+      return {
+        reason: "Missing Chaos exchange rate. Check Currencies.",
+        expiry: Infinity,
+      };
+    const q = data.quotes.find((x) => x.name === r.name);
+    if (
+      r.at > now ||
+      PriceDisplay.isStale(r, data.feed, now) ||
+      (r.source === "GGG" &&
+        (!q ||
+          q.confidence === "Thin" ||
+          q.confidence === "Conflict" ||
+          data.feed?.legacy))
+    )
+      return {
+        reason:
+          "Check the Chaos conversion in Currencies. The rate is stale or uncertain.",
+        expiry: Infinity,
+      };
+    expiry = Math.min(
+      expiry,
+      r.source === "GGG" && data.feed ? data.feed.staleAt : r.at + 3600000,
+    );
+  }
+  return { reason: "", expiry };
+}
 export function assessMarket(
   data: MarketData,
   g: Guidance | undefined,
@@ -236,6 +271,10 @@ export function assessMarket(
   const check = (reason: string) => ({ estimate, decision: review(reason) });
   if (!data.compatible || data.scope.unit !== "Ex")
     return check("Match the market league and patch to this item.");
+  if (row?.currency === "Chaos") {
+    const status = chaosConversion(data, now);
+    if (status.reason) return check(status.reason);
+  }
   const decision = assess(
     g,
     policy,

@@ -55,9 +55,12 @@ export class PriceDisplay {
       return { value: ex / chaos, unit: "Chaos" };
     return { value: ex, unit: "Ex" };
   }
-  format(n: number | null, source: Unit = "Ex", fixed = false) {
+  format(n: number | null, source: Unit | "Chaos" = "Ex", fixed = false) {
     if (n === null || !Number.isFinite(n)) return "Unknown";
-    const { value, unit } = this.amount(Math.abs(n), source);
+    const { value, unit } =
+      source === "Chaos"
+        ? { value: Math.abs(n), unit: source }
+        : this.amount(Math.abs(n), source);
     return (
       (n < 0 ? "−" : "") +
       (fixed
