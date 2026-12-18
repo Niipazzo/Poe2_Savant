@@ -1,3 +1,4 @@
+import { modifierFloor } from "./crafting";
 import { choices, expand, type Config, type State } from "./simulation";
 type Path = {
   first: string;
@@ -5,6 +6,7 @@ type Path = {
   cost: number | null;
   inputs: string[];
   risk: boolean;
+  floor: number;
   uncertain: boolean;
 };
 export type Search = { paths: Path[]; reason: string };
@@ -43,9 +45,13 @@ export function discover(
       state.rarity,
       state.installed.map((t) => t.id).sort(),
       steps.length,
+      first,
       risk,
     ]);
     const spent = state.spent ?? Infinity;
+    const knownSpend =
+      state.spent ??
+      state.used.reduce((n, name) => n + (c.prices[name] ?? 0), 0);
     if (seen.has(key) && seen.get(key)! <= spent) continue;
     seen.set(key, spent);
     const actions = choices(config, state)
@@ -59,8 +65,8 @@ export function discover(
       const id = first || action.id;
       if (found.has(id)) continue;
       if (
-        action.cost !== null &&
-        (state.spent ?? 0) + action.cost > remaining
+        knownSpend >= remaining ||
+        knownSpend + (action.cost ?? 0) > remaining
       ) {
         over = true;
         continue;
@@ -75,7 +81,12 @@ export function discover(
           const uncertain =
             next.spent === null ||
             next.used.some((n) => c.uncertain.includes(n));
+          const [roll, grade] = action.id.split(":");
           paths.push({
+            floor: modifierFloor(
+              roll,
+              grade === "Greater" || grade === "Perfect" ? grade : "Base",
+            ),
             first: id,
             steps: route,
             cost: next.spent,
@@ -86,7 +97,11 @@ export function discover(
           found.add(id);
           break;
         }
-        if (next.stop || b.result === "Partial") continue;
+        if (next.stop) continue;
+        if (b.result === "Partial") {
+          limited = true;
+          continue;
+        }
         if (route.length >= 3 || queue.length >= 32) {
           limited = true;
           continue;
@@ -111,7 +126,7 @@ export function discover(
       limited ? "Incomplete search" : "Core actions only",
       over ? "Over-budget branches omitted" : "",
       paths.length
-        ? "Conditional examples · stop is always available"
+        ? "Possible paths · up to 3 actions"
         : "No route found · keep item or review manually",
     ]
       .filter(Boolean)

@@ -503,6 +503,14 @@ Patch: 1.0
             "Regal Orb",
           );
           await expect(sim.getByLabel("Next action")).toHaveValue("regal");
+          await sim
+            .locator(".route-list button")
+            .filter({ hasText: "Greater Regal Orb" })
+            .first()
+            .click();
+          await expect(sim.getByLabel("Next action")).toHaveValue(
+            "regal:Greater",
+          );
           await sim.locator(".sim-options button").first().click();
           await expect(sim.getByText(/Rare · Rough Greaves/)).toBeVisible();
           await click("Reset simulation");

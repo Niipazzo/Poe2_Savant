@@ -55,6 +55,9 @@ export function Simulation({
       "",
   );
   const [floor, minimum] = useState(prior?.floor ?? 0);
+  useEffect(() => {
+    if (session && !prior && goal) remember({ id, goal, floor });
+  }, [session, prior, goal, floor, remember, id]);
   const [history, travel] = useState<{ state: State; name: string }[]>([]);
   const [action, choose] = useState<string>();
   const [retry, again] = useState(0);
@@ -245,20 +248,32 @@ export function Simulation({
               <small>
                 {budget && (
                   <>
-                    Spent {budget.estimated ? "≈ " : ""}
+                    {budget.remaining === null ? "Known spend" : "Spent"}{" "}
+                    {budget.estimated ? "≈ " : ""}
                     {display.format(budget.spent)} ·{" "}
                   </>
                 )}
-                Available {budget?.estimated ? "≈ " : ""}
+                Session budget left {budget?.estimated ? "≈ " : ""}
                 {display.format(remaining)} · Stop costs {display.format(0)}
               </small>
               <small>{page.routes.reason}</small>
+              {page.routes.paths.length > 0 && (
+                <small>
+                  Path totals include simulated steps.{" "}
+                  {page.routes.paths.some((p) => p.uncertain) ||
+                  data.stale ||
+                  budget?.estimated
+                    ? "Manual Review · verify missing or estimated prices."
+                    : ""}
+                </small>
+              )}
               {page.routes.paths.map((path) => (
                 <button
                   type="button"
                   className="sim-back"
                   key={path.first}
                   onClick={() => {
+                    search("");
                     if (action !== path.first) {
                       show(undefined);
                       choose(path.first);
@@ -274,10 +289,9 @@ export function Simulation({
                   {path.risk
                     ? "Random removal · any affix at risk"
                     : "Keeps current rolls"}
+                  {path.floor > 0 &&
+                    " · Mod level " + path.floor + "+ (exceptions possible)"}
                   <small>{path.steps.join(" → ")}</small>
-                  {(path.uncertain || data.stale || budget?.estimated) && (
-                    <small>Manual Review · check prices before spending</small>
-                  )}
                 </button>
               ))}
             </div>

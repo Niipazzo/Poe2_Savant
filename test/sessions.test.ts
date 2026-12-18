@@ -301,3 +301,29 @@ it("uses only confirmed single-roll observations and blocks mismatched spend", (
     ),
   ).toHaveLength(0);
 });
+it("recomputes evidence after edits without duplicating observations", () => {
+  const s = apply(stage(start(first), fast), confirm);
+  const edited = apply(s, {
+    op: "edit",
+    step: 1,
+    action: {
+      ...confirm,
+      currency: "Greater Orb of Transmutation",
+      explicit: true,
+    },
+  });
+  expect(observations(edited)).toHaveLength(1);
+  expect(observations(edited)[0]?.currency).toBe(
+    "Greater Orb of Transmutation",
+  );
+  expect(observations(edited)[0]?.id).toBe(observations(s)[0]?.id);
+  expect(
+    observations(
+      apply(s, {
+        op: "edit",
+        step: 1,
+        action: { op: "gap", reason: "Missed scan", cost: null },
+      }),
+    ),
+  ).toEqual([]);
+});

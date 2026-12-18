@@ -5,7 +5,7 @@ import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   revealSide,
   echoName,
@@ -484,6 +484,7 @@ function History({
   data: BenchState;
 }) {
   const recorded = recordedCosts(s);
+  const sampleCount = useMemo(() => observations(s).length, [s]);
   const [editing, openEditor] = useState(0);
   const steps = effectiveSteps(s);
   const market = data.rateScope ?? data.latest?.scope;
@@ -503,8 +504,8 @@ function History({
       <details>
         <summary>Roll evidence</summary>
         <small>
-          {observations(s).length} isolated rolls · local candidates only. No
-          probability inferred.
+          {sampleCount} isolated rolls · local candidates only. No probability
+          inferred.
         </small>
       </details>
       {steps.reverse().map((e) => {

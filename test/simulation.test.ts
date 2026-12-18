@@ -167,3 +167,18 @@ it("compares eligible grades, distinguishes unknown prices and stops on unverifi
   ).toBeNull();
   expect(discover(c, startTree(c), 0).paths).toHaveLength(0);
 });
+it("retains the lower bound on spend through an unpriced action", () => {
+  const c = config();
+  const s = {
+    ...startTree(c),
+    spent: null,
+    used: ["Orb of Augmentation", "Missing"],
+  };
+  expect(discover(c, s, 3).paths).toEqual([]);
+  expect(discover(c, s, 4).paths.some((p) => p.first === "transmute")).toBe(
+    false,
+  );
+  expect(
+    discover(c, s, 5).paths.find((p) => p.first === "transmute")?.uncertain,
+  ).toBe(true);
+});
