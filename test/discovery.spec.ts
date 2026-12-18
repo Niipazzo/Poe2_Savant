@@ -1048,6 +1048,10 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
             .fill("Goal reached");
           await click("Close session");
           await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+          await expect(panel.locator(".event-change").last()).toContainText(
+            "Movement Speed",
+          );
+          await panel.screenshot({ path: info.outputPath("closed.png") });
           await paste(
             trail.slice(0, trail.lastIndexOf("{ Desecrated")) +
               "Desecrated Suffix",

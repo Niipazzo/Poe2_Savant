@@ -9,6 +9,8 @@ import {
   echoName,
   currencies,
   sessionTotal,
+  stepChanges,
+  recordedCosts,
   balance,
   resetReason,
   compatible,
@@ -186,6 +188,14 @@ function Pending({
   const valid =
     units > 0 &&
     quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
+  const hint = valid
+    ? sessionTotal(
+        names,
+        units,
+        { ...data.indicative, ...data.costs },
+        quantities.slice(1),
+      )
+    : null;
   const rate = valid
     ? sessionTotal(names, units, data.costs, quantities.slice(1))
     : null;
@@ -343,7 +353,11 @@ function Pending({
               </label>
               <small>
                 {total === null
-                  ? "Budget unknown until corrected."
+                  ? hint && !gap
+                    ? "Uncertain quote · ≈ " +
+                      hint.toFixed(2) +
+                      " Ex · verify before entering."
+                    : "Budget unknown until corrected."
                   : edited === undefined && rate && !gap
                     ? data.stale ||
                       p.stale ||
@@ -411,69 +425,120 @@ function Pending({
     </div>
   );
 }
-function History({ s, send }: { s: Session; send: Send }) {
+function History({
+  s,
+  send,
+  data,
+}: {
+  s: Session;
+  send: Send;
+  data: BenchState;
+}) {
+  const recorded = recordedCosts(s);
+  const market = data.latest?.scope;
+  const rates =
+    market &&
+    market.patch === s.current.scope.patch &&
+    market.league === s.current.scope.league
+      ? { ...data.indicative, ...data.costs }
+      : {};
+
   const display = usePriceDisplay();
   const [step, set] = useState(0);
   const [value, edit] = useState("");
   return (
     <>
       <h3>History · {s.events.length}</h3>
-      {[...s.events].reverse().map((e) => (
-        <div key={e.id} className="event">
-          <strong>
-            #{e.step} ·{" "}
-            {e.outcome === "revealed"
-              ? e.reason + " · " + (e.currency ?? "Free")
-              : e.currency
-                ? [
-                    e.quantity + " × " + e.currency,
-                    ...(e.additional ?? []).map(
-                      (n, i) => (e.additionalQuantities?.[i] ?? 1) + " × " + n,
-                    ),
-                  ].join(" + ")
-                : e.corrects
-                  ? "Correction to #" + e.corrects
-                  : e.kind}
-          </strong>
-          <small>
-            {new Date(e.at).toLocaleString()} · {e.reason ?? e.outcome}
-            {e.deviation ? " · deviation" : ""}
-            {e.kind !== "stop" ? " · " + display.format(e.cost) : ""}
-          </small>
-          {!s.closed &&
-            (e.kind === "attempt" || e.kind === "gap") &&
-            (step === e.step ? (
-              <div className="market-line">
-                <label>
-                  Corrected total (Ex)
-                  <input value={value} onChange={(x) => edit(x.target.value)} />
-                </label>
+      {[...s.events].reverse().map((e) => {
+        const paid = recorded.get(e.step);
+        const replacement =
+          paid === null && e.currency
+            ? sessionTotal(
+                [e.currency, ...(e.additional ?? [])],
+                e.quantity ?? 1,
+                rates,
+                e.additionalQuantities,
+              )
+            : null;
+        const changes = stepChanges(e);
+        return (
+          <div key={e.id} className="event">
+            <div className="event-step">
+              <strong>
+                #{e.step} ·{" "}
+                {e.outcome === "revealed"
+                  ? e.reason + " · " + (e.currency ?? "Free")
+                  : e.currency
+                    ? [
+                        e.quantity + " × " + e.currency,
+                        ...(e.additional ?? []).map(
+                          (n, i) =>
+                            (e.additionalQuantities?.[i] ?? 1) + " × " + n,
+                        ),
+                      ].join(" + ")
+                    : e.corrects
+                      ? "Correction to #" + e.corrects
+                      : e.kind}
+              </strong>
+              <small>
+                {new Date(e.at).toLocaleTimeString()}{" "}
+                {e.outcome !== "unknown" && e.outcome !== "revealed"
+                  ? e.outcome
+                  : ""}
+              </small>
+            </div>
+            <div className="event-change">
+              {e.kind === "correction"
+                ? "Updated cost to " + display.format(e.cost)
+                : changes.join(" · ") || e.reason || e.outcome}
+            </div>
+            <b className="event-cost">
+              {paid === null
+                ? replacement
+                  ? "≈ " + display.format(replacement)
+                  : "Unpriced"
+                : paid !== undefined
+                  ? display.format(paid)
+                  : ""}
+            </b>
+            {!s.closed &&
+              (e.kind === "attempt" || e.kind === "gap") &&
+              (step === e.step ? (
+                <div className="market-line">
+                  <label>
+                    Corrected total (Ex)
+                    <input
+                      value={value}
+                      onChange={(x) => edit(x.target.value)}
+                    />
+                  </label>
+                  <button
+                    disabled={!value.trim() || Number.isNaN(cost(value))}
+                    onClick={() => {
+                      send({ op: "correct", step, cost: cost(value)! });
+                      set(0);
+                    }}
+                  >
+                    Apply cost
+                  </button>
+                </div>
+              ) : (
                 <button
-                  disabled={!value.trim() || Number.isNaN(cost(value))}
                   onClick={() => {
-                    send({ op: "correct", step, cost: cost(value)! });
-                    set(0);
+                    set(e.step);
+                    edit("");
                   }}
                 >
-                  Apply cost
+                  Correct cost
                 </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => {
-                  set(e.step);
-                  edit("");
-                }}
-              >
-                Correct cost
-              </button>
-            ))}
-          <details>
-            <summary>Evidence</summary>
-            <pre>{JSON.stringify(e, null, 2)}</pre>
-          </details>
-        </div>
-      ))}
+              ))}
+            <details className="event-evidence">
+              <summary>Evidence</summary>
+              <pre>{JSON.stringify(e, null, 2)}</pre>
+            </details>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -483,26 +548,84 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
   const [reason, note] = useState("");
   const [reset, askReset] = useState(false);
   const totals = s && balance(s);
+  const closed = s?.closed && s.closed !== resetReason;
+  const missing = s
+    ? [...recordedCosts(s).values()].filter((v) => v === null).length
+    : 0;
+  const summary = s && totals && (
+    <>
+      <div className="totals">
+        <span>
+          Budget<b>{display.format(s.initial.policy.investment)}</b>
+        </span>
+        <span>
+          {missing ? "Known spend" : "Spent"}
+          <b>
+            {missing && !totals.spent
+              ? "Incomplete"
+              : display.format(totals.spent)}
+          </b>
+        </span>
+        <span>
+          Remaining<b>{display.format(totals.remaining)}</b>
+        </span>
+      </div>
+      {missing > 0 && (
+        <p>
+          {missing} unpriced {missing === 1 ? "step" : "steps"} · ≈ shows cached
+          replacement estimates only. Actual spend unknown.
+        </p>
+      )}
+      <details>
+        <summary>
+          Starting item ·{" "}
+          <span data-rarity={s.initial.item.rarity}>{s.initial.item.name}</span>{" "}
+          ·{" "}
+          {s.initial.value === null
+            ? "No starting price"
+            : display.format(s.initial.value)}
+        </summary>
+        <Item snap={s.initial} />
+      </details>
+    </>
+  );
   const separate = s && data.latest && !compatible(s.current, data.latest);
   return (
     <div className="bench-card">
       <h2>Crafting session</h2>
-      {(!s || s.closed) &&
-        (data.latest ? (
-          <Item snap={data.latest} />
-        ) : (
-          <p>Inspect an item in Overview to start a session.</p>
-        ))}
       {(!s || s.closed) && (
-        <>
-          <button
-            className="preview"
-            disabled={!data.latest}
-            onClick={() => send({ op: "start" })}
-          >
-            Start session
-          </button>
-        </>
+        <div className="session-result">
+          <div>
+            {closed && s ? (
+              <Item snap={s.current} />
+            ) : data.latest ? (
+              <Item snap={data.latest} />
+            ) : (
+              <p>Inspect an item in Overview to start a session.</p>
+            )}
+          </div>
+          <div>
+            {closed && s && (
+              <>
+                <h3>Closed · {s.closed}</h3>
+                {summary}
+              </>
+            )}
+            <button
+              className="preview"
+              disabled={!data.latest}
+              onClick={() => send({ op: "start" })}
+            >
+              Start session
+            </button>
+            {closed && s && data.latest && !same(s.current, data.latest) && (
+              <small>
+                Latest scan · {data.latest.item.name} · iLvl{" "}
+                {data.latest.item.level}
+              </small>
+            )}
+          </div>
+        </div>
       )}
       {s?.closed === resetReason && (
         <p role="status">Session archived. Confirmed history was saved.</p>
@@ -538,30 +661,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       )}
       {s && totals && s.closed !== resetReason && (
         <>
-          <div className="totals">
-            <span>
-              Budget<b>{display.format(s.initial.policy.investment)}</b>
-            </span>
-            <span>
-              Spent · known<b>{display.format(totals.spent)}</b>
-            </span>
-            <span>
-              Remaining<b>{display.format(totals.remaining)}</b>
-            </span>
-          </div>
-          <details>
-            <summary>
-              Starting item ·{" "}
-              <span data-rarity={s.initial.item.rarity}>
-                {s.initial.item.name}
-              </span>{" "}
-              ·{" "}
-              {s.initial.value === null
-                ? "No starting price"
-                : "Starting price " + display.format(s.initial.value)}
-            </summary>
-            <Item snap={s.initial} />
-          </details>
+          {!s.closed && summary}
           {!s.closed &&
             data.latest &&
             same(s.pending ?? s.current, data.latest) &&
@@ -575,9 +675,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
                 advice={data.advice}
               />
             )}
-          {s.closed ? (
-            <p>Closed · {s.closed}</p>
-          ) : s.pending ? (
+          {s.closed ? null : s.pending ? (
             <Pending key={s.pending.at} s={s} data={data} send={send} />
           ) : (
             <>
@@ -612,7 +710,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
               </details>
             </>
           )}
-          <History s={s} send={send} />
+          <History s={s} send={send} data={data} />
         </>
       )}
     </div>

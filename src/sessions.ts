@@ -215,13 +215,48 @@ export function suggest(s: Session) {
     outcome,
   };
 }
-export function balance(s: Session) {
+export function sessionRates(
+  costs: Snapshot["costs"],
+  quotes: Pick<
+    import("./consensus").MarketQuote,
+    "id" | "name" | "confidence" | "price"
+  >[],
+) {
+  const rates = { ...costs },
+    indicative: Snapshot["costs"] = {};
+  for (const q of quotes) {
+    const name = resourceNames.get(q.id) ?? q.name;
+    if (!q.price || !currencies.includes(name) || rates[name] != null) continue;
+    if (q.confidence === "Conflict" || q.confidence === "Thin")
+      indicative[name] = q.price;
+    else rates[name] = q.price;
+  }
+  return { rates, indicative };
+}
+export function stepChanges(e: EventRow) {
+  if (!e.after) return [];
+  const old = e.before.item.mods.map((m) => m.text);
+  const changes: string[] = [];
+  for (const m of e.after.item.mods) {
+    const i = old.indexOf(m.text);
+    if (i < 0) changes.push(m.text);
+    else old.splice(i, 1);
+  }
+  return [...old.map((t) => "Lost " + t), ...changes].map((t) =>
+    t.replace(/\([-+.\d–—% ]+\)/g, ""),
+  );
+}
+export function recordedCosts(s: Session) {
   const costs = new Map<number, number | null>();
   for (const e of s.events) {
     if (e.kind === "attempt" || e.kind === "gap") costs.set(e.step, e.cost);
     if (e.kind === "correction" && e.corrects !== null)
       costs.set(e.corrects, e.cost);
   }
+  return costs;
+}
+export function balance(s: Session) {
+  const costs = recordedCosts(s);
   let spent = 0,
     unknown = false;
   for (const n of costs.values()) {
@@ -380,6 +415,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  indicative?: Snapshot["costs"];
   next?: Assessment["next"];
   advice?: import("./techniques").Advice;
   rollView?: import("./actionPools").View;

@@ -21,6 +21,7 @@ import {
   apply,
   balance,
   compatible,
+  sessionRates as getSessionRates,
   makeSnapshot,
   same,
   sessionRows,
@@ -351,7 +352,8 @@ async function start() {
   let rollView: BenchState["rollView"];
   let nextPlan: BenchState["next"];
   let candidate: BenchState["latest"] = null;
-  let sessionRates: BenchState["costs"] = {};
+  let sessionRates: BenchState["costs"] = {},
+    indicative: BenchState["costs"] = {};
   let prices: BenchState["costs"] = {};
   let stale = false;
 
@@ -373,6 +375,7 @@ async function start() {
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
+      indicative,
       token: revision,
       report,
       stale,
@@ -500,15 +503,10 @@ async function start() {
                   PriceDisplay.isStale(r, data.feed, Date.now()),
               )
               .map((r) => r.name);
-            sessionRates = { ...prices };
-            for (const q of data.quotes)
-              if (
-                q.confidence !== "Thin" &&
-                q.confidence !== "Conflict" &&
-                q.price &&
-                !Object.hasOwn(sessionRates, q.name)
-              )
-                sessionRates[q.name] = q.price;
+            ({ rates: sessionRates, indicative } = getSessionRates(
+              prices,
+              data.quotes,
+            ));
             const current = () =>
               makeSnapshot(
                 scan!,

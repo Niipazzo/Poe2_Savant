@@ -201,3 +201,29 @@ it.each(["Prefix", "Suffix"])(
     ).toBeNull();
   },
 );
+import { sessionRates, stepChanges, recordedCosts } from "../src/sessions";
+it("maps trusted quotes by resource ID and separates indicative replacement costs", () => {
+  const { rates, indicative } = sessionRates({}, [
+    {
+      id: "Metadata/Items/Currency/OmenOnExaltAddTwoMods",
+      name: "raw",
+      confidence: "Supported",
+      price: 7,
+    },
+    {
+      id: "Metadata/Items/Currency/AbyssalBenchTicketArmour",
+      name: "raw",
+      confidence: "Conflict",
+      price: 14,
+    },
+  ]);
+  expect(rates["Omen of Greater Exaltation"]).toBe(7);
+  expect(rates["Preserved Rib"]).toBeUndefined();
+  expect(indicative["Preserved Rib"]).toBe(14);
+  const s = apply(stage(start(first), fast), { ...confirm, cost: null });
+  expect(stepChanges(s.events[0]!).join(" ")).toContain("Movement Speed");
+  expect(recordedCosts(s).get(1)).toBeNull();
+  expect(
+    recordedCosts(apply(s, { op: "correct", step: 1, cost: 5 })).get(1),
+  ).toBe(5);
+});
