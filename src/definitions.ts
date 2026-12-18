@@ -105,6 +105,14 @@ add(
   ],
 );
 add(
+  "LifeRegeneration",
+  "Suffix",
+  ["Boots"],
+  ["flat_life_regen", "resource", "life"],
+  "# Life Regeneration per second",
+  [["of Convalescence", 47, 13.1, 18]],
+);
+add(
   "ReducedChillDuration",
   "Suffix",
   ["Boots"],

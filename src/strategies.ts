@@ -2,6 +2,7 @@ import {
   mechanics,
   reference,
   type Currency,
+  type CraftScope,
   type Equipment,
 } from "./crafting";
 import type { Summary } from "./catalogue";
@@ -106,7 +107,7 @@ function describeBoots(item: Equipment, summary: Summary) {
       title: "Magic slots full",
       reason:
         known +
-        "Augmentation has no free slot. The 30% speed target requires item level 65. Regal keeps the existing prefix.",
+        "Both Magic slots are full. Upgrading keeps this speed roll. The 30% target requires item level 65.",
     };
   if (item.rarity !== "Rare") return null;
   if (full)
@@ -127,8 +128,13 @@ function describeBoots(item: Equipment, summary: Summary) {
       "The beginner route ends at Rare. Check the value of the existing rolls before adding another affix.",
   };
 }
-export function guide(item: Equipment, summary: Summary) {
-  const { actions, issue } = mechanics(item, summary);
+export function guide(
+  item: Equipment,
+  summary: Summary,
+  scope?: CraftScope,
+  conflict = false,
+) {
+  const { actions, issue, context } = mechanics(item, summary, scope, conflict);
   const mismatch =
     issue ??
     (item.category !== "Boots"
@@ -136,34 +142,56 @@ export function guide(item: Equipment, summary: Summary) {
       : item.level < boots.minimumLevel
         ? "30% movement speed requires item level 65 or higher."
         : null);
-  const context =
+  const description =
     (mismatch ||
       (item.rarity === "Rare" &&
         summary.open &&
         summary.open.Prefix <= 1 &&
         summary.open.Suffix <= 1)) &&
-    (!item.patch || item.patch === reference.patch)
+    !context.error
       ? describeBoots(item, summary)
       : null;
   const decision: Decision = mismatch
-    ? { outcome: "unknown", reason: context?.reason ?? mismatch }
+    ? { outcome: "unknown", reason: description?.reason ?? mismatch }
     : evaluate(item, summary);
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
+  // A legal upgrade is independent of the starter route and its profitability.
+  const upgrades: { name: string; effect: string }[] = [];
+  if (actions.some((a) => a.id === "regal" && !a.reason)) {
+    if (
+      item.category === "Boots" &&
+      !summary.blocked.includes("IncreasedLife")
+    ) {
+      upgrades.push(
+        { name: "Essence of the Body", effect: "+80–99 maximum Life" },
+        {
+          name: "Greater Essence of the Body",
+          effect: "+100–119 maximum Life",
+        },
+      );
+    }
+    upgrades.push({ name: "Regal Orb", effect: "Add one random modifier" });
+  }
   return {
+    upgrades,
     unresolved: summary.lines.some((line) => line.group === null),
     fullRare:
       item.rarity === "Rare" &&
       summary.open?.Prefix === 0 &&
       summary.open.Suffix === 0,
-    title: context?.title,
-    reference,
+    title: description?.title,
+    reference: {
+      ...reference,
+      patch: context.error ? reference.patch : context.patch || reference.patch,
+    },
+    context,
     actions,
     issue,
     strategy: mismatch ? null : boots,
     next,
     outcome: decision.outcome,
-    reason: context?.reason ?? decision.reason,
+    reason: description?.reason ?? decision.reason,
     snapshot: {
       base: item.base,
       level: item.level,

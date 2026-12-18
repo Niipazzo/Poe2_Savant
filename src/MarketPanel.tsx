@@ -403,6 +403,9 @@ function PriceList({
           {groups.map((label, i) => (
             <button
               key={i}
+              aria-label={
+                label === "Crafting" ? "Crafting currencies" : undefined
+              }
               aria-pressed={group === i}
               onClick={() => {
                 select(i);
@@ -692,7 +695,7 @@ function EquipmentEditor({
   return (
     <>
       <div className="market-line">
-        <h2>Pinned item</h2>
+        <b>Pinned item</b>
         <button
           disabled={!!(value || note)}
           onClick={() => void send({ op: "pin" })}
@@ -706,7 +709,8 @@ function EquipmentEditor({
         <>
           <details>
             <summary>
-              <strong>{pin.name}</strong> · Level {pin.level}
+              <strong data-rarity={pin.rarity}>{pin.name}</strong> · Level{" "}
+              {pin.level}
             </summary>
             {pin.mods.map((m, i) => (
               <div key={i}>{m}</div>
@@ -1185,7 +1189,7 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
   );
 }
 
-export type MarketPage = "Market" | "Currencies" | "Risk profiles";
+export type MarketPage = "Crafting" | "Currencies" | "Risk profiles";
 export function MarketPanel({ page }: { page: MarketPage }) {
   const [latest, setLatest] = useState<{ id: string; name: string } | null>(
     null,
@@ -1193,7 +1197,7 @@ export function MarketPanel({ page }: { page: MarketPage }) {
   useEffect(() => window.savant.onLatest(setLatest), []);
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
-  const item = page === "Market";
+  const item = page === "Crafting";
   const risk = page === "Risk profiles";
   const [data, setData] = useState<MarketData>();
   const now = useMarketClock(data);
@@ -1227,12 +1231,12 @@ export function MarketPanel({ page }: { page: MarketPage }) {
         <div className="bench-card">
           {error && (
             <p role="alert">
-              Couldn’t update local prices. Reopen Market to check saved data.
+              Couldn’t update local prices. Reopen Crafting to check saved data.
             </p>
           )}
           {data && (
             <fieldset disabled={busy}>
-              {item && <h2>Equipment</h2>}
+              {item && <h2>Item prices</h2>}
               {!item && !risk && <h2>Exchange &amp; manual prices</h2>}
               <Display
                 key={data.feed?.league ?? "local"}

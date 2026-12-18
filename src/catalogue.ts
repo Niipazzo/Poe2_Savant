@@ -2,7 +2,7 @@ import type { catalogue, Definition } from "./definitions";
 import type { parseItem } from "./parser";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
 type Mod = Item["mods"][number];
-const range = /\((\d+)-(\d+)\)/g;
+const range = /\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g;
 function signature(line: string) {
   return line.replace(range, "").replace(/\d+(?:\.\d+)?/g, "#");
 }

@@ -17,12 +17,11 @@ const ex = (n: number | null) =>
 function Item({ snap }: { snap: Snapshot }) {
   return (
     <div className="scan">
-      <strong>
-        {snap.item.name} · i{snap.item.level}
-      </strong>
+      <strong data-rarity={snap.item.rarity}>{snap.item.name}</strong>
       <small>
-        {snap.item.rarity} · {snap.item.base} ·{" "}
-        {snap.value === null ? "No price" : ex(snap.value)}
+        {snap.item.rarity} · iLvl {snap.item.level}
+        {snap.item.rarity === "Rare" && " · " + snap.item.base}
+        {snap.value !== null && " · " + ex(snap.value)}
       </small>
       {snap.item.mods.map((m, i) => (
         <div key={i}>{m.text}</div>
@@ -275,16 +274,6 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       <h2>Crafting session</h2>
       {(!s || s.closed) && (
         <>
-          <p>
-            {data.latest
-              ? "Start with " +
-                data.latest.item.name +
-                (data.latest.value === null
-                  ? " · No starting price"
-                  : " at " + ex(data.latest.value)) +
-                "."
-              : "Scan or paste equipment to start."}
-          </p>
           <button
             className="preview"
             disabled={!data.latest}
@@ -299,7 +288,12 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       )}
       {s && !s.closed && (
         <>
-          <h3>Tracking · {s.current.item.name}</h3>
+          <h3>
+            Tracking ·{" "}
+            <span data-rarity={s.current.item.rarity}>
+              {s.current.item.name}
+            </span>
+          </h3>
           {separate && (
             <p role="status">
               Latest scan is separate. This craft has not changed.
@@ -336,7 +330,11 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           </div>
           <details>
             <summary>
-              Starting item · {s.initial.item.name} ·{" "}
+              Starting item ·{" "}
+              <span data-rarity={s.initial.item.rarity}>
+                {s.initial.item.name}
+              </span>{" "}
+              ·{" "}
               {s.initial.value === null
                 ? "No starting price"
                 : "Starting price " + ex(s.initial.value)}
@@ -349,7 +347,9 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             <Pending key={s.pending.at} s={s} data={data} send={send} />
           ) : (
             <>
-              <Item snap={s.current} />
+              {(!data.latest || !same(s.current, data.latest)) && (
+                <Item snap={s.current} />
+              )}
               {data.latest && !separate && !same(s.current, data.latest) && (
                 <button onClick={() => send({ op: "review" })}>
                   Review latest scan
@@ -381,6 +381,39 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           <History s={s} send={send} />
         </>
       )}
+    </div>
+  );
+}
+function Upgrades({ snap }: { snap: Snapshot }) {
+  const { upgrades, context } = snap.guide;
+  if (!upgrades?.length) return null;
+  return (
+    <div className="upgrade-options">
+      <h3>Magic → Rare{context.preview ? " · Preview" : ""}</h3>
+      {upgrades.map(({ name, effect }) => {
+        const price = snap.costs[name];
+        return (
+          <div key={name}>
+            <span>
+              {name}
+              <small>{effect}</small>
+            </span>
+            <b>
+              {price == null ? "—" : ex(price)}
+              {price != null && snap.staleCosts.includes(name) ? " *" : ""}
+            </b>
+          </div>
+        );
+      })}
+      <small>
+        {upgrades.length > 1
+          ? "Essences target Life. Check compatibility in game. "
+          : "A compatible essence can target a different modifier. Check its class and conflicts. "}
+        {snap.staleCosts.some((n) => upgrades.some((u) => u.name === n))
+          ? "* Stale price. "
+          : ""}
+        {context.preview ? "Confirm patch and league." : ""}
+      </small>
     </div>
   );
 }
@@ -425,47 +458,49 @@ export function Workbench() {
   const snap = data?.latest;
   return (
     <>
-      <fieldset className="bench-card" disabled={busy}>
+      <fieldset className="bench-card inspection-card" disabled={busy}>
         <h2>Latest inspection</h2>
         {error && <p role="alert">{error}</p>}
         {snap ? (
           <>
             <Item snap={snap} />
-            <small>
-              {snap.source === "paste" ? "Pasted test item" : "Game scan"} ·{" "}
-              {snap.guide.strategy?.name ?? "No verified strategy"}
-            </small>
+            {snap.source === "paste" && <small>Pasted test item</small>}
+            <Upgrades snap={snap} />
+            {snap.guide.reason !== snap.decision.reason && (
+              <p>{snap.guide.reason}</p>
+            )}
             <div className="verdict" data-verdict={snap.decision.verdict}>
               <strong>{snap.decision.verdict}</strong> {snap.decision.reason}
             </div>
-            <p>{snap.guide.reason}</p>
-            <small>
-              {snap.scope.league || "League unset"} ·{" "}
-              {data?.gameVersion || snap.scope.patch || "Version unset"} ·{" "}
-              {data?.stale ? "Stale prices" : "Local data"}
-            </small>
           </>
         ) : (
           <p>Hover equipment and press Alt+2, or paste an item below.</p>
         )}
-        <label>
-          Paste item text
-          <textarea
-            rows={4}
-            value={text}
-            maxLength={32768}
-            placeholder="Item Class: Boots"
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-        <button
-          disabled={!text.trim()}
-          onClick={() => send({ op: "paste", text })}
-        >
-          Inspect pasted item
-        </button>
+        <details>
+          <summary>Paste equipment</summary>
+          <label>
+            Paste item text
+            <textarea
+              rows={4}
+              value={text}
+              maxLength={32768}
+              placeholder="Item Class: Boots"
+              onChange={(e) => set(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={!text.trim()}
+            onClick={() => send({ op: "paste", text })}
+          >
+            Inspect pasted item
+          </button>
+        </details>
         <details>
           <summary>Diagnostics</summary>
+          <small>
+            {snap?.scope.league} {data?.gameVersion || snap?.scope.patch}{" "}
+            {data?.stale ? "Stale prices" : ""}
+          </small>
           <pre>{data?.report || "Waiting for a scan"}</pre>
         </details>
       </fieldset>

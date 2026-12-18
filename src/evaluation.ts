@@ -63,7 +63,7 @@ export function evaluate(
   policy: Limits,
 ): Decision {
   if (!valid(trade))
-    return review("Add a sell-now estimate in Market → Equipment.");
+    return review("Add a sell-now estimate in Crafting → Item prices.");
   if (!paths) return review("No validated outcome distribution for this step.");
   let best: { name: string; stats: Limits } | undefined;
   for (const path of paths) {
@@ -167,7 +167,7 @@ export function assess(
     !valid(GreaterHigh)
   )
     return review(
-      "Add low and high sale estimates for both life tiers in Market → Equipment.",
+      "Add low and high sale estimates for both life tiers in Crafting → Item prices.",
     );
   if (BodyLow > BodyHigh || GreaterLow > GreaterHigh)
     return review("A low estimate exceeds its high estimate.");

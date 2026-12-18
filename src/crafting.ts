@@ -1,3 +1,4 @@
+import { exchangeLeague } from "./prices";
 import type { Summary } from "./catalogue";
 import type { parseItem } from "./parser";
 export type Equipment = Extract<
@@ -11,7 +12,7 @@ export const reference = {
   data: "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data",
   catalogue: "Path of Building PoE2 · 732031f",
 } as const;
-const currencies = [
+export const currencies = [
   {
     id: "transmute",
     name: "Orb of Transmutation",
@@ -30,9 +31,29 @@ const currencies = [
 ] as const;
 export type Currency = (typeof currencies)[number];
 
+export type CraftScope = { patch: string; league: string };
+export const currentPatch = "1.0";
+export function ruleScope(item: Equipment, scope?: CraftScope) {
+  const patch = item.patch || scope?.patch || "";
+  const league = item.league || scope?.league || "";
+  let error: string | null = null;
+  if (patch && patch !== currentPatch && patch !== reference.patch)
+    error = "Unverified patch " + patch + ".";
+  else if (
+    (item.patch && scope?.patch && scope.patch !== item.patch) ||
+    (item.league && scope?.league && scope.league !== item.league)
+  )
+    error = "Scanned item and active market disagree.";
+  else if (patch === currentPatch && league && league !== exchangeLeague)
+    error = "Unverified league " + league + ".";
+  return {
+    patch,
+    league,
+    error,
+    preview: !patch || (patch === currentPatch && !league),
+  };
+}
 function uncertainty(item: Equipment, summary: Summary) {
-  if (item.patch && item.patch !== reference.patch)
-    return "Unverified patch " + item.patch + ".";
   if (item.restrictions.length)
     return "Outside supported rules · " + item.restrictions.join(", ") + ".";
   if (!summary.base) return "Base not verified.";
@@ -43,8 +64,16 @@ function uncertainty(item: Equipment, summary: Summary) {
     return "Unknown modifier. Check the item manually.";
   return null;
 }
-export function mechanics(item: Equipment, summary: Summary) {
-  const issue = uncertainty(item, summary);
+export function mechanics(
+  item: Equipment,
+  summary: Summary,
+  scope?: CraftScope,
+  conflict = false,
+) {
+  const context = ruleScope(item, scope);
+  const issue =
+    context.error ??
+    (conflict ? "Conflicting modifier evidence." : uncertainty(item, summary));
   const actions = currencies.map((currency) => {
     let reason = issue;
     if (!reason) {
@@ -56,8 +85,16 @@ export function mechanics(item: Equipment, summary: Summary) {
         !summary.open?.Suffix
       )
         reason = "Both magic slots are filled.";
+      else if (currency.id === "augment" && !summary.eligible?.length)
+        reason = "No eligible modifier confirmed for this slot.";
     }
-    return { ...currency, reason };
+    const blocked =
+      !issue &&
+      (item.rarity !== currency.from ||
+        (currency.id === "augment" &&
+          !summary.open?.Prefix &&
+          !summary.open?.Suffix));
+    return { ...currency, reason, blocked };
   });
-  return { actions, issue };
+  return { actions, issue, context };
 }
