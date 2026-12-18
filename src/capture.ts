@@ -1,4 +1,9 @@
-export type Line = { text: string; y: number; confidence: number };
+export type Line = {
+  wrapped?: boolean;
+  text: string;
+  y: number;
+  confidence: number;
+};
 export const units = [
   "Chaos",
   "Divine",
@@ -13,6 +18,33 @@ export function clean(s: string) {
   return s.trim().toUpperCase().replace(/\s+/g, " ");
 }
 const title = /^[A-Z][A-Z '\-]{2,48}$/;
+// An explicit affix spanning two lines has one tier centred between them.
+export function joinWrapped(lines: Line[], tiers: Line[]) {
+  const result: Line[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const a = lines[i]!,
+      b = lines[i + 1];
+    if (b && b.y - a.y >= 18 && b.y - a.y <= 29) {
+      const y = (a.y + b.y) / 2;
+      const tier = tiers.find(
+        (t) => Math.abs(t.y - y) <= 4 && /^[PS]\d{1,2}$/.test(t.text),
+      );
+      const text = clean(a.text + " " + b.text);
+      if (tier && /^[A-Z+0-9-][A-Z0-9 ,.'%+\-]{3,119}$/.test(text)) {
+        result.push({
+          text,
+          y: tier.y,
+          confidence: Math.min(a.confidence, b.confidence),
+          wrapped: true,
+        });
+        i++;
+        continue;
+      }
+    }
+    result.push(a);
+  }
+  return result;
+}
 export function listings(input: Line[]) {
   const lines = input.map((l) => ({
     ...l,
@@ -45,6 +77,8 @@ export function listings(input: Line[]) {
     for (let j = i + 1; j < lines.length; j++) {
       const l = lines[j]!;
       if (
+        !l.wrapped &&
+        !lines[j + 1]?.wrapped &&
         title.test(l.text) &&
         title.test(lines[j + 1]?.text ?? "") &&
         l.text !== "CORRUPTED" &&
@@ -88,6 +122,7 @@ export function listings(input: Line[]) {
       }
       if (derived || /^REQUIRES/.test(l.text)) continue;
       if (
+        l.wrapped ||
         /^[+\-]?\d[\d.%]* [A-Z][A-Z %',+\d\-]{2,86}$/.test(l.text) ||
         /^ALLOCATES [A-Z ]+$/.test(l.text)
       ) {
@@ -206,7 +241,9 @@ export function description(
 ) {
   return [
     row.quality,
-    ...row.mods.map((m, i) => i + 1 + ". " + (row.tiers[i] ?? "?") + " " + m),
+    ...row.mods.map(
+      (m, i) => i + 1 + ". " + (row.tiers[i] ? row.tiers[i] + " " : "") + m,
+    ),
     row.corrupted ? "CORRUPTED" : null,
   ]
     .filter(Boolean)

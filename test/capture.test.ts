@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   description,
+  joinWrapped,
   parseDescription,
   reviewState,
   classify,
@@ -170,10 +171,11 @@ it("keeps description numbering out of mods and supports correcting a missing ti
     tiers: [null, null],
   };
   const text = description(before);
+  expect(text).not.toContain("?");
   expect(parseDescription(text)).toEqual(before);
   expect(
     parseDescription(
-      text.replace("2. ?", "2. P1") + "\n+42% TO LIGHTNING RESISTANCE",
+      text.replace("2. ", "2. P1 ") + "\n+42% TO LIGHTNING RESISTANCE",
     ),
   ).toEqual({
     quality: null,
@@ -206,4 +208,27 @@ it("keeps comma-separated defence stats and their tier positions on Agony Locket
   expect(item?.positions[5]).toBe(150 + 9 * 23);
   expect(item?.mods).toHaveLength(7);
   expect(item).toMatchObject({ amount: 170, unit: "Divine", unknown: 0 });
+});
+it("pairs Soul Beads' single S1 marker with both halves without consuming the next prefix", () => {
+  const a = "SKILLS WHICH CAN BE BOOSTED BY ELEMENTAL GROUND SURFACES CAN",
+    b = "ALSO BE BOOSTED BY BLOOD GROUND";
+  const input = rows([
+    "SOUL BEADS",
+    "LAPIS AMULET",
+    "ITEM LEVEL: 82",
+    "+11 TO INTELLIGENCE",
+    a,
+    b,
+    "+89 TO MAXIMUM ENERGY SHIELD",
+    "~b/o 3 divine",
+  ]);
+  const tier = { y: 254, text: "S1", confidence: 94 };
+  const joined = joinWrapped(input, [tier]);
+  expect(listings(joined)[0]?.mods).toEqual([
+    "+11 TO INTELLIGENCE",
+    a + " " + b,
+    "+89 TO MAXIMUM ENERGY SHIELD",
+  ]);
+  expect(listings(joined)[0]?.positions[1]).toBe(254);
+  expect(joinWrapped(input, [])).toHaveLength(input.length);
 });

@@ -123,6 +123,126 @@ export function Captures() {
       .toLowerCase()
       .includes(filter.toLowerCase()),
   );
+  const active = rows.filter((r) => !r.reviewed),
+    reviewed = rows.filter((r) => r.reviewed);
+  const renderRow = (r: (typeof all)[number]) => (
+    <details key={r.id}>
+      <summary>
+        <strong>
+          {r.name} · {r.base}
+        </strong>{" "}
+        — {r.amount} {r.unit} ·{" "}
+        {r.reviewed ? "Reviewed" : r.assessment.grade + " OCR confidence"}
+        {r.ambiguous ? " · Possible repeat" : ""}
+        {r.assessment.pending ? " · Review" : ""}
+      </summary>
+      {r.assessment.pending && <p>{r.assessment.reasons.join(" · ")}</p>}
+      <p>
+        {new Date(r.context.at).toLocaleString()} ·{" "}
+        {r.context.league || "Unknown league"} ·{" "}
+        {r.context.patch || "Unknown patch"} (settings) ·{" "}
+        {r.age ?? "Unknown listing age"} · Seen {r.seen}×
+      </p>
+      <p>
+        {r.search.category ?? "Unknown category"} · {r.search.shown ?? "?"}{" "}
+        shown of {r.search.matched ?? "?"} matched ·{" "}
+        {r.search.filters.join(" · ") || "Filters unknown"}
+      </p>
+      <form
+        key={JSON.stringify([
+          r.name,
+          r.base,
+          r.amount,
+          r.unit,
+          r.mods,
+          r.tiers,
+          r.quality,
+          r.corrupted,
+        ])}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const details = e.currentTarget.closest("details");
+          const f = new FormData(e.currentTarget);
+          const get = (k: string) => (f.get(k) as string).trim();
+          load(
+            {
+              edit: r.id,
+              name: get("name"),
+              base: get("base"),
+              level: Number(get("level")),
+              unit: get("unit"),
+              amount: Number(get("amount")),
+              ...parseDescription(get("mods")),
+            },
+            () => {
+              if (details) details.open = false;
+            },
+          );
+        }}
+      >
+        <div className="ask-fields">
+          <div className="ask-names">
+            <label>
+              Item name
+              <input name="name" required defaultValue={r.name} />
+            </label>
+            <label>
+              Base name
+              <input name="base" required defaultValue={r.base} />
+            </label>
+          </div>
+          <div className="ask-price">
+            <label>
+              iLvl
+              <input
+                type="number"
+                min="1"
+                max="100"
+                required
+                name="level"
+                defaultValue={r.level}
+              />
+            </label>
+            <label>
+              Price
+              <input
+                type="number"
+                min="0"
+                step="any"
+                required
+                name="amount"
+                defaultValue={r.amount}
+              />
+            </label>
+            <label>
+              Currency
+              <select name="unit" defaultValue={r.unit}>
+                {units.map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="ask-actions">
+            <button>Save review</button>
+            <button type="button" onClick={() => load({ remove: r.id })}>
+              Remove
+            </button>
+          </div>
+        </div>
+        <label className="ask-description">
+          Item description
+          <textarea
+            name="mods"
+            spellCheck={false}
+            required
+            rows={Math.max(7, r.mods.length)}
+            defaultValue={description(r)}
+          />
+        </label>
+      </form>
+    </details>
+  );
   return (
     <div className="captures">
       <div className="capture-title">
@@ -200,131 +320,13 @@ export function Captures() {
                     : "No saved asks yet."}
             </p>
           )}
-          {rows.map((r) => (
-            <details key={r.id}>
-              <summary>
-                <strong>
-                  {r.name} · {r.base}
-                </strong>{" "}
-                — {r.amount} {r.unit} ·{" "}
-                {r.reviewed
-                  ? "Reviewed"
-                  : r.assessment.grade + " OCR confidence"}
-                {r.ambiguous ? " · Possible repeat" : ""}
-                {r.assessment.pending ? " · Review" : ""}
-              </summary>
-              {r.assessment.pending && (
-                <p>{r.assessment.reasons.join(" · ")}</p>
-              )}
-              <p>
-                {new Date(r.context.at).toLocaleString()} ·{" "}
-                {r.context.league || "Unknown league"} ·{" "}
-                {r.context.patch || "Unknown patch"} (settings) ·{" "}
-                {r.age ?? "Unknown listing age"} · Seen {r.seen}×
-              </p>
-              <p>
-                {r.search.category ?? "Unknown category"} ·{" "}
-                {r.search.shown ?? "?"} shown of {r.search.matched ?? "?"}{" "}
-                matched · {r.search.filters.join(" · ") || "Filters unknown"}
-              </p>
-              <form
-                key={JSON.stringify([
-                  r.name,
-                  r.base,
-                  r.amount,
-                  r.unit,
-                  r.mods,
-                  r.tiers,
-                  r.quality,
-                  r.corrupted,
-                ])}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const details = e.currentTarget.closest("details");
-                  const f = new FormData(e.currentTarget);
-                  const get = (k: string) => (f.get(k) as string).trim();
-                  load(
-                    {
-                      edit: r.id,
-                      name: get("name"),
-                      base: get("base"),
-                      level: Number(get("level")),
-                      unit: get("unit"),
-                      amount: Number(get("amount")),
-                      ...parseDescription(get("mods")),
-                    },
-                    () => {
-                      if (details) details.open = false;
-                    },
-                  );
-                }}
-              >
-                <div className="ask-fields">
-                  <div className="ask-names">
-                    <label>
-                      Item name
-                      <input name="name" required defaultValue={r.name} />
-                    </label>
-                    <label>
-                      Base name
-                      <input name="base" required defaultValue={r.base} />
-                    </label>
-                  </div>
-                  <div className="ask-price">
-                    <label>
-                      iLvl
-                      <input
-                        type="number"
-                        min="1"
-                        max="100"
-                        required
-                        name="level"
-                        defaultValue={r.level}
-                      />
-                    </label>
-                    <label>
-                      Price
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        required
-                        name="amount"
-                        defaultValue={r.amount}
-                      />
-                    </label>
-                    <label>
-                      Currency
-                      <select name="unit" defaultValue={r.unit}>
-                        {units.map((u) => (
-                          <option key={u}>{u}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <div className="ask-actions">
-                    <button>Save review</button>
-                    <button
-                      type="button"
-                      onClick={() => load({ remove: r.id })}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </div>
-                <label className="ask-description">
-                  Item description
-                  <textarea
-                    name="mods"
-                    spellCheck={false}
-                    required
-                    rows={Math.max(7, r.mods.length)}
-                    defaultValue={description(r)}
-                  />
-                </label>
-              </form>
+          {active.map(renderRow)}
+          {!queue && reviewed.length > 0 && (
+            <details className="reviewed-asks">
+              <summary>Reviewed · {reviewed.length}</summary>
+              {reviewed.map(renderRow)}
             </details>
-          ))}
+          )}
         </>
       )}
     </div>

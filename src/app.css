@@ -1683,3 +1683,13 @@ legend {
   padding: 0;
   accent-color: #deb574;
 }
+.captures .reviewed-asks {
+  margin-top: 12px;
+}
+.captures .reviewed-asks > summary {
+  color: #c3c6c8;
+  font-weight: 600;
+}
+.captures .reviewed-asks[open] > summary {
+  margin-bottom: 14px;
+}

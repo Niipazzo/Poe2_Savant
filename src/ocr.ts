@@ -1,6 +1,13 @@
 import { PNG } from "pngjs";
 import { createWorker, PSM } from "tesseract.js";
-import { clean, listings, type Line, type Row, type Search } from "./capture";
+import {
+  joinWrapped,
+  clean,
+  listings,
+  type Line,
+  type Row,
+  type Search,
+} from "./capture";
 import { join } from "node:path";
 export type Frame = { width: number; height: number; data: Uint8Array };
 type Box = [number, number, number, number];
@@ -115,10 +122,14 @@ export async function recognise(frame: Frame) {
       coverage: "visible only",
       resolution: frame.width + "×" + frame.height,
     };
-    const box: Box = [1430, 116, 555, 1295];
-    const items = listings(await read(box, 0));
-    const other = listings(await read(box, 95, 2));
-    const check = await read(box, 75, 3);
+    const box: Box = [1395, 116, 622, 1295];
+    const marks = (await read([1315, 116, 32, 1295], 130, 3)).map((l) => ({
+      ...l,
+      text: l.text.replace(/^[5$](?=\d$)/, "S"),
+    }));
+    const items = listings(joinWrapped(await read(box, 0), marks));
+    const other = listings(joinWrapped(await read(box, 95, 2), marks));
+    const check = joinWrapped(await read(box, 75, 3), marks);
     const rows: Row[] = [];
     for (const item of items) {
       const match = other.find((o) => Math.abs(o.y - item.y) < 6);
