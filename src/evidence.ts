@@ -1,3 +1,4 @@
+import { versions } from "./poolStorage";
 import { createHash } from "node:crypto";
 import { parseItem } from "./parser";
 import {
@@ -13,8 +14,9 @@ import type { Knowledge } from "./records";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
 type Scope = { league: string; patch: string };
 type Check = {
+  instance?: number;
   name: string;
-  state: "Verified" | "Pending" | "Conflict";
+  state: "Learned" | "Verified" | "Pending" | "Conflict";
   reason: string;
   source?: string;
   definition?: string;
@@ -28,6 +30,7 @@ export type Evidence = {
   checks: Check[];
   at: number;
   notes: string[];
+  trustedScan?: boolean;
   previous?: { revision: string; checks: Check[] }[];
 };
 const hash = (x: unknown) =>
@@ -39,37 +42,55 @@ const ranks = new Map([
   ["Gazelle's", 3],
   ["of the Walrus", 4],
 ]);
-function reviewed(book: Pool, t: Tier) {
-  const trusted = reference.mods.find(
-    (m) =>
-      m.name === t.name &&
-      m.group === t.group &&
-      m.side === t.side &&
-      m.level === t.level &&
-      JSON.stringify(m.lines) === JSON.stringify(t.lines) &&
-      JSON.stringify(m.bounds) === JSON.stringify(t.bounds),
-  );
-  const revision = book.revision;
-  const pins = [
-    "732031fad4a21147c6f15c3d18cb553a32c1d537",
-    "d6633d6424df8b22258f37c9746130f0bc0a9ed8",
-  ];
+// Pools are immutable snapshots. Hash each loaded object once, never infer a
+// display rank from a modifier ID or from the number of eligible tiers.
+const fingerprints = new WeakMap<Pool, string>();
+function fingerprint(book: Pool) {
+  let digest = fingerprints.get(book);
+  if (!digest) {
+    digest = hash({ bases: book.bases, mods: book.mods });
+    fingerprints.set(book, digest);
+  }
+  return digest;
+}
+function reviewed(book: Pool) {
+  if (book.league !== null || !book.reuse || !book.checked) return false;
+  if (book.revision === reference.revision)
+    return (
+      book.patch === reference.patch &&
+      book.source === reference.source &&
+      fingerprint(book) === fingerprint(reference)
+    );
+  const pin = versions.find(([patch]) => patch === book.patch);
+
+  const source =
+    "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/" +
+    book.revision +
+    "/src/Data";
   return (
-    trusted &&
-    book.patch === reference.patch &&
-    book.league === null &&
-    book.checked &&
-    book.reuse &&
-    ((book.revision === reference.revision &&
-      book.source === reference.source) ||
-      (pins.includes(revision) &&
-        book.source ===
-          "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/" +
-            revision +
-            "/src/Data"))
+    book.source === source &&
+    /^[a-f0-9]{40}$/.test(book.revision) &&
+    (book.activated || (!!pin && fingerprint(book) === pin[2]))
   );
 }
-export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
+function invalidRange(lines: Item["mods"]) {
+  for (const line of lines)
+    for (const match of line.text.matchAll(
+      /([+-]?\d+(?:\.\d+)?)\(([+-]?\d+(?:\.\d+)?)[–—-]([+-]?\d+(?:\.\d+)?)\)/g,
+    )) {
+      const value = Number(match[1]),
+        a = Number(match[2]),
+        b = Number(match[3]);
+      if (value < Math.min(a, b) || value > Math.max(a, b)) return true;
+    }
+  return false;
+}
+export function evaluateEvidence(
+  item: Item,
+  scope: Scope,
+  books: Pool[],
+  trustedScan = false,
+) {
   const patch = item.patch || scope.patch,
     league = item.league || scope.league;
   const mismatch =
@@ -94,6 +115,7 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
     const first = lines[0]!;
     const name = first.evidence?.match(/"([^"]+)"/)?.[1];
     const c: Check = {
+      instance: first.instance,
       name: name ?? first.text,
       state: "Pending",
       reason: "Need a named advanced modifier",
@@ -116,7 +138,9 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
     }
     if (!name) continue;
     if (
-      !/^\{ (Prefix|Suffix) Modifier /.test(first.evidence ?? "") ||
+      !/^\{ (?:Desecrated )?(Prefix|Suffix) Modifier /.test(
+        first.evidence ?? "",
+      ) ||
       item.restrictions.some((r) => r !== "Desecrated")
     ) {
       c.reason = "Special modifier or restricted item";
@@ -150,7 +174,9 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
       continue;
     }
     const rank =
-      item.category === "Boots" && reviewed(book, t)
+      item.category === "Boots" &&
+      book.patch === reference.patch &&
+      reviewed(book)
         ? ranks.get(name)
         : undefined;
     if (rank && first.tier !== null && rank !== first.tier) {
@@ -163,12 +189,23 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
       c.reason = "Requires item level " + t.level;
       continue;
     }
-    if (!rank || first.tier === null) {
-      c.reason = "No reviewed tier match";
+    if (!reviewed(book)) {
+      c.reason = "Unreviewed reference";
+      continue;
+    }
+    if (invalidRange(lines)) {
+      c.state = "Conflict";
+      c.reason = "Roll outside displayed range";
       continue;
     }
     c.state = "Verified";
-    c.reason = "Reviewed boots definition · T" + rank;
+    c.reason =
+      "PoB definition and roll match · " +
+      (first.tier === null
+        ? "Rank not supplied"
+        : rank
+          ? "T" + rank + " confirmed"
+          : "T" + first.tier + " observed");
   }
   const max = item.rarity === "Magic" ? 1 : item.category === "Jewels" ? 2 : 3;
   for (const [c, t] of matched) {
@@ -194,6 +231,30 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
       }
     });
   }
+  if (trustedScan && !mismatch && league && patch) {
+    const grouped = [...instances.values()];
+    checks.forEach((c, i) => {
+      const lines = grouped[i]!,
+        first = lines[0]!;
+      if (
+        c.state !== "Pending" ||
+        !first.tier ||
+        !first.evidence?.match(
+          /^\{ (?:Desecrated )?(?:Prefix|Suffix) Modifier "[^"]+" /,
+        ) ||
+        !item.base
+      )
+        return;
+      if (invalidRange(lines)) {
+        c.state = "Conflict";
+        c.reason = "Roll outside displayed range";
+        return;
+      }
+      c.state = "Learned";
+      c.reason =
+        "Accepted game observation · T" + first.tier + " · " + c.reason;
+    });
+  }
   const revision = book?.revision ?? "none";
   const context = {
     patch: scope.patch || patch,
@@ -203,6 +264,7 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
     "evidence:1:" + hash([item.itemText.replaceAll("\r", ""), context]);
   return {
     id,
+    ...(trustedScan ? { trustedScan: true } : {}),
     name: item.name,
     text: item.itemText,
     scope: context,
@@ -213,10 +275,10 @@ export function evaluateEvidence(item: Item, scope: Scope, books: Pool[]) {
 type Report = ReturnType<typeof evaluateEvidence>;
 type Store = Pick<
   Awaited<ReturnType<typeof openStorage>>,
-  "save" | "find" | "get"
+  "save" | "find" | "get" | "page" | "recheck"
 >;
 const classification = "ModifierEvidence";
-function record(row: Evidence): Knowledge {
+export function record(row: Evidence): Knowledge {
   return {
     kind: "modifier",
     id: row.id,
@@ -227,7 +289,7 @@ function record(row: Evidence): Knowledge {
     source: "inspection",
   };
 }
-function decode(row: Knowledge | undefined) {
+export function decode(row: Knowledge | undefined) {
   if (
     row?.kind !== "modifier" ||
     row.classification !== classification ||
@@ -246,12 +308,14 @@ function decode(row: Knowledge | undefined) {
 }
 function revised(row: Evidence, report: Report) {
   if (
+    row.trustedScan === report.trustedScan &&
     row.revision === report.revision &&
     JSON.stringify(row.checks) === JSON.stringify(report.checks)
   )
     return row;
   return {
     ...row,
+    ...(report.trustedScan ? { trustedScan: true } : {}),
     checks: report.checks,
     revision: report.revision,
     previous: [
@@ -272,17 +336,52 @@ export function evidenceJournal(db: Store, books: () => Pool[]) {
   }
   return {
     flush: () => tail,
+    recheck: async (active: Pool[], stopped: () => boolean) => {
+      for (const book of active) {
+        if (
+          book.league !== null ||
+          active.filter((b) => b.patch === book.patch).length !== 1
+        )
+          continue;
+        while (!stopped()) {
+          const more = await serial(async () => {
+            if (stopped()) return false;
+            const batch = await db.recheck(book.patch, book.revision);
+            const next: Knowledge[] = [];
+            for (const raw of batch) {
+              const row = decode(raw),
+                item = parseItem(row.text);
+              if (item.status !== "Item" || !row.trustedScan) continue;
+              const report = evaluateEvidence(item, row.scope, active, true);
+              if (report.id !== row.id || report.revision !== book.revision)
+                continue;
+              next.push(record(revised(row, report)));
+            }
+            if (next.length && !stopped()) await db.save(next);
+            return next.length === 12;
+          });
+          if (!more) break;
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+      }
+    },
     save: (report: Report) =>
       serial(async () => {
         if (!report.checks.length) return;
         const prior = await db.get("modifier", report.id);
         if (prior) {
           const row = decode(prior);
+          if (row.trustedScan && !report.trustedScan) return;
           const next = revised(row, report);
           if (next !== row) await db.save([record(next)]);
           return;
         }
         await db.save([record({ ...report, at: Date.now(), notes: [] })]);
+      }),
+    page: (mode: string, offset: number) =>
+      serial(async () => {
+        const page = await db.page(mode, offset);
+        return { counts: page.counts, items: page.items.map(decode) };
       }),
     list: () =>
       serial(async () =>
@@ -296,7 +395,12 @@ export function evidenceJournal(db: Store, books: () => Pool[]) {
         const item = parseItem(row.text);
         if (item.status !== "Item" || note.length > 1000 || note.includes("\0"))
           throw Error("Invalid review");
-        const report = evaluateEvidence(item, row.scope, books());
+        const report = evaluateEvidence(
+          item,
+          row.scope,
+          books(),
+          row.trustedScan,
+        );
         if (report.id !== id) throw Error("Evidence mismatch");
         const notes = [...row.notes];
         const message =

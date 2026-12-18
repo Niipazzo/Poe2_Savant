@@ -834,10 +834,14 @@ function EquipmentEditor({
   );
 }
 function Display({
+  game,
+  leagues,
   scope,
   send,
   locked,
 }: {
+  game: MarketData["game"];
+  leagues: string[];
   scope: Scope;
   send: Send;
   locked: boolean;
@@ -847,26 +851,39 @@ function Display({
     <details>
       <summary>
         Market settings · {scope.unit} · {scope.league || "League unset"} ·{" "}
-        {scope.patch || "Patch unset"}
+        {game?.version || scope.patch || "Version unset"}
       </summary>
       {locked && (
         <p>Save or clear the current draft before changing markets.</p>
       )}
-      <fieldset disabled={locked}>
-        <div className="market-line">
+      <fieldset className="scope-container" disabled={locked}>
+        <div className="market-scope">
           <label>
             League
-            <input
-              maxLength={64}
+            <select
+              aria-label="League"
               value={draft.league}
+              disabled={!leagues.length}
               onChange={(e) => set({ ...draft, league: e.target.value })}
-            />
+            >
+              {!leagues.includes(draft.league) && (
+                <option disabled value={draft.league}>
+                  {draft.league || "Load leagues from GGG"}
+                </option>
+              )}
+              {leagues.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
           </label>
           <label>
-            Patch
+            Game version
             <input
+              aria-label="Game version"
               maxLength={32}
-              value={draft.patch}
+              placeholder="Manual"
+              readOnly={!!game}
+              value={game?.version ?? draft.patch}
               onChange={(e) => set({ ...draft, patch: e.target.value })}
             />
           </label>
@@ -879,8 +896,14 @@ function Display({
           </label>
         </div>
         <p>
-          Only matching observations appear. Blank fields keep untagged data
-          separate.
+          {game
+            ? "Steam build " +
+              game.build +
+              " · Modifier reference " +
+              game.patch
+            : "Version unavailable. Enter a matching reference patch manually."}
+          {!leagues.length &&
+            " Load prices in Currencies to populate the league list."}
         </p>
         <button onClick={() => void send({ op: "scope", scope: draft })}>
           Apply settings
@@ -937,7 +960,7 @@ function Refresh({
               onChange={(e) =>
                 void send({
                   op: "scope",
-                  scope: { ...data.scope, league: e.target.value, patch: "" },
+                  scope: { ...data.scope, league: e.target.value },
                 })
               }
             >
@@ -955,10 +978,7 @@ function Refresh({
             {provider.items} items saved · {provider.pairs}{" "}
             {provider.pairs === 1 ? "pair" : "pairs"} in snapshot
           </p>
-          <small>
-            Switch locally without a patch filter. Refresh updates all public
-            leagues.
-          </small>
+          <small>Switch locally. Refresh updates all public leagues.</small>
         </>
       ) : null}
       {saved ? (
@@ -970,9 +990,7 @@ function Refresh({
           {new Date(provider.at).toLocaleString()}
         </p>
       ) : (
-        <p>
-          Loads this league without a patch filter. Other markets stay separate.
-        </p>
+        <p>Each league keeps separate prices.</p>
       )}
       {provider?.failed && (
         <p role="status">
@@ -1220,6 +1238,8 @@ export function MarketPanel({ page }: { page: MarketPage }) {
                 key={data.feed?.league ?? "local"}
                 locked={priceDirty || itemDirty}
                 scope={data.scope}
+                game={data.game}
+                leagues={data.provider?.leagues ?? []}
                 send={send}
               />
 

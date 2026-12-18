@@ -608,36 +608,34 @@ function Details({
                       )}
                     </small>
                   ) : (
-                    <small>Group and range unknown</small>
+                    <small>
+                      {result.checks?.some(
+                        (c) =>
+                          c.instance === mod.instance && c.state === "Verified",
+                      )
+                        ? "PoB reference matched"
+                        : "Group and range unknown"}
+                    </small>
                   )}
                 </div>
               );
             })}
-            {result.evidenceError && (
-              <p className="disputed">Could not save modifier evidence</p>
-            )}
             {result.checks?.some((c) => c.state === "Conflict") && (
               <b className="disputed">
                 Modifier conflict · Review before crafting
               </b>
             )}
-            {!!result.checks?.length && (
-              <details className="pool" key={"checks" + result.itemText}>
-                <summary>
-                  Modifier checks ·{" "}
-                  {result.checks.filter((c) => c.state === "Verified").length}{" "}
-                  of {result.checks.length} verified
-                </summary>
-                {result.checks.map((c, i) => (
-                  <div className="tier-row" key={i}>
-                    <strong>
-                      {c.name} · {c.state}
-                    </strong>
-                    <small>{c.reason}</small>
-                  </div>
-                ))}
-              </details>
-            )}
+            {result.checks
+              ?.filter(
+                (c) =>
+                  c.state === "Conflict" ||
+                  c.reason === "No matching definition",
+              )
+              .map((c, i) => (
+                <small key={i}>
+                  {c.name} · {c.reason}
+                </small>
+              ))}
             {result.pool && (
               <details className="pool" key={result.itemText}>
                 <summary>

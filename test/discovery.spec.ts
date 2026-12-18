@@ -31,6 +31,10 @@ test("discovery, distinct confirmation and restart @e2e", async () => {
         {
           name: "fixture",
           setup(b) {
+            b.onLoad({ filter: /gameVersion\.ts$/ }, () => ({
+              contents:
+                'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27464856"}:undefined}',
+            }));
             b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
               loader: "ts",
               contents: (await readFile(path, "utf8")).replace(
@@ -70,10 +74,14 @@ return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
         },
       ],
     });
-    const launch = () =>
+    const launch = (detected = false) =>
       _electron.launch({
         args: [root],
-        env: { ...process.env, LOCALAPPDATA: root },
+        env: {
+          ...process.env,
+          LOCALAPPDATA: root,
+          TEST_BUILD: detected ? "yes" : "",
+        },
       });
     for (const restart of [false, true]) {
       const app = await launch();
@@ -334,7 +342,7 @@ Patch: 1.0
           await expect(paste).toHaveValue("Divine Orb,240,Ex\nBad,1,Div");
           await panel.getByText(/^Market settings/).click();
           await expect(
-            panel.getByLabel("Patch", { exact: true }),
+            panel.getByLabel("Game version", { exact: true }),
           ).toBeDisabled();
           await panel.getByText(/^Market settings/).click();
           await expect(panel.getByText(/Row 2 needs/)).toBeVisible();
@@ -406,7 +414,7 @@ Patch: 1.0
           await click("Use latest scan");
           const patch = async (value: string) => {
             await panel.getByText(/^Market settings/).click();
-            await panel.getByLabel("Patch", { exact: true }).fill(value);
+            await panel.getByLabel("Game version", { exact: true }).fill(value);
             await click("Apply settings");
             await panel.getByText(/^Market settings/).click();
           };
@@ -560,9 +568,14 @@ Patch: 1.0
           await panel
             .getByRole("button", { name: "Market", exact: true })
             .click();
-          await panel.getByLabel("League", { exact: true }).fill("Other");
+          await expect(
+            panel.getByLabel("League", { exact: true }),
+          ).toBeDisabled();
+          await panel.getByLabel("Game version", { exact: true }).fill("Other");
           await panel.getByRole("button", { name: "Apply settings" }).click();
           await expect(view.getByText(/Your estimate/)).toHaveCount(0);
+          await panel.getByLabel("Game version", { exact: true }).fill("");
+          await panel.getByRole("button", { name: "Apply settings" }).click();
           await panel
             .getByRole("button", { name: "Currencies", exact: true })
             .click();
@@ -691,7 +704,7 @@ Patch: 1.0
         await app.close();
       }
     }
-    const offline = await launch();
+    const offline = await launch(true);
     try {
       const view = await offline.firstWindow();
       const next = offline.waitForEvent("window");
@@ -706,10 +719,17 @@ Patch: 1.0
         panel.getByRole("button", { name: "Refresh from GGG" }),
       ).toBeDisabled();
       await panel.getByText(/^Market settings/).click();
-      await panel.getByLabel("League", { exact: true }).fill("Other");
+      const version = panel.getByLabel("Game version", { exact: true });
+      await expect(version).toHaveValue("1.0.0c");
+      await expect(version).toHaveAttribute("readonly", "");
+      const selector = panel.getByLabel("League", { exact: true });
+      await expect(selector.locator("option")).toHaveCount(2);
+      await selector.selectOption("Standard");
       await panel.getByRole("button", { name: "Apply settings" }).click();
       await expect(panel.getByText("0.02 Div", { exact: true })).toHaveCount(0);
-      await panel.getByRole("button", { name: "Use saved prices" }).click();
+      await panel
+        .getByLabel("Saved exchange league")
+        .selectOption("Conquerors of Wraeclast");
       await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
       expect(
         await offline.evaluate(
@@ -765,6 +785,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           ).toBeVisible();
           await expect(panel.locator(".pending")).toHaveCount(0);
           await paste(route.fast);
+          await expect(panel.locator(".pending")).toBeVisible();
           await click("Reset craft");
           await click("Confirm reset");
           await expect(panel.getByText(/Session archived/)).toBeVisible();

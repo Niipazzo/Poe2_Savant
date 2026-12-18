@@ -19,7 +19,7 @@ export function upgrade(
   db: DatabaseSync,
   path: string,
   version: number,
-  sql: string,
+  sql: string | (() => void),
 ) {
   const prior = db.prepare("PRAGMA user_version").get()?.user_version;
   if (prior === version) return;
@@ -41,7 +41,8 @@ export function upgrade(
     }
   }
   atomic(db, () => {
-    db.exec(sql);
+    if (typeof sql === "string") db.exec(sql);
+    else sql();
     db.exec("PRAGMA user_version=" + version);
   });
 }

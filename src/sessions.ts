@@ -288,6 +288,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  gameVersion?: string;
   session: Session | null;
   latest: Snapshot | null;
   costs: Record<string, number | null>;

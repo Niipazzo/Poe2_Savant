@@ -45,6 +45,7 @@ export type Tier = {
   weight: Weight;
 };
 export type Pool = {
+  activated?: true;
   patch: string;
   league: string | null;
   revision: string;

@@ -83,7 +83,10 @@ function matches(scope: Scope, pin: Pin) {
     (!pin.patch || scope.patch === pin.patch)
   );
 }
-export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
+export function marketBook(
+  db: Awaited<ReturnType<typeof openStorage>>,
+  game?: import("./gameVersion").GameVersion,
+) {
   let cache: { key: string; quotes: MarketQuote[] } | undefined;
   async function exchangeQuotes(league: string, at: number) {
     const key = "poe2:" + at + ":" + league;
@@ -203,7 +206,10 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
         ? { ...selected, next: primary.next, failed: primary.failed }
         : primary;
     const feed =
-      scope.league === saved?.league && !scope.patch ? saved : undefined;
+      scope.league === saved?.league &&
+      (!scope.patch || scope.patch === (game?.patch ?? "1.0"))
+        ? saved
+        : undefined;
     // Reprice #30 digests locally, including upgrades made while offline.
     const quotes = feed?.items
       ? await exchangeQuotes(feed.league, feed.at)
@@ -260,6 +266,7 @@ export function marketBook(db: Awaited<ReturnType<typeof openStorage>>) {
       ];
     });
     return {
+      game,
       pin,
       compatible,
       scope,

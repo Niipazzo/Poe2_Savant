@@ -1,3 +1,6 @@
+import { discoveries } from "../src/discovery";
+import { analyse } from "../src/catalogue";
+import { catalogue } from "../src/definitions";
 import { it, expect } from "vitest";
 import { parseItem } from "../src/parser";
 import { reference, fits } from "../src/pools";
@@ -104,4 +107,94 @@ it("flags a known affix on an ineligible base", () => {
   expect(evaluateEvidence(boots(), scope, [book]).checks[0]?.reason).toContain(
     "Ineligible",
   );
+});
+
+it("automatically accepts developer game observations without changing trusted rules", () => {
+  const unknown = boots(
+    '{ Prefix Modifier "Novel" (Tier: 3) }\n+27(20-30) to Mystery',
+  );
+  const trusted = (item: typeof unknown) =>
+    evaluateEvidence(item, scope, [reference], true);
+  expect(trusted(unknown).checks[0]?.state).toBe("Learned");
+  expect(evaluateEvidence(unknown, scope, [reference]).checks[0]?.state).toBe(
+    "Pending",
+  );
+  expect(
+    trusted(boots(speed.replace("Tier: 2", "Tier: 3"))).checks[0]?.state,
+  ).toBe("Conflict");
+  expect(
+    trusted(boots(" +18% to Fire Resistance (rune)\n" + speed)).checks,
+  ).toHaveLength(1);
+  expect(trusted({ ...unknown, patch: "other" }).checks[0]?.state).toBe(
+    "Pending",
+  );
+  expect(
+    trusted(
+      boots('{ Prefix Modifier "Novel" (Tier: 3) }\n+37(20-30) to Mystery'),
+    ).checks[0]?.state,
+  ).toBe("Conflict");
+  expect(
+    trusted(
+      boots(
+        '{ Desecrated Suffix Modifier "of Archaeology" (Tier: 1) }\n17(15-18)% increased Rarity of Items found',
+      ),
+    ).checks[0]?.state,
+  ).toBe("Learned");
+});
+
+it("verifies the definition independently from unconfirmed displayed rank", () => {
+  const sample = boots(
+    speed
+      .replace("Cheetah's", "Runner's")
+      .replace("30%", "10%")
+      .replace("Tier: 2", "Tier: 6"),
+  );
+  const result = evaluateEvidence(sample, scope, [reference], true);
+  expect(result.checks[0]).toMatchObject({
+    state: "Verified",
+    definition: "MovementVelocity1",
+  });
+  expect(result.checks[0]?.reason).toContain("T6 observed");
+  expect(
+    evaluateEvidence(
+      sample,
+      scope,
+      [{ ...reference, source: "unapproved" }],
+      true,
+    ).checks[0]?.state,
+  ).toBe("Learned");
+});
+it("withholds verification for a lookalike export without its expected content", () => {
+  const forged = {
+    ...reference,
+    revision: "732031fad4a21147c6f15c3d18cb553a32c1d537",
+    source:
+      "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data",
+  };
+  expect(evaluateEvidence(boots(), scope, [forged]).checks[0]?.state).not.toBe(
+    "Verified",
+  );
+});
+
+it("skips activated PoB modifiers outside the starter catalogue and keeps missing affixes", () => {
+  const revision = "a".repeat(40);
+  const updated = {
+    ...reference,
+    activated: true as const,
+    revision,
+    source:
+      "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/" +
+      revision +
+      "/src/Data",
+  };
+  const item = boots(
+    speed + '\n{ Suffix Modifier "of Mystery" (Tier: 1) }\n+10 to Mystery',
+  );
+  const summary = analyse(item, catalogue);
+  summary.lines = [];
+  const { checks } = evaluateEvidence(item, scope, [updated]);
+  expect(checks.map((c) => c.state)).toEqual(["Verified", "Pending"]);
+  expect(discoveries(item, summary, 123, checks).map((r) => r.line)).toEqual([
+    1,
+  ]);
 });

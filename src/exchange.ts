@@ -130,9 +130,7 @@ async function importHour(
     at = end * 1000;
   if (old && old.at > at && (old.leagues || !old.prices.every((p) => p.legacy)))
     throw Error("Out of order hour");
-  const leagues = [
-    ...new Set([...(old?.leagues ?? []), ...groups.keys()]),
-  ].sort();
+  const leagues = [...groups.keys()].sort();
   const rows: Knowledge[] = [];
   let primary: Feed | undefined;
   for (const league of new Set([exchangeLeague, ...leagues])) {

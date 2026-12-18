@@ -10,13 +10,6 @@ import type { Preferences } from "./preferences";
 import type { Inspection } from "./parser";
 import type { BenchState, Operation } from "./sessions";
 const bridge = {
-  evidence:
-    typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__
-      ? (id?: string, note?: string) =>
-          ipcRenderer.invoke("evidence", id, note) as Promise<
-            import("./evidence").Evidence[]
-          >
-      : null,
   knowledge:
     typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__
       ? (cmd?: "check" | "undo") =>

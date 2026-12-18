@@ -1,4 +1,5 @@
-import { evidenceJournal, evaluateEvidence } from "./evidence";
+import { detectGame } from "./gameVersion";
+import { evaluateEvidence } from "./evidence";
 import { Worker } from "node:worker_threads";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
@@ -24,7 +25,7 @@ import {
   type Operation,
   type Session,
 } from "./sessions";
-import { loadPrices } from "./exchange";
+import { loadPrices, savedPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
@@ -75,7 +76,6 @@ async function start() {
   );
   const book = await loadCatalogue(storage);
   let pools = await loadPools(home, storage);
-  const evidence = evidenceJournal(storage, () => pools);
   if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
     let view: BuilderView = {
       status: "Starting local builder",
@@ -111,24 +111,6 @@ async function start() {
     });
     app.on("will-quit", () => {
       void builder.terminate();
-    });
-    ipcMain.handle("evidence", async (event, id: unknown, note: unknown) => {
-      if (
-        !settings ||
-        event.sender !== settings.webContents ||
-        event.senderFrame !== settings.webContents.mainFrame
-      )
-        throw Error("Invalid settings request");
-      if (id !== undefined) {
-        if (
-          typeof id !== "string" ||
-          !/^evidence:1:[a-f0-9]{64}$/.test(id) ||
-          typeof note !== "string"
-        )
-          throw Error("Invalid review");
-        await evidence.review(id, note);
-      }
-      return evidence.list();
     });
     ipcMain.handle("knowledge", (event, command: unknown) => {
       if (
@@ -320,7 +302,7 @@ async function start() {
     event.preventDefault();
     if (quitting) return;
     void queue
-      .then(() => evidence.flush())
+
       .then(() => storage.close())
       .catch(() =>
         dialog.showErrorBox(
@@ -375,6 +357,7 @@ async function start() {
     return {
       session,
       latest: candidate,
+      ...(game ? { gameVersion: game.version } : {}),
       costs: prices,
       token: revision,
       report,
@@ -420,7 +403,24 @@ async function start() {
   } catch {
     /* Optional personal aliases. The built-in catalogue remains available. */
   }
-  const market = marketBook(storage);
+  const game = await detectGame();
+  const market = marketBook(storage, game);
+  let leagues = (await savedPrices(storage))?.leagues ?? [];
+  function chooseLeague(selected: string) {
+    return leagues.includes(selected)
+      ? selected
+      : leagues.includes(exchangeLeague)
+        ? exchangeLeague
+        : (leagues[0] ?? selected);
+  }
+  function currentMarket() {
+    const saved = prefs.marketScope();
+    return {
+      ...saved,
+      league: chooseLeague(saved.league),
+      patch: game && saved.patch ? game.patch : saved.patch,
+    };
+  }
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -436,7 +436,7 @@ async function start() {
       return;
     }
     void market
-      .read({ ...prefs.marketScope(), unit: "Ex" }, latest)
+      .read({ ...currentMarket(), unit: "Ex" }, latest)
       .then((data) =>
         serial(async () => {
           if (token === revision && !quitting && !overlay.isDestroyed()) {
@@ -444,7 +444,7 @@ async function start() {
             const policy = limits(profiles);
             if (!scan) return;
             const currentGuide = guidance ?? guide(scan, analyse(scan, book));
-            const scope = prefs.marketScope();
+            const scope = currentMarket();
             prices = { ...data.costs };
             const uncertain = new Set(
               data.quotes
@@ -583,7 +583,8 @@ async function start() {
                 verdict: value.decision,
                 profile: profiles.active,
                 limitsEx: policy,
-                market: prefs.marketScope(),
+                market: currentMarket(),
+                game,
                 compatible: data.compatible,
                 observations,
                 bodyEx: data.costs["Essence of the Body"],
@@ -658,26 +659,32 @@ async function start() {
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (!feed.failed && (feed.prices.length || feed.leagues?.length)) {
-        const selected = prefs.marketScope().league;
+        const selected = currentMarket();
+        leagues = feed.leagues ?? [];
         prefs.setMarketScope({
-          league: feed.leagues?.includes(selected)
-            ? selected
-            : feed.leagues?.includes(exchangeLeague)
-              ? exchangeLeague
-              : (feed.leagues?.[0] ?? exchangeLeague),
-          patch: "",
-          unit: prefs.marketScope().unit,
+          ...selected,
+          league: chooseLeague(selected.league),
+          patch: prefs.marketScope().patch,
         });
         refreshEstimate();
       }
-      return market.read(prefs.marketScope(), pinned);
+      return market.read(currentMarket(), pinned);
     }
     if (input.op === "pin") {
       pinned = lastSuccess;
       publishLatest();
-    } else if (input.op === "scope" && "scope" in input)
-      prefs.setMarketScope(readScope(input.scope));
-    else if (input.op === "save" && "entry" in input) {
+    } else if (input.op === "scope" && "scope" in input) {
+      const next = readScope(input.scope);
+      if (
+        next.league !== currentMarket().league &&
+        !leagues.includes(next.league)
+      )
+        throw Error("Choose a saved exchange league");
+      prefs.setMarketScope({
+        ...next,
+        patch: game ? prefs.marketScope().patch : next.patch,
+      });
+    } else if (input.op === "save" && "entry" in input) {
       const entry = input.entry;
       if (
         entry &&
@@ -690,10 +697,10 @@ async function start() {
           entry.confirmAgainst !== lastSuccess.id)
       )
         throw Error("Latest scan changed. Check pinned item.");
-      await market.save(prefs.marketScope(), pinned, entry);
+      await market.save(currentMarket(), pinned, entry);
     } else throw Error("Unknown request");
     if (input.op !== "pin") refreshEstimate();
-    return market.read(prefs.marketScope(), pinned);
+    return market.read(currentMarket(), pinned);
   });
   ipcMain.handle("preferences:read", () => prefs.read());
   ipcMain.handle("preferences:save", (event, input: unknown) => {
@@ -760,9 +767,14 @@ async function start() {
     return journal.confirm(id);
   });
   app.on("before-quit", journal.reset);
+  function inspectionScope() {
+    const market = currentMarket();
+    return { ...market, patch: game?.patch ?? market.patch };
+  }
   let inspectionId = 0;
   function inspect(result: Inspection, origin: "game" | "paste" = "game") {
     if (quitting || overlay.isDestroyed()) return;
+
     const ticket = ++inspectionId;
     if (result.status === "Reading") return;
     if (result.status === "Trade") {
@@ -776,7 +788,7 @@ async function start() {
         else arrange();
       };
       void market
-        .read({ ...prefs.marketScope(), unit: "Ex" }, null)
+        .read({ ...currentMarket(), unit: "Ex" }, null)
         .then((data) =>
           present(priceScan(result, data, aliases, Date.now()) ?? result),
         )
@@ -797,7 +809,7 @@ async function start() {
       lastSuccess = latest;
       publishLatest();
       const summary = analyse(result, book);
-      const scope = prefs.marketScope();
+      const scope = inspectionScope();
       const evidenceReport = evaluateEvidence(result, scope, pools);
       modifierConflict = evidenceReport.checks.some(
         (c) => c.state === "Conflict",
@@ -842,18 +854,12 @@ async function start() {
           reason: item.guidance?.reason,
           issue: item.guidance?.issue,
         });
-      if (origin === "game")
-        void evidence.save(evidenceReport).catch(() => {
-          if (ticket === inspectionId && !overlay.isDestroyed())
-            overlay.webContents.send("inspection", {
-              ...item,
-              evidenceError: true,
-            });
-        });
       guidance = item.guidance;
       refreshEstimate(true);
       const rows =
-        origin === "paste" ? [] : discoveries(result, summary, Date.now());
+        origin === "paste"
+          ? []
+          : discoveries(result, summary, Date.now(), evidenceReport.checks);
       if (rows.length) {
         const id = journal.start(rows, (notice) => {
           if (!quitting && !overlay.isDestroyed())

@@ -148,7 +148,13 @@ export function parseItem(input: string) {
     mods.push({
       instance: evidence ? header : i,
       text: line,
-      type: type ?? (line.endsWith("(implicit)") ? "Implicit" : null),
+      type:
+        type ??
+        (line.endsWith("(implicit)")
+          ? "Implicit"
+          : line.endsWith("(rune)")
+            ? "Rune"
+            : null),
       tier,
       values,
       evidence,
@@ -178,7 +184,7 @@ export type Inspection =
   | (ReturnType<typeof parseItem> & {
       pool?: import("./pools").PoolView & { preview: boolean };
       checks?: import("./evidence").Evidence["checks"];
-      evidenceError?: boolean;
+
       summary?: Summary;
       guidance?: Guidance;
       notice?: Notice;

@@ -1004,54 +1004,35 @@ legend {
   color: #bac2ca;
   margin-right: 12px;
 }
-.knowledge .modifier-review {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-  user-select: text;
+.market-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 94px;
+  gap: 12px;
+  align-items: end;
 }
-.modifier-review details {
-  padding: 12px 0;
-  border-top: 1px solid #ffffff22;
+.market-scope label {
+  min-width: 0;
 }
-.modifier-review summary {
+.market .market-scope input:read-only {
   color: #ebc987;
-  cursor: pointer;
-  margin-bottom: 8px;
+  background: #1a2023;
+  cursor: default;
 }
-.modifier-review pre,
-.modifier-review textarea {
-  background: #121618;
-  color: #e3e5e6;
-  border: 1px solid #ffffff22;
-  padding: 12px;
-  border-radius: 6px;
-  white-space: pre-wrap;
+.scope-container {
+  container-type: inline-size;
 }
-.modifier-review textarea {
-  width: 100%;
+.market .market-scope input,
+.market .market-scope select {
+  height: 38px;
   box-sizing: border-box;
-  resize: vertical;
-  margin-bottom: 8px;
 }
-.modifier-review h2 {
-  flex: 1;
-}
-
-.modifier-review .market-line {
-  flex-wrap: wrap;
-}
-.modifier-review .market-line h2 {
-  flex: 1 0 200px;
-}
-.modifier-review .market-line select {
-  width: 160px;
-}
-.knowledge .market-line button {
-  white-space: nowrap;
-  flex: none;
-  width: auto;
-}
-.modifier-review pre {
-  max-height: 220px;
-  overflow: auto;
+@container (max-width: 510px) {
+  .market-scope {
+    grid-template-columns: 126px 96px 1fr;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+  .market-scope label:first-child {
+    grid-column: 1/-1;
+  }
 }
