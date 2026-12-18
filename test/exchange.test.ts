@@ -133,7 +133,11 @@ it("retains unmapped IDs and exact volumes across sparse public hours without a 
   const digest = rows.get("poe2:36000000:" + exchangeLeague);
   if (digest?.kind !== "digest") throw Error("Missing hour");
   expect(digest.pairs).toContainEqual([point(0), point(1), 5, 2]);
-  expect(await run(now + hour)).toMatchObject({ items: 700, pairs: 1 });
+  expect(await run(now + hour)).toMatchObject({
+    items: 700,
+    pairs: 1,
+    leagues: [exchangeLeague],
+  });
   expect(rows.get("poe2:" + exchangeLeague)).toMatchObject({
     lastSeen: { [point(0)]: now + hour, [point(699)]: now },
   });

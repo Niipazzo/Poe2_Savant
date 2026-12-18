@@ -15,7 +15,9 @@ const day = 86400000;
 let busy = false;
 let status = store.get("status") || "Waiting for first check";
 function publish() {
-  const pools = store.active();
+  const pools = store
+    .active()
+    .map((pool) => ({ ...pool, activated: true as const }));
   const list = [
     ...pools,
     ...defaults.filter((d) => !pools.some((p) => p.patch === d.patch)),

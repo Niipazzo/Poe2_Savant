@@ -1,3 +1,5 @@
+import { evidenceJournal, evaluateEvidence } from "../src/evidence";
+import { reference } from "../src/pools";
 import { assessMarket } from "../src/evaluation";
 import { presets } from "../src/financial";
 import { route } from "./item-samples";
@@ -12,7 +14,7 @@ import { analyse } from "../src/catalogue";
 import { normal } from "./item-samples";
 import { loadCatalogue, catalogue } from "../src/definitions";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { readdir, mkdtemp, rm, readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -91,6 +93,117 @@ describe("knowledge @smoke", () => {
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  });
+  it("retains raw evidence and rejects unsupported review after restart", async () => {
+    const text = `Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 3) }
+30% increased Movement Speed`;
+    const item = parseItem(text);
+    if (item.status !== "Item") throw Error("fixture");
+    const report = evaluateEvidence(item, { league: "Test", patch: "1.0" }, [
+      reference,
+    ]);
+    const db = await open();
+    try {
+      const journal = evidenceJournal(db, () => [reference]);
+      await Promise.all([journal.save(report), journal.save(report)]);
+      expect(await journal.list()).toHaveLength(1);
+    } finally {
+      await db.close();
+    }
+    const reopened = await open();
+    try {
+      const journal = evidenceJournal(reopened, () => [reference]);
+      await journal.review(report.id, "verified");
+      const [row] = await journal.list();
+      expect(row?.text).toBe(text);
+      expect(row?.notes).toHaveLength(1);
+      await journal.save(evaluateEvidence(item, report.scope, []));
+      const changed = await journal.list();
+      expect(changed).toHaveLength(1);
+      expect(changed[0]).toMatchObject({
+        at: row?.at,
+        notes: row?.notes,
+        text,
+        revision: "none",
+      });
+      expect(changed[0]?.previous?.[0]?.checks[0]?.state).toBe("Conflict");
+      expect(changed[0]?.checks[0]?.state).toBe("Pending");
+      expect(row?.checks[0]?.state).toBe("Conflict");
+      expect(await reopened.get("modifier", report.id)).toMatchObject({
+        verified: false,
+      });
+    } finally {
+      await reopened.close();
+    }
+  });
+  it("shares normalized modifier facts across rolls and keeps the original evidence compressed", async () => {
+    const db = await open();
+    try {
+      const journal = evidenceJournal(db, () => [reference]);
+      for (const n of [27, 28, 27]) {
+        const item = parseItem(`Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Novel" (Tier: 3) — Life }
++${n}(20-30) to Mystery`);
+        if (item.status !== "Item") throw Error("fixture");
+        await journal.save(
+          evaluateEvidence(
+            item,
+            { league: "Test", patch: "1.0" },
+            [reference],
+            true,
+          ),
+        );
+      }
+      const result = await journal.list();
+      expect(result).toHaveLength(2);
+      expect(result[0]?.checks[0]?.state).toBe("Learned");
+      expect((await journal.page("Conflicts", 0)).items).toHaveLength(0);
+      expect((await journal.page("Learned", 0)).counts).toMatchObject({
+        Learned: 2,
+        All: 2,
+      });
+      await journal.recheck(
+        [{ ...reference, revision: "updated" }],
+        () => false,
+      );
+      const refreshed = await journal.list();
+      expect(refreshed[0]?.revision).toBe("updated");
+      expect(refreshed[0]?.previous?.[0]?.revision).toBe(reference.revision);
+    } finally {
+      await db.close();
+    }
+    const sql = new DatabaseSync(path, { readOnly: true });
+    try {
+      expect(sql.prepare("SELECT count(*) n FROM affixes").get()?.n).toBe(1);
+      expect(
+        sql
+          .prepare("SELECT count(*) n FROM scans WHERE typeof(original)='blob'")
+          .get()?.n,
+      ).toBe(2);
+      expect(
+        sql
+          .prepare(
+            "SELECT min(value) lo,max(value) hi,count(*) n FROM scan_rolls",
+          )
+          .get(),
+      ).toMatchObject({ lo: 27, hi: 28, n: 2 });
+      expect(sql.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    } finally {
+      sql.close();
+    }
   });
   it("enriches a repeated plain copy with advanced evidence without recounting", async () => {
     const sample = (header: string, at: number) => {
@@ -573,6 +686,57 @@ describe("knowledge @smoke", () => {
       await db.close();
     }
   });
+  it.each([true, false])(
+    "backs up an existing v1 database before conversion (valid=%s)",
+    async (valid) => {
+      const old = new DatabaseSync(path);
+      old.exec(
+        "PRAGMA application_id=0x53564e54;PRAGMA user_version=1;CREATE TABLE records(kind TEXT,id TEXT,data TEXT,lookup TEXT,PRIMARY KEY(kind,id))",
+      );
+      const entry = {
+        kind: "observation",
+        id: "original",
+        item: "example",
+        at: 12,
+        text: "30% speed",
+        values: [30],
+      };
+      old
+        .prepare("INSERT INTO records VALUES(?,?,?,?)")
+        .run(entry.kind, entry.id, JSON.stringify(entry), entry.item);
+      if (!valid)
+        old.exec("INSERT INTO records VALUES('observation','bad','{}','bad')");
+      old.close();
+      if (valid) {
+        const db = await open();
+        try {
+          expect(await db.get("observation", entry.id)).toEqual(entry);
+        } finally {
+          await db.close();
+        }
+      } else await expect(open()).rejects.toThrow();
+      const backup = (await readdir(dir)).find((name) =>
+        name.endsWith(".bak"),
+      )!;
+      for (const file of [path, join(dir, backup)]) {
+        const copy = new DatabaseSync(file, { readOnly: true });
+        try {
+          const migrated = valid && file === path;
+          expect(copy.prepare("PRAGMA user_version").get()?.user_version).toBe(
+            migrated ? 2 : 1,
+          );
+          expect(
+            copy.prepare("PRAGMA integrity_check").get()?.integrity_check,
+          ).toBe("ok");
+          expect(copy.prepare("SELECT count(*) n FROM records").get()?.n).toBe(
+            migrated ? 0 : valid ? 1 : 2,
+          );
+        } finally {
+          copy.close();
+        }
+      }
+    },
+  );
   it("preserves empty files owned by another application", async () => {
     const db = new DatabaseSync(path);
     db.exec("PRAGMA application_id=1234");

@@ -441,7 +441,7 @@ export function Workbench() {
             <p>{snap.guide.reason}</p>
             <small>
               {snap.scope.league || "League unset"} ·{" "}
-              {snap.scope.patch || "Patch unset"} ·{" "}
+              {data?.gameVersion || snap.scope.patch || "Version unset"} ·{" "}
               {data?.stale ? "Stale prices" : "Local data"}
             </small>
           </>

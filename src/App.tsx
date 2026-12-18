@@ -608,11 +608,34 @@ function Details({
                       )}
                     </small>
                   ) : (
-                    <small>Group and range unknown</small>
+                    <small>
+                      {result.checks?.some(
+                        (c) =>
+                          c.instance === mod.instance && c.state === "Verified",
+                      )
+                        ? "PoB reference matched"
+                        : "Group and range unknown"}
+                    </small>
                   )}
                 </div>
               );
             })}
+            {result.checks?.some((c) => c.state === "Conflict") && (
+              <b className="disputed">
+                Modifier conflict · Review before crafting
+              </b>
+            )}
+            {result.checks
+              ?.filter(
+                (c) =>
+                  c.state === "Conflict" ||
+                  c.reason === "No matching definition",
+              )
+              .map((c, i) => (
+                <small key={i}>
+                  {c.name} · {c.reason}
+                </small>
+              ))}
             {result.pool && (
               <details className="pool" key={result.itemText}>
                 <summary>

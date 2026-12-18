@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Pool, reference } from "./pools";
 import type { openStorage } from "./storage";
-const versions = [
+export const versions = [
   [
     "1.0",
     "732031fad4a21147c6f15c3d18cb553a32c1d537",

@@ -45,6 +45,7 @@ export type Tier = {
   weight: Weight;
 };
 export type Pool = {
+  activated?: true;
   patch: string;
   league: string | null;
   revision: string;
@@ -100,17 +101,26 @@ export function selectPool(books: Pool[], scope: Scope) {
     : same.filter((b) => b.league === null);
   return found.length === 1 ? found[0] : undefined;
 }
-function allowed(m: Tier, tags: Set<string>) {
+export function allowed(m: Tier, tags: Set<string>) {
   return m.rules.find(([key]) => tags.has(key))?.[1] === true;
 }
-function fits(t: Tier, lines: Equipment["mods"]) {
+export function fits(t: Tier, lines: Equipment["mods"]) {
   if (t.lines.length !== lines.length) return false;
   const range = /\((-?\d+(?:\.\d+)?)[–-](-?\d+(?:\.\d+)?)\)/g;
   const shape = (s: string) => s.replace(/\d+(?:\.\d+)?/g, "#");
   for (const [i, l] of lines.entries()) {
     const actual = l.text.replace(range, "");
     const template = t.lines[i]!;
-    if (shape(actual) !== shape(template.replace(range, "#"))) return false;
+    if (
+      shape(actual) !== shape(template.replace(range, "#")) &&
+      shape(actual) !==
+        shape(
+          template.replace(range, (_, start: string) =>
+            start.startsWith("-") ? "-#" : "#",
+          ),
+        )
+    )
+      return false;
     const copied = [...l.text.matchAll(range)].map((m) => [
       Number(m[1]),
       Number(m[2]),

@@ -1004,3 +1004,35 @@ legend {
   color: #bac2ca;
   margin-right: 12px;
 }
+.market-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 94px;
+  gap: 12px;
+  align-items: end;
+}
+.market-scope label {
+  min-width: 0;
+}
+.market .market-scope input:read-only {
+  color: #ebc987;
+  background: #1a2023;
+  cursor: default;
+}
+.scope-container {
+  container-type: inline-size;
+}
+.market .market-scope input,
+.market .market-scope select {
+  height: 38px;
+  box-sizing: border-box;
+}
+@container (max-width: 510px) {
+  .market-scope {
+    grid-template-columns: 126px 96px 1fr;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+  .market-scope label:first-child {
+    grid-column: 1/-1;
+  }
+}

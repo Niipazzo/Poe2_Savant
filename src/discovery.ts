@@ -13,7 +13,12 @@ const clean = (line: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function discoveries(item: Item, summary: Summary, at: number) {
+export function discoveries(
+  item: Item,
+  summary: Summary,
+  at: number,
+  checks: import("./evidence").Evidence["checks"] = [],
+) {
   const {
     category,
     name,
@@ -40,7 +45,12 @@ export function discoveries(item: Item, summary: Summary, at: number) {
   const rows: (Observation & { line: number })[] = [];
   const occurrences = new Map<string, number>();
   for (const [i, mod] of item.mods.entries()) {
-    if (summary.lines[i]?.group) continue;
+    if (
+      summary.lines[i]?.group ||
+      mod.type === "Rune" ||
+      checks.some((c) => c.instance === mod.instance && c.state === "Verified")
+    )
+      continue;
     const family =
       mod.type === "Prefix" || mod.type === "Suffix" ? null : mod.type;
     const template = clean(mod.text).replace(/\d+(?:\.\d+)?/g, "#");

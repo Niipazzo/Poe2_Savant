@@ -54,6 +54,7 @@ export type Knowledge = {
     }
   | {
       kind: "observation";
+      line?: number;
       text: string;
       values: number[];
       item: string;
@@ -90,7 +91,13 @@ export type Knowledge = {
 );
 export type Observation = Extract<Knowledge, { kind: "observation" }>;
 export type Kind = Knowledge["kind"];
+export type EvidencePage = {
+  counts: Record<string, number>;
+  items: Knowledge[];
+};
 export type Request =
+  | { op: "recheck"; patch: string; revision: string }
+  | { op: "page"; mode: string; offset: number }
   | { op: "rates"; league: string; patch: string }
   | { op: "ready" | "close" }
   | { op: "observe"; rows: Observation[] }

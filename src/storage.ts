@@ -3,7 +3,8 @@ import type { Kind, Knowledge, Request, Stat, Observation } from "./records";
 
 export async function openStorage(path: string, script: string) {
   const worker = new Worker(script, { workerData: path });
-  type Result = Knowledge[] | { stats: Stat[] };
+  type Result =
+    Knowledge[] | import("./records").EvidencePage | { stats: Stat[] };
   const pending = new Map<
     number,
     { resolve: (value: Result) => void; reject: (reason: Error) => void }
@@ -47,7 +48,8 @@ export async function openStorage(path: string, script: string) {
   return {
     async observe(rows: Observation[]) {
       const result = await send({ op: "observe", rows });
-      if (Array.isArray(result)) throw new Error("Unexpected response");
+      if (Array.isArray(result) || !("stats" in result))
+        throw new Error("Unexpected response");
       return result.stats;
     },
     async save(rows: Knowledge[]) {
@@ -58,6 +60,13 @@ export async function openStorage(path: string, script: string) {
     },
     rates: (league: string, patch: string) =>
       query({ op: "rates", league, patch }),
+    recheck: (patch: string, revision: string) =>
+      query({ op: "recheck", patch, revision }),
+    page: async (mode: string, offset: number) => {
+      const page = await send({ op: "page", mode, offset });
+      if (!("counts" in page)) throw Error("Invalid page");
+      return page;
+    },
     find: (kind: Kind, key: string) => query({ op: "find", kind, key }),
     close() {
       closing ??= send({ op: "close" })

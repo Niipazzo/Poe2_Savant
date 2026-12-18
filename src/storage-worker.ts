@@ -1,3 +1,4 @@
+import { normalizeDatabase, normalized } from "./normalized";
 import { DatabaseSync } from "node:sqlite";
 import { parentPort, workerData } from "node:worker_threads";
 import {
@@ -13,7 +14,7 @@ function initialise(db: DatabaseSync) {
   const applicationId = db
     .prepare("PRAGMA application_id")
     .get()?.application_id;
-  if (version === 1 && applicationId === 0x53564e54) return;
+  if ((version === 1 || version === 2) && applicationId === 0x53564e54) return;
   if (
     applicationId !== 0 ||
     version !== 0 ||
@@ -50,7 +51,22 @@ function decode(row: { [key: string]: unknown }) {
 }
 function storage(path: string) {
   const db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
-  initialise(db);
+  const fresh = db.prepare("PRAGMA user_version").get()?.user_version === 0;
+  try {
+    initialise(db);
+    if (db.prepare("PRAGMA user_version").get()?.user_version === 1) {
+      if (fresh) {
+        normalizeDatabase(db, path, true);
+      } else {
+        normalizeDatabase(db, path);
+        db.exec("VACUUM");
+      }
+    }
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  const tables = normalized(db);
   const insert = db.prepare(
     "INSERT INTO records(kind,id,data) VALUES(?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data",
   );
@@ -62,9 +78,6 @@ function storage(path: string) {
   const rates = db.prepare(`SELECT data FROM records WHERE kind='currency'
  AND COALESCE(data->>'league','')=? AND COALESCE(data->>'patch','')=?
  ORDER BY (data->>'at') DESC, rowid DESC`);
-  const recordOnce = db.prepare(
-    "INSERT INTO records(kind,id,data) VALUES('observation',?,?) ON CONFLICT(kind,id) DO NOTHING",
-  );
   function insertObservation(row: Observation) {
     if (
       !isRecord(row) ||
@@ -75,9 +88,11 @@ function storage(path: string) {
       !row.id.startsWith(row.item + ":")
     )
       throw new Error("Invalid observation");
-    if (recordOnce.run(row.id, JSON.stringify(row)).changes === 1)
+    const existing = tables.observed(row.id);
+    if (!existing) {
+      tables.saveObservation(row);
       return { row, added: true };
-    const existing = decode(read.get("observation", row.id)!);
+    }
     if (
       existing.kind !== "observation" ||
       !existing.context ||
@@ -92,50 +107,66 @@ function storage(path: string) {
     context.affix ??= row.context.affix;
     context.tier ??= row.context.tier;
     context.evidence ??= row.context.evidence;
-    if (before !== JSON.stringify(context))
-      insert.run("observation", row.id, JSON.stringify(existing));
+    if (before !== JSON.stringify(context)) tables.saveObservation(existing);
     return { row: existing, added: false };
   }
-  const canonical = (entry: Observation) =>
-    entry.source === "player-confirmed"
-      ? entry.id.slice(0, entry.id.lastIndexOf(":"))
-      : entry.id;
+  // Aggregate in SQLite. An explicitly confirmed second copy keeps the
+  // same canonical key when richer evidence fills in the original side.
+  const rangesFor = db.prepare(`WITH matches AS (
+ SELECT id,coalesce(identity,key) AS sample FROM observations
+ WHERE family=(SELECT id FROM terms WHERE value=?) AND
+ (side IS (SELECT id FROM terms WHERE value=?) OR key=? OR
+ (source=(SELECT id FROM terms WHERE value='player-confirmed') AND key GLOB ?))
+ )
+ SELECT v.position,min(v.value) lo,max(v.value) hi,count(distinct m.sample) samples,
+ count(*) entries FROM matches m LEFT JOIN observation_values v ON v.observation=m.id
+ GROUP BY v.position ORDER BY v.position`);
   function statsFor(row: Observation, added: boolean): Stat {
-    const ranges: [number, number][] = row.values.map((n) => [n, n]);
-    const identities = new Set<string>();
-    for (const entry of find.iterate("observation", row.item)) {
-      const sample = decode(entry);
-      if (
-        sample.kind !== "observation" ||
-        sample.values.length !== ranges.length
-      )
-        throw new Error("Inconsistent observation");
-      // A confirmed identical copy stays counted if a later scan resolves its affix.
-      if (
-        sample.context?.affix !== row.context?.affix &&
-        canonical(sample) !== canonical(row)
-      )
-        continue;
-      identities.add(sample.identity ?? sample.id);
-      sample.values.forEach((value, i) => {
-        const pair = ranges[i]!;
-        pair[0] = Math.min(pair[0], value);
-        pair[1] = Math.max(pair[1], value);
-      });
+    const key =
+      row.source === "player-confirmed"
+        ? row.id.slice(0, row.id.lastIndexOf(":"))
+        : row.id;
+    const results = rangesFor.all(
+      row.item,
+      row.context?.affix ?? null,
+      key,
+      key + ":*",
+    );
+    const count = Number(results[0]?.samples ?? 0);
+    const ranges: [number, number][] = [];
+    for (const result of results) {
+      if (result.entries !== results[0]?.entries || result.samples !== count)
+        throw Error("Inconsistent observation");
+      if (result.position !== null)
+        ranges.push([Number(result.lo), Number(result.hi)]);
     }
-    return { added, count: identities.size, ranges };
+    if (ranges.length !== row.values.length)
+      throw Error("Inconsistent observation");
+    return { count, added, ranges };
   }
-  return (request: Request): Knowledge[] | { stats: Stat[] } => {
+  return (
+    request: Request,
+  ): Knowledge[] | import("./records").EvidencePage | { stats: Stat[] } => {
     switch (request.op) {
       case "ready":
         return [];
       case "rates":
         return rates.all(request.league, request.patch).map(decode);
-      case "get":
-        return read.all(request.kind, request.key).map(decode);
+      case "recheck":
+        return tables.recheck(request.patch, request.revision);
+      case "page":
+        return tables.page(request.mode, request.offset);
+      case "get": {
+        const row = tables.get(request.kind, request.key);
+        return row ? [row] : read.all(request.kind, request.key).map(decode);
+      }
       case "find":
-        return find.all(request.kind, request.key).map(decode);
+        return (
+          tables.find(request.kind, request.key) ??
+          find.all(request.kind, request.key).map(decode)
+        );
       case "close":
+        db.exec("PRAGMA optimize");
         db.close();
         return [];
       case "observe":
@@ -150,7 +181,8 @@ function storage(path: string) {
           }
           for (const record of request.rows) {
             if (!isRecord(record)) throw new Error("Invalid record");
-            insert.run(record.kind, record.id, JSON.stringify(record));
+            if (!tables.save(record))
+              insert.run(record.kind, record.id, JSON.stringify(record));
           }
           db.exec("COMMIT");
         } catch (error) {
