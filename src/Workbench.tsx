@@ -11,6 +11,7 @@ import {
   currencies,
   sessionTotal,
   stepChanges,
+  estimatedSpend,
   recordedCosts,
   effectiveSteps,
   balance,
@@ -252,7 +253,7 @@ function Pending({
         (!rate ||
           data.stale ||
           p.stale ||
-          names.some((n) => p.staleCosts.includes(n)) ||
+          names.some((n) => (data.rateWarnings ?? p.staleCosts).includes(n)) ||
           Date.now() - p.at >= 3600000)
       : !!original?.estimated && edited === String(original.cost);
   const ok =
@@ -638,6 +639,15 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
   const missing = s
     ? [...recordedCosts(s).values()].filter((v) => v === null).length
     : 0;
+  const market = data.rateScope ?? data.latest?.scope;
+  const replacement =
+    s &&
+    missing &&
+    market &&
+    market.patch === s.current.scope.patch &&
+    market.league === s.current.scope.league
+      ? estimatedSpend(s, { ...data.indicative, ...data.costs })
+      : null;
   const summary = s && totals && (
     <>
       <div className="totals">
@@ -645,11 +655,17 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           Budget<b>{display.format(s.initial.policy.investment)}</b>
         </span>
         <span>
-          {missing ? "Known spend" : "Spent"}
+          {replacement !== null
+            ? "Estimated spend"
+            : missing
+              ? "Known spend"
+              : "Spent"}
           <b>
-            {missing && !totals.spent
-              ? "Incomplete"
-              : (totals.estimated ? "≈ " : "") + display.format(totals.spent)}
+            {replacement !== null
+              ? "≈ " + display.format(replacement)
+              : missing && !totals.spent
+                ? "Incomplete"
+                : (totals.estimated ? "≈ " : "") + display.format(totals.spent)}
           </b>
         </span>
         <span>

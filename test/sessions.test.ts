@@ -276,3 +276,10 @@ it("retains approximate spending until a cost is corrected", () => {
   expect(balance(revised)).toEqual({ spent: 7, remaining: 143 });
   expect(effectiveSteps(revised)[0]?.estimated).toBe(false);
 });
+import { estimatedSpend } from "../src/sessions";
+it("prices missing history for display without changing recorded spend", () => {
+  const s = apply(stage(start(first), fast), { ...confirm, cost: null });
+  expect(estimatedSpend(s, {})).toBeNull();
+  expect(estimatedSpend(s, { [confirm.currency]: 3 })).toBe(3);
+  expect(balance(s).remaining).toBeNull();
+});

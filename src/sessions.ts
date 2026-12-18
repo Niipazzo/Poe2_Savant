@@ -242,9 +242,10 @@ export function sessionRates(
   for (const q of quotes) {
     const name = resourceNames.get(q.id) ?? q.name;
     if (!q.price || !currencies.includes(name) || rates[name] != null) continue;
-    if (q.confidence === "Conflict" || q.confidence === "Thin")
+    if (q.confidence === "Conflict" || q.confidence === "Thin") {
+      delete rates[name];
       indicative[name] = q.price;
-    else rates[name] = q.price;
+    } else rates[name] = q.price;
   }
   return { rates, indicative };
 }
@@ -508,6 +509,7 @@ export function validSession(s: unknown): s is Session {
 }
 export type BenchState = {
   rateScope?: Snapshot["scope"];
+  rateWarnings?: string[];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];
   advice?: import("./techniques").Advice;
@@ -526,4 +528,24 @@ export function sessionRows(state: Session) {
   const rows = [{ kind: "craft" as const, id: activeKey, state }];
   if (state.closed) rows.push({ kind: "craft", id: state.id, state });
   return rows;
+}
+export function estimatedSpend(s: Session, rates: Snapshot["costs"]) {
+  const paid = recordedCosts(s);
+  let total = 0;
+  for (const e of effectiveSteps(s)) {
+    if (!paid.has(e.step)) continue;
+    const amount =
+      paid.get(e.step) ??
+      (e.currency
+        ? sessionTotal(
+            [e.currency, ...(e.additional ?? [])],
+            e.quantity ?? 1,
+            rates,
+            e.additionalQuantities,
+          )
+        : null);
+    if (amount === null) return null;
+    total += amount;
+  }
+  return total;
 }

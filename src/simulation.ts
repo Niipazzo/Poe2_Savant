@@ -22,6 +22,7 @@ type Side = Tier["side"];
 type Mark = { index: number; name: string; blood: boolean };
 export type State = {
   installed: Tier[];
+  original: (string | null)[];
   rarity: string;
   hidden: Side | null;
   echo: boolean;
@@ -61,6 +62,7 @@ export type Expansion = {
 export function startTree(c: Config): State {
   const i = c.view.input;
   return {
+    original: i?.original ?? [],
     installed: i?.installed ?? [],
     rarity: i?.rarity ?? "",
     hidden: null,
@@ -347,6 +349,10 @@ export function expand(
       "Fractured · replacement tiers unknown",
       "Unknown",
       {
+        original: s.original.filter(
+          (_, index) => !s.marks.some((m) => m.index === index),
+        ),
+        marks: [],
         installed: s.installed.filter(
           (_, index) => !s.marks.some((m) => m.index === index),
         ),
@@ -361,7 +367,10 @@ export function expand(
         push(
           "Lose " + t.name,
           t.group === c.goal ? "Miss" : "Recovery",
-          { installed: p.after },
+          {
+            installed: p.after,
+            original: s.original.filter((_, k) => k !== remove),
+          },
           null,
         );
     });
@@ -385,13 +394,16 @@ export function expand(
     let shown = 0;
     for (const t of sorted) {
       if (cancelled() || out.branches.length >= Math.min(160, c.limit)) {
-        out.reason = cancelled()
-          ? "Cancelled"
-          : "Branch limit · " +
-            out.branches.length +
-            " of " +
-            sorted.length +
-            " shown";
+        if (!known) out.unexplored = null;
+        out.reason +=
+          (out.reason ? " · " : "") +
+          (cancelled()
+            ? "Cancelled"
+            : "Branch limit · " +
+              out.branches.length +
+              " of " +
+              sorted.length +
+              " shown");
         break;
       }
       if (t.adds.some((tag) => !i.tags.includes(tag))) continue;
@@ -399,8 +411,13 @@ export function expand(
         ? chance(pool, t.group, i.model, undefined, t.id)
         : undefined;
       if (odds?.value === 0) continue;
-      const result =
-        priority(t) === 0 ? "Hit" : priority(t) === 1 ? "Partial" : "Miss";
+      const result = s.hidden
+        ? "Unknown"
+        : priority(t) === 0
+          ? "Hit"
+          : priority(t) === 1
+            ? "Partial"
+            : "Miss";
       const p = odds?.value ?? null;
       shown += p ?? 0;
       push(
@@ -408,6 +425,7 @@ export function expand(
         result,
         {
           installed: [...s.installed, t],
+          original: [...s.original, null],
           rarity: rolls.find((r) => r.id === id)!.to,
           estimated: s.estimated || odds?.kind === "Estimated",
           stop: result === "Hit" ? "Stop · target reached" : "",
@@ -415,7 +433,7 @@ export function expand(
         p,
       );
     }
-    if (!known && out.reason.startsWith("Branch limit")) out.unexplored = null;
+
     if (known)
       out.unexplored = s.mass === null ? null : Math.max(0, 1 - shown) * s.mass;
   }

@@ -73,6 +73,9 @@ it("reserves, fills, then either reveals free or uses one Echo", () => {
   const c = config(route.hit),
     s = startTree(c);
   const reserved = expand(c, s, "reserve").branches[0]!.state;
+  const preview = expand({ ...c, limit: 1 }, reserved, "exalt");
+  expect(preview.reason).toMatch(/Hidden modifier.*Branch limit/);
+  expect(preview.branches[0]?.result).toBe("Unknown");
   expect(reserved.spent).toBe(7);
   const filled = expand(c, reserved, "exalt").branches[0]!.state;
   expect(filled.spent).toBe(8);
@@ -97,12 +100,14 @@ it("checks surviving groups, charges a miss once and stops repeated states", () 
   c.goal = "NoSuchGroup";
   const initial = startTree(c);
   const miss = expand(c, initial, "augment").branches[0]!.state;
+  expect(structuredClone(miss).original).toEqual([...initial.original, null]);
   expect(miss.spent).toBe(3);
   const annul = expand(c, miss, "annul");
   expect(annul.branches.some((b) => b.state.stop.includes("Repeated"))).toBe(
     true,
   );
   const recovery = annul.branches.find((b) => !b.state.stop)!;
+  expect(recovery.state.original).toEqual([null]);
   expect(recovery.state.spent).toBeNull();
   expect(
     expand(c, recovery.state, "augment").branches.every(
@@ -122,7 +127,7 @@ it("does not charge for unused commitments or allow blocked targets", () => {
     expand({ ...c, prices: {} }, m, "reforge").branches[0]!.state.spent,
   ).toBeNull();
   expect(
-    expand(c, { ...s, visited: Array(9).fill("x") }, "reserve").branches[0]!
-      .state.stop,
+    expand(c, { ...s, visited: Array<string>(9).fill("x") }, "reserve")
+      .branches[0]!.state.stop,
   ).toMatch(/Depth/);
 });

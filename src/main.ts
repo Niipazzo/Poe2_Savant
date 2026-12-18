@@ -352,6 +352,7 @@ async function start() {
   let rollView: BenchState["rollView"];
   let nextPlan: BenchState["next"];
   let candidate: BenchState["latest"] = null;
+  let rateWarnings: string[] = [];
   let sessionRates: BenchState["costs"] = {},
     indicative: BenchState["costs"] = {};
   let prices: BenchState["costs"] = {};
@@ -375,6 +376,7 @@ async function start() {
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
+      rateWarnings,
       rateScope: currentMarket(),
       indicative,
       token: revision,
@@ -446,22 +448,49 @@ async function start() {
   async function loadSessionRates(token: number) {
     const data = await market.read({ ...currentMarket(), unit: "Ex" }, null);
     if (token !== revision || latest) return;
-    const manual = { ...data.costs };
-    for (const q of data.quotes)
+    updateRates(data);
+  }
+  function updateRates(data: Awaited<ReturnType<typeof market.read>>) {
+    const prices = { ...data.costs };
+    const uncertain = new Set(
+      data.quotes
+        .filter((q) => q.confidence === "Thin" || q.confidence === "Conflict")
+        .map((q) => q.name),
+    );
+    const uncertainDiv =
+      uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
+    const selected = new Set<string>();
+    for (const r of data.rates) {
+      if (selected.has(r.name)) continue;
+      selected.add(r.name);
       if (
-        (q.confidence === "Thin" || q.confidence === "Conflict") &&
-        data.rates.find((r) => r.name === q.name)?.source.startsWith("GGG")
+        (r.source === "GGG" && uncertain.has(r.name)) ||
+        (uncertainDiv && r.currency === "Div")
       )
-        delete manual[q.name];
-    ({ rates: sessionRates, indicative } = getSessionRates(
-      manual,
-      data.quotes,
-    ));
+        delete prices[r.name];
+    }
     stale =
       !!data.feed &&
-      (data.feed.failed ||
-        Date.now() >= data.feed.staleAt ||
-        !!data.feed.legacy);
+      (data.feed.failed || Date.now() >= data.feed.staleAt || data.feed.legacy);
+    const staleCosts = data.rates
+      .filter((r) => Object.hasOwn(prices, r.name))
+      .filter(
+        (r, i, rows) =>
+          rows.findIndex((other) => other.name === r.name) === i &&
+          PriceDisplay.isStale(r, data.feed, Date.now()),
+      )
+      .map((r) => r.name);
+    const classified = getSessionRates(prices, data.quotes);
+
+    sessionRates = classified.rates;
+    indicative = classified.indicative;
+    for (const name of selected)
+      if (prices[name] == null && data.costs[name] != null) {
+        delete sessionRates[name];
+        indicative[name] = data.costs[name];
+      }
+    rateWarnings = staleCosts;
+    return { reliable: prices, staleCosts };
   }
   function refreshEstimate(newScan = false) {
     clearTimeout(ageTimer);
@@ -499,43 +528,8 @@ async function start() {
               modifierConflict,
             );
             const scope = currentMarket();
-            prices = { ...data.costs };
-            const uncertain = new Set(
-              data.quotes
-                .filter(
-                  (q) => q.confidence === "Thin" || q.confidence === "Conflict",
-                )
-                .map((q) => q.name),
-            );
-            const uncertainDiv =
-              uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
-            const selected = new Set<string>();
-            for (const r of data.rates) {
-              if (selected.has(r.name)) continue;
-              selected.add(r.name);
-              if (
-                (r.source === "GGG" && uncertain.has(r.name)) ||
-                (uncertainDiv && r.currency === "Div")
-              )
-                delete prices[r.name];
-            }
-            stale =
-              !!data.feed &&
-              (data.feed.failed ||
-                Date.now() >= data.feed.staleAt ||
-                data.feed.legacy);
-            const staleCosts = data.rates
-              .filter((r) => Object.hasOwn(prices, r.name))
-              .filter(
-                (r, i, rows) =>
-                  rows.findIndex((other) => other.name === r.name) === i &&
-                  PriceDisplay.isStale(r, data.feed, Date.now()),
-              )
-              .map((r) => r.name);
-            ({ rates: sessionRates, indicative } = getSessionRates(
-              prices,
-              data.quotes,
-            ));
+            const { reliable, staleCosts } = updateRates(data);
+            prices = reliable;
             const current = () =>
               makeSnapshot(
                 scan!,

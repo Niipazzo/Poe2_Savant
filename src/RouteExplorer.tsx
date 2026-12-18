@@ -29,14 +29,8 @@ export function Simulation({ data }: { data: BenchState }) {
   );
   const [goal, target] = useState(
     () =>
-      groups.find(
-        (g) =>
-          !view.blocked.includes(g) &&
-          [
-            "MovementVelocity",
-            "IncreasedLife",
-            "LocalEnergyShieldPercent",
-          ].includes(g),
+      ["MovementVelocity", "LocalEnergyShieldPercent", "IncreasedLife"].find(
+        (g) => groups.includes(g) && !view.blocked.includes(g),
       ) ??
       groups[0] ??
       "",
@@ -53,7 +47,7 @@ export function Simulation({ data }: { data: BenchState }) {
       prices: { ...data.indicative, ...data.costs },
       uncertain: [
         ...Object.keys(data.indicative ?? {}),
-        ...(data.latest?.staleCosts ?? []),
+        ...(data.rateWarnings ?? data.latest?.staleCosts ?? []),
       ],
       limit: 120,
     }),
@@ -194,9 +188,7 @@ export function Simulation({ data }: { data: BenchState }) {
               <b>
                 {t.side[0]} · {t.name}
               </b>{" "}
-              {input.installed.includes(t)
-                ? input.original[input.installed.indexOf(t)]
-                : t.lines.join(" / ")}
+              {state.original[i] ?? t.lines.join(" / ")}
               {state.marks.find((m) => m.index === i) && (
                 <strong>
                   {" "}
@@ -299,7 +291,7 @@ export function Simulation({ data }: { data: BenchState }) {
               )}
               {page.reason && <small>{page.reason}</small>}
               <small>
-                Unknown probability · {percent(page.unknown)} · Unexplored ·{" "}
+                Unverified odds · {percent(page.unknown)} · Unexplored ·{" "}
                 {percent(page.unexplored)}
               </small>
               {page.branches.length > 6 && (
