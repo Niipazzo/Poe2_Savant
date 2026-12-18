@@ -141,7 +141,8 @@ export function marketBook(
       !("note" in input) ||
       !valid(input.note, 240) ||
       !("currency" in input) ||
-      !isUnit(input.currency) ||
+      (!isUnit(input.currency) &&
+        !(input.type === "As-is" && input.currency === "Chaos")) ||
       !("value" in input) ||
       !valid(input.value, 32)
     )
@@ -174,7 +175,7 @@ export function marketBook(
         row.purpose === "As-is" &&
         (row.league ?? "") === scope.league &&
         (row.patch ?? "") === scope.patch &&
-        isUnit(row.currency)
+        (isUnit(row.currency) || row.currency === "Chaos")
       )
         return { price: row.price, currency: row.currency, at: row.at };
     }
@@ -247,10 +248,22 @@ export function marketBook(
     const records = pin && compatible ? await db.find("market", pin.id) : [];
     const values: Partial<Record<Valuation, number | null>> = {};
     const items = records.flatMap((r) => {
-      if (r.kind !== "market" || !same(r) || !isUnit(r.currency)) return [];
+      if (
+        r.kind !== "market" ||
+        !same(r) ||
+        (!isUnit(r.currency) &&
+          !(r.currency === "Chaos" && r.purpose === "As-is"))
+      )
+        return [];
       const type = types.find((t) => t === r.purpose);
       if (!type) return [];
-      const converted = convert(r.price, r.currency, scope.unit, exchange);
+      const chaos = costs["Chaos Orb"];
+      const converted =
+        r.currency === "Chaos"
+          ? chaos && Number.isFinite(chaos * r.price)
+            ? chaos * r.price
+            : null
+          : convert(r.price, r.currency, scope.unit, exchange);
       if (type !== "Sale" && type !== "Listing" && !(type in values))
         values[type] = converted;
       return [
@@ -258,7 +271,12 @@ export function marketBook(
           type,
           converted,
           original: r.price,
-          currency: r.currency,
+          currency:
+            r.currency === "Chaos"
+              ? ("Chaos" as const)
+              : r.currency === "Div"
+                ? ("Div" as const)
+                : ("Ex" as const),
           note: r.note,
           at: r.at,
           source: r.source,

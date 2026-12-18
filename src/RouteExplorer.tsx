@@ -16,7 +16,7 @@ const percent = (n: number | null) =>
   n === null
     ? "Unknown"
     : (n * 100).toLocaleString("en", { maximumFractionDigits: 4 }) + "%";
-const groupName = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
+import { modifierLabel as groupName } from "./modifierLabel";
 export function Simulation({
   data,
   saved,

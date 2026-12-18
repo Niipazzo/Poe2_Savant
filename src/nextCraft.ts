@@ -4,6 +4,8 @@ import { library, matchRecipes } from "./recipes";
 import { price, type Advice } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 export type Context = {
+  comparison?: import("./comparables").Comparison | undefined;
+  saleUncertain?: boolean;
   scanId: number;
   budget: number | null;
   trade: number;
@@ -122,6 +124,7 @@ export function rankNext(
   const money = new PriceDisplay(advice.rows[0]?.display);
   const stop =
     c.block ||
+    (c.saleUncertain ? "Recheck the Divine exchange rate." : "") ||
     (c.sale !== null && c.sale >= c.trade
       ? "sell-now estimate " +
         money.format(c.sale) +
@@ -149,6 +152,7 @@ export function quickCheck(
     item.restrictions.length ||
     !c ||
     c.block ||
+    c.saleUncertain ||
     c.budget === null
   )
     return;

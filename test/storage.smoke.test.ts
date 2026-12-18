@@ -449,6 +449,22 @@ Item Level: 80
       const book = marketBook(after);
       expect((await book.read(scope, pin)).costs["Chaos Orb"]).toBe(400);
       expect((await book.estimate(scope, pin))?.price).toBe(31);
+      await book.save(scope, pin, {
+        kind: "item",
+        id: pin.id,
+        type: "As-is",
+        currency: "Chaos",
+        value: "1.5",
+        note: "",
+      });
+      expect(await book.estimate(scope, pin)).toMatchObject({
+        currency: "Chaos",
+        price: 1.5,
+      });
+      expect((await book.read(scope, pin)).values["As-is"]).toBe(600);
+      expect(
+        (await book.read({ ...scope, unit: "Div" }, pin)).values["As-is"],
+      ).toBe(3);
     } finally {
       await after.close();
     }

@@ -10,7 +10,7 @@ import {
 } from "./actionPools";
 import type { Variant } from "./crafting";
 
-const label = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
+import { modifierLabel as label } from "./modifierLabel";
 function reach(t: Tier, n: number) {
   const b = t.bounds[0];
   return !b || t.bounds.length !== 1 || !b.every(Number.isFinite)

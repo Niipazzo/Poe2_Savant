@@ -368,7 +368,7 @@ Patch: 1.0
         const sections = panel.getByRole("navigation", {
           name: "Crafting sections",
         });
-        await expect(sections.getByRole("button")).toHaveCount(4);
+        await expect(sections.getByRole("button")).toHaveCount(5);
         await expect(
           sections.getByRole("button", { name: "Overview" }),
         ).toHaveAttribute("aria-pressed", "true");
@@ -504,6 +504,20 @@ Patch: 1.0
 
           await click("Overview");
           await click("Details");
+          await click("Returns");
+          const returnsPanel = panel.locator(".returns-panel");
+          await expect(returnsPanel.getByText("Craft or stop?")).toBeVisible();
+          await expect(returnsPanel.getByLabel("Target name 1")).toBeVisible();
+          await returnsPanel
+            .getByRole("button", { name: "Pin", exact: true })
+            .first()
+            .click();
+          await returnsPanel
+            .getByRole("button", { name: "Return to Auto" })
+            .click();
+          await panel.screenshot({
+            path: test.info().outputPath("returns.png"),
+          });
           await click("Simulation");
           const sim = panel.locator(".simulation");
           await expect(sim.getByText("Alternative routes")).toBeVisible();
@@ -655,6 +669,14 @@ Patch: 1.0
               panel.getByLabel("Value", { exact: true }),
             ).toHaveValue("");
           };
+          const saleUnit = panel.getByRole("combobox", {
+            name: "Currency",
+            exact: true,
+          });
+          await saleUnit.selectOption("Chaos");
+          await observe("As-is", "2.5");
+          await expect(view.locator(".verdict")).toContainText("2.5 Chaos");
+          await saleUnit.selectOption("Ex");
           await observe("As-is", "40");
           await observe("BodyLow", "100");
           await observe("BodyHigh", "105");

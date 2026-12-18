@@ -1,3 +1,4 @@
+import { ReturnPanel, type Draft } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
 import { Simulation, type Target } from "./RouteExplorer";
 import { usePriceDisplay } from "./PriceContext";
@@ -834,6 +835,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
 export const craftSections = [
   "Overview",
   "Simulation",
+  "Returns",
   "Item prices",
   "Session",
 ] as const;
@@ -884,12 +886,25 @@ export function Workbench({
       )
       .finally(() => lock(false));
   }
+  const [draft, setDraft] = useState<Draft>({ key: "", rows: [], pin: "" });
   const [saved, remember] = useState<Target>();
   const snap = data?.latest;
   const [detail, setDetail] = useState(false);
   return (
     <>
       {error && <p role="alert">{error}</p>}
+      {section === "Returns" &&
+        (data && snap ? (
+          <ReturnPanel
+            draft={draft}
+            setDraft={setDraft}
+            key={data.session?.id ?? "standalone"}
+            data={data}
+            send={send}
+          />
+        ) : (
+          <p>Scan equipment to compare returns.</p>
+        ))}
       {section === "Simulation" &&
         (data?.rollView && snap ? (
           <Simulation

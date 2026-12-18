@@ -339,3 +339,14 @@ it("keeps the previous craft archived when starting another", () => {
   expect(db.get(old.id)).toEqual(old);
   expect(db.get("workbench:1")).toEqual(next);
 });
+it("ties a profit target to a single confirmed session", () => {
+  const target = { label: "Hybrid", group: "IncreasedLife" };
+  const pinned = apply(start(first), { op: "target", target });
+  const pending = stage(pinned, fast);
+  expect(() => apply(pending, { op: "target", target: null })).toThrow();
+  const confirmed = apply(pending, confirm);
+  expect(confirmed.target).toEqual(target);
+  expect(confirmed.events).toHaveLength(1);
+  expect(apply(confirmed, { op: "target", target: null }).target).toBeNull();
+  expect(start(first).target).toBeUndefined();
+});

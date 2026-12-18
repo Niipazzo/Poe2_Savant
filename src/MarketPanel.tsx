@@ -679,7 +679,7 @@ function EquipmentEditor({
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const display = usePriceDisplay();
-  const [currency, setCurrency] = useState(data.scope.unit);
+  const [currency, setCurrency] = useState<Unit | "Chaos">(data.scope.unit);
   useEffect(() => dirty(Boolean(value || note)), [dirty, value, note]);
   const pin = data.pin;
   let valid = false;
@@ -765,7 +765,11 @@ function EquipmentEditor({
                   value={type}
                   onChange={(e) => {
                     const t = types.find((t) => t === e.target.value);
-                    if (t) setType(t);
+                    if (t) {
+                      setType(t);
+                      if (t !== "As-is" && currency === "Chaos")
+                        setCurrency(data.scope.unit);
+                    }
                   }}
                 >
                   {types.map((t) => (
@@ -793,7 +797,17 @@ function EquipmentEditor({
                 </label>
                 <label>
                   Currency
-                  <UnitSelect unit={currency} change={setCurrency} />
+                  <select
+                    value={currency}
+                    onChange={(e) => {
+                      const u = e.target.value;
+                      if (isUnit(u) || u === "Chaos") setCurrency(u);
+                    }}
+                  >
+                    <option>Ex</option>
+                    <option>Div</option>
+                    {type === "As-is" && <option>Chaos</option>}
+                  </select>
                 </label>
               </div>
               <label>

@@ -89,6 +89,7 @@ export function revealSide(s: Session) {
     : null;
 }
 export type Command =
+  | { op: "target"; target: { group: string; label: string } | null }
   | { op: "edit"; step: number; action: StepAction }
   | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
   | { op: "ignore" }
@@ -137,6 +138,7 @@ type EventRow = {
   deviation: boolean;
 };
 export type Session = {
+  target?: { group: string; label: string } | null;
   version: 1;
   id: string;
   revision: number;
@@ -314,6 +316,22 @@ const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
 export function apply(s: Session, cmd: Command): Session {
+  if (cmd.op === "target") {
+    if (
+      s.closed ||
+      s.pending ||
+      (cmd.target !== null &&
+        (!cmd.target || !reason(cmd.target.group) || !reason(cmd.target.label)))
+    )
+      throw Error("Invalid target");
+    return {
+      ...s,
+      revision: s.revision + 1,
+      target: cmd.target
+        ? { group: cmd.target.group, label: cmd.target.label }
+        : null,
+    };
+  }
   if (cmd.op === "edit") {
     const prior = s.events.find((e) => e.step === cmd.step);
     if (
