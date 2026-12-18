@@ -2,6 +2,7 @@ import { initial, readProfiles } from "./financial";
 import { DatabaseSync } from "node:sqlite";
 
 export type Preferences = {
+  small?: import("./priceDisplay").SmallUnit;
   size: "Small" | "Medium" | "Large";
   corner: "Top left" | "Top right" | "Bottom left" | "Bottom right";
 };
@@ -11,6 +12,9 @@ export function normalize(input: unknown): Preferences {
   const size = "size" in value ? value.size : null;
   const corner = "corner" in value ? value.corner : null;
   return {
+    ...("small" in value && value.small === "Chaos"
+      ? { small: "Chaos" as const }
+      : {}),
     size: size === "Large" || size === "Small" ? size : "Medium",
     corner:
       corner === "Bottom left" ||
@@ -32,7 +36,12 @@ export function openPreferences(path: string) {
         "BEGIN; CREATE TABLE overlay (id INTEGER PRIMARY KEY CHECK(id=1), size TEXT, corner TEXT); PRAGMA user_version=1; COMMIT",
       );
     } else if (version !== 1) throw new Error("Unsupported preferences schema");
-    const read = db.prepare("SELECT size,corner FROM overlay WHERE id=1");
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS price_display (id INTEGER PRIMARY KEY CHECK(id=1), small TEXT NOT NULL)",
+    );
+    const read = db.prepare(
+      "SELECT size,corner,(SELECT small FROM price_display WHERE id=1) AS small FROM overlay WHERE id=1",
+    );
     const save = db.prepare("INSERT OR REPLACE INTO overlay VALUES(1,?,?)");
     db.exec(
       "CREATE TABLE IF NOT EXISTS market_display (id INTEGER PRIMARY KEY CHECK(id=1), league TEXT, patch TEXT, unit TEXT)",
@@ -98,7 +107,17 @@ export function openPreferences(path: string) {
       },
       read: () => normalize(read.get()),
       save: (value: Preferences) => {
-        save.run(value.size, value.corner);
+        db.exec("BEGIN");
+        try {
+          save.run(value.size, value.corner);
+          db.prepare("INSERT OR REPLACE INTO price_display VALUES (1,?)").run(
+            value.small ?? "Ex",
+          );
+          db.exec("COMMIT");
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
       },
       shortcut: () => {
         if (

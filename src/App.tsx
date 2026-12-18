@@ -1,3 +1,4 @@
+import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
@@ -175,7 +176,7 @@ function Settings({
   const navigation = (
     <div className="settings-nav">
       <Brand />
-      <nav aria-label="Workbench pages">
+      <nav className="segments" aria-label="Workbench pages">
         {(
           [
             "Overlay",
@@ -234,6 +235,7 @@ function Settings({
           }
         >
           <MarketPanel
+            small={prefs.small ?? "Ex"}
             page={
               page === "Overlay" ||
               page === "Knowledge" ||
@@ -276,6 +278,24 @@ function Settings({
                 </button>
               ))}
             </div>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Price display</legend>
+            <div className="sizes" style={{ gridTemplateColumns: "1fr 1fr" }}>
+              {(["Ex", "Chaos"] as const).map((small) => (
+                <button
+                  key={small}
+                  aria-pressed={(prefs.small ?? "Ex") === small}
+                  onClick={() => void save({ ...prefs, small })}
+                >
+                  {small} / Div
+                </button>
+              ))}
+            </div>
+            <small>
+              Switch to Div at 1 Divine Orb. Missing rates fall back to the
+              original unit.
+            </small>
           </fieldset>
           <Shortcut />
           <footer>
@@ -496,9 +516,10 @@ function Recommendation({ value }: { value: Assessment }) {
         >
           {estimate
             ? "Your estimate · " +
-              estimate.price +
-              " " +
-              estimate.currency +
+              new PriceDisplay(value.display).format(
+                estimate.price,
+                estimate.currency === "Div" ? "Div" : "Ex",
+              ) +
               " · " +
               (estimate.at > now + 60000
                 ? "Check date"
@@ -786,10 +807,14 @@ function Overlay({ prefs }: { prefs: Preferences }) {
       )}
       {assessment?.budget && result?.status === "Item" && (
         <div className="budget-strip">
-          Spent {assessment.budget.spent} Ex · Remaining{" "}
+          Spent{" "}
+          {new PriceDisplay(assessment.display).format(assessment.budget.spent)}{" "}
+          · Remaining{" "}
           {assessment.budget.remaining === null
             ? "unknown"
-            : assessment.budget.remaining + " Ex"}
+            : new PriceDisplay(assessment.display).format(
+                assessment.budget.remaining,
+              )}
         </div>
       )}
       <footer>

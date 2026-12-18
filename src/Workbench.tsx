@@ -1,3 +1,4 @@
+import { usePriceDisplay } from "./PriceContext";
 import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
@@ -15,19 +16,34 @@ import {
 } from "./sessions";
 import { decimal, materials } from "./prices";
 type Send = (cmd: Operation) => void;
-const ex = (n: number | null) =>
-  n === null ? "Unknown" : Number(n.toPrecision(7)) + " Ex";
-function Item({ snap }: { snap: Snapshot }) {
+
+function Item({
+  snap,
+  compact = false,
+}: {
+  snap: Snapshot;
+  compact?: boolean;
+}) {
+  const display = usePriceDisplay();
   return (
     <div className="scan">
       <strong data-rarity={snap.item.rarity}>{snap.item.name}</strong>
       <small>
         {snap.item.rarity} · iLvl {snap.item.level}
         {snap.item.rarity === "Rare" && " · " + snap.item.base}
-        {snap.value !== null && " · " + ex(snap.value)}
+        {compact && snap.source === "paste" && " · Pasted"}
+        {snap.value !== null && " · " + display.format(snap.value)}
       </small>
       {snap.item.mods.map((m, i) => (
-        <div key={i}>{m.text}</div>
+        <div key={i} className={compact ? "affix-line" : undefined}>
+          {compact && (
+            <span>
+              {m.evidence?.startsWith("{ Desecrated ") ? "Desecrated" : m.type}
+              {m.tier ? " · T" + m.tier : ""}
+            </span>
+          )}
+          {compact ? m.text.replace(/\([-+.\d–—% ]+\)/g, "") : m.text}
+        </div>
       ))}
     </div>
   );
@@ -209,6 +225,7 @@ function Pending({
   );
 }
 function History({ s, send }: { s: Session; send: Send }) {
+  const display = usePriceDisplay();
   const [step, set] = useState(0);
   const [value, edit] = useState("");
   return (
@@ -227,7 +244,7 @@ function History({ s, send }: { s: Session; send: Send }) {
           <small>
             {new Date(e.at).toLocaleString()} · {e.reason ?? e.outcome}
             {e.deviation ? " · deviation" : ""}
-            {e.kind !== "stop" ? " · " + ex(e.cost) : ""}
+            {e.kind !== "stop" ? " · " + display.format(e.cost) : ""}
           </small>
           {!s.closed &&
             (e.kind === "attempt" || e.kind === "gap") &&
@@ -267,6 +284,7 @@ function History({ s, send }: { s: Session; send: Send }) {
   );
 }
 function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
+  const display = usePriceDisplay();
   const s = data.session;
   const [reason, note] = useState("");
   const [reset, askReset] = useState(false);
@@ -275,6 +293,12 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
   return (
     <div className="bench-card">
       <h2>Crafting session</h2>
+      {(!s || s.closed) &&
+        (data.latest ? (
+          <Item snap={data.latest} />
+        ) : (
+          <p>Inspect an item in Overview to start a session.</p>
+        ))}
       {(!s || s.closed) && (
         <>
           <button
@@ -322,13 +346,13 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
         <>
           <div className="totals">
             <span>
-              Budget<b>{ex(s.initial.policy.investment)}</b>
+              Budget<b>{display.format(s.initial.policy.investment)}</b>
             </span>
             <span>
-              Spent · known<b>{ex(totals.spent)}</b>
+              Spent · known<b>{display.format(totals.spent)}</b>
             </span>
             <span>
-              Remaining<b>{ex(totals.remaining)}</b>
+              Remaining<b>{display.format(totals.remaining)}</b>
             </span>
           </div>
           <details>
@@ -340,7 +364,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
               ·{" "}
               {s.initial.value === null
                 ? "No starting price"
-                : "Starting price " + ex(s.initial.value)}
+                : "Starting price " + display.format(s.initial.value)}
             </summary>
             <Item snap={s.initial} />
           </details>
@@ -387,7 +411,15 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
     </div>
   );
 }
-export function Workbench() {
+export const craftSections = ["Overview", "Item prices", "Session"] as const;
+export type CraftSection = (typeof craftSections)[number];
+export function Workbench({
+  section,
+  notify,
+}: {
+  section: CraftSection;
+  notify: (pending: boolean) => void;
+}) {
   const [data, update] = useState<BenchState>();
   const [text, set] = useState("");
   const [error, fail] = useState("");
@@ -406,6 +438,8 @@ export function Workbench() {
       off();
     };
   }, []);
+  const pending = !!data?.session?.pending;
+  useEffect(() => notify(pending), [pending, notify]);
   function send(cmd: Operation | { op: "paste"; text: string }) {
     if (!data || busy) return;
     lock(true);
@@ -426,77 +460,117 @@ export function Workbench() {
       .finally(() => lock(false));
   }
   const snap = data?.latest;
+  const [detail, setDetail] = useState(false);
   return (
     <>
-      <fieldset className="bench-card inspection-card" disabled={busy}>
-        <h2>Latest inspection</h2>
-        {error && <p role="alert">{error}</p>}
-        {snap ? (
-          <>
-            <Item snap={snap} />
-            {snap.source === "paste" && <small>Pasted test item</small>}
-            {data?.advice && (
-              <Methods
-                key={"methods:" + snap.item.itemText}
-                advice={data.advice}
-              />
+      {error && <p role="alert">{error}</p>}
+      <fieldset
+        className="bench-card inspection-card"
+        hidden={section !== "Overview"}
+        disabled={busy}
+      >
+        <div className="inspection-layout">
+          <div>
+            {snap ? (
+              <>
+                <Item snap={snap} compact={!detail} />
+                {detail && snap.source === "paste" && (
+                  <small>Pasted test item</small>
+                )}
+                <div className="verdict" data-verdict={snap.decision.verdict}>
+                  <strong>{snap.decision.verdict}</strong>{" "}
+                  {snap.decision.reason}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>Inspect equipment</h2>
+                <p>Hover an item in PoE2 and press Alt+2.</p>
+              </>
             )}
-            {data?.rollView && (
-              <details className="developer-tools">
-                <summary>Developer tools</summary>
-                <Outcome
-                  key={"outcome:" + snap.item.itemText}
-                  snap={snap}
-                  view={data.rollView}
+            <details>
+              <summary>Paste equipment</summary>
+              <label>
+                Paste item text
+                <textarea
+                  rows={4}
+                  value={text}
+                  maxLength={32768}
+                  placeholder="Item Class: Boots"
+                  onChange={(e) => set(e.target.value)}
                 />
-              </details>
+              </label>
+              <button
+                disabled={!text.trim()}
+                onClick={() => send({ op: "paste", text })}
+              >
+                Inspect pasted item
+              </button>
+            </details>
+            {snap && (
+              <div hidden={!detail}>
+                {snap.guide.reason !== snap.decision.reason && (
+                  <p>{snap.guide.reason}</p>
+                )}
+                {data?.rollView && (
+                  <>
+                    <Outcome
+                      key={"outcome:" + snap.item.itemText}
+                      snap={snap}
+                      view={data.rollView}
+                    />
+                    <PoolDetails
+                      pool={data.rollView}
+                      bench
+                      key={snap.item.itemText}
+                    />
+                  </>
+                )}
+                <details>
+                  <summary>Diagnostics</summary>
+                  <small>
+                    {snap.scope.league} {data?.gameVersion || snap.scope.patch}{" "}
+                    {data?.stale ? "Stale prices" : ""}
+                  </small>
+                  <pre>{data?.report || "Waiting for a scan"}</pre>
+                </details>
+              </div>
             )}
-            {data?.rollView && (
-              <PoolDetails
-                pool={data.rollView}
-                bench
-                key={snap.item.itemText}
-              />
-            )}
-            {snap.guide.reason !== snap.decision.reason && (
-              <p>{snap.guide.reason}</p>
-            )}
-            <div className="verdict" data-verdict={snap.decision.verdict}>
-              <strong>{snap.decision.verdict}</strong> {snap.decision.reason}
+          </div>
+          {snap && (
+            <div className="craft-options">
+              <div className="market-line">
+                <h2>Crafting options</h2>
+                <nav className="segments" aria-label="Inspection depth">
+                  {["Summary", "Details"].map((label) => (
+                    <button
+                      key={label}
+                      aria-pressed={detail === (label === "Details")}
+                      onClick={() => setDetail(label === "Details")}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+              </div>
+              {data?.advice ? (
+                <Methods
+                  key={snap.item.itemText}
+                  advice={data.advice}
+                  detailed={detail}
+                />
+              ) : (
+                <p>{snap.guide.reason}</p>
+              )}
             </div>
-          </>
-        ) : (
-          <p>Hover equipment and press Alt+2, or paste an item below.</p>
-        )}
-        <details>
-          <summary>Paste equipment</summary>
-          <label>
-            Paste item text
-            <textarea
-              rows={4}
-              value={text}
-              maxLength={32768}
-              placeholder="Item Class: Boots"
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-          <button
-            disabled={!text.trim()}
-            onClick={() => send({ op: "paste", text })}
-          >
-            Inspect pasted item
-          </button>
-        </details>
-        <details>
-          <summary>Diagnostics</summary>
-          <small>
-            {snap?.scope.league} {data?.gameVersion || snap?.scope.patch}{" "}
-            {data?.stale ? "Stale prices" : ""}
-          </small>
-          <pre>{data?.report || "Waiting for a scan"}</pre>
-        </details>
+          )}
+        </div>
       </fieldset>
-      <fieldset disabled={busy}>
+      <fieldset
+        className="craft-session"
+        hidden={section !== "Session"}
+        disabled={busy}
+      >
         {data && (
           <SessionPanel key={data.session?.id} data={data} send={send} />
         )}

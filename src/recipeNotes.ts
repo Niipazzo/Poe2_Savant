@@ -25,13 +25,6 @@ export const notes = [
     source: "https://poe2db.tw/us/Version_1.0.0",
   },
   {
-    id: "R-FORGEMARK-NEAR-FINISHED",
-    title: "Repair near-finished gear",
-    goal: "Replace weak modifiers while keeping strong rolls.",
-    reason: "The bench state and replacement pools are unavailable.",
-    source: "https://exilewise.com/poe2/reforging",
-  },
-  {
     id: "R-FORGEMARK-THEN-CHAOS",
     title: "Reforge before Chaos",
     goal: "Protect reforged rolls during later replacements.",
@@ -53,39 +46,11 @@ export const notes = [
     source: "https://exilewise.com/poe2/reforging",
   },
   {
-    id: "R-UPGRADE-FORGEMARK-LEVELING",
-    title: "Upgrade a levelling affix",
-    goal: "Improve a useful roll with an upgrading mark.",
-    reason: "Tier progression and bench eligibility are unchecked.",
-    source: "https://exilewise.com/poe2/reforging",
-  },
-  {
-    id: "R-BLOODMARK-EXCLUSIVE",
-    title: "Bloodvial suffixes",
-    goal: "Target an exclusive suffix family.",
-    reason: "Vial pools and slot restrictions are not modelled.",
-    source: "https://exilewise.com/poe2/reforging",
-  },
-  {
-    id: "R-DESECRATE-LAST-SLOT",
-    title: "Desecrate the final slot",
-    goal: "Fill a remaining slot with a revealed modifier.",
-    reason: "The reveal choices and bone restrictions are unverified.",
-    source: "https://poe2db.tw/us/Desecrated_Modifiers",
-  },
-  {
     id: "R-DESECRATE-FACTION",
     title: "Faction desecration",
     goal: "Narrow weapon or jewellery reveals to one faction.",
     reason: "Faction pools and omen combinations lack validation.",
     source: "https://poe2db.tw/us/Omen",
-  },
-  {
-    id: "R-DESECRATE-FULL-SWAP",
-    title: "Desecrate full gear",
-    goal: "Exchange a roll for a desecrated modifier.",
-    reason: "The loss pool and reveal on full gear are unverified.",
-    source: "https://poe2db.tw/us/Desecrated_Modifiers",
   },
   {
     id: "R-PUTREFACTION-JEWELS",

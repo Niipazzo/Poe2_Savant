@@ -1,10 +1,26 @@
+import { PriceDisplay, type DisplayRates } from "./priceDisplay";
+import {
+  bloodOptions,
+  boneOptions,
+  compareDouble,
+  targetedChaos,
+} from "./advancedCrafts";
 import type { MarketQuote } from "./consensus";
 import type { Equipment } from "./crafting";
 import { actionPool, scopeBlock, type View } from "./actionPools";
 import { preview } from "./preview";
-import { essences, catalysts, resourceId, sides, direction } from "./resources";
+import {
+  marks,
+  bones,
+  essences,
+  catalysts,
+  resourceId,
+  sides,
+  direction,
+} from "./resources";
 import type { Tier } from "./pools";
 export type Prices = {
+  display?: DisplayRates;
   costs: Record<string, number | null>;
   quotes: Pick<MarketQuote, "id" | "confidence" | "price">[];
   staleCosts: string[];
@@ -15,13 +31,11 @@ export function quote(names: string[], prices: Prices) {
     const id = resourceId(name);
     if (!id) throw Error("Missing exchange ID for " + name);
     const q = prices.quotes.find((x) => x.id === id);
-    const price =
-      prices.costs[name] ??
-      (q && ["Supported", "Single route", "Reference"].includes(q.confidence)
-        ? q.price
-        : null);
+    const price = prices.costs[name] ?? q?.price ?? null;
+    const confidence = prices.costs[name] == null ? q?.confidence : undefined;
     return {
       id,
+      confidence,
       name,
       price:
         price !== null && price > 0 && Number.isFinite(price) ? price : null,
@@ -33,11 +47,35 @@ export function quote(names: string[], prices: Prices) {
   );
   return {
     inputs,
+    display: prices.display,
+    warning: inputs.some((i) => i.confidence === "Conflict")
+      ? "routes disagree"
+      : inputs.some((i) => i.confidence === "Thin")
+        ? "thin market"
+        : "",
     cost,
     stale: prices.stale || names.some((n) => prices.staleCosts.includes(n)),
   };
 }
+export function price(row: ReturnType<typeof quote>) {
+  if (row.cost === null)
+    return (
+      "Missing price · " +
+      row.inputs
+        .filter((i) => i.price === null)
+        .map((i) => i.name)
+        .join(", ")
+    );
+  return [
+    (row.warning ? "≈ " : "") + new PriceDisplay(row.display).format(row.cost),
+    row.warning,
+    row.stale ? "stale" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 type Option = ReturnType<typeof quote> & {
+  caution?: string;
   name: string;
   effect: string;
   detail: string;
@@ -86,6 +124,82 @@ export function techniques(
   const report = { rows, limits, preview: !!view.preview };
   const { input } = view;
   const block = scopeBlock(view);
+  const estimate = (names: string[]) => quote(names, prices);
+  if (
+    input?.rarity === "Rare" &&
+    (!block ||
+      (input.restriction === "Desecrated" &&
+        !scopeBlock({ ...view, input: { ...input, restriction: "" } })))
+  ) {
+    const family = marks.find((m) =>
+      m.classes.split("|").includes(input.category),
+    );
+    const ordinary = item.mods.filter((m) =>
+      /^\{ (Prefix|Suffix) Modifier/.test(m.evidence ?? ""),
+    );
+    if (
+      family &&
+      ordinary.length &&
+      new Set(
+        item.mods
+          .filter((m) => m.evidence?.startsWith("{ Desecrated "))
+          .map((m) => m.instance),
+      ).size <= 1 &&
+      !item.mods.some((m) => /fractured/i.test(m.evidence ?? ""))
+    ) {
+      const suffixes = [
+        ...new Map(
+          ordinary
+            .filter((m) => m.type === "Suffix")
+            .map((m) => [
+              m.instance,
+              (m.evidence?.match(/"([^"]+)"/)?.[1] ?? "Suffix") +
+                " · " +
+                m.text,
+            ]),
+        ).values(),
+      ];
+      if (
+        !input.restriction ||
+        item.mods.some((m) => m.evidence?.startsWith("{ Desecrated "))
+      )
+        rows.push(
+          ...bloodOptions(input.category, input.level, suffixes, estimate),
+        );
+      const detail =
+        "Choose an expendable ordinary affix in game. Leave desecrated rolls untouched. Confirm eligibility and place all marks before reforging. Fracturing prevents another pass.";
+      family.names.forEach((name, i) => {
+        const floor = [0, 35, 50][i]!;
+        if (input.level >= floor)
+          rows.push({
+            ...quote([name], prices),
+            kind: "Random",
+            name,
+            caution: "Replace an ordinary roll only. Reforging is permanent.",
+            effect:
+              "Replace one roll with a random fractured modifier" +
+              (floor ? " · minimum modifier level " + floor : ""),
+            detail,
+          });
+      });
+      if (input.level <= 35 && ordinary.some((m) => m.tier && m.tier > 1))
+        rows.push({
+          ...quote([family.upgrade], prices),
+          kind: "Guaranteed",
+          name: family.upgrade,
+          caution:
+            "Check the tier at the bench before permanently locking the roll.",
+          effect: "Upgrade one eligible ordinary modifier by one tier",
+          detail:
+            "Confirm the next tier is available at the Reforging Bench. " +
+            detail,
+        });
+      if (input.level > 35)
+        limits.push(
+          family.upgrade + " can only raise tiers on item level 35 or lower.",
+        );
+    }
+  }
   if (block || !input) {
     if (
       input?.restriction === "Desecrated" &&
@@ -96,17 +210,31 @@ export function techniques(
         m.evidence?.startsWith("{ Desecrated "),
       );
       const loss = marked.map((m) => m.text);
-      if (new Set(marked.map((m) => m.instance)).size === 1)
+      if (new Set(marked.map((m) => m.instance)).size === 1) {
+        const bone = bones.find((b) =>
+          b.classes.split("|").includes(input.category),
+        );
         rows.push({
           ...quote(["Orb of Annulment", "Omen of Light"], prices),
           kind: "Removal",
           name: "Orb of Annulment + Omen of Light",
           effect: "Remove only a desecrated modifier",
+          caution: "Lose " + loss.join(" / "),
           detail:
             "At risk · " +
             loss.join(" / ") +
-            ". Other interactions unverified.",
+            ". Removing it cannot restore an earlier roll." +
+            (bone
+              ? " If eligible after rescan, removal plus " +
+                bone.name +
+                " totals " +
+                price(
+                  estimate(["Orb of Annulment", "Omen of Light", bone.name]),
+                ) +
+                " before optional Echoes."
+              : ""),
         });
+      }
     }
     limits.push(block || "Modifier evidence incomplete.");
     return report;
@@ -136,13 +264,16 @@ export function techniques(
     Prefix: max - input.occupied.Prefix,
     Suffix: max - input.occupied.Suffix,
   };
+  if (rarity === "Rare")
+    rows.push(...boneOptions(category, open, installed, estimate, price));
   const statsOf = (tiers: Tier[]) =>
     [...new Set(tiers.map((t) => t.group))]
       .slice(0, 4)
       .map((g) => g.replace(/([a-z])([A-Z])/g, "$1 $2"))
       .join(", ");
-  const risk = (list: Tier[]) =>
-    "At risk · " + list.map((t) => t.name).join(", ");
+  const label = (t: Tier) =>
+    [t.name, input.original[installed.indexOf(t)]].filter(Boolean).join(" · ");
+  const risk = (list: Tier[]) => "At risk · " + list.map(label).join(" / ");
   const remain = (side: Tier["side"]) => {
     const counts = { ...open };
     counts[side]--;
@@ -319,57 +450,71 @@ export function techniques(
         "Keep existing rolls. Rescan before upgrading.",
       );
     if (choices.length) {
+      const forced = !magic && (!open.Prefix || !open.Suffix);
       add(
         "Random",
         [currency],
-        (magic ? "Rare · " : "") + "one random affix",
+        forced
+          ? "Only a " +
+              (open.Prefix ? "prefix" : "suffix") +
+              " can roll · no side omen needed"
+          : (magic ? "Rare · " : "") + "one random affix",
         "Keep existing rolls. Stop and rescan before adding another.",
       );
-      // Recompute the second draw with the first group occupied, including side capacity.
-      if (!magic) {
-        const perfect = actionPool(view, "exalt", "Perfect");
-        for (const side of sides) {
-          const possible = perfect.rows.filter(
-            (t) =>
-              t.side === side &&
-              t.adds.every((tag) => input.tags.includes(tag)),
+      if (!magic && open.Prefix + open.Suffix >= 2) {
+        for (const grade of ["Base", "Greater", "Perfect"] as const) {
+          const pool = actionPool(view, "exalt", grade);
+          const candidates = pool.rows.filter((t) =>
+            t.adds.every((tag) => input.tags.includes(tag)),
           );
-          if (
-            open[side] >= 2 &&
-            new Set(possible.map((t) => t.group)).size >= 2
-          )
-            add(
-              "Random",
-              [
-                "Perfect Exalted Orb",
-                "Omen of " + direction(side) + " Exaltation",
-                "Omen of Greater Exaltation",
-              ],
-              "Two random " + side.toLowerCase() + "es · level 50 floor",
-              "Keep existing rolls. Whole-type exceptions can roll below the floor.",
-            );
+          const pair = candidates.some((a) =>
+            candidates.some(
+              (b) =>
+                a.group !== b.group && (a.side !== b.side || open[a.side] >= 2),
+            ),
+          );
+          if (!pair) continue;
+          const orb = grade === "Base" ? currency : grade + " " + currency;
+          const detail = pool.floor
+            ? "Minimum modifier level " +
+              pool.floor +
+              " with whole-type exceptions."
+            : "Each addition blocks its group.";
+          add(
+            "Random",
+            [orb, "Omen of Greater Exaltation"],
+            open.Prefix === 1 && open.Suffix === 1
+              ? "One random prefix and one random suffix"
+              : forced
+                ? "Two random " + (open.Prefix ? "prefixes" : "suffixes")
+                : "Two random affixes",
+            detail,
+          );
+          compareDouble(rows[rows.length - 1]!);
+          if (!forced)
+            for (const side of sides) {
+              if (
+                open[side] >= 2 &&
+                new Set(
+                  candidates.filter((t) => t.side === side).map((t) => t.group),
+                ).size >= 2
+              )
+                add(
+                  "Random",
+                  [
+                    orb,
+                    "Omen of " + direction(side) + " Exaltation",
+                    "Omen of Greater Exaltation",
+                  ],
+                  "Two random " + side.toLowerCase() + "es",
+                  detail,
+                );
+            }
         }
       }
-      const pairs =
-        !magic && open.Prefix + open.Suffix >= 2
-          ? choices.filter((first) =>
-              choices.some(
-                (second) =>
-                  second.group !== first.group &&
-                  (first.side !== second.side || open[first.side] >= 2),
-              ),
-            )
-          : [];
-      if (pairs.length)
-        add(
-          "Random",
-          [currency, "Omen of Greater Exaltation"],
-          "Two random affixes",
-          "Keep existing rolls. Each addition uses an open slot and blocks its group.",
-        );
       for (const side of sides) {
         const filtered = choices.filter((t) => t.side === side);
-        if (!filtered.length) continue;
+        if (forced || !filtered.length) continue;
         const omen = "Omen of " + direction(side) + " " + suffix;
         const stats = [...new Set(filtered.map((t) => t.group))];
         add(
@@ -382,13 +527,6 @@ export function techniques(
             " known groups · " +
             statsOf(filtered),
         );
-        if (pairs.length && open[side] >= 2 && stats.length >= 2)
-          add(
-            "Random",
-            [currency, omen, "Omen of Greater Exaltation"],
-            "Two random " + side.toLowerCase() + "es",
-            "Requires two distinct groups. Keeps existing rolls.",
-          );
       }
       if (!magic && jewellery && pct > 0)
         add(
@@ -409,6 +547,7 @@ export function techniques(
         const selected = loss.filter((t) => t.side === side);
         if (
           selected.length &&
+          selected.length < installed.length &&
           selected.length === installed.filter((t) => t.side === side).length
         ) {
           const omen = "Omen of " + direction(side) + " Annulment";
@@ -434,6 +573,7 @@ export function techniques(
         if (
           !magic &&
           replace.length &&
+          replace.length < installed.length &&
           replace.length === installed.filter((t) => t.side === side).length
         )
           add(
@@ -443,6 +583,8 @@ export function techniques(
             risk(replace) + ". New side unrestricted within open slots.",
           );
       }
+      if (!magic)
+        targetedChaos(installed, replaceable, estimate, report, label);
       const low = installed.filter(
         (t) => t.level === Math.min(...installed.map((x) => x.level)),
       );
@@ -451,7 +593,10 @@ export function techniques(
           "Removal",
           ["Chaos Orb", "Omen of Whittling"],
           "Replace lowest modifier level · " + low[0]!.level,
-          risk(low) + ". Replacement is random.",
+          risk(low) +
+            (low.length > 1
+              ? ". Tied targets · stop if any must survive."
+              : ". Confirm only this modifier is highlighted. Replacement is random."),
         );
     }
   }

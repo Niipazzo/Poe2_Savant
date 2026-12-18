@@ -46,7 +46,7 @@ it("blocks duplicate groups, restrictions and patch drift", () => {
   const m = read(sandals + "\nMirrored");
   expect(techniques(m.item, m.view, prices).rows).toEqual([]);
 });
-it("binds exchange quotes by id, tracks full conditional costs and refuses ambiguous quotes", () => {
+it("binds exchange quotes by id, tracks full conditional costs and flags indicative quotes", () => {
   const q = {
     id: "Metadata/Items/Currency/OmenOnRegalPrefix",
     price: 2,
@@ -56,9 +56,8 @@ it("binds exchange quotes by id, tracks full conditional costs and refuses ambig
   expect(quote(names, prices).cost).toBeNull();
   expect(quote(names, { ...prices, quotes: [q] }).cost).toBe(3);
   expect(
-    quote(names, { ...prices, quotes: [{ ...q, confidence: "Conflict" }] })
-      .cost,
-  ).toBeNull();
+    quote(names, { ...prices, quotes: [{ ...q, confidence: "Conflict" }] }),
+  ).toMatchObject({ cost: 3, warning: "routes disagree" });
   expect(quote(names, { ...prices, quotes: [q], stale: true }).stale).toBe(
     true,
   );
@@ -135,9 +134,11 @@ it("keeps Perfect interactions conditional and only offers Light for a confirmed
   const d = read(
     route.hit.replace("Suffix Modifier", "Desecrated Suffix Modifier"),
   );
-  expect(techniques(d.item, d.view, prices).rows.map((r) => r.name)).toEqual([
-    "Orb of Annulment + Omen of Light",
-  ]);
+  expect(
+    techniques(d.item, d.view, prices)
+      .rows.filter((r) => r.kind === "Removal")
+      .map((r) => r.name),
+  ).toEqual(["Orb of Annulment + Omen of Light"]);
 });
 it("uses the scanned quality cap and never suggests a belt catalyst", () => {
   const { item, view } = read(route.pair);

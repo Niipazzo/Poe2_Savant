@@ -1,3 +1,4 @@
+import { PriceDisplay } from "./priceDisplay";
 import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
@@ -490,7 +491,7 @@ async function start() {
               .filter(
                 (r, i, rows) =>
                   rows.findIndex((other) => other.name === r.name) === i &&
-                  (r.source?.includes("Stale") || Date.now() - r.at >= 3600000),
+                  PriceDisplay.isStale(r, data.feed, Date.now()),
               )
               .map((r) => r.name);
             const current = () =>
@@ -506,7 +507,14 @@ async function start() {
                 stale,
                 staleCosts,
               );
-            const value = assessMarket(data, currentGuide, policy, Date.now());
+            const display = PriceDisplay.from(data, prefs.read().small);
+            const value = assessMarket(
+              data,
+              currentGuide,
+              policy,
+              Date.now(),
+              display,
+            );
             if (
               session &&
               !session.closed &&
@@ -548,6 +556,7 @@ async function start() {
               ? techniques(scan, rollView, {
                   costs: prices,
                   quotes: data.quotes,
+                  display: display.rates,
                   stale,
                   staleCosts,
                 })
@@ -636,6 +645,7 @@ async function start() {
             publish();
             overlay.webContents.send("estimate", {
               ...value,
+              display: display.rates,
               advice,
               recipeCount: matchRecipes(rollView, advice).length,
               reportId: token,
@@ -742,6 +752,7 @@ async function start() {
       event.senderFrame !== settings.webContents.mainFrame
     )
       return false;
+    const previous = prefs.read().small;
     const value = normalize(input);
     try {
       prefs.save(value);
@@ -754,6 +765,7 @@ async function start() {
     }
     arrange();
     overlay.webContents.send("preferences:changed", value);
+    if (previous !== value.small) refreshEstimate();
     return true;
   });
   ipcMain.on("error:copy", (event, text: unknown) => {
@@ -878,7 +890,10 @@ async function start() {
       void market
         .read({ ...currentMarket(), unit: "Ex" }, null)
         .then((data) =>
-          present(priceScan(result, data, aliases, Date.now()) ?? result),
+          present(
+            priceScan(result, data, aliases, Date.now(), prefs.read().small) ??
+              result,
+          ),
         )
         .catch(() => present({ status: "Failed" }));
       return;

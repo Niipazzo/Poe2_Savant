@@ -164,7 +164,7 @@ const displayRate = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-export function currencyPrice(n: number | null, unit: Unit) {
+export function currencyPrice(n: number | null, unit: Unit | "Chaos") {
   if (n === null) return "Rate missing";
   return (n > 0 && n < 0.005 ? "<0.01" : displayRate.format(n)) + " " + unit;
 }

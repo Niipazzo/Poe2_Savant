@@ -1,7 +1,16 @@
 import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
 import { exchangeLeague } from "./prices";
-import { resourceId, direction, sides, essences, catalysts } from "./resources";
+import {
+  marks,
+  bloodvials,
+  bones,
+  resourceId,
+  direction,
+  sides,
+  essences,
+  catalysts,
+} from "./resources";
 import { notes, early } from "./recipeNotes";
 
 type Step = {
@@ -23,7 +32,7 @@ type Recipe = {
   minimum?: number;
   speed?: number;
   resistance?: boolean;
-  guard?: "isolated" | "lowest" | "desecrated";
+  guard?: "isolated" | "lowest" | "desecrated" | "mark";
   stop?: string;
   steps: Step[];
 };
@@ -251,8 +260,8 @@ const active: Recipe[] = [
     source: omen,
     steps: [
       rare(
-        "Activate the matching Exaltation omen, then use one Exalted Orb. Check the possible groups below.",
-        sideChoices("Exalted Orb", "Exaltation"),
+        "Use one Exalted Orb. Activate a side omen only when both sides have space and you want to force one.",
+        [["Exalted Orb"], ...sideChoices("Exalted Orb", "Exaltation")],
       ),
     ],
     stop: "Stop after one addition. If the roll misses, review the risk before removing anything.",
@@ -265,11 +274,11 @@ const active: Recipe[] = [
     source: "https://mobalytics.gg/poe-2/guides/omen-crafting",
     steps: [
       rare(
-        "Activate Greater Exaltation and the chosen side omen, then use one Perfect Exalted Orb.",
-        sideChoices("Perfect Exalted Orb", "Exaltation").map((set) => [
-          ...set,
-          "Omen of Greater Exaltation",
-        ]),
+        "Activate Greater Exaltation and, only if both sides are open, the chosen side omen, then use one Perfect Exalted Orb.",
+        [
+          ["Perfect Exalted Orb"],
+          ...sideChoices("Perfect Exalted Orb", "Exaltation"),
+        ].map((set) => [...set, "Omen of Greater Exaltation"]),
       ),
     ],
     stop: "Rescan both additions. This uses two slots even if neither roll is useful.",
@@ -300,6 +309,106 @@ const active: Recipe[] = [
       ),
     ],
     stop: "Stop after removal and check the freed slot.",
+  },
+  {
+    id: "R-FORGEMARK-NEAR-FINISHED",
+    title: "Replace a weak affix with a Forgemark",
+    guard: "mark",
+    goal: "Trade one ordinary roll for a random permanent replacement, even on full gear. Direct tier upgrades require item level 35 or lower.",
+    source: db + "Forgemarks",
+    steps: [
+      rare(
+        "Check the selected affix in game. Each price covers one mark. Reforge only if you accept losing the original roll.",
+        one(...marks.flatMap((m) => m.names)),
+      ),
+    ],
+    stop: "Check the fractured result. Further marks are blocked.",
+  },
+  {
+    id: "R-UPGRADE-FORGEMARK-LEVELING",
+    title: "Upgrade a levelling affix",
+    guard: "mark",
+    goal: "Raise a non-top tier on item level 35 or lower.",
+    source: db + "Upgrading_Forgemarks",
+    steps: [
+      rare(
+        "Choose an eligible ordinary modifier and confirm the upgrade at the bench.",
+        one(...marks.map((m) => m.upgrade)),
+      ),
+    ],
+    stop: "Rescan the fractured item.",
+  },
+  {
+    id: "R-BLOODMARK-EXCLUSIVE",
+    title: "Replace an ordinary suffix with a Bloodmark",
+    minimum: 65,
+    guard: "mark",
+    goal: "Trade one chosen ordinary suffix for a random exclusive Bloodforged roll. Check for an existing mark or fracture first.",
+    source: db + "Bloodmarks",
+    steps: [
+      rare(
+        "Confirm that the bench accepts the chosen suffix before committing. Apply one compatible vial only.",
+        one(...bloodvials.map((v) => v.name)),
+      ),
+    ],
+    stop: "Check all marks before reforging. Even a poor outcome is permanent.",
+  },
+  {
+    id: "R-DESECRATE-LAST-SLOT",
+    title: "Desecrate an open affix",
+    goal: "Reserve an open slot and choose a roll at the Well of Souls.",
+    source: "https://mobalytics.gg/poe-2/guides/abyss-crafting",
+    steps: [
+      rare(
+        "Use one compatible bone. Activate Necromancy first only when both sides are open and you need a specific side.",
+        bones.flatMap((b) => [[b.name], ...sideChoices(b.name, "Necromancy")]),
+      ),
+    ],
+    stop: "Reveal at the Well. If the result disappoints, rescan and price Light plus Annulment before committing to a retry.",
+  },
+  {
+    id: "R-DESECRATE-FULL-SWAP",
+    title: "Risk a random loss on full gear",
+    goal: "Exchange one random modifier for a hidden roll. Every current affix is at risk.",
+    source: db + "Desecrated_Modifiers",
+    steps: [
+      rare(
+        "Use a bone only if losing any one existing roll is acceptable.",
+        one(...bones.map((b) => b.name)),
+      ),
+    ],
+    stop: "Reveal at the Well and rescan. Removing the new roll cannot restore the lost one.",
+  },
+  {
+    id: "S-SIDE-WHITTLING",
+    title: "Check the lowest modifier on one side",
+    goal: "Isolate a different affix than Whittling alone. Confirm the in-game highlight before spending.",
+    source: omen,
+    steps: [
+      rare(
+        "Activate the listed side omen and Whittling. Hover Chaos before use.",
+        sideChoices("Chaos Orb", "Erasure").map((names) => [
+          ...names,
+          "Omen of Whittling",
+        ]),
+      ),
+    ],
+    stop: "Stop on any mismatch or multiple highlighted modifiers. Rescan after one replacement.",
+  },
+  {
+    id: "S-DOUBLE-EXALT",
+    title: "Compare two Exalts with a double roll",
+    goal: "Compare two separate uses against one orb with Greater Exaltation, grade for grade.",
+    source: omen,
+    steps: [
+      rare(
+        "For a bundle activate Greater Exaltation before the orb. For separate rolls leave it off and reassess after the first.",
+        ["Exalted Orb", "Greater Exalted Orb", "Perfect Exalted Orb"].map(
+          (n) => [n, "Omen of Greater Exaltation"],
+        ),
+      ),
+    ],
+    stop: "Only bundle if committed to both rolls. Stop on a valuable first hit when rolling separately.",
   },
   {
     id: "R-ANNUL-SIDE",
@@ -348,7 +457,14 @@ const active: Recipe[] = [
 export const library = [
   ...active,
   ...[...early, ...notes].map((n): Recipe => ({ ...n, steps: [] })),
-].map((r) => ({ ...r, patch: "1.0", revision: 1, league: exchangeLeague }));
+].map((r) => ({
+  ...r,
+  patch: "1.0",
+  revision: ["R-EXALT-SIDE-FILL", "R-PERFECT-EXALT-DOUBLE"].includes(r.id)
+    ? 2
+    : 1,
+  league: exchangeLeague,
+}));
 export type Entry = (typeof library)[number];
 export type Match = { id: string; step: number; options: Advice["rows"] };
 export function requirements(r: Entry) {
@@ -358,6 +474,9 @@ export function requirements(r: Entry) {
     r.speed && r.speed + "%+ movement speed",
     r.resistance && "elemental resistance",
     r.required && "cast speed",
+    r.id === "R-DESECRATE-LAST-SLOT" && "open slot",
+    r.id === "R-DESECRATE-FULL-SWAP" && "six ordinary affixes",
+    r.id === "R-BLOODMARK-EXCLUSIVE" && "ordinary suffix",
     r.guard === "isolated" && "one affix on the chosen side",
     r.guard === "lowest" && "unique lowest level",
     r.guard === "desecrated" && "one desecrated affix",
@@ -387,6 +506,10 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
   const out: Match[] = [];
   for (const recipe of library) {
     if (
+      (recipe.id === "R-DESECRATE-LAST-SLOT" &&
+        input.occupied.Prefix + input.occupied.Suffix >= 6) ||
+      (recipe.id === "R-DESECRATE-FULL-SWAP" &&
+        input.occupied.Prefix + input.occupied.Suffix !== 6) ||
       recipe.reason ||
       (recipe.category && recipe.category !== input.category) ||
       (recipe.base && recipe.base !== input.base) ||
@@ -402,7 +525,8 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
     if (
       recipe.guard === "desecrated"
         ? restriction !== "Desecrated"
-        : !!restriction
+        : !!restriction &&
+          !(recipe.guard === "mark" && restriction === "Desecrated")
     )
       continue;
     if (
@@ -426,6 +550,22 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
             input.occupied[side] === 1 &&
             names[1]?.startsWith("Omen of " + direction(side) + " "),
         )
+      )
+        return [];
+      if (
+        recipe.id === "R-EXALT-SIDE-FILL" &&
+        names.length === 1 &&
+        sides.every(
+          (side) =>
+            input.occupied[side] < (input.category === "Jewels" ? 2 : 3),
+        )
+      )
+        return [];
+      if (
+        recipe.id === "R-PERFECT-EXALT-DOUBLE" &&
+        names.length === 2 &&
+        input.occupied.Prefix < (input.category === "Jewels" ? 2 : 3) &&
+        input.occupied.Suffix < (input.category === "Jewels" ? 2 : 3)
       )
         return [];
       const row = advice.rows.find(

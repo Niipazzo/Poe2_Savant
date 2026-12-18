@@ -295,7 +295,7 @@ export const rules: Rule[] = [
     "Desecration · bones",
     "Rare · Jawbone, Rib, Collarbone or Cranium by class",
     "Add a hidden desecrated modifier",
-    "Bone tier, slot and class restrictions unchecked.",
+    "Preserved bones only. Full gear risks a random removal. Reveal choices remain unknown.",
     crafting,
   ),
   entry(
@@ -522,9 +522,8 @@ export const rules: Rule[] = [
     "Bloodmarks",
     "Suffix + Bloodvial of Komaki, Eldra, Rithva or Sevira by class",
     "Replace the selected suffix with a Bloodmark",
-    "Bench outcome and class restrictions unverified.",
-    currencySource,
-    true,
+    "One eligible suffix. Verify the target in game. Outcome weights unknown.",
+    "https://poe2db.tw/us/Bloodmarks",
   ),
   entry(
     "Reforging",

@@ -1,3 +1,5 @@
+import { PriceDisplay } from "./priceDisplay";
+import { price } from "./techniques";
 import { useEffect, useState } from "react";
 import type { BenchState } from "./sessions";
 import {
@@ -59,14 +61,22 @@ function Focus({
                 <div className="recipe-option" key={o.name}>
                   <div>
                     <strong>{o.name}</strong>
-                    <b>
-                      {o.cost === null
-                        ? "Price unknown"
-                        : Number(o.cost.toPrecision(4)) +
-                          " Ex" +
-                          (o.stale ? " · stale" : "")}
-                    </b>
+                    <b>{price(o)}</b>
                   </div>
+                  {o.inputs.length > 1 && (
+                    <small>
+                      {o.inputs
+                        .map(
+                          (i) =>
+                            i.name +
+                            " " +
+                            (i.price === null
+                              ? "?"
+                              : new PriceDisplay(o.display).format(i.price)),
+                        )
+                        .join(" + ")}
+                    </small>
+                  )}
                   <span>{o.effect}</span>
                   <small>{o.detail}</small>
                 </div>
@@ -220,6 +230,13 @@ export function RecipesPage() {
           "%."
         );
     }
+    if (r.id === "S-SIDE-WHITTLING")
+      return (
+        data?.advice?.limits
+          .filter((l) => l.includes("Whittling tie"))
+          .join(" ") ||
+        "No additional isolated target. Compare Whittling alone or a single Erasure omen."
+      );
     if (r.guard === "lowest")
       return "A unique eligible lowest-level modifier could not be verified.";
     if (r.guard === "isolated")

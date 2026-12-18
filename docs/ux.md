@@ -39,3 +39,15 @@ A configurable hotkey evaluates the hovered item. Show the verdict, price range,
 ## Details
 
 Expand to compare paths, outcomes, modifier values and listings. Label stale data and distinguish asking prices from completed sales. Show session spend and remaining budget. Require confirmation for ambiguous item identity.
+
+## Crafting Workbench
+
+Use the right-aligned section switch for Overview, Item prices and Session. Preserve unfinished price drafts and pending craft reviews across switches. Mark Session when a change awaits review.
+
+Overview starts in Summary. Show the item, rolled values, affix tiers, verdict and up to three options with prices and immediate risks. Keep the full method list, ranges, simulation, modifier pool and diagnostics in Details. New information belongs in Details unless it changes the immediate decision.
+
+## Price display
+
+Choose Ex / Div or Chaos / Div in Overlay settings. Use PriceDisplay for user-facing amounts. Switch at one Divine using the unrounded amount and local league rates. Retain the source amount when the required rate is missing. Keep financial comparisons in Ex, and keep explicit input units, exchange ratios and diagnostic data identifiable. The currency list defaults to Auto and allows temporary single-unit comparisons.
+
+GGG refresh stays manual. The next hourly digest has its own URL. Allow another manual request one hour after a successful check, subject to explicit Retry-After instructions. Preserve older quotes on failure and mark them stale.

@@ -115,7 +115,10 @@ it("requires exactly one desecrated instance for Light", () => {
     "Desecrated Suffix Modifier",
   );
   const two = one.replace("Prefix Modifier", "Desecrated Prefix Modifier");
-  expect(scan(one).matches.map((m) => m.id)).toEqual(["S-LIGHT"]);
+  expect(scan(one).matches.map((m) => m.id)).toEqual([
+    "S-LIGHT",
+    "R-FORGEMARK-NEAR-FINISHED",
+  ]);
   expect(scan(two).matches).toEqual([]);
 });
 it("never substitutes a regular currency when the Perfect gate fails", () => {
@@ -143,4 +146,173 @@ it("blocks a mismatched GGG resource even when the name looks right", () => {
     })),
   };
   expect(matchRecipes(view, wrong)).toEqual([]);
+});
+
+it("omits a redundant side omen and keeps ordinary replacements on full gear", () => {
+  const { view } = scan(route.hit);
+  const item = parseItem(route.hit);
+  if (item.status !== "Item") throw Error();
+  const input = view.input!;
+  const run = () =>
+    techniques(item, view, {
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+      costs: { "Exalted Orb": 1 },
+    });
+  input.occupied.Prefix = 3;
+  const advice = run();
+  expect(
+    advice.rows.some((r) =>
+      /Sinistral Exaltation|Dextral Exaltation/.test(r.name),
+    ),
+  ).toBe(false);
+  expect(
+    matchRecipes(view, advice)
+      .find((m) => m.id === "R-EXALT-SIDE-FILL")
+      ?.options.map((o) => o.name),
+  ).toEqual(["Exalted Orb"]);
+  input.occupied.Suffix = 3;
+  expect(run().rows.filter((r) => r.name.endsWith("Hide"))).toHaveLength(3);
+  input.restriction = "Fractured Item";
+  expect(run().rows).toEqual([]);
+});
+
+it("limits Sanguar Thread to eligible levelling rolls", () => {
+  const { view } = scan(route.hit);
+  const item = parseItem(route.hit);
+  if (item.status !== "Item") throw Error();
+  const run = () =>
+    techniques(item, view, {
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+      costs: {},
+    }).rows.some((r) => r.name === "Sanguar Thread");
+  item.mods.forEach((m) => (m.tier = 2));
+  view.input!.level = 36;
+  expect(run()).toBe(false);
+  view.input!.level = 35;
+  expect(run()).toBe(true);
+  item.mods.forEach((m) => (m.tier = 1));
+  expect(run()).toBe(false);
+});
+
+function rareOptions() {
+  const { view } = scan(route.hit);
+  const item = parseItem(route.hit);
+  if (item.status !== "Item") throw Error();
+  const input = view.input!;
+  const run = (costs: Record<string, number> = {}) => {
+    const advice = techniques(item, view, {
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+      costs,
+    });
+    return {
+      ...advice,
+      matches: matchRecipes(view, advice),
+      find: (name: string) => advice.rows.find((r) => r.name === name),
+    };
+  };
+  return { input, run };
+}
+it("filters bloodvials by slot, suffix, level and restrictions", () => {
+  const { input, run } = rareOptions();
+  const vials = () =>
+    run()
+      .rows.filter((r) => r.name.startsWith("Bloodvial"))
+      .map((r) => r.name);
+  expect(vials()).toEqual(["Bloodvial of Eldra"]);
+  expect(run().find("Bloodvial of Eldra")?.detail).toContain("of the Volcano");
+  input.category = "Amulets";
+  expect(vials()).toEqual(["Bloodvial of Rithva", "Bloodvial of Sevira"]);
+  input.category = "Belts";
+  expect(vials()).toEqual(["Bloodvial of Sevira"]);
+  input.category = "Bows";
+  expect(vials()).toEqual(["Bloodvial of Komaki"]);
+  input.level = 64;
+  expect(vials()).toEqual([]);
+  input.level = 65;
+  input.restriction = "Corrupted";
+  expect(run().rows).toEqual([]);
+});
+it("routes bones by available sides and blocks repeat desecration", () => {
+  const { input, run } = rareOptions();
+  expect(
+    run().find("Preserved Rib + Omen of Dextral Necromancy"),
+  ).toBeDefined();
+  input.occupied.Suffix = 3;
+  expect(run().rows.filter((r) => r.name.includes("Necromancy"))).toEqual([]);
+  expect(run().find("Preserved Rib")?.effect).toContain("prefix");
+  expect(run().matches.some((r) => r.id === "R-DESECRATE-LAST-SLOT")).toBe(
+    true,
+  );
+  input.occupied.Prefix = 3;
+  expect(run().find("Preserved Rib")?.kind).toBe("Removal");
+  expect(run().matches.some((r) => r.id === "R-DESECRATE-LAST-SLOT")).toBe(
+    false,
+  );
+  expect(run().matches.some((r) => r.id === "R-DESECRATE-FULL-SWAP")).toBe(
+    true,
+  );
+  input.restriction = "Desecrated";
+  expect(run().find("Preserved Rib")).toBeUndefined();
+});
+it("compares two rolls only within a grade, preserving the option to stop", () => {
+  const { run } = rareOptions();
+  const option = (orb: number) =>
+    run({ "Exalted Orb": orb, "Omen of Greater Exaltation": 4 }).find(
+      "Exalted Orb + Omen of Greater Exaltation",
+    );
+  expect(option(1)?.detail).toContain("separate rolls cost 3 Ex less");
+  expect(option(8)?.detail).toContain("bundle costs 4 Ex less");
+  expect(option(8)?.detail).toContain("stop");
+  expect(
+    run().find("Exalted Orb + Omen of Greater Exaltation")?.detail,
+  ).not.toContain("Ex less");
+});
+it("identifies a unique side minimum, skips redundant omens and explains ties", () => {
+  const { input, run } = rareOptions();
+  const option = "Chaos Orb + Omen of Sinistral Erasure + Omen of Whittling";
+  const [a, b] = input.installed.filter((t) => t.side === "Prefix");
+  const suffix = input.installed.find((t) => t.side === "Suffix")!;
+  input.installed = structuredClone([a!, b!, suffix]);
+  const [x, y, z] = input.installed;
+  x!.level = 46;
+  y!.level = 42;
+  z!.level = 38;
+  expect(run().find(option)?.detail).toContain(y!.name);
+  y!.level = 46;
+  expect(run().find(option)).toBeUndefined();
+  expect(run().limits.join()).toContain("tie");
+  y!.level = 34;
+  expect(run().find(option)).toBeUndefined();
+});
+
+it("keeps optional reveal and retry costs separate from the current step", () => {
+  const costs = {
+    "Preserved Rib": 4,
+    "Omen of Abyssal Echoes": 9,
+    "Orb of Annulment": 1,
+    "Omen of Light": 12,
+  };
+  const bone = scan(route.hit, costs).advice.rows.find(
+    (r) => r.name === "Preserved Rib",
+  )!;
+  expect(bone.cost).toBe(4);
+  expect(bone.detail).toContain("extra 9 Ex");
+  const light = scan(
+    route.hit.replace("Suffix Modifier", "Desecrated Suffix Modifier"),
+    costs,
+  ).advice.rows.find((r) => r.name.includes("Omen of Light"))!;
+  expect(light.cost).toBe(13);
+  expect(light.detail).toContain("17 Ex");
+});
+it("never targets a desecrated suffix with a vial", () => {
+  const { advice } = scan(
+    route.hit.replace("Suffix Modifier", "Desecrated Suffix Modifier"),
+  );
+  expect(advice.rows.some((r) => r.name.startsWith("Bloodvial"))).toBe(false);
 });

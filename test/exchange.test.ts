@@ -89,10 +89,10 @@ it("only requests the preceding hour on demand, coalesces, retains old prices an
   expect(
     second.prices.find((r) => r.name === "Essence of the Body")?.retainedAt,
   ).toBe(now);
-  await run(now + 2 * hour);
+  await run(now + 2 * hour - 1);
   expect(get).toHaveBeenCalledTimes(2);
-  const failed = await run(now + 3 * hour);
-  expect(failed.next).toBe(now + 5 * hour);
+  const failed = await run(now + 2 * hour);
+  expect(failed.next).toBe(now + 4 * hour);
   expect(failed.prices).toEqual(second.prices);
   expect((await run(now + 5 * hour)).failed).toBe(true);
 });
@@ -194,4 +194,42 @@ it("replays one completed hour without duplicating a reversed pair or changing v
   await run(now);
   expect(request).toHaveBeenCalledTimes(2);
   expect([...rows.values()].filter((r) => r.kind === "digest")).toEqual(raw);
+});
+
+it("expires historical cache locks after one hour, including saved pre-fix feeds", async () => {
+  const { db, rows } = memory();
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(snapshot, {
+        headers: { "Cache-Control": "public,max-age=31536000" },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ...snapshot, next_change_id: 39600 }),
+    );
+  const run = loadPrices(db, get);
+  const first = await run(now);
+  expect(first.next).toBe(now + hour);
+  const legacy = { ...first, next: now + 31536000000 };
+  delete legacy.retryUntil;
+  rows.set(first.id, legacy);
+  expect(feedStatus(legacy).next).toBe(now + hour);
+  await run(now + hour - 1);
+  expect(get).toHaveBeenCalledOnce();
+  await run(now + hour);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(get.mock.calls[1]?.[0]).toMatch(/36000$/);
+});
+it("honours explicit Retry-After even with an immutable digest", async () => {
+  const { db } = memory();
+  const get = vi.fn().mockResolvedValue(
+    Response.json(snapshot, {
+      headers: { "Cache-Control": "max-age=31536000", "Retry-After": "7200" },
+    }),
+  );
+  const run = loadPrices(db, get);
+  expect(feedStatus(await run(now)).next).toBe(now + 2 * hour);
+  await run(now + hour);
+  expect(get).toHaveBeenCalledOnce();
 });

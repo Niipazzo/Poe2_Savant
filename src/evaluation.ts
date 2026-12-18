@@ -1,3 +1,4 @@
+import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import { eligibility, type Limits } from "./financial";
 import type { Guidance } from "./strategies";
 import type { MarketData } from "./market";
@@ -14,6 +15,7 @@ export type Decision = {
   action?: string;
 };
 export type Assessment = {
+  display?: DisplayRates;
   recipeCount?: number;
   advice?: import("./techniques").Advice;
   reportId?: number;
@@ -24,7 +26,6 @@ export type Assessment = {
 };
 const valid = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n >= 0;
-const ex = (n: number) => Number(n.toPrecision(6)) + " Ex";
 export function review(reason: string): Decision {
   return { verdict: "Manual Review", reason };
 }
@@ -63,6 +64,7 @@ export function evaluate(
   trade: number | null,
   paths: Path[] | null,
   policy: Limits,
+  display = new PriceDisplay(),
 ): Decision {
   if (!valid(trade))
     return review("Add a sell-now estimate in Crafting → Item prices.");
@@ -85,9 +87,9 @@ export function evaluate(
       reason:
         best.name +
         " · Cost " +
-        ex(best.stats.investment) +
+        display.format(best.stats.investment) +
         " · +" +
-        ex(best.stats.profit) +
+        display.format(best.stats.profit) +
         " vs selling · " +
         Number(best.stats.roi.toFixed(1)) +
         "% ROI · " +
@@ -98,13 +100,13 @@ export function evaluate(
     ? {
         verdict: "Sell",
         reason:
-          ex(trade) +
+          display.format(trade) +
           " meets your trade minimum. No supported upgrade beats selling within your limits.",
       }
     : {
         verdict: "Vendor",
         reason:
-          ex(trade) +
+          display.format(trade) +
           " is below your trade minimum. No supported craft qualifies.",
       };
 }
@@ -119,6 +121,7 @@ export function assess(
   values: MarketData["values"],
   costs: MarketData["costs"],
   patch: string,
+  display = new PriceDisplay(),
 ): Decision {
   if (g?.unresolved)
     return review(
@@ -132,14 +135,14 @@ export function assess(
   )
     return review("No verified crafting data for this patch.");
   const sale = values["As-is"];
-  if (!valid(sale)) return evaluate(null, null, policy);
+  if (!valid(sale)) return evaluate(null, null, policy, display);
   if (g.snapshot.rarity === "Rare") {
-    const result = evaluate(sale, [], policy);
+    const result = evaluate(sale, [], policy, display);
     if (result.verdict === "Vendor" && !g.fullRare)
       return review(
-        ex(sale) +
+        display.format(sale) +
           " is below your " +
-          ex(policy.trade) +
+          display.format(policy.trade) +
           " trade minimum. Open affixes remain. No verified odds for the next craft.",
       );
     if (result.verdict === "Vendor" && values.Checked !== sale)
@@ -148,7 +151,7 @@ export function assess(
       );
     return result;
   }
-  if (g.next?.id !== "regal") return evaluate(sale, null, policy);
+  if (g.next?.id !== "regal") return evaluate(sale, null, policy, display);
   if (!patch && !g.snapshot.patch)
     return review(
       "Confirm patch " +
@@ -182,6 +185,7 @@ export function assess(
     sale,
     [path(body, a, BodyLow), path(greater, b, GreaterLow)],
     policy,
+    display,
   );
   for (const x of [BodyLow, BodyHigh])
     for (const y of [GreaterLow, GreaterHigh]) {
@@ -189,6 +193,7 @@ export function assess(
         sale,
         [path(body, a, x), path(greater, b, y)],
         policy,
+        display,
       );
       if (other.verdict !== low.verdict || other.action !== low.action)
         return review(
@@ -213,6 +218,7 @@ export function assessMarket(
   g: Guidance | undefined,
   policy: Limits,
   now: number,
+  display = PriceDisplay.from(data),
 ): Assessment {
   const row = data.items.find((r) => r.type === "As-is");
   const estimate = row
@@ -221,16 +227,21 @@ export function assessMarket(
   const check = (reason: string) => ({ estimate, decision: review(reason) });
   if (!data.compatible || data.scope.unit !== "Ex")
     return check("Match the market league and patch to this item.");
-  const decision = assess(g, policy, data.values, data.costs, data.scope.patch);
+  const decision = assess(
+    g,
+    policy,
+    data.values,
+    data.costs,
+    data.scope.patch,
+    display,
+  );
   if (decision.verdict === "Manual Review" || !row) {
     const listing = data.items.find((r) => r.type === "Listing");
     if (listing && row)
       return check(
         decision.reason +
           " Listing · " +
-          listing.original +
-          " " +
-          listing.currency +
+          display.format(listing.original, listing.currency) +
           " (asking price).",
       );
     return { estimate, decision };
@@ -326,7 +337,14 @@ export function assessMarket(
           const costs = { ...data.costs, [body]: a, [greater]: b };
           for (const r of rates)
             if (r.currency === "Div" && div) costs[r.name] = r.price * div;
-          const other = assess(g, policy, values, costs, data.scope.patch);
+          const other = assess(
+            g,
+            policy,
+            values,
+            costs,
+            data.scope.patch,
+            display,
+          );
           if (
             other.verdict !== decision.verdict ||
             other.action !== decision.action
