@@ -683,7 +683,7 @@ async function start() {
               ? localAsks(
                   join(home, "captures.sqlite"),
                   scan,
-                  scope,
+                  inspectionScope(),
                   Date.now(),
                 )
               : undefined;
@@ -1086,7 +1086,7 @@ async function start() {
     workerRoot,
     keys.capture,
     async () => {
-      const { league, patch } = currentMarket(),
+      const { league, patch } = inspectionScope(),
         at = Date.now();
       const { rates } = await market.read({ league, patch, unit: "Ex" }, null);
       return {

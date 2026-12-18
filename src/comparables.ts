@@ -49,6 +49,7 @@ function frozenRate(row: Evidence) {
     row.context.rates?.find(
       (r) =>
         r.name === key &&
+        !/stale/i.test(r.source) &&
         r.at <= row.context.at &&
         row.context.at - r.at < day &&
         r.price > 0,

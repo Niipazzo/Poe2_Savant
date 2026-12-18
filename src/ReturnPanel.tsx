@@ -210,10 +210,12 @@ export function ReturnPanel({
         <summary>
           {label} · {range(b)}
         </summary>
-        <small>Closest matches first · original ask → capture value</small>
+        <small>
+          Closest matches first · original ask → capture value in display units
+        </small>
         {b.examples.map((e, i) => (
           <div key={i}>
-            {e.amount} {e.unit} → {Number(e.price.toFixed(2))} Ex ·{" "}
+            {e.amount} {e.unit} → {money(e.price)} ·{" "}
             {new Date(e.at).toLocaleString()}{" "}
             {e.shown != null &&
               e.matched != null &&
@@ -233,8 +235,7 @@ export function ReturnPanel({
       money(b.median) +
       " · " +
       b.count +
-      " asks" +
-      (b.wide ? " · wide spread" : "")
+      " asks"
     );
   }
   if (!related)
