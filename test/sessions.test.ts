@@ -134,3 +134,137 @@ it("archives only confirmed steps when resetting a pending craft", () => {
   expect(reset.events.map((e) => e.kind)).toEqual(["attempt", "stop"]);
   expect(balance(reset)).toEqual(balance(confirmed));
 });
+it("records an omen and rib as one paid attempt", () => {
+  const pending = stage(start(first), fast);
+  const combined = {
+    ...confirm,
+    currency: "Omen of Sinistral Necromancy",
+    additional: ["Preserved Rib"],
+    explicit: true,
+  };
+  const s = apply(pending, combined);
+  expect(s.events[0]?.additional).toEqual(["Preserved Rib"]);
+  expect(balance(s).spent).toBe(5);
+  expect(s.events[0]?.outcome).toBe("unknown");
+  expect(() => apply(pending, { ...combined, additional: ["fake"] })).toThrow();
+});
+import { sessionTotal } from "../src/sessions";
+it("totals tag quantities and rejects invalid secondary counts", () => {
+  const names = ["Preserved Rib", "Omen of Sinistral Necromancy"];
+  expect(sessionTotal(names, 2, { [names[0]!]: 3, [names[1]!]: 5 }, [3])).toBe(
+    21,
+  );
+  expect(sessionTotal(names, 2, {}, [3])).toBeNull();
+  expect(() =>
+    apply(stage(start(first), fast), {
+      ...confirm,
+      explicit: true,
+      additional: ["Preserved Rib"],
+      additionalQuantities: [-1],
+    }),
+  ).toThrow();
+});
+import { trail } from "./item-samples";
+import { revealSide, echoName } from "../src/sessions";
+it.each(["Prefix", "Suffix"])(
+  "recognises a %s reveal and distinguishes free from unpriced Echo",
+  (side) => {
+    const after = trail.replace("Desecrated Suffix", "Desecrated " + side);
+    const before =
+      after.slice(0, after.lastIndexOf("{ Desecrated")) + "Desecrated " + side;
+    const pending = stage(start(snap(before)), snap(after));
+    expect(revealSide(pending)).toBe(side);
+    const free = apply(pending, { op: "reveal", echo: false, cost: 0 });
+    expect(balance(free)).toEqual({ spent: 0, remaining: 150 });
+    expect(free.events[0]).toMatchObject({
+      currency: null,
+      outcome: "revealed",
+      cost: 0,
+    });
+    const paid = apply(pending, { op: "reveal", echo: true, cost: 7 });
+    expect(paid.events[0]).toMatchObject({
+      currency: echoName,
+      quantity: 1,
+      cost: 7,
+    });
+    expect(
+      balance(apply(pending, { op: "reveal", echo: true, cost: null }))
+        .remaining,
+    ).toBeNull();
+    expect(() =>
+      apply(pending, { op: "reveal", echo: false, cost: 7 }),
+    ).toThrow();
+    expect(
+      revealSide(
+        stage(start(snap(before)), snap(after.replace("19.3(", "19.4("))),
+      ),
+    ).toBeNull();
+  },
+);
+import { sessionRates, stepChanges, recordedCosts } from "../src/sessions";
+it("maps trusted quotes by resource ID and separates indicative replacement costs", () => {
+  const { rates, indicative } = sessionRates({}, [
+    {
+      id: "Metadata/Items/Currency/OmenOnExaltAddTwoMods",
+      name: "raw",
+      confidence: "Supported",
+      price: 7,
+    },
+    {
+      id: "Metadata/Items/Currency/AbyssalBenchTicketArmour",
+      name: "raw",
+      confidence: "Conflict",
+      price: 14,
+    },
+  ]);
+  expect(rates["Omen of Greater Exaltation"]).toBe(7);
+  expect(rates["Preserved Rib"]).toBeUndefined();
+  expect(indicative["Preserved Rib"]).toBe(14);
+  const s = apply(stage(start(first), fast), { ...confirm, cost: null });
+  expect(stepChanges(s.events[0]!).join(" ")).toContain("Movement Speed");
+  expect(recordedCosts(s).get(1)).toBeNull();
+  expect(
+    recordedCosts(apply(s, { op: "correct", step: 1, cost: 5 })).get(1),
+  ).toBe(5);
+});
+import { effectiveSteps, sessionRows } from "../src/sessions";
+it("revises closed craft inputs without rewriting scans, closing reason or original charges", () => {
+  const original = apply(stage(start(first), fast), confirm);
+  const closed = apply(original, { op: "stop", reason: "Finished" });
+  const action = {
+    ...confirm,
+    currency: "Greater Orb of Augmentation",
+    explicit: true,
+    cost: null,
+  };
+  const edited = apply(closed, { op: "edit", step: 1, action });
+  expect(edited.closed).toBe("Finished");
+  expect(edited.current).toBe(closed.current);
+  expect(edited.events[0]).toEqual(original.events[0]);
+  expect(balance(edited).remaining).toBeNull();
+  expect(effectiveSteps(edited)[0]?.currency).toBe(action.currency);
+  const corrected = apply(edited, {
+    op: "edit",
+    step: 1,
+    action: {
+      ...action,
+      currency: "Omen of Sinistral Necromancy",
+      additional: ["Preserved Rib"],
+      cost: 17,
+    },
+  });
+  expect(balance(corrected).spent).toBe(17);
+  expect(effectiveSteps(corrected)[0]?.additional).toEqual(["Preserved Rib"]);
+  expect(sessionRows(corrected).map((r) => r.state.revision)).toEqual([
+    corrected.revision,
+    corrected.revision,
+  ]);
+  expect(() => apply(closed, { op: "edit", step: 2, action })).toThrow();
+  expect(() =>
+    apply(closed, {
+      op: "edit",
+      step: 1,
+      action: { ...action, currency: "Fake" },
+    }),
+  ).toThrow();
+});

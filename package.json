@@ -20,7 +20,7 @@
     "start": "npm run compile && electron .",
     "build": "npm run compile && electron-builder --win portable --x64 --publish never",
     "compile:dev": "node -e \"require(\\\"electron\\\")\" && vite build && esbuild src/main.ts src/storage-worker.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --format=esm --external:electron --external:koffi --outdir=dist && esbuild src/preload.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --external:electron --outfile=dist/preload.cjs && esbuild src/builder.ts --bundle --platform=node --format=cjs --outfile=developer/builder.cjs && esbuild src/capture-worker.ts --bundle --platform=node --external:tesseract.js --external:@tesseract.js-data/eng --outfile=dist/capture-worker.cjs",
-    "build:dev": "npm run compile:dev && electron-builder --config tools/development.cjs --win portable --x64 --publish never"
+    "build:dev": "npm run compile:dev && electron-builder --config tools/development.cjs --win dir --x64 --publish never"
   },
   "build": {
     "appId": "app.poe2savant.desktop",

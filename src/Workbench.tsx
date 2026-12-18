@@ -1,9 +1,17 @@
 import { usePriceDisplay } from "./PriceContext";
+import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
 import {
+  revealSide,
+  echoName,
+  currencies,
+  sessionTotal,
+  stepChanges,
+  recordedCosts,
+  effectiveSteps,
   balance,
   resetReason,
   compatible,
@@ -14,7 +22,7 @@ import {
   type Session,
   type Snapshot,
 } from "./sessions";
-import { decimal, materials } from "./prices";
+import { decimal } from "./prices";
 type Send = (cmd: Operation) => void;
 
 function Item({
@@ -55,37 +63,187 @@ function cost(text: string) {
     return NaN;
   }
 }
+function CurrencyField({
+  onChange,
+  full,
+}: {
+  onChange: (name: string) => void;
+  full: boolean;
+}) {
+  const [value, query] = useState("");
+  const [open, show] = useState(false);
+  const [active, focus] = useState(0);
+
+  const filtered = currencies.filter((n) =>
+    value
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((w) => n.toLowerCase().includes(w)),
+  );
+  function select(n: string) {
+    onChange(n);
+    query("");
+    show(false);
+    focus(0);
+  }
+  return (
+    <div className="currency-entry">
+      <label>
+        Actual currency
+        <input
+          value={value}
+          placeholder={
+            full
+              ? "Remove a currency to add another"
+              : "Type to find a currency"
+          }
+          disabled={full}
+          autoComplete="off"
+          onFocus={(e) => {
+            e.target.select();
+            show(true);
+            focus(0);
+          }}
+          onClick={() => show(true)}
+          onBlur={() => show(false)}
+          onChange={(e) => {
+            query(e.target.value);
+            show(true);
+            focus(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              show(false);
+            }
+            if (e.key === "Enter" && open && filtered[active]) {
+              e.preventDefault();
+              select(filtered[active]);
+            }
+            if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+              e.preventDefault();
+              show(true);
+              const i = Math.max(
+                0,
+                Math.min(
+                  filtered.length - 1,
+                  active + (e.key === "ArrowDown" ? 1 : -1),
+                ),
+              );
+              focus(i);
+              e.currentTarget.parentElement?.nextElementSibling?.children[
+                i
+              ]?.scrollIntoView({ block: "nearest" });
+            }
+          }}
+        />
+      </label>
+      {open && (
+        <div>
+          {filtered.length
+            ? filtered.map((n, i) => (
+                <button
+                  type="button"
+                  className={i === active ? "highlight" : ""}
+                  key={n}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => select(n)}
+                >
+                  {n}
+                </button>
+              ))
+            : "No matching currency"}
+        </div>
+      )}
+    </div>
+  );
+}
 function Pending({
+  original,
   s,
   data,
   send,
 }: {
+  original?: Session["events"][number];
   s: Session;
   data: BenchState;
   send: Send;
 }) {
   const p = s.pending!;
-  const guess = suggest(s);
-  const [currency, set] = useState(guess?.currency ?? "");
-  const [quantity, count] = useState("1");
-  const [edited, edit] = useState<string>();
+  const guess = original ? null : suggest(s);
+  const side = revealSide(s);
+  const [mode, choose] = useState<"free" | "echo" | "other" | null>(
+    original
+      ? original.outcome === "revealed"
+        ? original.currency
+          ? "echo"
+          : "free"
+        : "other"
+      : null,
+  );
+  const reveal = !!side && mode !== "other";
+  const [tags, setTags] = useState(() =>
+    original
+      ? original.currency
+        ? [
+            { name: original.currency, qty: String(original.quantity) },
+            ...(original.additional ?? []).map((name, i) => ({
+              name,
+              qty: String(original.additionalQuantities?.[i] ?? 1),
+            })),
+          ]
+        : []
+      : guess
+        ? [{ name: guess.currency, qty: "1" }]
+        : [],
+  );
+  const [edited, edit] = useState<string | undefined>(
+    original ? String(original.cost ?? "") : undefined,
+  );
   const [confirm, ack] = useState(false);
-  const [reason, note] = useState("");
-  const [gap, skip] = useState(false);
+  const [reason, note] = useState(
+    original?.kind === "gap" ? (original.reason ?? "") : "",
+  );
+  const [gap, skip] = useState(original?.kind === "gap");
   const match = compatible(s.current, p);
-  const rate = p.costs[currency];
-  const units = Number(quantity);
+  const names = tags.map((t) => t.name);
+  const currency = names[0] ?? "";
+  const extra = names.slice(1);
+  const quantities = tags.map((t) => Number(t.qty));
+  const units = quantities[0] ?? 0;
+  const valid =
+    units > 0 &&
+    quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
+  const hint = valid
+    ? sessionTotal(
+        names,
+        units,
+        { ...data.indicative, ...data.costs },
+        quantities.slice(1),
+      )
+    : null;
+  const rate = valid
+    ? sessionTotal(names, units, data.costs, quantities.slice(1))
+    : null;
+  function change(next: typeof tags) {
+    setTags(next);
+    edit(undefined);
+    ack(false);
+  }
+
   const amount =
     edited ??
-    (!gap && rate && Number.isSafeInteger(units)
-      ? String(Number((rate * units).toFixed(8)))
+    (!original && !gap && rate && Number.isSafeInteger(units)
+      ? String(Number(rate.toFixed(8)))
       : "");
   const total = cost(amount);
-  const ok = !!guess && guess.currency === currency && units === 1;
+  const ok =
+    !extra.length && !!guess && guess.currency === currency && units === 1;
   return (
     <div className="pending">
-      <h3>Review change</h3>
-      {data.latest && !same(p, data.latest) && (
+      <h3>{original ? "Edit step #" + original.step : "Review change"}</h3>
+      {!original && data.latest && !same(p, data.latest) && (
         <p role="status">
           A newer scan is available. This review still shows the earlier pair.
         </p>
@@ -107,81 +265,142 @@ function Pending({
         </p>
       ) : (
         <>
-          <p>
-            {guess
-              ? "Likely step · " + guess.currency + " · " + guess.outcome
-              : "Sequence uncertain. Check the item and account for skipped actions."}
-          </p>
-          <button
-            aria-pressed={gap}
-            onClick={() => {
-              skip(!gap);
-              edit(undefined);
-              ack(false);
-            }}
-          >
-            {gap ? "Return to single action" : "Reconcile missing steps"}
-          </button>
-          {gap ? (
-            <label>
-              Missing actions and identity evidence
-              <input
-                value={reason}
-                maxLength={240}
-                onChange={(e) => note(e.target.value)}
-              />
-            </label>
-          ) : (
-            <div className="action-inputs">
+          {side && (
+            <>
+              <h4>Reveal desecrated {side.toLowerCase()}</h4>
+              <div className="reveal-choices">
+                {(["free", "echo", "other"] as const).map((x) => (
+                  <button
+                    key={x}
+                    aria-pressed={mode === x}
+                    onClick={() => {
+                      choose(x);
+                      skip(false);
+                      change(
+                        x === "echo" ? [{ name: echoName, qty: "1" }] : [],
+                      );
+                    }}
+                  >
+                    {x === "free"
+                      ? "Free · 0 Ex"
+                      : x === "echo"
+                        ? echoName
+                        : "Other action"}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {!reveal && (
+            <>
+              {!original && (
+                <p>
+                  {guess
+                    ? "Likely step · " + guess.currency + " · " + guess.outcome
+                    : "Sequence uncertain. Check the item and account for skipped actions."}
+                </p>
+              )}
+              <button
+                aria-pressed={gap}
+                onClick={() => {
+                  skip(!gap);
+                  edit(undefined);
+                  ack(false);
+                }}
+              >
+                {gap ? "Return to single action" : "Reconcile missing steps"}
+              </button>
+              {gap ? (
+                <label>
+                  Missing actions and identity evidence
+                  <input
+                    value={reason}
+                    maxLength={240}
+                    onChange={(e) => note(e.target.value)}
+                  />
+                </label>
+              ) : (
+                <div className="action-inputs">
+                  <CurrencyField
+                    full={tags.length >= 9}
+                    onChange={(name) =>
+                      change(
+                        names.includes(name)
+                          ? tags.map((t) =>
+                              t.name === name
+                                ? { name, qty: String(Number(t.qty) + 1) }
+                                : t,
+                            )
+                          : [...tags, { name, qty: "1" }],
+                      )
+                    }
+                  />
+                  <div className="currency-tags">
+                    {tags.map(({ name, qty }) => (
+                      <span key={name}>
+                        {name} ×
+                        <input
+                          aria-label={"Quantity of " + name}
+                          inputMode="numeric"
+                          value={qty}
+                          size={Math.max(1, qty.length)}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (/^\d{0,6}$/.test(v) && Number(v) <= 100000)
+                              change(
+                                tags.map((t) =>
+                                  t.name === name ? { name, qty: v } : t,
+                                ),
+                              );
+                          }}
+                        />
+                        <button
+                          type="button"
+                          aria-label={"Remove " + name}
+                          onClick={() =>
+                            change(tags.filter((t) => t.name !== name))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          {(!reveal || mode === "echo") && (
+            <>
               <label>
-                Actual currency
-                <select
-                  value={currency}
-                  onChange={(e) => {
-                    set(e.target.value);
-                    edit(undefined);
-                    ack(false);
-                  }}
-                >
-                  <option value="">Select a currency</option>
-                  {[...materials, "Exalted Orb", "Other / unknown"].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Quantity
+                Total cost (Ex)
                 <input
-                  value={quantity}
-                  onChange={(e) => {
-                    count(e.target.value);
-                    edit(undefined);
-                    ack(false);
-                  }}
+                  value={amount}
+                  placeholder="Unknown"
+                  onChange={(e) => edit(e.target.value)}
                 />
               </label>
-            </div>
+              <small>
+                {original
+                  ? "Enter the actual historical total or leave blank for unknown. Changing inputs clears the old cost."
+                  : total === null
+                    ? hint && !gap
+                      ? "Uncertain quote · ≈ " +
+                        hint.toFixed(2) +
+                        " Ex · verify before entering."
+                      : "Budget unknown until corrected."
+                    : edited === undefined && rate && !gap
+                      ? data.stale ||
+                        p.stale ||
+                        names.some((n) => p.staleCosts.includes(n)) ||
+                        Date.now() - p.at >= 3600000
+                        ? "Stale quote. Check the total."
+                        : "Suggested from saved prices. Check the total."
+                      : "Enter the actual total. Blank means unknown."}
+              </small>
+            </>
           )}
-          <label>
-            Total cost (Ex)
-            <input
-              value={amount}
-              placeholder="Unknown"
-              onChange={(e) => edit(e.target.value)}
-            />
-          </label>
-          <small>
-            {total === null
-              ? "Budget unknown until corrected."
-              : edited === undefined && rate && !gap
-                ? p.stale ||
-                  p.staleCosts.includes(currency) ||
-                  Date.now() - p.at >= 3600000
-                  ? "Stale quote. Check the total."
-                  : "Suggested from saved prices. Check the total."
-                : "Enter the actual total. Blank means unknown."}
-          </small>
-          {(!ok || gap) && (
+          {(reveal || !ok || gap) && (!reveal || mode !== null) && (
             <label>
               <input
                 type="checkbox"
@@ -194,92 +413,206 @@ function Pending({
           <button
             className="preview"
             disabled={
-              Number.isNaN(total) ||
-              (gap
-                ? !confirm || !reason.trim()
-                : !currency ||
-                  !Number.isSafeInteger(units) ||
-                  units < 1 ||
-                  (!ok && !confirm))
+              reveal
+                ? !mode || !confirm || (mode === "echo" && Number.isNaN(total))
+                : Number.isNaN(total) ||
+                  (gap
+                    ? !confirm || !reason.trim()
+                    : names.some((n) => !currencies.includes(n)) ||
+                      !valid ||
+                      (!ok && !confirm))
             }
             onClick={() =>
               send(
-                gap
-                  ? { op: "gap", reason, cost: total }
-                  : {
-                      op: "confirm",
-                      currency,
-                      quantity: units,
-                      cost: total,
-                      explicit: confirm,
-                    },
+                reveal
+                  ? {
+                      op: "reveal",
+                      echo: mode === "echo",
+                      cost: mode === "free" ? 0 : total,
+                    }
+                  : gap
+                    ? { op: "gap", reason, cost: total }
+                    : {
+                        op: "confirm",
+                        currency,
+                        additional: extra,
+                        additionalQuantities: quantities.slice(1),
+                        quantity: units,
+                        cost: total,
+                        explicit: confirm,
+                      },
               )
             }
           >
-            {gap ? "Record gap and resume" : "Confirm craft"}
+            {original
+              ? "Save changes"
+              : reveal
+                ? "Confirm reveal"
+                : gap
+                  ? "Record gap and resume"
+                  : "Confirm craft"}
           </button>
         </>
       )}
-      <button onClick={() => send({ op: "ignore" })}>Ignore this scan</button>
+      <button onClick={() => send({ op: "ignore" })}>
+        {original ? "Cancel" : "Ignore this scan"}
+      </button>
     </div>
   );
 }
-function History({ s, send }: { s: Session; send: Send }) {
+function History({
+  s,
+  send,
+  data,
+}: {
+  s: Session;
+  send: Send;
+  data: BenchState;
+}) {
+  const recorded = recordedCosts(s);
+  const [editing, openEditor] = useState(0);
+  const steps = effectiveSteps(s);
+  const market = data.latest?.scope;
+  const rates =
+    market &&
+    market.patch === s.current.scope.patch &&
+    market.league === s.current.scope.league
+      ? { ...data.indicative, ...data.costs }
+      : {};
+
   const display = usePriceDisplay();
   const [step, set] = useState(0);
   const [value, edit] = useState("");
   return (
     <>
-      <h3>History · {s.events.length}</h3>
-      {[...s.events].reverse().map((e) => (
-        <div key={e.id} className="event">
-          <strong>
-            #{e.step} ·{" "}
-            {e.currency
-              ? e.quantity + " × " + e.currency
-              : e.corrects
-                ? "Correction to #" + e.corrects
-                : e.kind}
-          </strong>
-          <small>
-            {new Date(e.at).toLocaleString()} · {e.reason ?? e.outcome}
-            {e.deviation ? " · deviation" : ""}
-            {e.kind !== "stop" ? " · " + display.format(e.cost) : ""}
-          </small>
-          {!s.closed &&
-            (e.kind === "attempt" || e.kind === "gap") &&
-            (step === e.step ? (
-              <div className="market-line">
-                <label>
-                  Corrected total (Ex)
-                  <input value={value} onChange={(x) => edit(x.target.value)} />
-                </label>
+      <h3>History · {steps.length}</h3>
+      {steps.reverse().map((e) => {
+        const revisions = s.events.filter((row) => row.corrects === e.step);
+        const paid = recorded.get(e.step);
+        const replacement =
+          paid === null && e.currency
+            ? sessionTotal(
+                [e.currency, ...(e.additional ?? [])],
+                e.quantity ?? 1,
+                rates,
+                e.additionalQuantities,
+              )
+            : null;
+        const changes = stepChanges(e);
+        return (
+          <div key={e.id} className="event">
+            <div className="event-step">
+              <strong>
+                #{e.step} ·{" "}
+                {e.outcome === "revealed"
+                  ? e.reason + " · " + (e.currency ?? "Free")
+                  : e.currency
+                    ? [
+                        e.quantity + " × " + e.currency,
+                        ...(e.additional ?? []).map(
+                          (n, i) =>
+                            (e.additionalQuantities?.[i] ?? 1) + " × " + n,
+                        ),
+                      ].join(" + ")
+                    : e.corrects
+                      ? "Correction to #" + e.corrects
+                      : e.kind}
+              </strong>
+              <small>
+                {new Date(e.at).toLocaleTimeString()}{" "}
+                {e.outcome !== "unknown" && e.outcome !== "revealed"
+                  ? e.outcome
+                  : ""}
+              </small>
+            </div>
+            <div className="event-change">
+              {e.kind === "correction"
+                ? "Updated cost to " + display.format(e.cost)
+                : changes.join(" · ") || e.reason || e.outcome}
+            </div>
+            <b className="event-cost">
+              {paid === null
+                ? replacement
+                  ? "≈ " + display.format(replacement)
+                  : "Unpriced"
+                : paid !== undefined
+                  ? display.format(paid)
+                  : ""}
+            </b>
+            {s.closed && e.after && (
+              <button
+                aria-label={"Edit step " + e.step}
+                onClick={() => openEditor(e.step)}
+              >
+                Edit
+              </button>
+            )}
+            {editing === e.step && e.after && (
+              <Pending
+                key={e.id}
+                s={{ ...s, current: e.before, pending: e.after }}
+                original={e}
+                data={data}
+                send={(action) => {
+                  if (
+                    action.op === "confirm" ||
+                    action.op === "gap" ||
+                    action.op === "reveal"
+                  )
+                    send({ op: "edit", step: e.step, action });
+                  openEditor(0);
+                }}
+              />
+            )}
+            {!s.closed &&
+              (e.kind === "attempt" || e.kind === "gap") &&
+              (step === e.step ? (
+                <div className="market-line">
+                  <label>
+                    Corrected total (Ex)
+                    <input
+                      value={value}
+                      onChange={(x) => edit(x.target.value)}
+                    />
+                  </label>
+                  <button
+                    disabled={!value.trim() || Number.isNaN(cost(value))}
+                    onClick={() => {
+                      send({ op: "correct", step, cost: cost(value)! });
+                      set(0);
+                    }}
+                  >
+                    Apply cost
+                  </button>
+                </div>
+              ) : (
                 <button
-                  disabled={!value.trim() || Number.isNaN(cost(value))}
                   onClick={() => {
-                    send({ op: "correct", step, cost: cost(value)! });
-                    set(0);
+                    set(e.step);
+                    edit("");
                   }}
                 >
-                  Apply cost
+                  Correct cost
                 </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => {
-                  set(e.step);
-                  edit("");
-                }}
-              >
-                Correct cost
-              </button>
-            ))}
-          <details>
-            <summary>Evidence</summary>
-            <pre>{JSON.stringify(e, null, 2)}</pre>
-          </details>
-        </div>
-      ))}
+              ))}
+            <details className="event-evidence">
+              <summary>Evidence{revisions.length ? " · edited" : ""}</summary>
+              <pre>
+                {JSON.stringify(
+                  revisions.length
+                    ? {
+                        original: s.events.find((row) => row.step === e.step),
+                        revisions,
+                      }
+                    : e,
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -289,26 +622,84 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
   const [reason, note] = useState("");
   const [reset, askReset] = useState(false);
   const totals = s && balance(s);
+  const closed = s?.closed && s.closed !== resetReason;
+  const missing = s
+    ? [...recordedCosts(s).values()].filter((v) => v === null).length
+    : 0;
+  const summary = s && totals && (
+    <>
+      <div className="totals">
+        <span>
+          Budget<b>{display.format(s.initial.policy.investment)}</b>
+        </span>
+        <span>
+          {missing ? "Known spend" : "Spent"}
+          <b>
+            {missing && !totals.spent
+              ? "Incomplete"
+              : display.format(totals.spent)}
+          </b>
+        </span>
+        <span>
+          Remaining<b>{display.format(totals.remaining)}</b>
+        </span>
+      </div>
+      {missing > 0 && (
+        <p>
+          {missing} unpriced {missing === 1 ? "step" : "steps"} · ≈ shows cached
+          replacement estimates only. Actual spend unknown.
+        </p>
+      )}
+      <details>
+        <summary>
+          Starting item ·{" "}
+          <span data-rarity={s.initial.item.rarity}>{s.initial.item.name}</span>{" "}
+          ·{" "}
+          {s.initial.value === null
+            ? "No starting price"
+            : display.format(s.initial.value)}
+        </summary>
+        <Item snap={s.initial} />
+      </details>
+    </>
+  );
   const separate = s && data.latest && !compatible(s.current, data.latest);
   return (
     <div className="bench-card">
       <h2>Crafting session</h2>
-      {(!s || s.closed) &&
-        (data.latest ? (
-          <Item snap={data.latest} />
-        ) : (
-          <p>Inspect an item in Overview to start a session.</p>
-        ))}
       {(!s || s.closed) && (
-        <>
-          <button
-            className="preview"
-            disabled={!data.latest}
-            onClick={() => send({ op: "start" })}
-          >
-            Start session
-          </button>
-        </>
+        <div className="session-result">
+          <div>
+            {closed && s ? (
+              <Item snap={s.current} />
+            ) : data.latest ? (
+              <Item snap={data.latest} />
+            ) : (
+              <p>Inspect an item in Overview to start a session.</p>
+            )}
+          </div>
+          <div>
+            {closed && s && (
+              <>
+                <h3>Closed · {s.closed}</h3>
+                {summary}
+              </>
+            )}
+            <button
+              className="preview"
+              disabled={!data.latest}
+              onClick={() => send({ op: "start" })}
+            >
+              Start session
+            </button>
+            {closed && s && data.latest && !same(s.current, data.latest) && (
+              <small>
+                Latest scan · {data.latest.item.name} · iLvl{" "}
+                {data.latest.item.level}
+              </small>
+            )}
+          </div>
+        </div>
       )}
       {s?.closed === resetReason && (
         <p role="status">Session archived. Confirmed history was saved.</p>
@@ -344,33 +735,21 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       )}
       {s && totals && s.closed !== resetReason && (
         <>
-          <div className="totals">
-            <span>
-              Budget<b>{display.format(s.initial.policy.investment)}</b>
-            </span>
-            <span>
-              Spent · known<b>{display.format(totals.spent)}</b>
-            </span>
-            <span>
-              Remaining<b>{display.format(totals.remaining)}</b>
-            </span>
-          </div>
-          <details>
-            <summary>
-              Starting item ·{" "}
-              <span data-rarity={s.initial.item.rarity}>
-                {s.initial.item.name}
-              </span>{" "}
-              ·{" "}
-              {s.initial.value === null
-                ? "No starting price"
-                : "Starting price " + display.format(s.initial.value)}
-            </summary>
-            <Item snap={s.initial} />
-          </details>
-          {s.closed ? (
-            <p>Closed · {s.closed}</p>
-          ) : s.pending ? (
+          {!s.closed && summary}
+          {!s.closed &&
+            data.latest &&
+            same(s.pending ?? s.current, data.latest) &&
+            data.next &&
+            data.rollView &&
+            data.advice && (
+              <NextCraft
+                key={data.next.scanId}
+                context={data.next}
+                view={data.rollView}
+                advice={data.advice}
+              />
+            )}
+          {s.closed ? null : s.pending ? (
             <Pending key={s.pending.at} s={s} data={data} send={send} />
           ) : (
             <>
@@ -405,7 +784,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
               </details>
             </>
           )}
-          <History s={s} send={send} />
+          <History s={s} send={send} data={data} />
         </>
       )}
     </div>

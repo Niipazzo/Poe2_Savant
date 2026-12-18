@@ -16,6 +16,7 @@ export type Decision = {
 };
 export type Assessment = {
   display?: DisplayRates;
+  next?: import("./nextCraft").Context;
   recipeCount?: number;
   advice?: import("./techniques").Advice;
   reportId?: number;

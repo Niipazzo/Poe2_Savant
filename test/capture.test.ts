@@ -232,3 +232,43 @@ it("pairs Soul Beads' single S1 marker with both halves without consuming the ne
   expect(listings(joined)[0]?.positions[1]).toBe(254);
   expect(joinWrapped(input, [])).toHaveLength(input.length);
 });
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { askSignals } from "../src/askSignals";
+it("limits protection hints to recent reviewed same-scope asks @smoke", () => {
+  const dir = mkdtempSync(join(tmpdir(), "hint-"));
+  const file = join(dir, "asks.sqlite");
+  const db = openCaptures(file);
+  try {
+    const item = {
+      ...listings(rows(sample))[0]!,
+      tiers: ["P1"],
+      verifiedPrice: true,
+      agreement: true,
+      age: null,
+    };
+    const scope = { base: item.base, league: "Standard", patch: "1.0" };
+    db.save(
+      { ...scope, at: 1, rates: [] },
+      {
+        shown: 100,
+        matched: 353,
+        filters: [],
+        category: "AMULET",
+        sort: null,
+        coverage: "visible only",
+        resolution: "2560×1440",
+      },
+      [item],
+    );
+    expect(askSignals(file, scope, 2)).toEqual([]);
+    db.change({ ...item, edit: 1, amount: 7 });
+    expect(askSignals(file, scope, 2).length).toBeGreaterThan(0);
+    expect(askSignals(file, { ...scope, patch: "2" }, 2)).toEqual([]);
+    expect(askSignals(file, scope, 86400001)).toEqual([]);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});

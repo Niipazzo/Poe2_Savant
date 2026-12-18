@@ -2,7 +2,30 @@ import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
 import type { Assessment } from "./evaluation";
 import type { Scope } from "./prices";
+import { resourceNames } from "./resources";
 import { materials } from "./prices";
+export const currencies = [
+  ...new Set([
+    ...materials,
+    "Exalted Orb",
+    ...resourceNames.values(),
+    "Other / unknown",
+  ]),
+].sort();
+export function sessionTotal(
+  names: string[],
+  quantity: number,
+  costs: Snapshot["costs"],
+  additionalQuantities: number[] = [],
+) {
+  let total = 0;
+  for (const [i, n] of names.entries()) {
+    const price = costs[n];
+    if (!price || price <= 0 || !Number.isFinite(price)) return null;
+    total += price * (i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1));
+  }
+  return total;
+}
 import { compareStep, type Guidance } from "./strategies";
 
 export function makeSnapshot(
@@ -34,7 +57,40 @@ export function makeSnapshot(
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
+export const echoName = "Omen of Abyssal Echoes";
+export function revealSide(s: Session) {
+  const after = s.pending;
+  if (!after || !compatible(s.current, after)) return null;
+  const before = s.current.item;
+  if (before.name !== after.item.name || before.rarity !== after.item.rarity)
+    return null;
+  const hidden = before.mods.filter((m) =>
+    /^Desecrated (Prefix|Suffix)$/i.test(m.text),
+  );
+  if (hidden.length !== 1) return null;
+  const side = /prefix/i.test(hidden[0]!.text) ? "Prefix" : "Suffix";
+  const remaining = [...after.item.mods];
+  for (const m of before.mods) {
+    if (m === hidden[0]) continue;
+    const i = remaining.findIndex(
+      (r) => r.type === m.type && r.text === m.text,
+    );
+    if (i < 0) return null;
+    remaining.splice(i, 1);
+  }
+  return new Set(remaining.map((m) => m.instance)).size === 1 &&
+    remaining.every(
+      (m) =>
+        m.type === side &&
+        m.evidence?.startsWith("{ Desecrated " + side + " Modifier") &&
+        !/^Desecrated (Prefix|Suffix)$/i.test(m.text),
+    )
+    ? side
+    : null;
+}
 export type Command =
+  | { op: "edit"; step: number; action: StepAction }
+  | { op: "reveal"; echo: boolean; cost: number | null }
   | { op: "ignore" }
   | { op: "reset" }
   | { op: "stop"; reason: string }
@@ -42,12 +98,26 @@ export type Command =
   | {
       op: "confirm";
       currency: string;
+      additional?: string[];
+      additionalQuantities?: number[];
       quantity: number;
       cost: number | null;
       explicit?: boolean;
     }
   | { op: "gap"; reason: string; cost: number | null };
+type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  revisionOfStep?: Pick<
+    EventRow,
+    | "currency"
+    | "quantity"
+    | "additional"
+    | "additionalQuantities"
+    | "outcome"
+    | "reason"
+    | "deviation"
+    | "kind"
+  >;
   id: string;
   step: number;
   at: number;
@@ -56,6 +126,8 @@ type EventRow = {
   after: Snapshot | null;
   quantity: number | null;
   currency: string | null;
+  additional?: string[];
+  additionalQuantities?: number[];
   cost: number | null;
   outcome: string;
   reason: string | null;
@@ -104,7 +176,10 @@ export function same(a: Snapshot, b: Snapshot) {
   ];
   return JSON.stringify(key(a)) === JSON.stringify(key(b));
 }
-export function compatible(a: Snapshot, b: Snapshot) {
+export function compatible(
+  a: Snapshot,
+  b: Pick<Snapshot, "scope" | "source" | "item">,
+) {
   return (
     a.source === b.source &&
     !!a.item.base &&
@@ -153,13 +228,65 @@ export function suggest(s: Session) {
     outcome,
   };
 }
-export function balance(s: Session) {
+export function sessionRates(
+  costs: Snapshot["costs"],
+  quotes: Pick<
+    import("./consensus").MarketQuote,
+    "id" | "name" | "confidence" | "price"
+  >[],
+) {
+  const rates = { ...costs },
+    indicative: Snapshot["costs"] = {};
+  for (const q of quotes) {
+    const name = resourceNames.get(q.id) ?? q.name;
+    if (!q.price || !currencies.includes(name) || rates[name] != null) continue;
+    if (q.confidence === "Conflict" || q.confidence === "Thin")
+      indicative[name] = q.price;
+    else rates[name] = q.price;
+  }
+  return { rates, indicative };
+}
+export function stepChanges(e: EventRow) {
+  if (!e.after) return [];
+  const old = e.before.item.mods.map((m) => m.text);
+  const changes: string[] = [];
+  for (const m of e.after.item.mods) {
+    const i = old.indexOf(m.text);
+    if (i < 0) changes.push(m.text);
+    else old.splice(i, 1);
+  }
+  return [...old.map((t) => "Lost " + t), ...changes].map((t) =>
+    t.replace(/\([-+.\d–—% ]+\)/g, ""),
+  );
+}
+export function effectiveSteps(s: Session) {
+  const rows = new Map<number, EventRow>();
+  for (const e of s.events) {
+    if (e.kind !== "correction") {
+      rows.set(e.step, e);
+      continue;
+    }
+    const original = e.corrects && rows.get(e.corrects);
+    if (original)
+      rows.set(original.step, {
+        ...original,
+        ...e.revisionOfStep,
+        cost: e.cost,
+      });
+  }
+  return [...rows.values()];
+}
+export function recordedCosts(s: Session) {
   const costs = new Map<number, number | null>();
   for (const e of s.events) {
     if (e.kind === "attempt" || e.kind === "gap") costs.set(e.step, e.cost);
     if (e.kind === "correction" && e.corrects !== null)
       costs.set(e.corrects, e.cost);
   }
+  return costs;
+}
+export function balance(s: Session) {
+  const costs = recordedCosts(s);
   let spent = 0,
     unknown = false;
   for (const n of costs.values()) {
@@ -180,6 +307,56 @@ const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
 export function apply(s: Session, cmd: Command): Session {
+  if (cmd.op === "edit") {
+    const prior = s.events.find((e) => e.step === cmd.step);
+    if (
+      !prior?.after ||
+      !["attempt", "gap"].includes(prior.kind) ||
+      !["confirm", "reveal", "gap"].includes(cmd.action?.op)
+    )
+      throw Error("Invalid step edit");
+    // Validate against the original scan pair using the same rules as recording.
+    const review = {
+      ...s,
+      current: prior.before,
+      pending: prior.after,
+      events: [],
+      closed: null,
+    };
+    const row = apply(review, cmd.action).events[0]!;
+    const {
+      currency,
+      quantity,
+      additional,
+      additionalQuantities,
+      outcome,
+      reason,
+      deviation,
+      kind,
+    } = row;
+    const correction: EventRow = {
+      ...row,
+      step: s.events.length + 1,
+      kind: "correction",
+      corrects: prior.step,
+      after: null,
+      revisionOfStep: {
+        currency,
+        quantity,
+        additional: additional ?? [],
+        additionalQuantities: additionalQuantities ?? [],
+        outcome,
+        reason,
+        deviation,
+        kind,
+      },
+    };
+    return {
+      ...s,
+      revision: s.revision + 1,
+      events: [...s.events, correction],
+    };
+  }
   if (s.closed) throw Error("Session closed");
   const next = { ...s, revision: s.revision + 1 };
   const event: EventRow = {
@@ -228,7 +405,21 @@ export function apply(s: Session, cmd: Command): Session {
       throw Error("Review item identity and spending");
     event.cost = cmd.cost;
     event.after = after;
-    if (cmd.op === "gap") {
+    if (cmd.op === "reveal") {
+      const side = revealSide(s);
+      if (
+        !side ||
+        typeof cmd.echo !== "boolean" ||
+        (!cmd.echo && cmd.cost !== 0)
+      )
+        throw Error("Check reveal and spending");
+      event.reason = "Reveal desecrated " + side.toLowerCase();
+      event.outcome = "revealed";
+      if (cmd.echo) {
+        event.currency = echoName;
+        event.quantity = 1;
+      }
+    } else if (cmd.op === "gap") {
       if (!reason(cmd.reason)) throw Error("Describe missing steps");
       event.kind = "gap";
       event.reason = cmd.reason.trim();
@@ -236,19 +427,35 @@ export function apply(s: Session, cmd: Command): Session {
       const proposal = suggest(s);
       if (
         (!proposal && cmd.explicit !== true) ||
-        ![...materials, "Exalted Orb", "Other / unknown"].includes(
-          cmd.currency,
-        ) ||
+        !currencies.includes(cmd.currency) ||
+        (cmd.additional !== undefined &&
+          (!Array.isArray(cmd.additional) ||
+            cmd.additional.length > 8 ||
+            cmd.additional.some((n) => !currencies.includes(n)) ||
+            (cmd.additional.length > 0 && cmd.explicit !== true))) ||
+        (cmd.additionalQuantities !== undefined &&
+          (!Array.isArray(cmd.additionalQuantities) ||
+            cmd.additionalQuantities.length !== cmd.additional?.length ||
+            cmd.additionalQuantities.some(
+              (q) => !Number.isSafeInteger(q) || q < 1 || q > 100000,
+            ))) ||
         !Number.isSafeInteger(cmd.quantity) ||
         cmd.quantity < 1 ||
         cmd.quantity > 100000
       )
         throw Error("Confirm the actual action");
       event.currency = cmd.currency;
+      if (cmd.additional?.length) event.additional = [...cmd.additional];
+      if (cmd.additionalQuantities?.length)
+        event.additionalQuantities = [...cmd.additionalQuantities];
       event.quantity = cmd.quantity;
       event.deviation =
-        cmd.currency !== proposal?.currency || cmd.quantity !== 1;
-      event.outcome = proposal?.outcome ?? "unknown";
+        !!cmd.additional?.length ||
+        cmd.currency !== proposal?.currency ||
+        cmd.quantity !== 1;
+      event.outcome = cmd.additional?.length
+        ? "unknown"
+        : (proposal?.outcome ?? "unknown");
     } else throw Error("Invalid command");
     next.current = after;
     next.pending = null;
@@ -288,6 +495,8 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  indicative?: Snapshot["costs"];
+  next?: Assessment["next"];
   advice?: import("./techniques").Advice;
   rollView?: import("./actionPools").View;
   gameVersion?: string;

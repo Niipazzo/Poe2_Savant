@@ -1,8 +1,10 @@
+import { alternativeReason } from "./craftTargets";
 import { PriceDisplay } from "./priceDisplay";
 import { price, type Advice } from "./techniques";
 import { useState } from "react";
 type Option = Advice["rows"][number];
-export function highlights(rows: Option[]) {
+export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
+  if (rules) rows = rows.filter((x) => !alternativeReason(x.name, rules));
   const picks: Option[] = [];
   function pick(test: (x: Option) => boolean) {
     const entry = rows.find((x) => test(x) && !picks.includes(x));
@@ -23,7 +25,7 @@ export function highlights(rows: Option[]) {
   return picks;
 }
 export function Glance({ advice }: { advice: Advice }) {
-  const picks = highlights(advice.rows);
+  const picks = highlights(advice.rows, advice.alternatives);
   const row = picks[0];
   const regal = picks.find((x) => x.name === "Regal Orb");
   if (!row || row.kind === "Removal")
@@ -95,7 +97,7 @@ export function Methods({
   detailed: boolean;
 }) {
   const [query, search] = useState("");
-  const picks = highlights(advice.rows).slice(0, 3);
+  const picks = highlights(advice.rows, advice.alternatives).slice(0, 3);
   const rows = detailed
     ? [...picks, ...advice.rows.filter((r) => !picks.includes(r))].filter((r) =>
         [r.name, r.effect, r.detail, r.kind]

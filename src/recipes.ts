@@ -552,15 +552,7 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
         )
       )
         return [];
-      if (
-        recipe.id === "R-EXALT-SIDE-FILL" &&
-        names.length === 1 &&
-        sides.every(
-          (side) =>
-            input.occupied[side] < (input.category === "Jewels" ? 2 : 3),
-        )
-      )
-        return [];
+
       if (
         recipe.id === "R-PERFECT-EXALT-DOUBLE" &&
         names.length === 2 &&

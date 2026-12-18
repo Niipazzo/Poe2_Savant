@@ -1,5 +1,7 @@
 # Product brief
 
+See the [session handoff](../continuity.md) for recent decisions, open work and working preferences.
+
 ## Vision
 
 PoE2 Savant is a Windows desktop companion that helps Path of Exile 2 players recognise valuable equipment, discover profitable crafting opportunities and make informed crafting decisions.

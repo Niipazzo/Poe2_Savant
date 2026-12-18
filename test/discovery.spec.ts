@@ -525,6 +525,20 @@ Patch: 1.0
           await scan(route.pair);
           await scan(sandals);
           await expect(view.locator(".magic-paths")).toContainText("100–119");
+          await scan(
+            sandals.replace(
+              "Item Level: 55",
+              "Item Level: 55\nLeague: Conquerors of Wraeclast",
+            ),
+          );
+          const next = view.locator(".next-craft");
+          await expect(next).toContainText("Profitability unverified");
+          await expect(next.locator("details[open]")).toHaveCount(0);
+          await next.getByText(/^Protect 2/).click();
+          await next.getByRole("checkbox").first().uncheck();
+          await expect(next).toContainText("Expendable by choice");
+          await next.getByText(/^Protect 1/).click();
+          await scan(sandals);
           await expect(panel.locator(".upgrade-options")).toContainText(
             "Regal Orb",
           );
@@ -963,9 +977,33 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await paste(route.start);
           await click("Start session");
           await paste(route.fast);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Transmutation",
           );
+          const field = panel.getByLabel("Actual currency");
+          await field.fill("sin nec");
+          await field.press("Enter");
+          await expect(field).toHaveValue("");
+          await field.fill("rib");
+          await panel
+            .getByRole("button", { name: "Preserved Rib", exact: true })
+            .click();
+          await field.fill("exalted orb");
+          await panel
+            .getByRole("button", { name: "Exalted Orb", exact: true })
+            .click();
+          await expect(panel.locator(".currency-tags > span")).toHaveCount(4);
+          await panel.getByLabel("Quantity of Orb of Transmutation").fill("2");
+          await panel.getByLabel("Quantity of Orb of Transmutation").fill("1");
+          for (const n of [
+            "Exalted Orb",
+            "Preserved Rib",
+            "Omen of Sinistral Necromancy",
+          ])
+            await panel
+              .getByRole("button", { name: "Remove " + n, exact: true })
+              .click();
+          await expect(panel.locator(".currency-tags > span")).toHaveCount(1);
           await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("5");
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("145 Ex");
@@ -974,7 +1012,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await click("Apply cost");
           await expect(panel.locator(".totals")).toContainText("147 Ex");
           await paste(route.pair);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Augmentation",
           );
           await click("Item prices");
@@ -987,7 +1025,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           );
           await panel.screenshot({ path: info.outputPath("bench.png") });
         } else {
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Orb of Augmentation",
           );
           await expect(panel.locator(".totals")).toContainText("147 Ex");
@@ -997,7 +1035,7 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await click("Confirm craft");
           await expect(panel.locator(".totals")).toContainText("Unknown");
           await paste(route.hit);
-          await expect(panel.getByLabel("Actual currency")).toHaveValue(
+          await expect(panel.locator(".currency-tags")).toContainText(
             "Regal Orb",
           );
           await click("Confirm craft");
@@ -1010,6 +1048,41 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
             .fill("Goal reached");
           await click("Close session");
           await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+          await expect(panel.locator(".event-change").last()).toContainText(
+            "Movement Speed",
+          );
+          await panel.screenshot({ path: info.outputPath("closed.png") });
+          await click("Edit step 3");
+          await click("Remove Orb of Augmentation");
+          const input = panel.getByLabel("Actual currency");
+          await input.fill("greater aug");
+          await input.press("Enter");
+          await panel.getByLabel("Total cost (Ex)", { exact: true }).fill("9");
+          await panel.getByLabel(/I verified this is the same item/).check();
+          await click("Save changes");
+          await expect(
+            panel
+              .locator(".event-step")
+              .filter({ hasText: "Greater Orb of Augmentation" }),
+          ).toHaveCount(1);
+          await expect(panel.locator(".totals")).toContainText("12 Ex");
+          await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+          await paste(
+            trail.slice(0, trail.lastIndexOf("{ Desecrated")) +
+              "Desecrated Suffix",
+          );
+          await click("Start session");
+          await paste(trail);
+          await click("Omen of Abyssal Echoes");
+          await expect(
+            panel.getByLabel("Total cost (Ex)", { exact: true }),
+          ).toBeVisible();
+          await click("Free · 0 Ex");
+          await panel.getByLabel(/I verified this is the same item/).check();
+          await click("Confirm reveal");
+          await expect(panel.locator(".event").first()).toContainText(
+            "Reveal desecrated suffix · Free",
+          );
         }
         expect(await overlayVisible()).toBe(false);
         await app.evaluate(({ BrowserWindow }) =>

@@ -1,6 +1,7 @@
 import { Captures } from "./Captures";
 import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
+import { NextCraft } from "./NextStep";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
@@ -592,16 +593,27 @@ function Details({
       ) : (
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
-      {assessment?.advice && decision?.verdict === "Manual Review" && (
-        <>
-          <Glance advice={assessment.advice} />
-          {!!assessment.recipeCount && (
-            <small>
-              {assessment.recipeCount} recipe matches · Alt+4 → Recipes
-            </small>
-          )}
-        </>
-      )}
+      {assessment?.advice &&
+        (result.pool?.input?.patch === "1.0" ||
+          decision?.verdict === "Manual Review") && (
+          <>
+            {result.pool && assessment.next ? (
+              <NextCraft
+                key={assessment.next.scanId}
+                view={result.pool}
+                advice={assessment.advice}
+                context={assessment.next}
+              />
+            ) : (
+              <Glance advice={assessment.advice} />
+            )}
+            {!!assessment.recipeCount && (
+              <small>
+                {assessment.recipeCount} recipe matches · Alt+4 → Recipes
+              </small>
+            )}
+          </>
+        )}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
       )}

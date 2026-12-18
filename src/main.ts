@@ -1,5 +1,6 @@
 import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
+import { askSignals } from "./askSignals";
 import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
@@ -20,6 +21,7 @@ import {
   apply,
   balance,
   compatible,
+  sessionRates as getSessionRates,
   makeSnapshot,
   same,
   sessionRows,
@@ -348,7 +350,10 @@ async function start() {
   let source: "game" | "paste" = "game";
   let advice: BenchState["advice"];
   let rollView: BenchState["rollView"];
+  let nextPlan: BenchState["next"];
   let candidate: BenchState["latest"] = null;
+  let sessionRates: BenchState["costs"] = {},
+    indicative: BenchState["costs"] = {};
   let prices: BenchState["costs"] = {};
   let stale = false;
 
@@ -365,10 +370,12 @@ async function start() {
     return {
       session,
       latest: candidate,
+      next: candidate ? nextPlan : undefined,
       ...(candidate && advice ? { advice } : {}),
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
-      costs: prices,
+      costs: sessionRates,
+      indicative,
       token: revision,
       report,
       stale,
@@ -440,6 +447,7 @@ async function start() {
     const token = ++revision;
     report = "";
     candidate = null;
+    nextPlan = undefined;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) {
@@ -495,6 +503,10 @@ async function start() {
                   PriceDisplay.isStale(r, data.feed, Date.now()),
               )
               .map((r) => r.name);
+            ({ rates: sessionRates, indicative } = getSessionRates(
+              prices,
+              data.quotes,
+            ));
             const current = () =>
               makeSnapshot(
                 scan!,
@@ -633,6 +645,47 @@ async function start() {
                 pinnedMatches: pinned?.id === data.pin?.id,
               });
             const budget = tracking && session ? balance(session) : null;
+            const sell = data.items.find((r) => r.type === "As-is");
+            const checked = data.items.find((r) => r.type === "Checked");
+            const conflict =
+              sell &&
+              checked &&
+              checked.at >= sell.at &&
+              (checked.converted === null ||
+                checked.converted !== sell.converted);
+            value.next = {
+              scanId: inspectionId,
+              trade: policy.trade,
+              budget:
+                budget?.remaining === null
+                  ? null
+                  : Math.min(
+                      policy.investment,
+                      budget?.remaining ?? policy.investment,
+                    ),
+              sale:
+                data.compatible && sell && Date.now() - sell.at < 3600000
+                  ? sell.converted
+                  : null,
+              signals:
+                rollView?.input && !rollView.preview
+                  ? askSignals(
+                      join(home, "captures.sqlite"),
+                      rollView.input,
+                      Date.now(),
+                    )
+                  : [],
+              block: modifierConflict
+                ? "Conflicting modifier evidence."
+                : tracking && session?.pending
+                  ? "Reconcile the change in Workbench first."
+                  : conflict
+                    ? "Recheck conflicting sale estimates."
+                    : value.decision.verdict === "Sell" ||
+                        value.decision.verdict === "Vendor"
+                      ? "Stop · " + value.decision.verdict
+                      : "",
+            };
             report +=
               "\n" +
               JSON.stringify({
@@ -643,6 +696,7 @@ async function start() {
               });
             if (tracking && session?.pending)
               candidate = { ...candidate, decision: value.decision };
+            nextPlan = value.next;
             publish();
             overlay.webContents.send("estimate", {
               ...value,
@@ -652,10 +706,14 @@ async function start() {
               reportId: token,
               budget,
             });
-            if (value.staleAt !== undefined)
+            const expiry = Math.min(
+              value.staleAt ?? Infinity,
+              sell && value.next.sale !== null ? sell.at + 3600000 : Infinity,
+            );
+            if (Number.isFinite(expiry))
               ageTimer = setTimeout(
                 refreshEstimate,
-                Math.max(1, value.staleAt - Date.now()),
+                Math.max(1, expiry - Date.now()),
               );
           }
         }),
@@ -670,6 +728,7 @@ async function start() {
             },
           });
           candidate = null;
+          nextPlan = undefined;
           publish();
         }
       });
@@ -944,7 +1003,19 @@ async function start() {
         });
       } else overlay.webContents.send("inspection", item);
     } else overlay.webContents.send("inspection", result);
-    if (!overlay.isVisible() && origin === "game") show();
+    const continuing =
+      result.status === "Item" &&
+      session &&
+      !session.closed &&
+      settings?.isVisible() &&
+      !settings.isMinimized() &&
+      compatible(session.current, {
+        item: result,
+        source: origin,
+        scope: currentMarket(),
+      });
+    if (continuing) hide();
+    else if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
   const keys = shortcuts(overlay, inspect, toggle, openBench);
@@ -1050,7 +1121,8 @@ async function start() {
           throw Error("Cannot start");
         await persist(startSession(candidate));
       } else {
-        if (!session || session.closed) throw Error("No session");
+        if (!session || (session.closed && cmd.op !== "edit"))
+          throw Error("No session");
         if (cmd.op === "review") {
           if (!candidate || session.pending) throw Error("No candidate");
           await persist(stage(session, candidate));
