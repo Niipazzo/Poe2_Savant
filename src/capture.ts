@@ -42,7 +42,15 @@ export function listings(input: Line[]) {
       positions: number[] = [];
     let unknown = 0,
       derived = false;
-    for (const l of lines.slice(i + 1)) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j]!;
+      if (
+        title.test(l.text) &&
+        title.test(lines[j + 1]?.text ?? "") &&
+        l.text !== "CORRUPTED" &&
+        !l.text.startsWith("ALLOCATES")
+      )
+        break;
       if (l.text === "CORRUPTED") {
         corrupted = true;
         continue;

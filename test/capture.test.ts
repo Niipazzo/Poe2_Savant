@@ -98,9 +98,27 @@ it("groups overlap and preserves simultaneous copies, variants and local edits @
       amount: 7,
       reviewed: true,
     });
+    expect(db.save(ctx, search, [{ ...item, amount: 7 }])).toBe(0);
+    expect(db.list().find((r) => r.id === 1)?.seen).toBe(3);
+    expect(db.save(ctx, search, [item])).toBe(0);
+    expect(db.list().find((r) => r.id === 2)?.seen).toBe(2);
     db.change({ remove: 1 });
     expect(db.list()).toHaveLength(2);
   } finally {
     db.close();
   }
+});
+
+it("rejects a price beyond another item when its level was missed", () => {
+  expect(
+    listings(
+      rows([
+        ...sample.slice(0, -1),
+        "Other Item",
+        "Amber Amulet",
+        "+40 to Spirit",
+        "~b/o 3 divine",
+      ]),
+    ),
+  ).toEqual([]);
 });

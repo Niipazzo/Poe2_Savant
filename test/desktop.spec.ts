@@ -49,6 +49,12 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       settings.getByRole("button", { name: "Enable Alt+5 for this session" }),
     ).toBeVisible();
     await settings
+      .getByRole("button", { name: "Enable Alt+5 for this session" })
+      .click();
+    await expect(
+      settings.getByRole("button", { name: "Disable Alt+5" }),
+    ).toBeVisible();
+    await settings
       .getByRole("button", { name: "Overlay", exact: true })
       .click();
     const pair = settings.getByRole("button", { name: "Chaos / Div" });

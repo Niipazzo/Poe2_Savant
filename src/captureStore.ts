@@ -25,8 +25,17 @@ export function openCaptures(file: string) {
   });
   const write = (e: Evidence) =>
     db
-      .prepare("UPDATE asks SET payload=? WHERE id=?")
-      .run(JSON.stringify(e), e.id);
+      .prepare("UPDATE asks SET payload=?,fingerprint=? WHERE id=?")
+      .run(
+        JSON.stringify(e),
+        JSON.stringify([
+          e.context.league,
+          e.context.patch,
+          identity(e),
+          e.tiers,
+        ]),
+        e.id,
+      );
   function save(context: Context, search: Search, rows: Row[]) {
     db.exec("BEGIN IMMEDIATE");
     let added = 0;

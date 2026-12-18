@@ -11,12 +11,14 @@ function crop(
   threshold: number,
   scale: number,
 ) {
+  // Keep the calibrated 1440p grid. Sample pixel centres on other scales.
+  const offset = Math.abs(frame.height - 1440) <= 1 ? 0 : 0.5;
   const out = new PNG({ width: w * scale, height: h * scale });
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const at =
-        (Math.floor(((y + j) * frame.height) / 1440) * frame.width +
-          Math.floor(((x + i) * frame.width) / 2560)) *
+        (Math.floor(((y + j + offset) * frame.height) / 1440) * frame.width +
+          Math.floor(((x + i + offset) * frame.width) / 2560)) *
         4;
       const v = Math.max(
         frame.data[at] ?? 0,
@@ -117,6 +119,8 @@ export async function recognise(frame: Frame) {
       let agreement =
         !!match &&
         match.name === item.name &&
+        match.quality === item.quality &&
+        match.corrupted === item.corrupted &&
         match.base === item.base &&
         match.level === item.level &&
         !match.unknown &&
