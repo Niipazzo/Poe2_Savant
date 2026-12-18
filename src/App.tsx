@@ -524,6 +524,20 @@ function Recommendation({
         </div>
       )}
       <div>{hint ?? decision.reason}</div>
+      {value.next?.comparison?.current && (
+        <small>
+          Similar asks ·{" "}
+          {new PriceDisplay(value.display).format(
+            value.next.comparison.current.low,
+          )}{" "}
+          –{" "}
+          {new PriceDisplay(value.display).format(
+            value.next.comparison.current.high,
+          )}{" "}
+          · {value.next.comparison.current.count} listings
+          {value.next.comparison.current.wide ? " · wide spread" : ""}
+        </small>
+      )}
       <div className="evidence">
         <span
           title={estimate ? new Date(estimate.at).toLocaleString() : undefined}

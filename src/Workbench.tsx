@@ -1,3 +1,4 @@
+import { ReturnPanel } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
 import { Simulation, type Target } from "./RouteExplorer";
 import { usePriceDisplay } from "./PriceContext";
@@ -834,6 +835,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
 export const craftSections = [
   "Overview",
   "Simulation",
+  "Returns",
   "Item prices",
   "Session",
 ] as const;
@@ -890,6 +892,16 @@ export function Workbench({
   return (
     <>
       {error && <p role="alert">{error}</p>}
+      {section === "Returns" &&
+        (data && snap ? (
+          <ReturnPanel
+            key={data.session?.id ?? "standalone"}
+            data={data}
+            send={send}
+          />
+        ) : (
+          <p>Scan equipment to compare returns.</p>
+        ))}
       {section === "Simulation" &&
         (data?.rollView && snap ? (
           <Simulation

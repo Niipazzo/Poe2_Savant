@@ -1,6 +1,6 @@
 import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
-import { askSignals } from "./askSignals";
+import { askSignals, localAsks } from "./askSignals";
 import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
@@ -676,7 +676,30 @@ async function start() {
               checked.at >= sell.at &&
               (checked.converted === null ||
                 checked.converted !== sell.converted);
+            const ratesForAsks = stale
+              ? {}
+              : Object.fromEntries(
+                  Object.entries(prices).filter(
+                    ([name]) => !staleCosts.includes(name),
+                  ),
+                );
+            const comparison = data.compatible
+              ? localAsks(
+                  join(home, "captures.sqlite"),
+                  scan,
+                  scope,
+                  Date.now(),
+                  ratesForAsks,
+                )
+              : undefined;
             value.next = {
+              comparison,
+              saleUncertain:
+                !!sell &&
+                sell.currency === "Div" &&
+                (stale ||
+                  staleCosts.includes("Divine Orb") ||
+                  !prices["Divine Orb"]),
               scanId: inspectionId,
               trade: policy.trade,
               budget:
@@ -687,7 +710,10 @@ async function start() {
                       budget?.remaining ?? policy.investment,
                     ),
               sale:
-                data.compatible && sell && Date.now() - sell.at < 3600000
+                data.compatible &&
+                sell &&
+                sell.at <= Date.now() &&
+                Date.now() - sell.at < 3600000
                   ? sell.converted
                   : null,
               signals:
@@ -731,6 +757,10 @@ async function start() {
             });
             const expiry = Math.min(
               value.staleAt ?? Infinity,
+              ...[
+                comparison?.current,
+                ...Object.values(comparison?.added ?? {}),
+              ].map((b) => (b ? b.oldest + 86400000 : Infinity)),
               sell && value.next.sale !== null ? sell.at + 3600000 : Infinity,
             );
             if (Number.isFinite(expiry))
@@ -1149,6 +1179,11 @@ async function start() {
       } else {
         if (!session || (session.closed && cmd.op !== "edit"))
           throw Error("No session");
+        if (
+          cmd.op === "target" &&
+          (!candidate || !same(session.current, candidate))
+        )
+          throw Error("Different item");
         if (cmd.op === "review") {
           if (!candidate || session.pending) throw Error("No candidate");
           await persist(stage(session, candidate));

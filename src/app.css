@@ -1925,3 +1925,36 @@ legend {
 .simulation .sim-columns label {
   display: block;
 }
+.returns-panel .return-row {
+  border-top: 1px solid #ffffff24;
+  padding: 12px 0;
+  margin-top: 12px;
+}
+.returns-panel .market-line,
+.return-prices {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.returns-panel .market-line select,
+.returns-panel .market-line input,
+.return-prices label {
+  min-width: 0;
+  flex: 1 1 155px;
+}
+.returns-panel .market-line button {
+  width: auto;
+}
+.return-prices input {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+.return-prices {
+  margin-top: 8px;
+}
+.returns-panel strong {
+  color: #e5c28d;
+}

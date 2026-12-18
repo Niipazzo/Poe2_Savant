@@ -504,6 +504,20 @@ Patch: 1.0
 
           await click("Overview");
           await click("Details");
+          await click("Returns");
+          const returnsPanel = panel.locator(".returns-panel");
+          await expect(returnsPanel.getByText("Craft or stop?")).toBeVisible();
+          await expect(returnsPanel.getByLabel("Target name 1")).toBeVisible();
+          await returnsPanel
+            .getByRole("button", { name: "Pin", exact: true })
+            .first()
+            .click();
+          await returnsPanel
+            .getByRole("button", { name: "Return to Auto" })
+            .click();
+          await panel.screenshot({
+            path: test.info().outputPath("returns.png"),
+          });
           await click("Simulation");
           const sim = panel.locator(".simulation");
           await expect(sim.getByText("Alternative routes")).toBeVisible();

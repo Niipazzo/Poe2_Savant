@@ -4,6 +4,8 @@ import { library, matchRecipes } from "./recipes";
 import { price, type Advice } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 export type Context = {
+  comparison?: import("./comparables").Comparison | undefined;
+  saleUncertain?: boolean;
   scanId: number;
   budget: number | null;
   trade: number;
