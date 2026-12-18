@@ -131,3 +131,39 @@ it("does not charge for unused commitments or allow blocked targets", () => {
       .branches[0]!.state.stop,
   ).toMatch(/Depth/);
 });
+import { discover } from "../src/routes";
+it("finds a conditional recovery without recipes or odds and respects caps", () => {
+  const c = config(route.pair);
+  c.floor = 99;
+  const t = c.view.input!.tiers.find(
+    (t) => t.group === c.goal && t.level <= 70,
+  )!;
+  c.floor = t.level;
+  c.prices["Orb of Annulment"] = 2;
+  const s = startTree(c);
+  s.installed = s.installed.map((x) =>
+    x.group === c.goal ? { ...x, level: 0 } : x,
+  );
+  const result = discover(c, s, 5);
+  expect(
+    result.paths.some(
+      (p) => p.first === "annul" && p.cost === 5 && p.steps.length === 2,
+    ),
+  ).toBe(true);
+  expect(
+    discover(c, s, 4).paths.every((p) => p.cost === null && p.uncertain),
+  ).toBe(true);
+  expect(discover(c, s, null).paths).toHaveLength(0);
+  expect(discover(c, s, 10, () => true).reason).toMatch(/limit|ancel/);
+  expect(discover(c, { ...s, stop: "irreversible" }, 10).paths).toHaveLength(0);
+  expect(discover(c, { ...s, installed: [t] }, 10).reason).toMatch(/reached/);
+});
+it("compares eligible grades, distinguishes unknown prices and stops on unverified scope", () => {
+  const c = config();
+  c.prices["Greater Orb of Transmutation"] = 1;
+  expect(discover(c, startTree(c), 3).paths[0]?.cost).toBe(1);
+  expect(
+    discover({ ...c, prices: {} }, startTree(c), 3).paths[0]?.cost,
+  ).toBeNull();
+  expect(discover(c, startTree(c), 0).paths).toHaveLength(0);
+});

@@ -1,4 +1,5 @@
-import { Simulation } from "./RouteExplorer";
+import { observations } from "./craftEvidence";
+import { Simulation, type Target } from "./RouteExplorer";
 import { usePriceDisplay } from "./PriceContext";
 import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
@@ -499,6 +500,13 @@ function History({
   return (
     <>
       <h3>History · {steps.length}</h3>
+      <details>
+        <summary>Roll evidence</summary>
+        <small>
+          {observations(s).length} isolated rolls · local candidates only. No
+          probability inferred.
+        </small>
+      </details>
       {steps.reverse().map((e) => {
         const revisions = s.events.filter((row) => row.corrects === e.step);
         const paid = recorded.get(e.step);
@@ -875,6 +883,7 @@ export function Workbench({
       )
       .finally(() => lock(false));
   }
+  const [saved, remember] = useState<Target>();
   const snap = data?.latest;
   const [detail, setDetail] = useState(false);
   return (
@@ -882,7 +891,12 @@ export function Workbench({
       {error && <p role="alert">{error}</p>}
       {section === "Simulation" &&
         (data?.rollView && snap ? (
-          <Simulation key={data.token} data={data} />
+          <Simulation
+            key={data.token + "-" + data.session?.revision}
+            data={data}
+            saved={saved}
+            remember={remember}
+          />
         ) : (
           <p>Inspect equipment in Overview to simulate a craft.</p>
         ))}

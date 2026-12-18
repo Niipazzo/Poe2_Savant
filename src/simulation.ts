@@ -105,7 +105,7 @@ function rebuild(c: Config, s: State): View {
     input: { ...input, installed: s.installed, rarity: s.rarity, occupied },
   };
 }
-function choices(c: Config, s: State) {
+export function choices(c: Config, s: State) {
   const list: Choice[] = [];
   if (s.stop || !c.view.input) return list;
   const view = rebuild(c, s),

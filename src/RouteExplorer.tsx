@@ -1,3 +1,8 @@
+import { routeBudget } from "./craftEvidence";
+import { balance } from "./sessions";
+import type { Search } from "./routes";
+export type Target = { id: string; goal: string; floor: number };
+type Results = Expansion & { routes: Search };
 import { useEffect, useMemo, useState } from "react";
 import type { BenchState } from "./sessions";
 import { usePriceDisplay } from "./PriceContext";
@@ -12,7 +17,15 @@ const percent = (n: number | null) =>
     ? "Unknown"
     : (n * 100).toLocaleString("en", { maximumFractionDigits: 4 }) + "%";
 const groupName = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2");
-export function Simulation({ data }: { data: BenchState }) {
+export function Simulation({
+  data,
+  saved,
+  remember,
+}: {
+  data: BenchState;
+  saved?: Target | undefined;
+  remember: (target: Target) => void;
+}) {
   const view = data.rollView!;
   const input = view.input;
   const display = usePriceDisplay();
@@ -27,15 +40,21 @@ export function Simulation({ data }: { data: BenchState }) {
       ].sort(),
     [input],
   );
+  const session = data.session && !data.session.closed ? data.session : null;
+  const remaining = routeBudget(session, data.latest!);
+  const budget = session ? balance(session) : null;
+  const id = session?.id ?? String(data.token);
+  const prior = saved?.id === id && groups.includes(saved.goal) ? saved : null;
   const [goal, target] = useState(
     () =>
+      prior?.goal ??
       ["MovementVelocity", "LocalEnergyShieldPercent", "IncreasedLife"].find(
         (g) => groups.includes(g) && !view.blocked.includes(g),
       ) ??
       groups[0] ??
       "",
   );
-  const [floor, minimum] = useState(0);
+  const [floor, minimum] = useState(prior?.floor ?? 0);
   const [history, travel] = useState<{ state: State; name: string }[]>([]);
   const [action, choose] = useState<string>();
   const [retry, again] = useState(0);
@@ -57,7 +76,7 @@ export function Simulation({ data }: { data: BenchState }) {
     () => history.at(-1)?.state ?? startTree(config),
     [history, config],
   );
-  const [page, show] = useState<Expansion>();
+  const [page, show] = useState<Results>();
   const [error, fail] = useState("");
   const [filter, search] = useState("");
   const [size, more] = useState(12);
@@ -67,7 +86,7 @@ export function Simulation({ data }: { data: BenchState }) {
     fail("");
     search("");
     more(12);
-    if (cancel || state.stop) return;
+    if (cancel || state.stop || session?.pending) return;
     let worker: Worker;
     try {
       worker = new Worker(new URL("./simulation.worker.ts", import.meta.url), {
@@ -81,7 +100,7 @@ export function Simulation({ data }: { data: BenchState }) {
       worker.terminate();
       fail("Time limit reached. Remaining outcomes unexplored.");
     }, 4000);
-    worker.onmessage = (event: MessageEvent<Expansion>) => {
+    worker.onmessage = (event: MessageEvent<Results>) => {
       clearTimeout(timer);
       show(event.data);
       worker.terminate();
@@ -91,12 +110,12 @@ export function Simulation({ data }: { data: BenchState }) {
       fail("Could not simulate this state.");
       worker.terminate();
     };
-    worker.postMessage({ config, state, action });
+    worker.postMessage({ config, state, action, remaining });
     return () => {
       clearTimeout(timer);
       worker.terminate();
     };
-  }, [config, state, action, cancel, retry]);
+  }, [config, state, action, cancel, retry, remaining, session?.pending]);
   function go(path: typeof history) {
     travel(path);
     choose(undefined);
@@ -111,6 +130,10 @@ export function Simulation({ data }: { data: BenchState }) {
           ? "≈ "
           : "") + display.format(n);
   }
+  if (session?.pending)
+    return (
+      <p>Confirm or ignore the pending scan in Session before replanning.</p>
+    );
   if (!input) return <p>{view.reason}</p>;
   const picked = page?.action;
   const matching =
@@ -131,6 +154,7 @@ export function Simulation({ data }: { data: BenchState }) {
           <select
             value={goal}
             onChange={(e) => {
+              remember({ id, goal: e.target.value, floor: 0 });
               target(e.target.value);
               minimum(0);
               go([]);
@@ -148,6 +172,7 @@ export function Simulation({ data }: { data: BenchState }) {
           <select
             value={floor}
             onChange={(e) => {
+              remember({ id, goal, floor: Number(e.target.value) });
               minimum(Number(e.target.value));
               go([]);
             }}
@@ -214,6 +239,49 @@ export function Simulation({ data }: { data: BenchState }) {
             {percent(state.mass)}
           </div>
           {state.used.length > 0 && <small>{state.used.join(" + ")}</small>}
+          {page && (
+            <div className="route-list">
+              <h3>Alternative routes</h3>
+              <small>
+                {budget && (
+                  <>
+                    Spent {budget.estimated ? "≈ " : ""}
+                    {display.format(budget.spent)} ·{" "}
+                  </>
+                )}
+                Available {budget?.estimated ? "≈ " : ""}
+                {display.format(remaining)} · Stop costs {display.format(0)}
+              </small>
+              <small>{page.routes.reason}</small>
+              {page.routes.paths.map((path) => (
+                <button
+                  type="button"
+                  className="sim-back"
+                  key={path.first}
+                  onClick={() => {
+                    if (action !== path.first) {
+                      show(undefined);
+                      choose(path.first);
+                    }
+                  }}
+                >
+                  <b>
+                    {money(path.cost, path.inputs)} ·{" "}
+                    {path.steps.length === 1
+                      ? "Direct"
+                      : path.steps.length + " steps"}
+                  </b>{" "}
+                  {path.risk
+                    ? "Random removal · any affix at risk"
+                    : "Keeps current rolls"}
+                  <small>{path.steps.join(" → ")}</small>
+                  {(path.uncertain || data.stale || budget?.estimated) && (
+                    <small>Manual Review · check prices before spending</small>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
           {history.map((h, k) => (
             <button
               key={k}

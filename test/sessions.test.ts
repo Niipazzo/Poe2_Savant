@@ -283,3 +283,21 @@ it("prices missing history for display without changing recorded spend", () => {
   expect(estimatedSpend(s, { [confirm.currency]: 3 })).toBe(3);
   expect(balance(s).remaining).toBeNull();
 });
+import { observations, routeBudget } from "../src/craftEvidence";
+it("uses only confirmed single-roll observations and blocks mismatched spend", () => {
+  const pending = stage(start(first), fast);
+  expect(routeBudget(pending, fast)).toBeNull();
+  expect(observations(pending)).toHaveLength(0);
+  const s = apply(pending, confirm);
+  expect(routeBudget(s, fast)).toBe(145);
+  expect(routeBudget(s, pair)).toBeNull();
+  expect(observations(s)).toHaveLength(1);
+  expect(
+    observations(apply(pending, { ...confirm, quantity: 2 })),
+  ).toHaveLength(0);
+  expect(
+    observations(
+      apply(stage(start(first), pair), { ...confirm, explicit: true }),
+    ),
+  ).toHaveLength(0);
+});
