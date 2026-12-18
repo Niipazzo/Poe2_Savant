@@ -1,6 +1,6 @@
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
-import { weight } from "./pools";
+import { PoolDetails } from "./PoolDetails";
 import { confidence, type Assessment, type Decision } from "./evaluation";
 import { MarketPanel, type MarketPage } from "./MarketPanel";
 import type { Guidance } from "./strategies";
@@ -669,61 +669,7 @@ function Details({
                 </small>
               ))}
             {result.pool && (
-              <details className="pool" key={result.itemText}>
-                <summary>
-                  Modifier pool ·{" "}
-                  {result.pool.rows.length
-                    ? result.pool.rows.length + " reference tiers"
-                    : "Check eligibility"}
-                </summary>
-                {result.pool.preview && (
-                  <p className="disputed">
-                    Preview only · Patch or league unconfirmed
-                  </p>
-                )}
-                <div>{result.pool.context}</div>
-                <p>{result.pool.reason}</p>
-                {result.pool.revision && (
-                  <>
-                    <small>Partial coverage · Spawn weights unknown</small>
-                    <details>
-                      <summary>Source and revision</summary>
-                      <small>
-                        {result.pool.source} · {result.pool.revision} ·{" "}
-                        {result.pool.checked} · {result.pool.reuse}
-                      </small>
-                    </details>
-                  </>
-                )}
-                {result.pool.blocked.length > 0 && (
-                  <p>
-                    Occupied groups ·{" "}
-                    {result.pool.blocked.map(readable).join(", ")}
-                  </p>
-                )}
-                {(["Prefix", "Suffix"] as const).map((side) => {
-                  const rows = result.pool!.rows.filter((r) => r.side === side);
-                  return rows.length ? (
-                    <details key={side}>
-                      <summary>
-                        {side} · {rows.length} tiers
-                      </summary>
-                      {rows.map((row) => (
-                        <div className="tier-row" key={row.id}>
-                          <strong>
-                            {row.name} · iLvl {row.level}+
-                          </strong>
-                          <div>{row.lines.join(" / ")}</div>
-                          <small>
-                            {readable(row.group)} · {row.tags.join(", ")} ·
-                            Weight {weight(row.weight)}
-                          </small>
-                        </div>
-                      ))}
-                    </details>
-                  ) : null;
-                })}
-              </details>
+              <PoolDetails pool={result.pool} key={result.itemText} />
             )}
           </div>
         </div>

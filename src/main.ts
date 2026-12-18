@@ -341,6 +341,7 @@ async function start() {
   let session = stored?.kind === "craft" ? stored.state : null;
   let scan: Equipment | undefined;
   let source: "game" | "paste" = "game";
+  let rollView: BenchState["rollView"];
   let candidate: BenchState["latest"] = null;
   let prices: BenchState["costs"] = {};
   let stale = false;
@@ -358,6 +359,7 @@ async function start() {
     return {
       session,
       latest: candidate,
+      ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: prices,
       token: revision,
@@ -795,13 +797,19 @@ async function start() {
     );
     const preview =
       !(scope.patch || result.patch) || !(scope.league || result.league);
-    const pool = resolvePool(pools, result, {
-      patch: scope.patch || result.patch || "1.0",
-      league: scope.league || result.league || (preview ? "General" : ""),
-    });
+    const pool = resolvePool(
+      pools,
+      result,
+      {
+        patch: scope.patch || result.patch || "1.0",
+        league: scope.league || result.league || (preview ? "General" : ""),
+      },
+      modifierConflict,
+    );
+    rollView = { ...pool, preview };
     const item = {
       ...result,
-      pool: { ...pool, preview },
+      pool: rollView,
       checks: evidenceReport.checks,
       summary,
       ...(summary.base || result.category === "Boots"

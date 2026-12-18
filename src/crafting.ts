@@ -29,6 +29,12 @@ export const currencies = [
   },
   { id: "regal", name: "Regal Orb", from: "Magic", to: "Rare", revision: 1 },
 ] as const;
+export type Variant = "Base" | "Greater" | "Perfect";
+export function modifierFloor(action: string | undefined, variant: Variant) {
+  if (variant === "Base") return 0;
+  const early = action === "augment" || action === "transmute";
+  return variant === "Greater" ? (early ? 44 : 35) : early ? 70 : 50;
+}
 export type Currency = (typeof currencies)[number];
 
 export type CraftScope = { patch: string; league: string };

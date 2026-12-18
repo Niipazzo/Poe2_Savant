@@ -1196,3 +1196,48 @@ legend {
   margin-top: 5px;
   font-size: 0.95em;
 }
+
+.roll-panel {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 10px 0;
+  user-select: text;
+}
+.roll-panel small {
+  display: block;
+}
+.roll-panel summary {
+  cursor: pointer;
+  color: #f1ce96;
+}
+.roll-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0;
+}
+.roll-panel .roll-picks button {
+  height: auto;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid #ffffff26;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.roll-picks button[aria-pressed="true"] {
+  color: #ffda99;
+  background: #b5843026;
+  border-color: #deb57477;
+}
+.roll-odds {
+  margin: 8px 0;
+  background: #111619;
+  padding: 9px;
+  border-left: 2px solid #80deca;
+}
+.roll-odds small {
+  margin: 0;
+}
+.roll-panel .tier-row {
+  padding: 7px 0;
+}

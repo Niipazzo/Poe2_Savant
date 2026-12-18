@@ -1,3 +1,4 @@
+import { PoolDetails } from "./PoolDetails";
 import { useEffect, useState } from "react";
 import {
   balance,
@@ -466,6 +467,13 @@ export function Workbench() {
             <Item snap={snap} />
             {snap.source === "paste" && <small>Pasted test item</small>}
             <Upgrades snap={snap} />
+            {data?.rollView && (
+              <PoolDetails
+                pool={data.rollView}
+                bench
+                key={snap.item.itemText}
+              />
+            )}
             {snap.guide.reason !== snap.decision.reason && (
               <p>{snap.guide.reason}</p>
             )}
