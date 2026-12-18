@@ -327,3 +327,15 @@ it("recomputes evidence after edits without duplicating observations", () => {
     ),
   ).toEqual([]);
 });
+it("keeps the previous craft archived when starting another", () => {
+  const old = apply(apply(stage(start(first), fast), confirm), {
+    op: "stop",
+    reason: "Finished",
+  });
+  const next = start(pair);
+  const db = new Map(
+    [...sessionRows(old), ...sessionRows(next)].map((r) => [r.id, r.state]),
+  );
+  expect(db.get(old.id)).toEqual(old);
+  expect(db.get("workbench:1")).toEqual(next);
+});

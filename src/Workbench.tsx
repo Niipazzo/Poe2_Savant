@@ -735,7 +735,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             </button>
             {closed && s && data.latest && !same(s.current, data.latest) && (
               <small>
-                Latest scan · {data.latest.item.name} · iLvl{" "}
+                Previous craft saved. Next item · {data.latest.item.name} · iLvl{" "}
                 {data.latest.item.level}
               </small>
             )}

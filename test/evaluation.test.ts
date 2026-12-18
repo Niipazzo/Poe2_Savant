@@ -134,3 +134,19 @@ it("distinguishes provisional evidence from a current supported verdict", () => 
     ),
   ).toBe("Low");
 });
+import { trail } from "./item-samples";
+it("explains filled slots and missing scope on socketed Empyrean Trail", () => {
+  const g = inspect(
+    trail.replace(
+      "Item Level: 81",
+      "Sockets: S\n--------\nItem Level: 81\n--------\n+18% to Fire Resistance (rune)",
+    ),
+  );
+  const result = assess(g, policy, {}, {}, "");
+  expect(result.verdict).toBe("Manual Review");
+  expect(result.reason).toMatch(/six affixes.*desecrated/i);
+  expect(result.reason).toMatch(/patch/i);
+  expect(assess(g, policy, {}, {}, "1.0").reason).not.toMatch(
+    /unidentified|patch/i,
+  );
+});

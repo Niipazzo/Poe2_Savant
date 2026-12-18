@@ -4,6 +4,7 @@ import {
   joinWrapped,
   parseDescription,
   reviewState,
+  groupAsks,
   classify,
   listings,
   identity,
@@ -115,9 +116,11 @@ it("groups overlap and preserves simultaneous copies, variants and local edits @
     expect(db.save(ctx, search, [uncertain])).toBe(0);
     const queue = () => db.list().filter((row) => reviewState(row).pending);
     expect(queue()).toHaveLength(1);
+    expect(groupAsks(db.list()).processed).toHaveLength(db.list().length - 1);
     const id = queue()[0]!.id;
     db.change({ ...uncertain, edit: id });
     expect(queue()).toHaveLength(0);
+    expect(groupAsks(db.list()).processed).toHaveLength(db.list().length);
     expect(
       db.list().find((row) => row.id === id)?.initialConfidence?.grade,
     ).toBe("Medium");
