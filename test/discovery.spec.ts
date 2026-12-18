@@ -513,7 +513,31 @@ Patch: 1.0
           await expect(panel.locator(".upgrade-options")).toContainText(
             "Essence of the Body",
           );
+
+          await click("Recipes");
+          await expect(panel.locator(".recipe-focus")).toContainText(
+            "Keep movement speed and add Life",
+          );
+          await expect(panel.locator(".recipe-focus")).toContainText("100–119");
+          expect(
+            await panel
+              .locator(".recipe-focus h3")
+              .first()
+              .evaluate((h) => h.clientHeight < 40 && h.clientWidth > 150),
+          ).toBe(true);
+          await panel.getByLabel("Search recipes").fill("Homogenising");
+          await expect(panel.locator(".recipe-focus")).toContainText(
+            "Drops disabled",
+          );
+          await expect(
+            panel.locator(".recipe-focus .recipe-option"),
+          ).toHaveCount(0);
+          await panel.getByLabel("Search recipes").fill("");
           await scan(route.pair);
+          await expect(panel.locator(".recipe-scan")).toContainText(
+            "Rough Greaves",
+          );
+          await click("Crafting");
           await patch("0.5.5");
           await click("Currencies");
           await click("Bulk import");

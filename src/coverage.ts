@@ -281,8 +281,13 @@ export const rules: Rule[] = [
       "Omen of " + name,
       "Active omen + " + input,
       effect!,
-      "Activation alone costs nothing. Check supported combinations in Crafting.",
-      omens,
+      name?.startsWith("Homogenising") || name === "Corruption"
+        ? "Standard exchange only. Disabled for the current league."
+        : "Activation alone costs nothing. Check supported combinations in Crafting.",
+      name?.startsWith("Homogenising") || name === "Corruption"
+        ? "https://poe2db.tw/us/Version_0.5.0"
+        : omens,
+      name?.startsWith("Homogenising") || name === "Corruption",
     ),
   ),
   entry(

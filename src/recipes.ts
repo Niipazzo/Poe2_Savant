@@ -1,0 +1,490 @@
+import type { Advice } from "./techniques";
+import type { View } from "./actionPools";
+import { exchangeLeague } from "./prices";
+import { resourceId, direction, sides, essences, catalysts } from "./resources";
+import { notes, early } from "./recipeNotes";
+
+type Step = {
+  rarity: "Normal" | "Magic" | "Rare";
+  count?: number;
+  instruction: string;
+  // Alternatives, each a complete set of consumed inputs.
+  choices: string[][];
+};
+type Recipe = {
+  id: string;
+  title: string;
+  goal: string;
+  source: string;
+  reason?: string;
+  base?: string;
+  required?: string;
+  category?: string;
+  minimum?: number;
+  speed?: number;
+  resistance?: boolean;
+  guard?: "isolated" | "lowest" | "desecrated";
+  stop?: string;
+  steps: Step[];
+};
+const db = "https://poe2db.tw/us/";
+const omen = db + "Omen",
+  currency = db + "Stackable_Currency",
+  essence = db + "Essence";
+const one = (...names: string[]) => names.map((name) => [name]);
+const sideChoices = (orb: string, action: string) =>
+  sides.map((side) => [orb, "Omen of " + direction(side) + " " + action]);
+const trans: Step = {
+  rarity: "Normal",
+  instruction:
+    "Use Transmutation once. Keep the base only if you want the first roll.",
+  choices: one("Orb of Transmutation"),
+};
+const aug: Step = {
+  rarity: "Magic",
+  count: 1,
+  instruction:
+    "If the first roll is worth keeping, fill the other side with Augmentation.",
+  choices: one("Orb of Augmentation"),
+};
+const magic = (instruction: string, choices: string[][]): Step => ({
+  rarity: "Magic",
+  instruction,
+  choices,
+});
+const rare = (instruction: string, choices: string[][]): Step => ({
+  rarity: "Rare",
+  instruction,
+  choices,
+});
+const ordinary = [
+  ...new Set(essences.filter((x) => !x.rare).map((x) => x.name)),
+];
+const life = one("Essence of the Body", "Greater Essence of the Body");
+const active: Recipe[] = [
+  {
+    id: "S-BOOTS-LIFE",
+    title: "Keep movement speed and add Life",
+    category: "Boots",
+    speed: 25,
+    goal: "Keep 25%+ movement speed. Add at least 80 maximum Life.",
+    source: db + "Essence_of_the_Body",
+    steps: [
+      magic(
+        "Choose Body for 80–99 Life or Greater Body for 100–119. Both keep your current rolls.",
+        life,
+      ),
+    ],
+    stop: "Stop at Rare. Check the actual Life roll and remaining slots before spending again.",
+  },
+  {
+    id: "R-BOOTS-MS-RES",
+    title: "Build a second resistance on fast boots",
+    category: "Boots",
+    minimum: 82,
+    speed: 30,
+    resistance: true,
+    goal: "Keep 30%+ movement speed and one elemental resistance. Add a different resistance of at least 31%.",
+    source: essence,
+    steps: [
+      magic(
+        "Pick one missing element. Use its Greater essence to upgrade without losing speed.",
+        one(
+          ...["Insulation", "Thawing", "Grounding"].map(
+            (x) => "Greater Essence of " + x,
+          ),
+        ),
+      ),
+    ],
+    stop: "Check the new resistance. Reassess Life and defence prefixes on the Rare scan. Socket and finishing steps are unverified.",
+  },
+  {
+    id: "S-RING-LIFE",
+    title: "Keep a resistance ring and add Life",
+    category: "Rings",
+    resistance: true,
+    goal: "Retain an explicit elemental resistance and add 80–99 maximum Life.",
+    source: db + "Essence_of_the_Body",
+    steps: [
+      magic(
+        "Use regular Body. Greater Body does not apply to rings.",
+        one("Essence of the Body"),
+      ),
+    ],
+    stop: "Stop at Rare. Verify Life and the preserved resistance before considering catalyst quality.",
+  },
+  {
+    id: "S-CASTER",
+    required: "IncreasedCastSpeed",
+    title: "Keep cast speed and add spell damage",
+    goal: "Preserve a cast speed suffix on caster gear and gain a spell damage prefix.",
+    source: db + "Essence_of_Sorcery",
+    steps: [
+      magic(
+        "Compare the supported Sorcery tiers. Pick one only if the shown damage range is useful.",
+        one("Essence of Sorcery", "Greater Essence of Sorcery"),
+      ),
+    ],
+    stop: "Stop after one upgrade. Check the spell damage roll and retained cast speed.",
+  },
+  {
+    id: "R-CAMPAIGN-WEAPON",
+    title: "Add flat damage to a levelling weapon",
+    minimum: 16,
+    goal: "Keep a useful Magic weapon roll and add physical or elemental damage.",
+    source: essence,
+    steps: [
+      magic(
+        "Pick one Lesser essence that matches the damage your skill uses.",
+        one(
+          ...["Abrasion", "Flames", "Ice", "Electricity"].map(
+            (x) => "Lesser Essence of " + x,
+          ),
+        ),
+      ),
+    ],
+    stop: "Compare the Rare weapon with your equipped weapon. Socket, rune and finishing steps are outside this check.",
+  },
+  {
+    id: "S-GOLD-RING",
+    base: "Gold Ring",
+    title: "Add rarity to a Gold Ring",
+    category: "Rings",
+    goal: "Keep the Gold Ring base and add 15–18% item rarity.",
+    source: db + "Greater_Essence_of_Opulence",
+    steps: [
+      magic(
+        "Use Greater Opulence if the current rolls suit your build.",
+        one("Greater Essence of Opulence"),
+      ),
+    ],
+    stop: "Stop after the upgrade. Check the actual rarity. This makes no prediction about resale.",
+  },
+  {
+    id: "R-OPEN-TRANS-AUG-REGAL",
+    title: "Inspect each roll before Regal",
+    goal: "Build two useful Magic affixes before paying for a random Rare upgrade.",
+    source: currency,
+    steps: [
+      trans,
+      aug,
+      {
+        ...magic(
+          "Only if you want both rolls, use Regal for one random extra affix.",
+          one("Regal Orb"),
+        ),
+        count: 2,
+      },
+    ],
+    stop: "Stop on any unwanted roll or at Rare. Never assume a rescan confirms a craft.",
+  },
+  {
+    id: "R-OPEN-PERFECT-TRANS-AUG",
+    title: "Open a high-level base with Perfect orbs",
+    minimum: 70,
+    goal: "Target higher-level modifiers on a valuable base. Whole-type exceptions can still roll below level 70.",
+    source: db + "Minimum_Modifier_Level",
+    steps: [
+      {
+        ...trans,
+        instruction:
+          "Use Perfect Transmutation only if the base justifies the cost.",
+        choices: one("Perfect Orb of Transmutation"),
+      },
+      {
+        ...aug,
+        instruction:
+          "If the first roll is useful, add the second with Perfect Augmentation.",
+        choices: one("Perfect Orb of Augmentation"),
+      },
+    ],
+    stop: "Stop after two rolls or immediately on a miss. Compare an essence with Regal separately.",
+  },
+  {
+    id: "R-OPEN-ALCH-JUNK-BASE",
+    title: "Roll four affixes on a spare base",
+    goal: "Create a Rare in one action on a disposable Normal base.",
+    source: currency,
+    steps: [
+      {
+        rarity: "Normal",
+        instruction:
+          "Use one Alchemy only if a random result is acceptable. No specific prefix split is assumed.",
+        choices: one("Orb of Alchemy"),
+      },
+    ],
+    stop: "Reassess all four rolls. Magic replacement behaviour is outside this recipe.",
+  },
+  {
+    id: "R-ESSENCE-MAGIC-TO-RARE",
+    title: "Choose a guaranteed Rare upgrade",
+    goal: "Keep the Magic rolls and add a specific compatible modifier.",
+    source: essence,
+    steps: [
+      magic(
+        "Compare the guaranteed ranges below. Use only one essence. Check crafted modifier restrictions first.",
+        one(...ordinary),
+      ),
+    ],
+    stop: "Stop after the upgrade. Confirm the new modifier before planning a follow-up.",
+  },
+  {
+    id: "S-REGAL-SIDE",
+    title: "Choose the side of a Regal upgrade",
+    goal: "Retain both Magic rolls and constrain the extra affix to one side.",
+    source: omen,
+    steps: [
+      {
+        ...magic(
+          "Activate the chosen Coronation omen before using Regal. The specific modifier is random.",
+          sideChoices("Regal Orb", "Coronation"),
+        ),
+        count: 2,
+      },
+    ],
+    stop: "Stop at Rare and inspect the new affix. No second omen is assumed.",
+  },
+  {
+    id: "R-EXALT-SIDE-FILL",
+    title: "Fill one side without removing rolls",
+    goal: "Spend one open prefix or suffix slot while preserving the other side.",
+    source: omen,
+    steps: [
+      rare(
+        "Activate the matching Exaltation omen, then use one Exalted Orb. Check the possible groups below.",
+        sideChoices("Exalted Orb", "Exaltation"),
+      ),
+    ],
+    stop: "Stop after one addition. If the roll misses, review the risk before removing anything.",
+  },
+  {
+    id: "R-PERFECT-EXALT-DOUBLE",
+    title: "Add two high-level affixes on one side",
+    minimum: 50,
+    goal: "Fill two free slots on the same side. The level 50 floor has exceptions.",
+    source: "https://mobalytics.gg/poe-2/guides/omen-crafting",
+    steps: [
+      rare(
+        "Activate Greater Exaltation and the chosen side omen, then use one Perfect Exalted Orb.",
+        sideChoices("Perfect Exalted Orb", "Exaltation").map((set) => [
+          ...set,
+          "Omen of Greater Exaltation",
+        ]),
+      ),
+    ],
+    stop: "Rescan both additions. This uses two slots even if neither roll is useful.",
+  },
+  {
+    id: "S-QUALITY",
+    title: "Scale a matching modifier with quality",
+    goal: "Improve a matching explicit tag on jewellery or a jewel.",
+    source: db + "Catalysts",
+    steps: (["Magic", "Rare"] as const).map((rarity) => ({
+      rarity,
+      instruction:
+        "Check the current quality first. Use one matching catalyst only if replacing the old quality is acceptable.",
+      choices: one(...catalysts.map((c) => c.name)),
+    })),
+    stop: "Check the rounded change and the cap. Stop if the stat does not improve.",
+  },
+  {
+    id: "S-LIGHT",
+    title: "Remove a single desecrated modifier",
+    guard: "desecrated",
+    goal: "Preserve ordinary affixes while removing one unwanted desecrated roll.",
+    source: omen,
+    steps: [
+      rare(
+        "Confirm that the listed roll is expendable. Activate Light before Annulment.",
+        [["Orb of Annulment", "Omen of Light"]],
+      ),
+    ],
+    stop: "Stop after removal and check the freed slot.",
+  },
+  {
+    id: "R-ANNUL-SIDE",
+    title: "Remove a lone affix on one side",
+    guard: "isolated",
+    goal: "Free one slot without removing a roll from the opposite side.",
+    source: omen,
+    steps: [
+      rare(
+        "Only if the named affix is unwanted, activate the matching Annulment omen before using Annulment.",
+        sideChoices("Orb of Annulment", "Annulment"),
+      ),
+    ],
+    stop: "Stop if you want to keep the named roll. After removal, check the open slot.",
+  },
+  {
+    id: "R-CHAOS-ERASURE-LONE-MOD",
+    title: "Replace a lone affix with Chaos",
+    guard: "isolated",
+    goal: "Constrain which roll is lost. The replacement can land on either available side.",
+    source: omen,
+    steps: [
+      rare(
+        "Only if the named roll is disposable, activate the matching Erasure omen before using Chaos.",
+        sideChoices("Chaos Orb", "Erasure"),
+      ),
+    ],
+    stop: "Stop on an unwanted replacement. Do not repeat without checking the new sides.",
+  },
+  {
+    id: "R-CHAOS-WHITTLING",
+    title: "Replace the lowest-level affix",
+    guard: "lowest",
+    goal: "Replace a unique lowest spawn level. Modifier tier numbers do not determine the target.",
+    source: omen,
+    steps: [
+      rare(
+        "Confirm the named affix is worth losing. Activate Whittling before using Chaos.",
+        [["Chaos Orb", "Omen of Whittling"]],
+      ),
+    ],
+    stop: "Stop if the lowest roll is valuable or tied. Check the replacement before considering any further spend.",
+  },
+];
+
+export const library = [
+  ...active,
+  ...[...early, ...notes].map((n): Recipe => ({ ...n, steps: [] })),
+].map((r) => ({ ...r, patch: "1.0", revision: 1, league: exchangeLeague }));
+export type Entry = (typeof library)[number];
+export type Match = { id: string; step: number; options: Advice["rows"] };
+export function requirements(r: Entry) {
+  return [
+    r.base ?? r.category,
+    r.minimum && "iLvl " + r.minimum + "+",
+    r.speed && r.speed + "%+ movement speed",
+    r.resistance && "elemental resistance",
+    r.required && "cast speed",
+    r.guard === "isolated" && "one affix on the chosen side",
+    r.guard === "lowest" && "unique lowest level",
+    r.guard === "desecrated" && "one desecrated affix",
+    [...new Set(r.steps.map((s) => s.rarity))].join(" or "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function matchRecipes(view?: View, advice?: Advice): Match[] {
+  const input = view?.input;
+  if (
+    !input ||
+    !advice ||
+    view.preview ||
+    advice.preview ||
+    input.patch !== "1.0" ||
+    input.league !== exchangeLeague
+  )
+    return [];
+  const { installed, rarity, restriction } = input;
+  const speed = installed.findIndex((t) => t.group === "MovementVelocity");
+  const resist = installed.some((t) =>
+    ["FireResistance", "ColdResistance", "LightningResistance"].includes(
+      t.group,
+    ),
+  );
+  const out: Match[] = [];
+  for (const recipe of library) {
+    if (
+      recipe.reason ||
+      (recipe.category && recipe.category !== input.category) ||
+      (recipe.base && recipe.base !== input.base) ||
+      (recipe.minimum && input.level < recipe.minimum)
+    )
+      continue;
+    if (
+      (recipe.speed && (input.rolled[speed]?.[0] ?? 0) < recipe.speed) ||
+      (recipe.resistance && !resist) ||
+      (recipe.required && !installed.some((t) => t.group === recipe.required))
+    )
+      continue;
+    if (
+      recipe.guard === "desecrated"
+        ? restriction !== "Desecrated"
+        : !!restriction
+    )
+      continue;
+    if (
+      recipe.guard === "lowest" &&
+      installed.filter(
+        (t) => t.level === Math.min(...installed.map((x) => x.level)),
+      ).length !== 1
+    )
+      continue;
+    const step = recipe.steps.findIndex(
+      (s) =>
+        s.rarity === rarity &&
+        (s.count === undefined || s.count === installed.length),
+    );
+    if (step < 0) continue;
+    const options = recipe.steps[step]!.choices.flatMap((names) => {
+      if (
+        recipe.guard === "isolated" &&
+        !sides.some(
+          (side) =>
+            input.occupied[side] === 1 &&
+            names[1]?.startsWith("Omen of " + direction(side) + " "),
+        )
+      )
+        return [];
+      const row = advice.rows.find(
+        (r) =>
+          r.kind !== "Check" &&
+          r.inputs.length === names.length &&
+          names.every(
+            (n, i) =>
+              r.inputs[i]!.id === resourceId(n) && r.inputs[i]!.name === n,
+          ),
+      );
+      return row ? [row] : [];
+    });
+    if (options.length) out.push({ id: recipe.id, step, options });
+  }
+  return out;
+}
+// Only reviewed, immutable definitions can be exchanged before the Studio validator.
+export function encodeRecipe(recipe: Entry) {
+  if (recipe.reason) throw Error("Inactive recipe.");
+  return JSON.stringify(recipe, null, 2);
+}
+export function decodeRecipe(text: string) {
+  if (text.length > 64000) throw Error("Recipe exceeds 64,000 characters.");
+  let input: unknown;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    throw Error("Invalid recipe JSON.");
+  }
+  if (!input || typeof input !== "object" || !("id" in input))
+    throw Error("Recipe ID missing.");
+  const recipe = library.find((r) => r.id === input.id);
+  if (!recipe || recipe.reason) throw Error("Unknown or inactive recipe.");
+  if (!("patch" in input) || input.patch !== recipe.patch)
+    throw Error("Incompatible patch.");
+  // JSON object keys may be reordered by the editor. Ordered arrays are significant.
+  function sameDefinition(a: unknown, b: unknown): boolean {
+    if (a === b) return true;
+    if (
+      !a ||
+      !b ||
+      typeof a !== "object" ||
+      typeof b !== "object" ||
+      Array.isArray(a) !== Array.isArray(b)
+    )
+      return false;
+    return (
+      Object.keys(a).length === Object.keys(b).length &&
+      Object.entries(a).every(
+        ([key, value]) =>
+          Object.hasOwn(b, key) &&
+          sameDefinition(value, (b as Record<string, unknown>)[key]),
+      )
+    );
+  }
+  if (!sameDefinition(recipe, input))
+    throw Error(
+      "Definition differs from the reviewed version. Check the revision, fields and step order.",
+    );
+  return recipe;
+}

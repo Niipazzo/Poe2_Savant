@@ -14,6 +14,7 @@ export type Decision = {
   action?: string;
 };
 export type Assessment = {
+  recipeCount?: number;
   advice?: import("./techniques").Advice;
   reportId?: number;
   budget?: { spent: number; remaining: number | null } | null;

@@ -1,3 +1,4 @@
+import { RecipesPage } from "./RecipesPage";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
@@ -138,7 +139,7 @@ function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<
-    "Overlay" | "Knowledge" | "Mechanics" | MarketPage
+    "Overlay" | "Knowledge" | "Mechanics" | "Recipes" | MarketPage
   >(
     location.hash === "#currencies"
       ? "Currencies"
@@ -148,7 +149,12 @@ function Settings({
   );
   const [opened, markOpened] = useState(page !== "Overlay");
   function navigate(next: typeof page) {
-    if (next !== "Overlay" && next !== "Knowledge" && next !== "Mechanics")
+    if (
+      next !== "Overlay" &&
+      next !== "Knowledge" &&
+      next !== "Mechanics" &&
+      next !== "Recipes"
+    )
       markOpened(true);
     setPage(next);
     if (next === "Currencies")
@@ -174,6 +180,7 @@ function Settings({
           [
             "Overlay",
             "Crafting",
+            "Recipes",
             "Currencies",
             "Mechanics",
             "Risk profiles",
@@ -214,15 +221,24 @@ function Settings({
     <main className={overlay ? "settings" : "settings market"}>
       {navigation}
       {page === "Mechanics" && <MechanicsPage />}
+      {page === "Recipes" && <RecipesPage />}
       {page === "Knowledge" && <KnowledgePage />}
       {opened && (
         <div
           className="page-body"
-          hidden={overlay || page === "Knowledge" || page === "Mechanics"}
+          hidden={
+            overlay ||
+            page === "Knowledge" ||
+            page === "Mechanics" ||
+            page === "Recipes"
+          }
         >
           <MarketPanel
             page={
-              page === "Overlay" || page === "Knowledge" || page === "Mechanics"
+              page === "Overlay" ||
+              page === "Knowledge" ||
+              page === "Mechanics" ||
+              page === "Recipes"
                 ? "Crafting"
                 : page
             }
@@ -550,7 +566,14 @@ function Details({
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
       {assessment?.advice && decision?.verdict === "Manual Review" && (
-        <Glance advice={assessment.advice} />
+        <>
+          <Glance advice={assessment.advice} />
+          {!!assessment.recipeCount && (
+            <small>
+              {assessment.recipeCount} recipe matches · Alt+4 → Recipes
+            </small>
+          )}
+        </>
       )}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />

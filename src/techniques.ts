@@ -92,10 +92,11 @@ export function techniques(
       !scopeBlock({ ...view, input: { ...input, restriction: "" } }) &&
       input.installed.length > 1
     ) {
-      const loss = item.mods
-        .filter((m) => m.evidence?.startsWith("{ Desecrated "))
-        .map((m) => m.text);
-      if (loss.length)
+      const marked = item.mods.filter((m) =>
+        m.evidence?.startsWith("{ Desecrated "),
+      );
+      const loss = marked.map((m) => m.text);
+      if (new Set(marked.map((m) => m.instance)).size === 1)
         rows.push({
           ...quote(["Orb of Annulment", "Omen of Light"], prices),
           kind: "Removal",
@@ -288,6 +289,20 @@ export function techniques(
       }
     }
   }
+  if (rarity === "Normal" || rarity === "Magic") {
+    const opening = rarity === "Normal" ? "transmute" : "augment";
+    if (actionPool(view, opening, "Perfect").rows.length)
+      add(
+        "Random",
+        [
+          opening === "transmute"
+            ? "Perfect Orb of Transmutation"
+            : "Perfect Orb of Augmentation",
+        ],
+        "One random affix · modifier level 70 floor",
+        "Whole-type exceptions can roll below the floor. Check the result before continuing.",
+      );
+  }
   const magic = rarity === "Magic";
   if (magic || rarity === "Rare") {
     const currency = magic ? "Regal Orb" : "Exalted Orb";
@@ -311,6 +326,30 @@ export function techniques(
         "Keep existing rolls. Stop and rescan before adding another.",
       );
       // Recompute the second draw with the first group occupied, including side capacity.
+      if (!magic) {
+        const perfect = actionPool(view, "exalt", "Perfect");
+        for (const side of sides) {
+          const possible = perfect.rows.filter(
+            (t) =>
+              t.side === side &&
+              t.adds.every((tag) => input.tags.includes(tag)),
+          );
+          if (
+            open[side] >= 2 &&
+            new Set(possible.map((t) => t.group)).size >= 2
+          )
+            add(
+              "Random",
+              [
+                "Perfect Exalted Orb",
+                "Omen of " + direction(side) + " Exaltation",
+                "Omen of Greater Exaltation",
+              ],
+              "Two random " + side.toLowerCase() + "es · level 50 floor",
+              "Keep existing rolls. Whole-type exceptions can roll below the floor.",
+            );
+        }
+      }
       const pairs =
         !magic && open.Prefix + open.Suffix >= 2
           ? choices.filter((first) =>
@@ -351,16 +390,6 @@ export function techniques(
             "Requires two distinct groups. Keeps existing rolls.",
           );
       }
-      const shared = choices.filter((t) =>
-        installed.some((x) => x.tags.some((tag) => t.tags.includes(tag))),
-      );
-      if (shared.length)
-        add(
-          "Random",
-          [currency, "Omen of Homogenising " + suffix],
-          "Match an existing modifier type",
-          "Any shared type may roll. Possible examples · " + statsOf(shared),
-        );
       if (!magic && jewellery && pct > 0)
         add(
           "Check",

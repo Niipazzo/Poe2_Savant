@@ -1,3 +1,4 @@
+import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
 import { detectGame } from "./gameVersion";
@@ -160,7 +161,8 @@ async function start() {
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (
-        (win === settings && sourceURLs.has(url)) ||
+        (win === settings &&
+          (sourceURLs.has(url) || library.some((r) => r.source === url))) ||
         (win === overlay &&
           [reference.currency, reference.modifiers, reference.data].some(
             (source) => source === url,
@@ -635,6 +637,7 @@ async function start() {
             overlay.webContents.send("estimate", {
               ...value,
               advice,
+              recipeCount: matchRecipes(rollView, advice).length,
               reportId: token,
               budget,
             });
