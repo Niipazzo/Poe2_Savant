@@ -62,14 +62,14 @@ const additions = [
     "Exalted Orb",
     "Rare · open slot",
     "Add one random affix",
-    "Pool and blocked groups unchecked.",
+    "Explore verified tiers in Crafting. Pool coverage is partial.",
   ),
   entry(
     "Core",
     "Chaos Orb",
     "Rare · removable affix",
     "Replace one random affix",
-    "Protected modifiers and replacement pool unchecked.",
+    "Explore one loss and replacement in Crafting. Protected interactions unverified.",
   ),
 ];
 const tiers = [...starter, ...additions].flatMap((base) =>
@@ -81,7 +81,7 @@ const tiers = [...starter, ...additions].flatMap((base) =>
       base.effect +
         " · minimum modifier level " +
         modifierFloor(base.action, tier),
-      "Tier filters and remaining pool unverified.",
+      "Preview applies the level floor. Whole-type exceptions unresolved.",
     ),
   ),
 );
@@ -108,7 +108,7 @@ export const rules: Rule[] = [
     "Divine Orb",
     "Variable numeric rolls",
     "Reroll values",
-    "Linked ranges and fixed stats unchecked.",
+    "Preview single-value extremes. Linked rolls unverified.",
   ),
   entry(
     "Core",

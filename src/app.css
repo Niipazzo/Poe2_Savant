@@ -1197,16 +1197,16 @@ legend {
   font-size: 0.95em;
 }
 
-.roll-panel {
+:is(.roll-panel, .outcome) {
   font-size: 13px;
   line-height: 1.45;
   margin: 10px 0;
   user-select: text;
 }
-.roll-panel small {
+:is(.roll-panel, .outcome) small {
   display: block;
 }
-.roll-panel summary {
+:is(.roll-panel, .outcome) summary {
   cursor: pointer;
   color: #f1ce96;
 }
@@ -1216,7 +1216,7 @@ legend {
   gap: 6px;
   margin: 9px 0;
 }
-.roll-panel .roll-picks button {
+:is(.roll-panel, .outcome) .roll-picks button {
   height: auto;
   min-height: 28px;
   padding: 4px 9px;
@@ -1238,6 +1238,48 @@ legend {
 .roll-odds small {
   margin: 0;
 }
-.roll-panel .tier-row {
+:is(.roll-panel, .outcome) .tier-row {
   padding: 7px 0;
+}
+
+.outcome {
+  padding: 9px 11px;
+  background: #141a1d;
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+  min-width: 0;
+}
+.outcome label {
+  display: block;
+  margin: 6px 0;
+}
+.outcome select,
+.outcome input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0;
+  text-overflow: ellipsis;
+}
+.outcome-cost {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.outcome-result {
+  border-left: 2px solid #80deca;
+  padding: 6px 10px;
+  background: #0d1215;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.outcome-result del {
+  display: block;
+  color: #ffac98;
+}
+.outcome-result ins {
+  color: #80deca;
+  text-decoration: none;
 }

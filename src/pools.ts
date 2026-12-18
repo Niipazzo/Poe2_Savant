@@ -160,6 +160,10 @@ type RollInput = Scope & {
   rarity: string;
   occupied: { Prefix: number; Suffix: number };
   tiers: Tier[];
+  installed: Tier[];
+  baseTags: string[];
+  removalExtras: Tier[];
+  original: string[];
   tagExcluded: number;
   denied: { group: string; names: string[]; reason: string }[];
   tags: string[];
@@ -313,6 +317,19 @@ export function resolvePool(
       league,
       occupied: { Prefix: max - left.Prefix, Suffix: max - left.Suffix },
       tiers,
+      installed,
+      baseTags: matches[0]!.tags,
+      // Removing an affix can reveal a later allow rule hidden by its added tag.
+      removalExtras: installed.some((t) => t.adds.length)
+        ? book.mods.filter(
+            (m) =>
+              !allowed(m, tags) &&
+              m.rules.some(([key, yes]) => yes && tags.has(key)),
+          )
+        : [],
+      original: [...groups.values()].map((lines) =>
+        lines.map((l) => l.text).join(" / "),
+      ),
       tagExcluded: book.mods.length - tiers.length,
       denied: [...denied.values()],
       ...(model ? { model } : {}),

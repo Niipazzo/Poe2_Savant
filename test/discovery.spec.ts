@@ -472,6 +472,18 @@ Patch: 1.0
           ).toBeVisible();
           await expect(panel.locator(".mechanic-list details")).toHaveCount(1);
           await click("Crafting");
+
+          const outcome = panel.locator(".outcome");
+          await outcome.locator("summary").click();
+          await outcome.getByLabel("Find outcome").fill("Robust");
+          await outcome
+            .getByLabel("Possible addition")
+            .selectOption({ index: 1 });
+          await expect(outcome).toContainText("1 × Regal Orb");
+          await expect(outcome).toContainText("Magic → Rare");
+          await outcome.getByRole("button", { name: "Reset preview" }).click();
+          await expect(outcome).toContainText("0 × Regal Orb");
+          await outcome.locator("summary").click();
           const rollPanel = panel.locator(".roll-panel");
           await rollPanel.getByText(/^Modifier pool/).click();
           await expect(rollPanel).toContainText("2 prefix / 2 suffix");
