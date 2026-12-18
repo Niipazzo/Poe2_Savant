@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { listings, identity } from "../src/capture";
+import { reviewState, classify, listings, identity } from "../src/capture";
 const sample = [
   "Demon Pendant",
   "Gold Amulet",
@@ -102,6 +102,18 @@ it("groups overlap and preserves simultaneous copies, variants and local edits @
     expect(db.list().find((r) => r.id === 1)?.seen).toBe(3);
     expect(db.save(ctx, search, [item])).toBe(0);
     expect(db.list().find((r) => r.id === 2)?.seen).toBe(2);
+    const uncertain = { ...item, verifiedPrice: false, amount: 42 };
+    expect(db.save(ctx, search, [uncertain])).toBe(1);
+    expect(db.save(ctx, search, [uncertain])).toBe(0);
+    const queue = () => db.list().filter((row) => reviewState(row).pending);
+    expect(queue()).toHaveLength(1);
+    const id = queue()[0]!.id;
+    db.change({ ...uncertain, edit: id });
+    expect(queue()).toHaveLength(0);
+    expect(
+      db.list().find((row) => row.id === id)?.initialConfidence?.grade,
+    ).toBe("Medium");
+    db.change({ remove: id });
     db.change({ remove: 1 });
     expect(db.list()).toHaveLength(2);
   } finally {
@@ -121,4 +133,25 @@ it("rejects a price beyond another item when its level was missed", () => {
       ]),
     ),
   ).toEqual([]);
+});
+it("accepts corroborated reads, asks about conflicts and drops weak unsupported reads", () => {
+  const row = {
+    ...listings(rows(sample))[0]!,
+    tiers: ["P1"],
+    verifiedPrice: true,
+    agreement: true,
+    age: null,
+  };
+  expect(classify(row).grade).toBe("High");
+  expect(classify({ ...row, verifiedPrice: false }).grade).toBe("Medium");
+  expect(classify({ ...row, agreement: false }).grade).toBe("Medium");
+  expect(classify({ ...row, confidence: 65 }).grade).toBe("Medium");
+  expect(
+    classify({ ...row, agreement: false, confidence: 40, verifiedPrice: false })
+      .grade,
+  ).toBe("Low");
+  expect(classify({ ...row, agreement: false, confidence: 40 }).grade).toBe(
+    "Medium",
+  );
+  expect(classify({ ...row, unknown: 1 }).grade).toBe("Medium");
 });

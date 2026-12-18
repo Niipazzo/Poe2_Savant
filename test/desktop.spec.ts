@@ -45,6 +45,8 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     const settings = app.windows().find((w) => w.url().endsWith("#settings"));
     if (!settings) throw new Error("No settings window");
     await settings.getByRole("button", { name: "Market", exact: true }).click();
+    await settings.getByRole("button", { name: "Review · 0" }).click();
+    await expect(settings.getByText("Review queue empty")).toBeVisible();
     await expect(
       settings.getByRole("button", { name: "Enable Alt+5 for this session" }),
     ).toBeVisible();

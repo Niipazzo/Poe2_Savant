@@ -116,6 +116,24 @@ export async function recognise(frame: Frame) {
     const rows: Row[] = [];
     for (const item of items) {
       const match = other.find((o) => Math.abs(o.y - item.y) < 6);
+      const conflicts: string[] = [];
+      if (!match) conflicts.push("Second item reading missing");
+      else {
+        if (
+          match.name !== item.name ||
+          match.level !== item.level ||
+          match.base !== item.base
+        )
+          conflicts.push("Check name, base and level");
+        if (
+          match.quality !== item.quality ||
+          match.corrupted !== item.corrupted
+        )
+          conflicts.push("Check quality and corruption");
+        if (match.mods.length !== item.mods.length)
+          conflicts.push("Check modifier count");
+      }
+      const disputed: number[] = [];
       let agreement =
         !!match &&
         match.name === item.name &&
@@ -136,6 +154,8 @@ export async function recognise(frame: Frame) {
       item.mods = item.mods.map((mod, i) => {
         const alt = check.find((l) => Math.abs(l.y - item.positions[i]!) < 6);
         if (alt?.text !== mod) agreement = false;
+        if (alt?.text !== mod || (match && match.mods[i] !== mod))
+          disputed.push(i + 1);
         return alt &&
           alt.text.length < mod.length &&
           alt.confidence >= 85 &&
@@ -167,6 +187,9 @@ export async function recognise(frame: Frame) {
       rows.push({
         ...item,
         age,
+        conflicts: disputed.length
+          ? [...conflicts, "Check modifier lines " + disputed.join(", ")]
+          : conflicts,
         verifiedPrice,
         agreement,
         tiers: item.positions.map(

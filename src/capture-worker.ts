@@ -1,3 +1,4 @@
+import { classify } from "./capture";
 import { parentPort, workerData } from "node:worker_threads";
 import { openCaptures } from "./captureStore";
 import { recognise, type Frame } from "./ocr";
@@ -12,16 +13,20 @@ async function run({ file, scan, command }: Task) {
   const store = openCaptures(file);
   try {
     if (command) store.change(command);
+    const kept =
+      found?.rows.filter((row) => classify(row).grade !== "Low") ?? [];
+    const discarded = (found?.rows.length ?? 0) - kept.length;
     const added =
-      found && scan ? store.save(scan.context, found.search, found.rows) : 0;
+      found && scan ? store.save(scan.context, found.search, kept) : 0;
     return {
       rows: store.list(),
       status: found
         ? found.rows.length
           ? added +
             " new · " +
-            (found.rows.length - added) +
-            " possible repeats"
+            (kept.length - added) +
+            " possible repeats" +
+            (discarded ? " · " + discarded + " low confidence discarded" : "")
           : "No complete supported listings. Check English market results."
         : "",
     };

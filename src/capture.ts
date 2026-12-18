@@ -125,6 +125,7 @@ export type Context = {
 };
 export type Row = Ask & {
   tiers: (string | null)[];
+  conflicts?: string[];
   verifiedPrice: boolean;
   agreement: boolean;
   age: string | null;
@@ -144,6 +145,7 @@ export type Evidence = Row & {
   id: number;
   context: Context;
   search: Search;
+  initialConfidence?: Classification;
   reviewed: boolean;
   seen: number;
   last: number;
@@ -167,3 +169,31 @@ export type CaptureCommand =
       unit: string;
       mods: string[];
     };
+
+// OCR confidence concerns the transcription only. It never certifies market value.
+export type Classification = {
+  version: 1;
+  grade: "High" | "Medium" | "Low";
+  reasons: string[];
+};
+export function classify(row: Row): Classification {
+  const reasons: string[] = [];
+  if (!row.verifiedPrice)
+    reasons.push("Price or currency could not be confirmed");
+  if (row.confidence < 85) reasons.push("Uncertain name, base or level");
+  if (row.unknown) reasons.push("Unreadable item lines");
+  if (!row.agreement)
+    reasons.push(
+      ...(row.conflicts?.length ? row.conflicts : ["Item readings disagree"]),
+    );
+  const low = row.confidence < 60 && !row.verifiedPrice && !row.agreement;
+  return {
+    version: 1,
+    grade: low ? "Low" : reasons.length ? "Medium" : "High",
+    reasons,
+  };
+}
+export function reviewState(row: Evidence) {
+  const result = row.initialConfidence ?? classify(row);
+  return { ...result, pending: !row.reviewed && result.grade !== "High" };
+}

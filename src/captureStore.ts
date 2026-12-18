@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import {
+  classify,
   identity,
   units,
   type CaptureCommand,
@@ -76,6 +77,7 @@ export function openCaptures(file: string) {
         }
         const next: Evidence = {
           ...row,
+          initialConfidence: classify(row),
           kind: "ask",
           version: 1,
           context,
@@ -140,6 +142,7 @@ export function openCaptures(file: string) {
       tiers: c.mods.map((m, i) =>
         old.mods[i] === m ? (old.tiers[i] ?? null) : null,
       ),
+      initialConfidence: old.initialConfidence ?? classify(old),
       reviewed: true,
       agreement: false,
       verifiedPrice: false,

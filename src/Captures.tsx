@@ -1,9 +1,15 @@
 import { useEffect, useState, useRef } from "react";
-import { units, type CaptureView, type CaptureCommand } from "./capture";
+import {
+  reviewState,
+  units,
+  type CaptureView,
+  type CaptureCommand,
+} from "./capture";
 export function Captures() {
   const [view, set] = useState<CaptureView>(),
     [error, fail] = useState(false),
     [filter, search] = useState("");
+  const [queue, setQueue] = useState(false);
   const seq = useRef(0);
   function load(command?: CaptureCommand) {
     const id = ++seq.current;
@@ -22,12 +28,16 @@ export function Captures() {
     load();
     return off;
   }, []);
-  const rows =
-    view?.rows.filter((r) =>
-      (r.name + " " + r.base + " " + r.mods.join(" "))
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
-    ) ?? [];
+  const all = (view?.rows ?? []).map((r) => ({
+    ...r,
+    assessment: reviewState(r),
+  }));
+  const pending = all.filter((r) => r.assessment.pending);
+  const rows = (queue ? pending : all).filter((r) =>
+    (r.name + " " + r.base + " " + r.mods.join(" "))
+      .toLowerCase()
+      .includes(filter.toLowerCase()),
+  );
   return (
     <section className="captures">
       <h1>Market Capture</h1>
@@ -57,10 +67,22 @@ export function Captures() {
               onChange={(e) => search(e.target.value)}
             />
           </div>
-          <p>
-            {rows.length} asking prices · Visible filters only · Hidden
-            conditions unknown
-          </p>
+          <div className="market-line">
+            <div className="segments">
+              <button aria-pressed={!queue} onClick={() => setQueue(false)}>
+                All asks · {all.length}
+              </button>
+              <button aria-pressed={queue} onClick={() => setQueue(true)}>
+                Review · {pending.length}
+              </button>
+            </div>
+            <p>Visible filters only · Hidden conditions unknown</p>
+          </div>
+          {queue && !rows.length && (
+            <p>
+              {pending.length ? "No matching reviews" : "Review queue empty"}
+            </p>
+          )}
           {rows.map((r) => (
             <details key={r.id}>
               <summary>
@@ -70,12 +92,13 @@ export function Captures() {
                 — {r.amount} {r.unit} ·{" "}
                 {r.reviewed
                   ? "Reviewed"
-                  : r.verifiedPrice
-                    ? "Price matched"
-                    : "Check price"}
-                {!r.reviewed && !r.agreement ? " · Check rolls" : ""}
+                  : r.assessment.grade + " OCR confidence"}
                 {r.ambiguous ? " · Possible repeat" : ""}
+                {r.assessment.pending ? " · Review" : ""}
               </summary>
+              {r.assessment.pending && (
+                <p>{r.assessment.reasons.join(" · ")}</p>
+              )}
               <p>
                 {new Date(r.context.at).toLocaleString()} ·{" "}
                 {r.context.league || "Unknown league"} ·{" "}
@@ -93,7 +116,7 @@ export function Captures() {
               <p>
                 {r.tiers.map((t, i) => (
                   <span key={i}>
-                    {t ?? "?"} {r.mods[i]}
+                    {i + 1}. {t ?? "?"} {r.mods[i]}
                     <br />
                   </span>
                 ))}
