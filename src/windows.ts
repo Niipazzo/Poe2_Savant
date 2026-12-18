@@ -1,3 +1,4 @@
+import { grab } from "./grab";
 import koffi from "koffi";
 import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
@@ -266,6 +267,14 @@ export function shortcuts(
       win.unhookWindowMessage(updateMessage);
     } else if (binding) unregister(handle, binding.charCodeAt(0));
   }
+  let listenMarket: ((get: () => ReturnType<typeof grab>) => void) | undefined;
+  function capture(callback?: typeof listenMarket) {
+    if (!callback && listenMarket) unregister(handle, 53);
+    if (callback && !listenMarket && !register(handle, 53, 0x4001, 53))
+      return false;
+    listenMarket = callback;
+    return true;
+  }
   const pages = [51, 52].filter((vk) => register(handle, vk, 0x4001, vk));
   const toggleKey = "1".charCodeAt(0);
   const toggleAvailable = Boolean(
@@ -273,6 +282,22 @@ export function shortcuts(
   );
   win.hookWindowMessage(0x312, (param) => {
     const page = param.readUInt32LE();
+    if (page === 53 && listenMarket) {
+      const hwnd = Number(foreground()),
+        id = game();
+      if (id)
+        setImmediate(() => {
+          if (
+            !win.isDestroyed() &&
+            game() === id &&
+            Number(foreground()) === hwnd
+          )
+            listenMarket?.(() =>
+              grab(hwnd, () => Number(foreground()) === hwnd && game() === id),
+            );
+        });
+      return;
+    }
     if (pages.includes(page)) {
       setImmediate(() => {
         if (!win.isDestroyed()) openBench(page === 51);
@@ -314,10 +339,12 @@ export function shortcuts(
   }
   return {
     bind,
+    capture,
     toggleAvailable,
     active: () => current,
     close: () => {
       stopWatching?.();
+      capture();
       for (const vk of pages) unregister(handle, vk);
       if (toggleAvailable) unregister(handle, toggleKey);
       remove(current);

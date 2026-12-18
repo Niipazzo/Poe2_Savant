@@ -67,7 +67,7 @@ import {parseScan as parseItem} from "./scanPrice"
 export function shortcuts(win,report,toggle){
 globalThis.toggleOverlay=toggle
 globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
-return {bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
+return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
 }`,
             }));
           },

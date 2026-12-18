@@ -1,3 +1,4 @@
+import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
 import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
@@ -947,6 +948,72 @@ async function start() {
     else if (resize) arrange();
   }
   const keys = shortcuts(overlay, inspect, toggle, openBench);
+  let cue = prefs.captureSound();
+  const captures = captureService(
+    home,
+    workerRoot,
+    keys.capture,
+    async () => {
+      const { league, patch } = currentMarket(),
+        at = Date.now();
+      const { rates } = await market.read({ league, patch, unit: "Ex" }, null);
+      return {
+        league,
+        patch,
+        at,
+        rates: rates
+          .filter((r) =>
+            [
+              "Divine Orb",
+              "Chaos Orb",
+              "Exalted Orb",
+              "Vaal Orb",
+              "Regal Orb",
+              "Orb of Alchemy",
+              "Orb of Annulment",
+              "Mirror of Kalandra",
+            ].includes(r.name),
+          )
+          .filter((r, i, a) => a.findIndex((b) => b.name === r.name) === i)
+          .map(({ name, price, currency, source, at }) => ({
+            name,
+            price,
+            currency,
+            source,
+            at,
+          })),
+      };
+    },
+    () => {
+      if (settings && !settings.isDestroyed())
+        settings.webContents.send("captures:update");
+    },
+    () => {
+      if (!overlay.isDestroyed()) overlay.webContents.send("capture:cue", cue);
+    },
+  );
+  ipcMain.handle("capture:sound", (event, input: unknown) => {
+    if (
+      !settings ||
+      settings.isDestroyed() ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid window");
+    if (input !== undefined) cue = prefs.captureSound(input);
+    return cue;
+  });
+  app.on("before-quit", captures.stop);
+  ipcMain.handle("captures", (event, command: unknown) => {
+    if (
+      !settings ||
+      settings.isDestroyed() ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid window");
+    return captures.request(command);
+  });
   ipcMain.handle("bench", async (event, input: unknown) => {
     if (
       !settings ||

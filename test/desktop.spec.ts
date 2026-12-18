@@ -44,6 +44,42 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       .toBe(true);
     const settings = app.windows().find((w) => w.url().endsWith("#settings"));
     if (!settings) throw new Error("No settings window");
+    await settings.getByRole("button", { name: "Market", exact: true }).click();
+    const heading = settings.getByRole("heading", { name: "Market Capture" });
+    const search = settings.getByRole("textbox", { name: "Filter asks" });
+    await expect(search).toBeVisible();
+    expect((await search.boundingBox())!.y).toBeGreaterThan(
+      (await heading.boundingBox())!.y + (await heading.boundingBox())!.height,
+    );
+    expect((await search.boundingBox())!.width).toBeGreaterThan(200);
+    await settings.getByRole("button", { name: "Review · 0" }).click();
+    await expect(settings.getByText("Review queue empty")).toBeVisible();
+    await expect(
+      settings.getByRole("button", { name: "Enable Alt+5 for this session" }),
+    ).toBeVisible();
+    await settings
+      .getByRole("button", { name: "Enable Alt+5 for this session" })
+      .click();
+    const disable = settings.getByRole("button", { name: "Disable Alt+5" });
+    const conflict = settings.getByText("Alt+5 unavailable");
+    await expect(disable.or(conflict)).toBeVisible();
+    if (await disable.isVisible()) {
+      const help = settings.getByRole("button", {
+        name: "Market Capture help",
+      });
+      await expect(help).toHaveAttribute("aria-expanded", "false");
+      await help.click();
+      await expect(settings.getByText(/Alt\+5 reads/)).toBeVisible();
+    }
+    await settings.getByRole("button", { name: "Sound · Tap" }).click();
+    await settings.getByLabel("Capture sound").selectOption("Off");
+    await expect(
+      settings.getByRole("button", { name: "Preview", exact: true }),
+    ).toBeDisabled();
+    await settings.getByRole("button", { name: "Sound · Off" }).click();
+    await settings
+      .getByRole("button", { name: "Overlay", exact: true })
+      .click();
     const pair = settings.getByRole("button", { name: "Chaos / Div" });
     await pair.click();
     await expect(pair).toHaveAttribute("aria-pressed", "true");

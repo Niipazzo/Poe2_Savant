@@ -1,3 +1,4 @@
+import { Captures } from "./Captures";
 import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
 import { Glance } from "./Advice";
@@ -140,7 +141,7 @@ function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<
-    "Overlay" | "Knowledge" | "Mechanics" | "Recipes" | MarketPage
+    "Overlay" | "Knowledge" | "Mechanics" | "Recipes" | "Market" | MarketPage
   >(
     location.hash === "#currencies"
       ? "Currencies"
@@ -154,6 +155,7 @@ function Settings({
       next !== "Overlay" &&
       next !== "Knowledge" &&
       next !== "Mechanics" &&
+      next !== "Market" &&
       next !== "Recipes"
     )
       markOpened(true);
@@ -183,6 +185,7 @@ function Settings({
             "Crafting",
             "Recipes",
             "Currencies",
+            "Market",
             "Mechanics",
             "Risk profiles",
           ] as const
@@ -221,6 +224,7 @@ function Settings({
   return (
     <main className={overlay ? "settings" : "settings market"}>
       {navigation}
+      {page === "Market" && <Captures />}
       {page === "Mechanics" && <MechanicsPage />}
       {page === "Recipes" && <RecipesPage />}
       {page === "Knowledge" && <KnowledgePage />}
@@ -230,6 +234,7 @@ function Settings({
           hidden={
             overlay ||
             page === "Knowledge" ||
+            page === "Market" ||
             page === "Mechanics" ||
             page === "Recipes"
           }
@@ -239,6 +244,7 @@ function Settings({
             page={
               page === "Overlay" ||
               page === "Knowledge" ||
+              page === "Market" ||
               page === "Mechanics" ||
               page === "Recipes"
                 ? "Crafting"

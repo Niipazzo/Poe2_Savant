@@ -16,10 +16,10 @@
     "test": "vitest run -t \"^(?!.*@smoke)\"",
     "test:smoke": "npm run compile && vitest run -t @smoke",
     "test:e2e": "npm run compile && playwright test test/desktop.spec.ts test/upgrade.spec.ts test/discovery.spec.ts",
-    "compile": "node -e \"require(\\\"electron\\\")\" && vite build && esbuild src/main.ts src/storage-worker.ts --bundle --platform=node --format=esm --external:electron --external:koffi --outdir=dist && esbuild src/preload.ts --bundle --platform=node --external:electron --outfile=dist/preload.cjs",
+    "compile": "node -e \"require(\\\"electron\\\")\" && vite build && esbuild src/main.ts src/storage-worker.ts --bundle --platform=node --format=esm --external:electron --external:koffi --outdir=dist && esbuild src/preload.ts --bundle --platform=node --external:electron --outfile=dist/preload.cjs && esbuild src/capture-worker.ts --bundle --platform=node --external:tesseract.js --external:@tesseract.js-data/eng --outfile=dist/capture-worker.cjs",
     "start": "npm run compile && electron .",
     "build": "npm run compile && electron-builder --win portable --x64 --publish never",
-    "compile:dev": "node -e \"require(\\\"electron\\\")\" && vite build && esbuild src/main.ts src/storage-worker.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --format=esm --external:electron --external:koffi --outdir=dist && esbuild src/preload.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --external:electron --outfile=dist/preload.cjs && esbuild src/builder.ts --bundle --platform=node --format=cjs --outfile=developer/builder.cjs",
+    "compile:dev": "node -e \"require(\\\"electron\\\")\" && vite build && esbuild src/main.ts src/storage-worker.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --format=esm --external:electron --external:koffi --outdir=dist && esbuild src/preload.ts --define:__SAVANT_BUILDER__=true --bundle --platform=node --external:electron --outfile=dist/preload.cjs && esbuild src/builder.ts --bundle --platform=node --format=cjs --outfile=developer/builder.cjs && esbuild src/capture-worker.ts --bundle --platform=node --external:tesseract.js --external:@tesseract.js-data/eng --outfile=dist/capture-worker.cjs",
     "build:dev": "npm run compile:dev && electron-builder --config tools/development.cjs --win portable --x64 --publish never"
   },
   "build": {
@@ -30,7 +30,8 @@
     },
     "files": [
       "dist/**/*",
-      "assets/tray.png"
+      "assets/tray.png",
+      "!node_modules/@tesseract.js-data/eng/4.0.0_best_int/**/*"
     ],
     "win": {
       "target": "portable",
@@ -43,13 +44,14 @@
     "compression": "normal",
     "asarUnpack": [
       "dist/storage-worker.js",
-      "node_modules/@koromix/**/*",
-      "node_modules/koffi/**/*"
+      "dist/capture-worker.cjs",
+      "node_modules/**/*"
     ]
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
+    "@types/pngjs": "6.0.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "electron": "^45.8.0",
@@ -65,6 +67,9 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "koffi": "3.5.0"
+    "@tesseract.js-data/eng": "1.0.0",
+    "koffi": "3.5.0",
+    "pngjs": "7.0.0",
+    "tesseract.js": "7.0.0"
   }
 }
