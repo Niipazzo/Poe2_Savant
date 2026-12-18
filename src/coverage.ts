@@ -1,3 +1,4 @@
+import { essences, catalysts } from "./resources";
 import {
   modifierFloor,
   currencies,
@@ -87,6 +88,34 @@ const tiers = [...starter, ...additions].flatMap((base) =>
 );
 export const rules: Rule[] = [
   ...starter,
+  ...[...new Set(essences.map((e) => e.name))].map((name) => {
+    const matches = essences.filter((e) => e.name === name);
+    const first = matches[0]!;
+    return entry(
+      "Essences",
+      name,
+      first.rare
+        ? "Rare · random removal"
+        : "Magic → Rare · preserve existing affixes",
+      matches
+        .map((e) => e.classes.join(", ") + " · " + e.side + " · " + e.effect)
+        .join(" / "),
+      first.rare
+        ? "Verify group conflicts and removal before spending."
+        : "Requires compatible class, group and slot.",
+      first.source,
+    );
+  }),
+  ...catalysts.map((c) =>
+    entry(
+      "Quality",
+      c.name,
+      c.refined ? "Jewels" : "Rings or amulets",
+      "Enhance " + c.tag + " modifiers",
+      "Replaces other quality. Check cap and rounding.",
+      "https://poe2db.tw/us/Catalysts",
+    ),
+  ),
   ...additions,
   ...tiers,
   entry(
@@ -155,7 +184,7 @@ export const rules: Rule[] = [
     "Lesser, regular and Greater Essences",
     "Magic · compatible essence and class",
     "Upgrade to Rare with a specified modifier",
-    "Includes Essence of the Body. Class, tier and conflicts need validation.",
+    "See the individual currency entries for class and tier.",
     crafting,
   ),
   entry(
@@ -252,7 +281,7 @@ export const rules: Rule[] = [
       "Omen of " + name,
       "Active omen + " + input,
       effect!,
-      "Variant, availability, consumption and stacking unverified.",
+      "Activation alone costs nothing. Check supported combinations in Crafting.",
       omens,
     ),
   ),
@@ -305,7 +334,7 @@ export const rules: Rule[] = [
     "Breach Catalysts",
     "Compatible jewellery or jewel · matching catalyst",
     "Apply quality to matching modifier types",
-    "Tag matching, replacement and caps unchecked.",
+    "Match explicit tags. Check replacement and exceptional caps.",
     "https://poe2db.tw/us/Catalysts",
   ),
   entry(

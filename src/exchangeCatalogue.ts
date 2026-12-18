@@ -1,3 +1,4 @@
+import { resourceNames } from "./resources";
 import { ids, type Unit } from "./prices";
 
 export const revision = {
@@ -17,6 +18,7 @@ export const names = new Map(
   ]),
 );
 const labels = new Map([
+  ...resourceNames,
   [currency + "OmenOnAbyssRerollOptions", "Omen of Abyssal Echoes"],
   [currency + "OmenOnAnnulRemoveAbyssMod", "Omen of Light"],
   [prefix + "VerisiumMetal1", "Verisium"],
