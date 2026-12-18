@@ -4,9 +4,9 @@
 
 Savant already stores revisioned base and modifier facts in local SQLite. Revision 2 adds Beryl on boots. Keep the existing observation stream and player prices separate. Copied items reveal possibilities but are selected by players and often rescanned. Counting these as independent random rolls would bias any odds.
 
-### Verified action, revision 1
+### Historical example only, revision 1
 
-Use only with the 0.5.5 reference rules and a matching market or item patch. The supported goal is a single guaranteed life addition to unrestricted magic boots at item level 65 or higher with at least 30% movement speed and at least 30% in one elemental resistance. The rare upgrade opens room for another prefix. Both existing explicit modifiers must be identified.
+Retired under [ADR 0006](adr/0006-framework-v1.md). Never use these 0.5.5 figures for current advice. The historical goal was a single guaranteed life addition to unrestricted magic boots at item level 65 or higher with at least 30% movement speed and at least 30% in one elemental resistance. The rare upgrade opens room for another prefix. Both existing explicit modifiers must be identified.
 
 | Currency | Prefix | Life range | Probability of at least 80 life |
 |---|---|---:|---:|

@@ -20,6 +20,8 @@ Open only the row you need. Cards link deeper.
 
 ## Non-negotiables
 
+- Read docs/adr/0006-framework-v1.md before implementation, design or review. Follow docs/framework-v1.md for milestone order and branch targets.
+
 - Choices the docs leave open: decide, build, and record a gap line; pending gap files bind you (docs/conventions.md#Gaps).
 - Follow the confidence threshold and flag self-approved decisions (docs/conventions.md#Project rules).
 - Keep game actions manual and respect data provider restrictions (docs/product/brief.md#Non-goals).

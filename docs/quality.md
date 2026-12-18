@@ -37,3 +37,12 @@ The following targets are provisional. No measurements are reported here.
 - [ ] Inspect an item with insufficient evidence. Expect Manual Review and a reason.
 - [ ] Repeat an inspection with fresh cached observations. Verify zero redundant requests.
 - [ ] Replace the portable EXE on a clean Windows test installation after saving a session. Verify preferences and session survive.
+
+## Framework v1
+
+Use synthetic knowledge and the same executable for both league snapshots. Record the executable hash, snapshot revisions and observed results. See [phase 7](https://github.com/Niipazzo/Poe2_Savant/issues/82).
+
+- [ ] Add a currency and composed action, change weights, remove an orb and base, nerf one build and disable another. Verify the executable hash stays unchanged.
+- [ ] Compare scan, conversion, legal actions, simulation, recipes, route recommendations and valuation before and after restart. Confirm dependent content disappears and unrelated options survive.
+- [ ] Reject stale worker replies, incompatible rollback and partial imports. Verify Manual Review for affected unknowns and unchanged historical spending and evidence.
+- [ ] Run the standard checks above and record exceptions. No gameplay automation or live provider access is required for these fixtures.

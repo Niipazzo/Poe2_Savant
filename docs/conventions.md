@@ -37,6 +37,9 @@ For unresolved decisions, stop the affected work and report the options. Do the 
 
 ## Project rules
 
+- Apply [ADR 0006](adr/0006-framework-v1.md) to all new work. Review for named content in engines, duplicate rules, stale scope and unverified evidence. Require a data-only change test for each migrated content type.
+- Framework v1 is the branch exception to the master target. Base issue branches on framework-v1 and explicitly target framework-v1 in their PRs. Keep delivery to master separate.
+
 - For routine choices above 90% confidence, take the recommended option and mark it Self-approved with a reason. Surface lower-confidence questions for a decision. Explicit approval gates remain in force.
 - Work test-first to make valuation and risk rules independently checkable.
 - Use GitHub Issues and target master. Automated delivery may merge eligible changes subject to approvals and required checks.

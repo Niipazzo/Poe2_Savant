@@ -1,5 +1,8 @@
 # PoE2 Savant documentation
 
+- [Framework v1 priority and delivery order](framework-v1.md)
+- [Binding framework rules](adr/0006-framework-v1.md)
+
 - [Technology decision](adr/0001-tech-selection.md)
 - [Local persistence and recovery](adr/0002-local-persistence.md)
 - [SQLite persistence and backups](adr/0003-sqlite.md)

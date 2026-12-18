@@ -2,6 +2,10 @@
 
 ## Milestones
 
+### Framework v1 — Current priority
+
+[Seven migration phases](../framework-v1.md) precede further M2 expansion. Existing requirement IDs and product milestones remain stable. The same executable must accept a verified league transition through knowledge updates and exclude superseded content from active decisions. See [ADR 0006](../adr/0006-framework-v1.md).
+
 ### M1 — Usable crafting assistant
 
 The player can launch Savant, inspect supported equipment, discover unfamiliar modifiers, evaluate an initial set of crafting strategies, provide missing price information and follow a crafting session through multiple inspections.

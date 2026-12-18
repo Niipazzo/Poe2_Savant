@@ -8,7 +8,11 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 - [Pending decisions](gaps/) carry forward ticket-specific decisions until reconciled with product docs. See [conventions](conventions.md).
 - [GitHub issues](https://github.com/Niipazzo/Poe2_Savant/issues) hold acceptance criteria and planned work. When an agreement changes behavior, record it in the appropriate ticket or project doc and explicitly distinguish proposals from implemented behavior. Update this handoff when priorities or durable preferences change.
 
-## Checkpoint · 2026-12-18
+## Current priority · 2026-12-18
+
+[Framework v1](framework-v1.md) precedes M2 expansion. Start with #76 on the framework-v1 integration branch. Follow [ADR 0006](adr/0006-framework-v1.md). PR #70 merged. Draft #75 for #62 is separate. Verify live status before resuming.
+
+## Historical checkpoint · 2026-12-18
 
 Market Capture merged in #68. Check [PR #70](https://github.com/Niipazzo/Poe2_Savant/pull/70) for [#58](https://github.com/Niipazzo/Poe2_Savant/issues/58), branch codex/58-next-craft. At this checkpoint it awaits player verification. Do not merge without approval. See [#58 decisions](gaps/58.md).
 
