@@ -357,6 +357,18 @@ Patch: 1.0
         await panel
           .getByRole("button", { name: "Crafting", exact: true })
           .click();
+        const sections = panel.getByRole("navigation", {
+          name: "Crafting sections",
+        });
+        await expect(sections.getByRole("button")).toHaveCount(3);
+        await expect(
+          sections.getByRole("button", { name: "Overview" }),
+        ).toHaveAttribute("aria-pressed", "true");
+        await expect(panel.locator(".roll-panel")).toBeHidden();
+        await expect(
+          panel.getByRole("button", { name: "Save observation" }),
+        ).toHaveCount(0);
+        await sections.getByRole("button", { name: "Item prices" }).click();
         await expect(
           panel
             .locator(".bench-grid > .bench-card")
@@ -376,6 +388,11 @@ Patch: 1.0
             expect(lines).toBe(1);
           }
           await panel.getByLabel("Value", { exact: true }).fill("75");
+          await sections.getByRole("button", { name: "Overview" }).click();
+          await sections.getByRole("button", { name: "Item prices" }).click();
+          await expect(panel.getByLabel("Value", { exact: true })).toHaveValue(
+            "75",
+          );
           await panel.getByText(/^Market settings/).click();
           await expect(
             panel.getByLabel("League", { exact: true }),
@@ -477,7 +494,8 @@ Patch: 1.0
           ).toBeVisible();
           await click("Crafting");
 
-          await panel.getByText("Developer tools", { exact: true }).click();
+          await click("Overview");
+          await click("Details");
           const outcome = panel.locator(".outcome");
           await outcome.locator("summary").click();
           await outcome.getByLabel("Find outcome").fill("Robust");
@@ -513,7 +531,43 @@ Patch: 1.0
           await expect(panel.locator(".upgrade-options")).toContainText(
             "Essence of the Body",
           );
+
+          await click("Summary");
+          await expect(
+            panel.locator(".upgrade-options .technique"),
+          ).toHaveCount(3);
+          await expect(panel.locator(".roll-panel")).toBeHidden();
+          await expect(panel.locator(".affix-line").first()).toContainText(
+            "Prefix",
+          );
+          await expect(
+            panel.getByLabel("Filter crafting options"),
+          ).toBeHidden();
+          await click("Recipes");
+          await expect(panel.locator(".recipe-focus")).toContainText(
+            "Keep movement speed and add Life",
+          );
+          await expect(panel.locator(".recipe-focus")).toContainText("100–119");
+          expect(
+            await panel
+              .locator(".recipe-focus h3")
+              .first()
+              .evaluate((h) => h.clientHeight < 40 && h.clientWidth > 150),
+          ).toBe(true);
+          await panel.getByLabel("Search recipes").fill("Homogenising");
+          await expect(panel.locator(".recipe-focus")).toContainText(
+            "Drops disabled",
+          );
+          await expect(
+            panel.locator(".recipe-focus .recipe-option"),
+          ).toHaveCount(0);
+          await panel.getByLabel("Search recipes").fill("");
           await scan(route.pair);
+          await expect(panel.locator(".recipe-scan")).toContainText(
+            "Rough Greaves",
+          );
+          await click("Crafting");
+          await click("Item prices");
           await patch("0.5.5");
           await click("Currencies");
           await click("Bulk import");
@@ -593,9 +647,13 @@ Patch: 1.0
           await expect(view.locator(".magic-paths")).not.toContainText(
             "100–119",
           );
+          await click("Overview");
+          await click("Summary");
+          await expect(panel.locator(".roll-panel")).toBeHidden();
           await expect(
             panel.locator(".inspection-card .scan strong"),
           ).toHaveCSS("color", "rgb(140, 167, 255)");
+          await click("Item prices");
           await click("Use latest scan");
           await scan(spanBoots);
           await expect(
@@ -655,17 +713,15 @@ Patch: 1.0
           await expect(view.getByText(/Your estimate · 75 Ex/)).toBeVisible();
           await panel.getByText(/^Market settings/).click();
           await panel
-            .getByRole("combobox", { name: "Display" })
+            .getByRole("combobox", { name: "Entry unit" })
             .selectOption("Div");
           await panel.getByRole("button", { name: "Apply settings" }).click();
-          await expect(
-            panel.getByText("0.3125 Div", { exact: true }),
-          ).toBeVisible();
+          await expect(panel.getByText("75 Ex", { exact: true })).toBeVisible();
           await panel.getByRole("button", { name: "Risk profiles" }).click();
           await expect(limit).toHaveValue("500");
           await expect(
             panel.locator(".risk-row").filter({ has: limit }),
-          ).toContainText("2.08333333 Div");
+          ).toContainText("2.08 Div");
           await limit.fill("");
           await expect(
             panel.locator(".risk-row").filter({ has: limit }),
@@ -693,7 +749,7 @@ Patch: 1.0
           });
           await expect(refresh).toBeDisabled();
           await expect(
-            panel.getByText("0.02 Div", { exact: true }),
+            panel.getByText("3.00 Ex", { exact: true }),
           ).toBeVisible();
           expect(await requests()).toBe(1);
           await scan(
@@ -759,7 +815,7 @@ Patch: 1.0
             .selectOption("Ex");
           await panel.getByRole("button", { name: "Save observation" }).click();
           await expect(
-            panel.getByText("0.5 Div", { exact: true }),
+            panel.getByText("100 Ex", { exact: true }),
           ).toBeVisible();
           await expect(
             panel.getByText(/Converted values use the saved/),
@@ -820,6 +876,10 @@ Patch: 1.0
         .getByRole("button", { name: "Currencies", exact: true })
         .click();
       await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
+      await panel
+        .getByRole("group", { name: "Show prices in" })
+        .getByRole("button", { name: "Div", exact: true })
+        .click();
       await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
       await expect(
         panel.getByRole("button", { name: "Refresh from GGG" }),
@@ -875,10 +935,13 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
         const click = (name: string) =>
           panel.getByRole("button", { name, exact: true }).click();
         await panel.getByText("Paste equipment", { exact: true }).click();
+        await click("Session");
         const paste = async (item: string) => {
+          await click("Overview");
           await panel.getByLabel("Paste item text").fill(item);
           await click("Inspect pasted item");
           await expect(panel.getByLabel("Paste item text")).toHaveValue("");
+          await click("Session");
         };
         if (!restart) {
           await paste(route.start);
@@ -914,9 +977,11 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.getByLabel("Actual currency")).toHaveValue(
             "Orb of Augmentation",
           );
+          await click("Item prices");
           await click("Use latest scan");
           await panel.getByLabel("Value", { exact: true }).fill("45");
           await click("Save observation");
+          await click("Session");
           await expect(panel.locator(".pending .scan").last()).toContainText(
             "45 Ex",
           );

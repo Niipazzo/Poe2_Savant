@@ -4,6 +4,14 @@ import { exchangeLeague, type Price } from "./prices";
 const endpoint = "https://web.poecdn.com/api/currency-exchange/poe2/";
 const feedKey = (league: string) => "ggg:poe2:currency:" + league;
 const hour = 3600000;
+// Each historical hour has a distinct URL. Its cache lifetime does not lock the next digest.
+function availableAt(feed: Feed) {
+  if (feed.failed || feed.checked === undefined) return feed.next;
+  return Math.max(
+    feed.retryUntil ?? 0,
+    Math.min(feed.next, feed.checked + hour),
+  );
+}
 export function feedStatus(feed: Feed) {
   const checked = feed.checked ?? feed.at;
   const marketPrices = feed.prices.filter((p) => p.name !== "Exalted Orb");
@@ -17,7 +25,7 @@ export function feedStatus(feed: Feed) {
     at: quoteAt,
     checked,
     staleAt: retained ? 0 : checked + hour,
-    next: feed.next,
+    next: availableAt(feed),
     failed: feed.failed,
     league: feed.league,
     leagues: feed.leagues,
@@ -170,6 +178,7 @@ async function importHour(
       at,
       checked,
       next,
+      ...(next > checked + hour ? { retryUntil: next } : {}),
       failed: false,
       etag: "",
       prices,
@@ -188,17 +197,14 @@ function delay(headers: Headers, now: number) {
   const retryMs = /^\d+$/.test(retry)
     ? Number(retry) * 1000
     : Date.parse(retry) - now;
-  const age =
-    Number(headers.get("cache-control")?.match(/\bmax-age=(\d+)/i)?.[1] ?? 0) *
-    1000;
-  return Math.max(age, Number.isFinite(retryMs) ? retryMs : 0);
+  return Number.isFinite(retryMs) ? Math.max(0, retryMs) : 0;
 }
 export function loadPrices(db: Store, request?: typeof fetch) {
   let pending: Promise<Feed> | undefined;
   async function refresh(fixed?: number) {
     const old = await savedPrices(db);
     const now = () => fixed ?? Date.now();
-    if (old && old.next > now()) return old;
+    if (old && availableAt(old) > now()) return old;
     let wait = 0;
     let row: Feed;
     let batch: Knowledge[] | undefined;

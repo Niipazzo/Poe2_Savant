@@ -385,7 +385,7 @@ legend {
   padding: 12px 0;
   margin-top: -12px;
 }
-.settings-nav nav {
+.settings .segments {
   display: flex;
   padding: 3px;
   gap: 3px;
@@ -393,7 +393,7 @@ legend {
   border: 1px solid #ffffff24;
   border-radius: 9px;
 }
-.settings-nav nav button {
+.settings .segments button {
   border: 1px solid transparent;
   background: transparent;
   white-space: nowrap;
@@ -401,12 +401,12 @@ legend {
   height: 33px;
   padding: 0 15px;
 }
-.settings-nav nav button[aria-pressed="true"] {
+.settings .segments button[aria-pressed="true"] {
   color: #ffda99;
   background: #b5843026;
   border-color: #deb57477;
 }
-.settings-nav nav button:hover {
+.settings .segments button:hover {
   color: #ffda99;
   background: #ffffff0b;
 }
@@ -438,7 +438,7 @@ legend {
   font-size: 12px;
 }
 @media (max-width: 850px) {
-  .settings-nav nav button {
+  .settings .segments button {
     padding: 0 9px;
   }
   .currency-page {
@@ -450,7 +450,7 @@ legend {
   .settings-nav {
     flex-wrap: wrap;
   }
-  .settings-nav nav {
+  .settings .segments {
     flex-wrap: wrap;
   }
 }
@@ -594,17 +594,6 @@ legend {
   margin-left: auto;
   margin-right: auto;
 }
-.bench-grid {
-  display: grid;
-  grid-template-columns: minmax(340px, 1.15fr) minmax(350px, 1fr) minmax(
-      320px,
-      1fr
-    );
-  align-items: start;
-  gap: 14px;
-  min-height: 0;
-  flex: 1;
-}
 .bench-card {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -613,14 +602,6 @@ legend {
   border-radius: 10px;
   background: #191d21;
   box-shadow: 0 6px 20px #0002;
-}
-.bench-grid > .bench-card,
-.session-pane > fieldset {
-  max-height: 100%;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  scrollbar-color: #826e4c #16191c;
-  margin: 0;
 }
 .market .bench-card > h2:first-child {
   margin: 0 0 16px;
@@ -717,20 +698,6 @@ legend {
   text-align: center;
   padding: 5px;
   font-size: 13px;
-}
-@media (max-width: 1110px) {
-  .bench-grid {
-    grid-template-columns: 1fr 1fr;
-    min-height: auto;
-  }
-  .session-pane > fieldset:last-child {
-    grid-column: 1/-1;
-  }
-}
-@media (max-width: 850px) {
-  .bench-grid {
-    grid-template-columns: 1fr;
-  }
 }
 @media (max-width: 380px) {
   header .copy-report {
@@ -1037,7 +1004,7 @@ legend {
   }
 }
 
-.settings-nav nav {
+.settings .segments {
   flex-wrap: wrap;
 }
 .mechanics {
@@ -1155,22 +1122,10 @@ legend {
 .bench-card .scan strong[data-rarity="Magic"] {
   color: #8ca7ff;
 }
-.session-pane .inspection-card {
-  order: -1;
-}
+
 .bench-card .scan strong {
   font-size: 15px;
   line-height: 1.35;
-}
-.upgrade-options {
-  margin: 8px 0;
-  padding: 0 12px 4px;
-  background: #111619;
-  border-radius: 7px;
-  border: 1px solid #ffffff12;
-}
-.upgrade-options h3 {
-  margin: 12px 0;
 }
 .upgrade-options .technique {
   border-top: 1px solid #ffffff12;
@@ -1182,13 +1137,6 @@ legend {
   display: block;
   color: #a6e2d9;
   margin-top: 3px;
-}
-.upgrade-options summary,
-.developer-tools summary {
-  cursor: pointer;
-  color: #f1ce96;
-  font-size: 13px;
-  margin: 9px 0;
 }
 .upgrade-options input {
   width: 100%;
@@ -1306,4 +1254,275 @@ legend {
 .outcome-result ins {
   color: #80deca;
   text-decoration: none;
+}
+
+.recipe-layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 34%) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  flex: 1;
+}
+.recipe-results,
+.recipe-focus {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: #826e4c #16191c;
+  min-width: 0;
+  padding-right: 6px;
+}
+.recipe-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: #ffffff18;
+  padding: 11px;
+  white-space: normal;
+  line-height: 1.35;
+}
+.recipe-results button:hover {
+  background: #ffffff08;
+}
+.recipe-results button[aria-pressed="true"],
+.recipes button[aria-pressed="true"] {
+  color: #ffda99;
+  background: #b5843020;
+  border-color: #deb57477;
+}
+.recipe-focus {
+  background: #101518;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  padding: 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.recipe-focus h2 {
+  color: #ffda99;
+  margin: 5px 0;
+  font-size: 21px;
+}
+.recipe-focus h3 {
+  margin: 18px 0 4px;
+  color: #91ded0;
+  font-size: 15px;
+}
+.recipe-focus p {
+  margin: 4px 0 10px;
+}
+.recipe-focus small,
+.recipe-import small {
+  display: block;
+}
+.recipe-option {
+  background: #1b2226;
+  border-radius: 5px;
+  padding: 10px 12px;
+  margin: 9px 0;
+}
+.recipe-option > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.recipe-option b,
+.recipe-option span {
+  color: #91ded0;
+}
+.recipe-focus li {
+  margin: 8px 0;
+}
+.recipe-focus summary,
+.recipe-import summary,
+.recipe-focus a {
+  cursor: pointer;
+  color: #f1ce96;
+  font-size: 13px;
+}
+.recipe-focus details {
+  margin: 12px 0;
+}
+.recipe-warning {
+  margin: 14px 0;
+  padding: 12px;
+  background: #30281c;
+  color: #f4d197;
+}
+.recipes textarea {
+  width: 100%;
+  resize: vertical;
+  max-height: 150px;
+}
+.recipe-scan {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .recipe-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(90px, 30%) 1fr;
+  }
+  .settings .segments button {
+    padding: 0 6px;
+  }
+}
+
+.recipe-next {
+  display: block;
+}
+.recipe-next h3 {
+  margin: 12px 0 4px;
+}
+.recipe-next .recipe-option {
+  border-left: 2px solid #65b5a9;
+  padding: 8px 12px;
+}
+.recipe-next .recipe-option > div {
+  align-items: baseline;
+}
+.recipe-focus li[aria-current="step"] {
+  color: #8edaca;
+}
+.recipe-scan strong[data-rarity="Magic"] {
+  color: #8ca7ff;
+}
+.recipe-results button[aria-pressed="true"] small {
+  color: #8edaca;
+}
+.bench-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 20px;
+}
+.settings .bench-heading h1 {
+  margin: 0;
+}
+.bench-heading nav {
+  margin-left: auto;
+}
+.review-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffcf80;
+}
+.bench-grid {
+  min-height: 0;
+  flex: 1;
+}
+.bench-grid .bench-card {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.bench-grid > .bench-card,
+.craft-session {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+.inspection-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+  gap: clamp(20px, 4vw, 60px);
+  border-top: 1px solid #ffffff20;
+  padding: 22px 0 18px;
+}
+.inspection-layout > div {
+  min-width: 0;
+}
+.inspection-layout .scan {
+  border: 0;
+  padding: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+.inspection-layout .scan strong {
+  font-size: 21px;
+  font-weight: 600;
+}
+.inspection-layout .scan small {
+  font-size: 13px;
+  margin: 3px 0 16px;
+}
+.inspection-layout .verdict {
+  padding: 14px 0;
+  border-top: 1px solid #ffffff20;
+  border-radius: 0;
+  background: none;
+  margin: 0;
+  font-size: 14px;
+}
+.inspection-layout .verdict strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.inspection-layout .craft-options h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.craft-options .segments button {
+  height: 27px;
+  font-size: 13px;
+  padding: 0 11px;
+}
+.craft-options .market-line {
+  flex-wrap: wrap;
+}
+
+.inspection-layout .technique {
+  padding: 15px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.inspection-layout .technique:first-child {
+  border-top: none;
+}
+.inspection-layout .technique b {
+  font-weight: 500;
+  white-space: normal;
+}
+.inspection-layout .technique > span {
+  color: #c3cdd5;
+}
+.inspection-layout .technique small {
+  font-size: 13px;
+}
+@media (max-width: 850px) {
+  .inspection-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.affix-line {
+  display: grid;
+  grid-template-columns: 115px minmax(0, 1fr);
+  align-items: baseline;
+  line-height: 1.55;
+  padding: 3px 0;
+}
+.affix-line > span {
+  font-size: 12px;
+  color: #acbbc5;
+}
+.inspection-layout .risk-note {
+  color: #e4c389;
+}
+.inspection-layout .technique > div {
+  font-size: 15px;
+}
+.inspection-layout .technique > div b {
+  font-size: 13px;
 }

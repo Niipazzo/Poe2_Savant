@@ -30,6 +30,7 @@ export type Feed = {
   league: string;
   at: number;
   checked?: number;
+  retryUntil?: number;
   next: number;
   failed: boolean;
   etag: string;
@@ -178,6 +179,7 @@ export function isRecord(input: unknown): input is Knowledge {
         (r.items === undefined || amount(r.items)) &&
         (r.pairs === undefined || amount(r.pairs)) &&
         amount(r.next) &&
+        (r.retryUntil === undefined || amount(r.retryUntil)) &&
         (r.checked === undefined || amount(r.checked)) &&
         typeof r.failed === "boolean" &&
         typeof r.etag === "string" &&

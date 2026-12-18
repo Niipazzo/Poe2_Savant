@@ -1,3 +1,5 @@
+import { PriceDisplay } from "./priceDisplay";
+import { RecipesPage } from "./RecipesPage";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
@@ -138,7 +140,7 @@ function Settings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [page, setPage] = useState<
-    "Overlay" | "Knowledge" | "Mechanics" | MarketPage
+    "Overlay" | "Knowledge" | "Mechanics" | "Recipes" | MarketPage
   >(
     location.hash === "#currencies"
       ? "Currencies"
@@ -148,7 +150,12 @@ function Settings({
   );
   const [opened, markOpened] = useState(page !== "Overlay");
   function navigate(next: typeof page) {
-    if (next !== "Overlay" && next !== "Knowledge" && next !== "Mechanics")
+    if (
+      next !== "Overlay" &&
+      next !== "Knowledge" &&
+      next !== "Mechanics" &&
+      next !== "Recipes"
+    )
       markOpened(true);
     setPage(next);
     if (next === "Currencies")
@@ -169,11 +176,12 @@ function Settings({
   const navigation = (
     <div className="settings-nav">
       <Brand />
-      <nav aria-label="Workbench pages">
+      <nav className="segments" aria-label="Workbench pages">
         {(
           [
             "Overlay",
             "Crafting",
+            "Recipes",
             "Currencies",
             "Mechanics",
             "Risk profiles",
@@ -214,15 +222,25 @@ function Settings({
     <main className={overlay ? "settings" : "settings market"}>
       {navigation}
       {page === "Mechanics" && <MechanicsPage />}
+      {page === "Recipes" && <RecipesPage />}
       {page === "Knowledge" && <KnowledgePage />}
       {opened && (
         <div
           className="page-body"
-          hidden={overlay || page === "Knowledge" || page === "Mechanics"}
+          hidden={
+            overlay ||
+            page === "Knowledge" ||
+            page === "Mechanics" ||
+            page === "Recipes"
+          }
         >
           <MarketPanel
+            small={prefs.small ?? "Ex"}
             page={
-              page === "Overlay" || page === "Knowledge" || page === "Mechanics"
+              page === "Overlay" ||
+              page === "Knowledge" ||
+              page === "Mechanics" ||
+              page === "Recipes"
                 ? "Crafting"
                 : page
             }
@@ -260,6 +278,24 @@ function Settings({
                 </button>
               ))}
             </div>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend>Price display</legend>
+            <div className="sizes" style={{ gridTemplateColumns: "1fr 1fr" }}>
+              {(["Ex", "Chaos"] as const).map((small) => (
+                <button
+                  key={small}
+                  aria-pressed={(prefs.small ?? "Ex") === small}
+                  onClick={() => void save({ ...prefs, small })}
+                >
+                  {small} / Div
+                </button>
+              ))}
+            </div>
+            <small>
+              Switch to Div at 1 Divine Orb. Missing rates fall back to the
+              original unit.
+            </small>
           </fieldset>
           <Shortcut />
           <footer>
@@ -480,9 +516,10 @@ function Recommendation({ value }: { value: Assessment }) {
         >
           {estimate
             ? "Your estimate · " +
-              estimate.price +
-              " " +
-              estimate.currency +
+              new PriceDisplay(value.display).format(
+                estimate.price,
+                estimate.currency === "Div" ? "Div" : "Ex",
+              ) +
               " · " +
               (estimate.at > now + 60000
                 ? "Check date"
@@ -550,7 +587,14 @@ function Details({
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
       {assessment?.advice && decision?.verdict === "Manual Review" && (
-        <Glance advice={assessment.advice} />
+        <>
+          <Glance advice={assessment.advice} />
+          {!!assessment.recipeCount && (
+            <small>
+              {assessment.recipeCount} recipe matches · Alt+4 → Recipes
+            </small>
+          )}
+        </>
       )}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
@@ -763,10 +807,14 @@ function Overlay({ prefs }: { prefs: Preferences }) {
       )}
       {assessment?.budget && result?.status === "Item" && (
         <div className="budget-strip">
-          Spent {assessment.budget.spent} Ex · Remaining{" "}
+          Spent{" "}
+          {new PriceDisplay(assessment.display).format(assessment.budget.spent)}{" "}
+          · Remaining{" "}
           {assessment.budget.remaining === null
             ? "unknown"
-            : assessment.budget.remaining + " Ex"}
+            : new PriceDisplay(assessment.display).format(
+                assessment.budget.remaining,
+              )}
         </div>
       )}
       <footer>

@@ -164,6 +164,7 @@ type RollInput = Scope & {
   baseTags: string[];
   removalExtras: Tier[];
   original: string[];
+  rolled: number[][];
   tagExcluded: number;
   denied: { group: string; names: string[]; reason: string }[];
   tags: string[];
@@ -327,6 +328,9 @@ export function resolvePool(
               m.rules.some(([key, yes]) => yes && tags.has(key)),
           )
         : [],
+      rolled: [...groups.values()].map((lines) =>
+        lines.flatMap((l) => l.values),
+      ),
       original: [...groups.values()].map((lines) =>
         lines.map((l) => l.text).join(" / "),
       ),

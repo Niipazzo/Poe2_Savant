@@ -1,6 +1,6 @@
 import { parseItem } from "./parser";
 import { displayName } from "./exchangeCatalogue";
-import { convert, currencyPrice } from "./prices";
+import { PriceDisplay, type SmallUnit } from "./priceDisplay";
 import type { MarketData } from "./market";
 
 export type TradeScan = { status: "Trade"; name: string; level: number | null };
@@ -45,6 +45,7 @@ export function priceScan(
     Partial<Pick<MarketData, "feed">>,
   aliases: ReadonlyMap<string, string>,
   now: number,
+  small?: SmallUnit,
 ): PriceResult | null {
   const target = key(scan.name);
   const qualified = scan.level ? target + " (level " + scan.level + ")" : null;
@@ -57,20 +58,16 @@ export function priceScan(
   }
   const [r] = matches.values();
   if (matches.size !== 1 || !r) return null;
-  const ex = convert(r.price, r.currency, "Ex", data.exchange);
-  const div = convert(r.price, r.currency, "Div", data.exchange);
-  const useDiv = div !== null && (div >= 1 || ex === null);
-  const aged = (row: typeof r) =>
-    now - row.at >= 3600000 ||
-    row.source.includes("Stale") ||
-    (row.source === "GGG" &&
-      !!data.feed &&
-      (data.feed.failed || now >= data.feed.staleAt));
+  const display = PriceDisplay.from(data, small);
+  const unit = display.amount(r.price, r.currency).unit;
+  const aged = (row: typeof r) => PriceDisplay.isStale(row, data.feed, now);
   const divisor = data.rates.find((row) => row.name === "Divine Orb");
+  const chaos =
+    unit === "Chaos" && data.rates.find((row) => row.name === "Chaos Orb");
   return {
     status: "Price",
     name: scan.name,
-    price: useDiv ? currencyPrice(div, "Div") : currencyPrice(ex, "Ex"),
-    stale: aged(r) || !!(divisor && aged(divisor)),
+    price: display.format(r.price, r.currency, true),
+    stale: aged(r) || !!(divisor && aged(divisor)) || !!(chaos && aged(chaos)),
   };
 }

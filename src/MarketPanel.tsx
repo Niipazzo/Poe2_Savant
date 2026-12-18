@@ -1,3 +1,5 @@
+import { PriceContext, usePriceDisplay } from "./PriceContext";
+import { PriceDisplay, type SmallUnit } from "./priceDisplay";
 import {
   categories,
   describeItem,
@@ -7,7 +9,7 @@ import {
   type Listing,
 } from "./exchangeCatalogue";
 import { byVolume, displayName, type MarketQuote } from "./consensus";
-import { Workbench } from "./Workbench";
+import { Workbench, craftSections, type CraftSection } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
 import { currencyPrice, convert, exchangeLeague } from "./prices";
 import { useEffect, useRef, useState } from "react";
@@ -36,11 +38,6 @@ const labels = {
   GreaterLow: "Boots · 100–119 life · Low sale value",
   GreaterHigh: "Boots · 100–119 life · High sale value",
 };
-function money(n: number | null, unit: Unit) {
-  return n === null
-    ? "Rate missing"
-    : n.toLocaleString("en-US", { maximumSignificantDigits: 9 }) + " " + unit;
-}
 function UnitSelect({
   unit,
   change,
@@ -259,13 +256,10 @@ function PriceList({
       });
   const divisorRate = latest.get("Divine Orb");
   const isStale = (rate: MarketData["rates"][number]) =>
-    rate.source.includes("Stale") ||
-    now - rate.at >= 3600000 ||
-    (rate.source === "GGG" &&
-      (data.feed?.failed || now >= (data.feed?.staleAt ?? Infinity)));
-  const [displayUnit, setDisplayUnit] = useState<Unit>();
-  const unit = displayUnit ?? data.scope.unit;
-  const converted = unit === "Div";
+    PriceDisplay.isStale(rate, data.feed, now);
+  const display = usePriceDisplay();
+  const [displayUnit, setDisplayUnit] = useState<Unit | "Auto">("Auto");
+  useEffect(() => setDisplayUnit("Auto"), [display.rates.small]);
   const divisor = data.quotes.find((q) => q.name === "Divine Orb");
 
   const [category, setCategory] = useState("");
@@ -285,16 +279,26 @@ function PriceList({
     const offer = offers.get(q.id);
     const r = offer ? undefined : latest.get(q.name);
     const raw = offer ?? r;
-    const value =
+    const auto =
       raw && raw.price !== null
-        ? convert(raw.price, raw.currency, unit, data.exchange)
+        ? display.amount(raw.price, raw.currency)
         : null;
+    const unit = displayUnit === "Auto" ? (auto?.unit ?? "Ex") : displayUnit;
+    const value =
+      displayUnit === "Auto"
+        ? (auto?.value ?? null)
+        : raw && raw.price !== null
+          ? convert(raw.price, raw.currency, displayUnit, data.exchange)
+          : null;
+    const chaosRate = latest.get("Chaos Orb");
     const stale =
       !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
-      !!(raw && raw.currency !== unit && divisorRate && isStale(divisorRate));
+      !!(raw && raw.currency !== unit && divisorRate && isStale(divisorRate)) ||
+      !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
     const item = describeItem(q.id);
     return {
       q,
+      unit,
       r,
       offer,
       value,
@@ -364,7 +368,7 @@ function PriceList({
   useEffect(() => {
     if (list.current) list.current.scrollTop = 0;
     show(60);
-  }, [query, group, category, status, unit, data.scope.league]);
+  }, [query, group, category, status, displayUnit, data.scope.league]);
   return (
     <div className="bench-card currency-list">
       <div className="price-title">
@@ -374,10 +378,10 @@ function PriceList({
           role="group"
           aria-label="Show prices in"
         >
-          {(["Ex", "Div"] as const).map((option) => (
+          {(["Auto", "Ex", "Div"] as const).map((option) => (
             <button
               key={option}
-              aria-pressed={unit === option}
+              aria-pressed={displayUnit === option}
               onClick={() => setDisplayUnit(option)}
             >
               {option}
@@ -472,6 +476,7 @@ function PriceList({
           .map(
             ({
               q,
+              unit,
               r,
               offer,
               stale,
@@ -496,7 +501,7 @@ function PriceList({
                     </summary>
                     <div className="rate-evidence">
                       Asking price ·{" "}
-                      {currencyPrice(offer.price, offer.currency)} ·{" "}
+                      {display.format(offer.price, offer.currency, true)} ·{" "}
                       {new Date(offer.at).toLocaleString()} · {offer.id}
                     </div>
                   </details>
@@ -523,7 +528,7 @@ function PriceList({
                           Math.max(0, Math.floor((now - at) / 60000)) +
                           " min ago"
                         : ""}
-                      {converted &&
+                      {unit === "Div" &&
                       r?.currency === "Ex" &&
                       divisor &&
                       data.exchangeSource === "GGG"
@@ -561,16 +566,19 @@ function PriceList({
                               : "No supported price path."}
                       </p>
                     )}
-                    {r && r.currency !== unit && data.exchange !== null && (
-                      <p>
-                        1 Div = {currencyPrice(data.exchange, "Ex")} ·{" "}
-                        {data.exchangeSource}
-                      </p>
-                    )}
+                    {r &&
+                      r.currency !== unit &&
+                      unit === "Div" &&
+                      data.exchange !== null && (
+                        <p>
+                          1 Div = {currencyPrice(data.exchange, "Ex")} ·{" "}
+                          {data.exchangeSource}
+                        </p>
+                      )}
                     {r && (
                       <div>
-                        {r.source} · {currencyPrice(r.price, r.currency)} ·{" "}
-                        {new Date(r.at).toLocaleString()}
+                        {r.source} · {display.format(r.price, r.currency, true)}{" "}
+                        · {new Date(r.at).toLocaleString()}
                       </div>
                     )}
                     {data.snapshotAt !== undefined && names.has(q.name) && (
@@ -595,10 +603,17 @@ function PriceList({
                               )
                               .join(" · ")}{" "}
                             ·{" "}
-                            {currencyPrice(
-                              convert(path.price, "Ex", unit, data.exchange),
-                              unit,
-                            )}
+                            {displayUnit === "Auto"
+                              ? display.format(path.price, "Ex", true)
+                              : currencyPrice(
+                                  convert(
+                                    path.price,
+                                    "Ex",
+                                    displayUnit,
+                                    data.exchange,
+                                  ),
+                                  displayUnit,
+                                )}
                             {path.thin ? " · Thin" : ""}
                             {path.price === q.price ? " · GGG estimate" : ""}
                           </p>
@@ -634,8 +649,9 @@ function PriceList({
                 .filter((r) => latest.get(r.name) !== r)
                 .map((r, i) => (
                   <div key={i}>
-                    {displayName(r.name)} · {currencyPrice(r.price, r.currency)}{" "}
-                    · {r.source} · {new Date(r.at).toLocaleString()}
+                    {displayName(r.name)} ·{" "}
+                    {display.format(r.price, r.currency, true)} · {r.source} ·{" "}
+                    {new Date(r.at).toLocaleString()}
                   </div>
                 ))}
             </details>
@@ -662,6 +678,7 @@ function EquipmentEditor({
   const [type, setType] = useState<Valuation>("As-is");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
+  const display = usePriceDisplay();
   const [currency, setCurrency] = useState(data.scope.unit);
   useEffect(() => dirty(Boolean(value || note)), [dirty, value, note]);
   const pin = data.pin;
@@ -822,10 +839,9 @@ function EquipmentEditor({
               {data.items.map((r) => (
                 <div key={r.id} className="quote">
                   <strong>{labels[r.type]}</strong>
-                  <b>{money(r.converted, data.scope.unit)}</b>
+                  <b>{display.format(r.original, r.currency)}</b>
                   <small>
-                    {money(r.original, r.currency)} · {r.source} ·{" "}
-                    {new Date(r.at).toLocaleString()}
+                    {r.source} · {new Date(r.at).toLocaleString()}
                   </small>
                   {r.note && <small>{r.note}</small>}
                 </div>
@@ -892,7 +908,7 @@ function Display({
             />
           </label>
           <label>
-            Display
+            Entry unit
             <UnitSelect
               unit={draft.unit}
               change={(unit) => set({ ...draft, unit })}
@@ -1044,15 +1060,17 @@ const fields = [
   ["loss", "Maximum loss probability", "%"],
 ] as const;
 
-function divPreview(value: string, rate: number | null) {
+function pricePreview(value: string, display: PriceDisplay) {
   try {
-    return money(convert(decimal(value), "Ex", "Div", rate), "Div");
+    const n = decimal(value);
+    return display.amount(n).unit === "Ex" ? null : display.format(n);
   } catch {
     return null;
   }
 }
 
 function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
+  const display = usePriceDisplay();
   const [saved, setSaved] = useState<Profiles>();
   const [profile, select] = useState<Profile>("Balanced");
   const [draft, setDraft] = useState<
@@ -1131,10 +1149,7 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
       {fields.map(([key, label, unit]) => {
         const custom = draft[key] === undefined ? overrides[key] : draft[key];
         const value = String(custom ?? presets[profile][key]);
-        const div =
-          unit === "Ex" &&
-          data.scope.unit === "Div" &&
-          divPreview(value, data.exchange);
+        const div = unit === "Ex" && pricePreview(value, display);
         return (
           <div className="risk-row" key={key}>
             <label htmlFor={key}>
@@ -1156,11 +1171,9 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
           </div>
         );
       })}
-      {data.scope.unit === "Div" &&
-        stale &&
-        data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) && (
-          <small>Stale prices · Using saved exchange rate</small>
-        )}
+      {stale && data.exchangeSource?.match(/^(GGG|poe\.ninja)\b/) && (
+        <small>Stale prices · Using saved exchange rate</small>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="market-line">
         <button
@@ -1190,7 +1203,13 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
 }
 
 export type MarketPage = "Crafting" | "Currencies" | "Risk profiles";
-export function MarketPanel({ page }: { page: MarketPage }) {
+export function MarketPanel({
+  page,
+  small,
+}: {
+  page: MarketPage;
+  small: SmallUnit;
+}) {
   const [latest, setLatest] = useState<{ id: string; name: string } | null>(
     null,
   );
@@ -1198,6 +1217,8 @@ export function MarketPanel({ page }: { page: MarketPage }) {
   const [priceDirty, priceDraft] = useState(false);
   const [itemDirty, itemDraft] = useState(false);
   const item = page === "Crafting";
+  const [section, choose] = useState<CraftSection>("Overview");
+  const [pending, notify] = useState(false);
   const risk = page === "Risk profiles";
   const [data, setData] = useState<MarketData>();
   const now = useMarketClock(data);
@@ -1221,14 +1242,40 @@ export function MarketPanel({ page }: { page: MarketPage }) {
     void send({ op: "pin" });
   }, []);
   return (
-    <>
-      <h1>{item ? "Crafting Workbench" : page}</h1>
+    <PriceContext.Provider
+      value={data ? PriceDisplay.from(data, small) : new PriceDisplay()}
+    >
+      {item ? (
+        <div className="bench-heading">
+          <h1>Crafting Workbench</h1>
+          <nav className="segments" aria-label="Crafting sections">
+            {craftSections.map((label) => (
+              <button
+                key={label}
+                aria-pressed={section === label}
+                onClick={() => choose(label)}
+              >
+                {label}
+                {label === "Session" && pending && (
+                  <span
+                    className="review-dot"
+                    aria-hidden="true"
+                    title="Review change"
+                  />
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
+      ) : (
+        <h1>{page}</h1>
+      )}
       <div
         className={
           item ? "bench-grid" : risk ? "profile-page" : "currency-page"
         }
       >
-        <div className="bench-card">
+        <div className="bench-card" hidden={item && section !== "Item prices"}>
           {error && (
             <p role="alert">
               Couldn’t update local prices. Reopen Crafting to check saved data.
@@ -1287,9 +1334,9 @@ export function MarketPanel({ page }: { page: MarketPage }) {
           </div>
         )}
         <div className="session-pane" hidden={!item}>
-          <Workbench />
+          <Workbench section={section} notify={notify} />
         </div>
       </div>
-    </>
+    </PriceContext.Provider>
   );
 }

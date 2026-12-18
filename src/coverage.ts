@@ -281,8 +281,13 @@ export const rules: Rule[] = [
       "Omen of " + name,
       "Active omen + " + input,
       effect!,
-      "Activation alone costs nothing. Check supported combinations in Crafting.",
-      omens,
+      name?.startsWith("Homogenising") || name === "Corruption"
+        ? "Standard exchange only. Disabled for the current league."
+        : "Activation alone costs nothing. Check supported combinations in Crafting.",
+      name?.startsWith("Homogenising") || name === "Corruption"
+        ? "https://poe2db.tw/us/Version_0.5.0"
+        : omens,
+      name?.startsWith("Homogenising") || name === "Corruption",
     ),
   ),
   entry(
@@ -290,7 +295,7 @@ export const rules: Rule[] = [
     "Desecration · bones",
     "Rare · Jawbone, Rib, Collarbone or Cranium by class",
     "Add a hidden desecrated modifier",
-    "Bone tier, slot and class restrictions unchecked.",
+    "Preserved bones only. Full gear risks a random removal. Reveal choices remain unknown.",
     crafting,
   ),
   entry(
@@ -517,9 +522,8 @@ export const rules: Rule[] = [
     "Bloodmarks",
     "Suffix + Bloodvial of Komaki, Eldra, Rithva or Sevira by class",
     "Replace the selected suffix with a Bloodmark",
-    "Bench outcome and class restrictions unverified.",
-    currencySource,
-    true,
+    "One eligible suffix. Verify the target in game. Outcome weights unknown.",
+    "https://poe2db.tw/us/Bloodmarks",
   ),
   entry(
     "Reforging",

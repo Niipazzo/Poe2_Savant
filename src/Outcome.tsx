@@ -1,9 +1,11 @@
+import { usePriceDisplay } from "./PriceContext";
 import { useState } from "react";
 import { actions, preview, tiered, type Step, type Selection } from "./preview";
 import type { Snapshot } from "./sessions";
 import type { View } from "./actionPools";
 
 export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
+  const display = usePriceDisplay();
   const input = view.input;
   const [step, choose] = useState<Step>(
     snap.item.rarity === "Normal"
@@ -141,8 +143,8 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
         <b>
           {price == null
             ? "Price unknown"
-            : Number(price.toPrecision(5)) +
-              " Ex each" +
+            : display.format(price) +
+              " each" +
               (snap.staleCosts.includes(p.currency) || snap.stale
                 ? " · stale"
                 : "")}
