@@ -6,6 +6,7 @@ type Path = {
   cost: number | null;
   inputs: string[];
   risk: boolean;
+  guaranteed: boolean;
   floor: number;
   uncertain: boolean;
 };
@@ -55,9 +56,16 @@ export function discover(
     if (seen.has(key) && seen.get(key)! <= spent) continue;
     seen.set(key, spent);
     const actions = choices(config, state)
-      .filter((a) => /^(transmute|augment|regal|exalt|annul)(:|$)/.test(a.id))
+      .filter((a) =>
+        /^(transmute|augment|regal|exalt|annul|essence)(:|$)/.test(a.id),
+      )
       .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
     for (const action of actions) {
+      if (
+        action.essence &&
+        (!action.essence.targets.includes(c.goal) || c.floor > 0)
+      )
+        continue;
       if (++work > 60 || cancelled()) {
         limited = true;
         break search;
@@ -87,6 +95,7 @@ export function discover(
               roll,
               grade === "Greater" || grade === "Perfect" ? grade : "Base",
             ),
+            guaranteed: !!action.essence && steps.length === 0,
             first: id,
             steps: route,
             cost: next.spent,
@@ -119,6 +128,7 @@ export function discover(
     (a, b) =>
       Number(a.uncertain) - Number(b.uncertain) ||
       Number(a.risk) - Number(b.risk) ||
+      Number(b.guaranteed) - Number(a.guaranteed) ||
       (a.cost ?? Infinity) - (b.cost ?? Infinity),
   );
   return stop(

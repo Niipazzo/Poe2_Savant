@@ -182,3 +182,83 @@ it("retains the lower bound on spend through an unpriced action", () => {
     discover(c, s, 5).paths.find((p) => p.first === "transmute")?.uncertain,
   ).toBe(true);
 });
+import { rapidQuiver } from "./item-samples";
+it("separates the quiver equipment hint from its two strong rolls", () => {
+  const item = parseItem(rapidQuiver);
+  if (item.status !== "Item") throw Error();
+  expect(item.mods.map((m) => m.tier)).toEqual([null, 2, 1]);
+});
+it("compares deterministic life against Regal on Magic boots", () => {
+  const c = config(route.pair);
+  c.goal = "IncreasedLife";
+  c.prices["Essence of the Body"] = 2;
+  const root = startTree(c);
+  const path = discover(c, root, 3).paths.find(
+    (p) => p.first === "essence:Essence of the Body",
+  );
+  expect(path?.cost).toBe(2);
+  const hit = expand(c, root, path!.first).branches[0]!;
+  expect(hit.state.mass).toBe(1);
+  expect(hit.state.rarity).toBe("Rare");
+  expect(hit.label).toContain("80–99");
+  expect(hit.state.stop).toMatch(/scan/i);
+  expect(
+    discover({ ...c, floor: 70 }, root, 3).paths.some((p) =>
+      p.first.startsWith("essence:"),
+    ),
+  ).toBe(false);
+});
+import { quickCheck } from "../src/nextCraft";
+import { techniques } from "../src/techniques";
+it("compares affordable fresh upgrades and leaves conflicts and sales alone", () => {
+  const c = config(route.pair),
+    item = parseItem(route.pair);
+  if (item.status !== "Item") throw Error();
+  const advice = techniques(item, c.view, {
+    costs: { "Essence of the Body": 2, "Regal Orb": 1 },
+    stale: false,
+    staleCosts: [],
+    quotes: [],
+  });
+  const context = {
+    sale: 4,
+    trade: 10,
+    budget: 3,
+    signals: [],
+    block: "",
+    scanId: 1,
+  };
+  const value = {
+    advice,
+    decision: { verdict: "Manual Review" as const, reason: "test" },
+    estimate: null,
+    next: context,
+  };
+  expect(quickCheck(item, c.view, value)).toMatch(/Essence of the Body.*10/);
+  expect(
+    quickCheck(item, c.view, { ...value, next: { ...context, budget: 1 } }),
+  ).toContain("Regal Orb");
+  expect(
+    quickCheck(item, c.view, {
+      ...value,
+      next: { ...context, block: "pending" },
+    }),
+  ).toBeUndefined();
+  expect(
+    quickCheck(item, c.view, { ...value, next: { ...context, sale: 20 } }),
+  ).toBeUndefined();
+  expect(
+    quickCheck(item, c.view, { ...value, next: { ...context, budget: 0 } }),
+  ).toBeUndefined();
+});
+it("does not offer another life essence on a Magic item with life", () => {
+  const c = config(route.pair);
+  c.view.input!.installed[0] = c.view.input!.tiers.find(
+    (t) => t.group === "IncreasedLife",
+  )!;
+  expect(
+    expand(c, startTree(c)).actions.some((a) =>
+      a.name.includes("Essence of the Body"),
+    ),
+  ).toBe(false);
+});

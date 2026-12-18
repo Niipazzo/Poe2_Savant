@@ -148,7 +148,8 @@ export function Simulation({
   const open = (side: string) =>
     cap -
     state.installed.filter((t) => t.side === side).length -
-    Number(state.hidden === side);
+    Number(state.hidden === side) -
+    Number(state.forced?.side === side);
   return (
     <div className="bench-card simulation">
       <div className="simulation-controls">
@@ -225,6 +226,11 @@ export function Simulation({
               )}
             </div>
           ))}
+          {state.forced && (
+            <div className="sim-roll">
+              <b>{state.forced.side} · Essence</b> {state.forced.effect}
+            </div>
+          )}
           {state.hidden && (
             <p>
               Reserved {state.hidden.toLowerCase()} ·{" "}
@@ -282,9 +288,11 @@ export function Simulation({
                 >
                   <b>
                     {money(path.cost, path.inputs)} ·{" "}
-                    {path.steps.length === 1
-                      ? "Direct"
-                      : path.steps.length + " steps"}
+                    {path.guaranteed
+                      ? "Guaranteed mod"
+                      : path.steps.length === 1
+                        ? "Direct"
+                        : path.steps.length + " steps"}
                   </b>{" "}
                   {path.risk
                     ? "Random removal · any affix at risk"

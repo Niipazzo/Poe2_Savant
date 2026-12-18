@@ -1,6 +1,7 @@
 import { Captures } from "./Captures";
 import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
+import { quickCheck } from "./nextCraft";
 import { NextCraft } from "./NextStep";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
@@ -482,7 +483,13 @@ const marks = {
   Craft: glyph("M3 18 14 7l3 3L6 21zM9 5l4-3 9 9-3 3z"),
   "Manual Review": glyph("M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6"),
 };
-function Recommendation({ value }: { value: Assessment }) {
+function Recommendation({
+  value,
+  hint,
+}: {
+  value: Assessment;
+  hint?: string | undefined;
+}) {
   const { decision, estimate } = value;
   const Mark = marks[decision.verdict];
   const [now, tick] = useState(Date.now);
@@ -516,7 +523,7 @@ function Recommendation({ value }: { value: Assessment }) {
                 : "Sell to an NPC"}
         </div>
       )}
-      <div>{decision.reason}</div>
+      <div>{hint ?? decision.reason}</div>
       <div className="evidence">
         <span
           title={estimate ? new Date(estimate.at).toLocaleString() : undefined}
@@ -589,11 +596,18 @@ function Details({
         · Level {result.level}
       </p>
       {assessment ? (
-        <Recommendation key={assessment.reportId} value={assessment} />
+        <Recommendation
+          key={assessment.reportId}
+          value={assessment}
+          hint={
+            expanded ? undefined : quickCheck(result, result.pool, assessment)
+          }
+        />
       ) : (
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
-      {assessment?.advice &&
+      {expanded &&
+        assessment?.advice &&
         (result.pool?.input?.patch === "1.0" ||
           decision?.verdict === "Manual Review") && (
           <>

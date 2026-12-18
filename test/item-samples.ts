@@ -177,3 +177,20 @@ Item Level: 79
 +30(26-30)% to Cold Resistance
 { Suffix Modifier "of Dissipation" (Tier: 2) — Elemental, Cold, Ailment }
 51(51-55)% reduced Chill Duration on you`;
+export const rapidQuiver = `Item Class: Quivers
+Rarity: Magic
+Rapid Primed Quiver of Renown
+--------
+Requires: Level 51
+--------
+Item Level: 81
+--------
+{ Implicit Modifier — Attack, Speed }
+8(7-10)% increased Attack Speed
+--------
+{ Prefix Modifier "Rapid" (Tier: 2) — Speed }
+35(31-35)% increased Projectile Speed
+{ Suffix Modifier "of Renown" (Tier: 1) — Attack, Speed }
+16(14-16)% increased Attack Speed
+--------
+Can only be equipped if you are wielding a Bow.`;

@@ -89,38 +89,7 @@ export type Advice = {
   limits: string[];
   preview: boolean;
 };
-const groups: Record<string, string[]> = {
-  "the Body": ["IncreasedLife"],
-  "the Mind": ["IncreasedMana"],
-  Insulation: ["FireResistance"],
-  Thawing: ["ColdResistance"],
-  Grounding: ["LightningResistance"],
-  Ruin: ["ChaosResistance"],
-  Abrasion: ["LocalPhysicalDamage"],
-  Flames: ["LocalFireDamage"],
-  Ice: ["LocalColdDamage"],
-  Electricity: ["LocalLightningDamage"],
-  Command: ["AlliesInPresenceAllDamage"],
-  Battle: ["LocalAccuracyRating", "IncreasedAccuracy"],
-  Haste: ["LocalIncreasedAttackSpeed"],
-  Alacrity: ["IncreasedCastSpeed"],
-  Seeking: ["LocalCriticalStrikeChance", "SpellCriticalStrikeChance"],
-  Opulence: ["ItemFoundRarityIncrease"],
-  Sorcery: [
-    "WandMoreSpellDamage",
-    "StaffMoreSpellDamage",
-    "FocusMoreSpellDamage",
-  ],
-  "the Infinite": ["Strength", "Dexterity", "Intelligence"],
-  Enhancement: [
-    "LocalPhysicalDamageReductionRatingPercent",
-    "LocalEvasionRatingIncreasePercent",
-    "LocalEnergyShieldPercent",
-    "LocalArmourAndEvasion",
-    "LocalArmourAndEnergyShield",
-    "LocalEvasionAndEnergyShield",
-  ],
-};
+import { groups, uncertainEssence } from "./essences";
 export function techniques(
   item: Equipment,
   view: View,
@@ -361,7 +330,7 @@ export function techniques(
       limits.push(e.name + " · " + e.side + " slots full");
       continue;
     }
-    const uncertain = family === "the Infinite" || family === "Enhancement";
+    const uncertain = uncertainEssence(family);
     add(
       uncertain ? "Check" : "Guaranteed",
       [e.name],
