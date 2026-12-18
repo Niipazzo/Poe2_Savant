@@ -1,3 +1,4 @@
+import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
 import { weight } from "./pools";
 import { confidence, type Assessment, type Decision } from "./evaluation";
@@ -135,7 +136,9 @@ function Settings({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [page, setPage] = useState<"Overlay" | "Knowledge" | MarketPage>(
+  const [page, setPage] = useState<
+    "Overlay" | "Knowledge" | "Mechanics" | MarketPage
+  >(
     location.hash === "#currencies"
       ? "Currencies"
       : location.hash === "#workbench"
@@ -144,7 +147,8 @@ function Settings({
   );
   const [opened, markOpened] = useState(page !== "Overlay");
   function navigate(next: typeof page) {
-    if (next !== "Overlay" && next !== "Knowledge") markOpened(true);
+    if (next !== "Overlay" && next !== "Knowledge" && next !== "Mechanics")
+      markOpened(true);
     setPage(next);
     if (next === "Currencies")
       requestAnimationFrame(() =>
@@ -165,17 +169,23 @@ function Settings({
     <div className="settings-nav">
       <Brand />
       <nav aria-label="Workbench pages">
-        {(["Overlay", "Market", "Currencies", "Risk profiles"] as const).map(
-          (name) => (
-            <button
-              key={name}
-              aria-pressed={page === name}
-              onClick={() => navigate(name)}
-            >
-              {name}
-            </button>
-          ),
-        )}
+        {(
+          [
+            "Overlay",
+            "Market",
+            "Currencies",
+            "Mechanics",
+            "Risk profiles",
+          ] as const
+        ).map((name) => (
+          <button
+            key={name}
+            aria-pressed={page === name}
+            onClick={() => navigate(name)}
+          >
+            {name}
+          </button>
+        ))}
         {api.knowledge && (
           <button
             aria-pressed={page === "Knowledge"}
@@ -202,11 +212,19 @@ function Settings({
   return (
     <main className={overlay ? "settings" : "settings market"}>
       {navigation}
+      {page === "Mechanics" && <MechanicsPage />}
       {page === "Knowledge" && <KnowledgePage />}
       {opened && (
-        <div className="page-body" hidden={overlay || page === "Knowledge"}>
+        <div
+          className="page-body"
+          hidden={overlay || page === "Knowledge" || page === "Mechanics"}
+        >
           <MarketPanel
-            page={page === "Overlay" || page === "Knowledge" ? "Market" : page}
+            page={
+              page === "Overlay" || page === "Knowledge" || page === "Mechanics"
+                ? "Market"
+                : page
+            }
           />
         </div>
       )}
@@ -350,6 +368,9 @@ function Crafting({ data, decision }: { data: Guidance; decision: Decision }) {
   };
   return (
     <div className="pool">
+      {data.context?.preview && (
+        <small>Preview only · confirm patch and league before crafting.</small>
+      )}
       {strategy && <small>Boots · {strategy.name}</small>}
       {decision.verdict !== "Craft" && (
         <>
@@ -381,14 +402,16 @@ function Crafting({ data, decision }: { data: Guidance; decision: Decision }) {
         ) : (
           actions.map((action) => (
             <div key={action.id}>
-              {action.name} · {action.reason ?? "Eligible"}
+              {action.name} ·{" "}
+              {action.reason ??
+                (data.context?.preview ? "Preview only" : "Eligible")}
             </div>
           ))
         )}
         <p>
           Reference patch {reference.patch} ·{" "}
-          {data.snapshot.patch
-            ? "Scanned patch " + data.snapshot.patch
+          {data.context?.patch
+            ? "Active patch " + data.context.patch
             : "game version unconfirmed"}
         </p>
         <small>

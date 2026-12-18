@@ -202,14 +202,16 @@ Patch: 1.0
           await expect(view.getByText(/Modifier conflict/)).toBeAttached();
           await scan(route.start);
           await view.getByText(/^Modifier pool/).click();
-          await expect(view.getByText(/Preview only/)).toBeVisible();
+          await expect(
+            view.getByText(/Preview only · Patch or league unconfirmed/),
+          ).toBeVisible();
           await view.getByText(/^Prefix · \d+ tiers/).click();
           await expect(view.getByText(/Weight Unknown/).first()).toBeVisible();
           await scan(route.start + "\nPatch: 9.0");
           await expect(view.getByText("Unverified patch 9.0.")).toBeVisible();
           await view.getByText("Actions and evidence").click();
           await expect(
-            view.getByText("Reference patch 0.5.5 · Scanned patch 9.0"),
+            view.getByText("Reference patch 0.5.5 · Active patch 9.0"),
           ).toBeVisible();
           await view.getByRole("link", { name: "Currency rules" }).click();
           await expect
@@ -418,6 +420,53 @@ Patch: 1.0
             await click("Apply settings");
             await panel.getByText(/^Market settings/).click();
           };
+          await click("Mechanics");
+          await expect(panel.locator(".mechanic-counts button")).toHaveCount(3);
+          expect(
+            await panel
+              .locator(".mechanic-counts button")
+              .evaluateAll((buttons) =>
+                buttons.every(
+                  (b) =>
+                    b.scrollWidth <= b.clientWidth &&
+                    b.scrollHeight <= b.clientHeight,
+                ),
+              ),
+          ).toBe(true);
+          await panel
+            .getByLabel("Search mechanics")
+            .fill("Orb of Augmentation");
+          await panel
+            .locator(".mechanic-list")
+            .getByText("Orb of Augmentation", { exact: true })
+            .click();
+          await expect(panel.getByText("Independent example")).toBeVisible();
+          await click("Clear");
+          await panel.getByLabel("Mechanic family").selectOption("Reforging");
+          await expect(
+            panel.getByText("Sanguar Resin", { exact: true }),
+          ).toBeVisible();
+          await click("Market");
+          await patch("1.0");
+          await click("Mechanics");
+          await expect(
+            panel.getByText(/Confirm patch and league/),
+          ).toBeVisible();
+          await scan(
+            route.pair.replace(
+              "Item Level: 70",
+              "Item Level: 70\nLeague: Conquerors of Wraeclast",
+            ),
+          );
+          await click("Eligible only");
+          await expect(
+            panel
+              .locator(".mechanic-list")
+              .getByText("Regal Orb", { exact: true }),
+          ).toBeVisible();
+          await expect(panel.locator(".mechanic-list details")).toHaveCount(1);
+          await click("Market");
+          await scan(route.pair);
           await patch("0.5.5");
           await click("Currencies");
           await click("Bulk import");

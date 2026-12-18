@@ -1,3 +1,4 @@
+import { sourceURLs } from "./coverage";
 import { detectGame } from "./gameVersion";
 import { evaluateEvidence } from "./evidence";
 import { Worker } from "node:worker_threads";
@@ -7,7 +8,6 @@ import { loadPools } from "./poolStorage";
 import { resolvePool } from "./pools";
 import { assessMarket } from "./evaluation";
 import { limits } from "./financial";
-import type { Guidance } from "./strategies";
 
 import { parseItem, type Inspection } from "./parser";
 import { type Equipment } from "./crafting";
@@ -159,10 +159,11 @@ async function start() {
     win.setMenu(null);
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (
-        win === overlay &&
-        [reference.currency, reference.modifiers, reference.data].some(
-          (source) => source === url,
-        )
+        (win === settings && sourceURLs.has(url)) ||
+        (win === overlay &&
+          [reference.currency, reference.modifiers, reference.data].some(
+            (source) => source === url,
+          ))
       ) {
         void shell
           .openExternal(url)
@@ -369,7 +370,8 @@ async function start() {
       settings.webContents.send("bench:state", state());
   }
   let modifierConflict = false;
-  let guidance: Guidance | undefined;
+  let refreshInspection: (() => void) | undefined;
+
   let latest: Pin | null = null;
   let pinned: Pin | null = null;
   let lastSuccess: Pin | null = null;
@@ -435,6 +437,7 @@ async function start() {
       publish();
       return;
     }
+    refreshInspection?.();
     void market
       .read({ ...currentMarket(), unit: "Ex" }, latest)
       .then((data) =>
@@ -443,7 +446,12 @@ async function start() {
             const profiles = prefs.profiles();
             const policy = limits(profiles);
             if (!scan) return;
-            const currentGuide = guidance ?? guide(scan, analyse(scan, book));
+            const currentGuide = guide(
+              scan,
+              analyse(scan, book),
+              inspectionScope(),
+              modifierConflict,
+            );
             const scope = currentMarket();
             prices = { ...data.costs };
             const uncertain = new Set(
@@ -517,6 +525,18 @@ async function start() {
                   Date.now(),
                 ).decision;
             }
+            if (
+              modifierConflict ||
+              (["Vendor", "Craft"].includes(value.decision.verdict) &&
+                currentGuide.context.patch !== reference.patch)
+            ) {
+              value.decision = {
+                verdict: "Manual Review",
+                reason: modifierConflict
+                  ? "Resolve conflicting modifier evidence before acting."
+                  : "Crafting outcomes are unverified for this scope.",
+              };
+            }
             candidate = current();
             if (
               session &&
@@ -561,11 +581,6 @@ async function start() {
                   "Reconcile the latest change in Workbench before spending.",
               };
 
-            if (modifierConflict)
-              value.decision = {
-                verdict: "Manual Review",
-                reason: "Resolve conflicting modifier evidence before acting.",
-              };
             const seen = new Set<string>();
             const observations = data.items
               .filter((r) => !seen.has(r.type) && seen.add(r.type))
@@ -771,6 +786,56 @@ async function start() {
     const market = currentMarket();
     return { ...market, patch: game?.patch ?? market.patch };
   }
+  function prepareInspection(result: Equipment) {
+    const summary = analyse(result, book);
+    const scope = inspectionScope();
+    const evidenceReport = evaluateEvidence(result, scope, pools);
+    modifierConflict = evidenceReport.checks.some(
+      (c) => c.state === "Conflict",
+    );
+    const preview =
+      !(scope.patch || result.patch) || !(scope.league || result.league);
+    const pool = resolvePool(pools, result, {
+      patch: scope.patch || result.patch || "1.0",
+      league: scope.league || result.league || (preview ? "General" : ""),
+    });
+    const item = {
+      ...result,
+      pool: { ...pool, preview },
+      checks: evidenceReport.checks,
+      summary,
+      ...(summary.base || result.category === "Boots"
+        ? { guidance: guide(result, summary, scope, modifierConflict) }
+        : {}),
+    };
+    scanDetails =
+      result.itemText +
+      "\n\nSavant · " +
+      catalogueRevision +
+      "\n" +
+      JSON.stringify({
+        pool: {
+          checks: evidenceReport.checks,
+          context: pool.context,
+          revision: pool.revision,
+          preview,
+          candidates: pool.rows.length,
+          reason: pool.reason,
+        },
+        base: summary.base,
+        slots: summary.open,
+        mods: summary.lines.map((l, i) => [
+          result.mods[i]?.text,
+          l.group,
+          l.conflict,
+        ]),
+        route: item.guidance?.outcome,
+        reason: item.guidance?.reason,
+        issue: item.guidance?.issue,
+      });
+
+    return item;
+  }
   let inspectionId = 0;
   function inspect(result: Inspection, origin: "game" | "paste" = "game") {
     if (quitting || overlay.isDestroyed()) return;
@@ -795,12 +860,13 @@ async function start() {
         .catch(() => present({ status: "Failed" }));
       return;
     }
+    refreshInspection = undefined;
     source = origin;
     journal.reset();
     // Keep the current view intact until the next result or error is ready.
     latest = result.status === "Item" ? pinItem(result) : null;
     scan = result.status === "Item" ? result : undefined;
-    guidance = undefined;
+
     if (result.status !== "Item") refreshEstimate();
 
     const resize = inspecting !== (result.status === "Item");
@@ -808,60 +874,28 @@ async function start() {
     if (result.status === "Item") {
       lastSuccess = latest;
       publishLatest();
-      const summary = analyse(result, book);
-      const scope = inspectionScope();
-      const evidenceReport = evaluateEvidence(result, scope, pools);
-      modifierConflict = evidenceReport.checks.some(
-        (c) => c.state === "Conflict",
-      );
-      const preview =
-        !(scope.patch || result.patch) || !(scope.league || result.league);
-      const pool = resolvePool(pools, result, {
-        patch: scope.patch || result.patch || "1.0",
-        league: scope.league || result.league || (preview ? "General" : ""),
-      });
-      const item = {
-        ...result,
-        pool: { ...pool, preview },
-        checks: evidenceReport.checks,
-        summary,
-        ...(summary.base || result.category === "Boots"
-          ? { guidance: guide(result, summary) }
-          : {}),
+      let item = prepareInspection(result);
+      let scope = inspectionScope();
+      let lastNotice: import("./discovery").Notice | undefined;
+      refreshInspection = () => {
+        const next = inspectionScope();
+        if (scope.patch === next.patch && scope.league === next.league) return;
+        scope = next;
+        item = prepareInspection(result);
+        if (inspecting)
+          overlay.webContents.send("inspection", {
+            ...item,
+            notice: lastNotice,
+          });
       };
-      scanDetails =
-        result.itemText +
-        "\n\nSavant · " +
-        catalogueRevision +
-        "\n" +
-        JSON.stringify({
-          pool: {
-            checks: evidenceReport.checks,
-            context: pool.context,
-            revision: pool.revision,
-            preview,
-            candidates: pool.rows.length,
-            reason: pool.reason,
-          },
-          base: summary.base,
-          slots: summary.open,
-          mods: summary.lines.map((l, i) => [
-            result.mods[i]?.text,
-            l.group,
-            l.conflict,
-          ]),
-          route: item.guidance?.outcome,
-          reason: item.guidance?.reason,
-          issue: item.guidance?.issue,
-        });
-      guidance = item.guidance;
       refreshEstimate(true);
       const rows =
         origin === "paste"
           ? []
-          : discoveries(result, summary, Date.now(), evidenceReport.checks);
+          : discoveries(result, item.summary, Date.now(), item.checks);
       if (rows.length) {
         const id = journal.start(rows, (notice) => {
+          lastNotice = notice;
           if (!quitting && !overlay.isDestroyed())
             overlay.webContents.send("inspection", { ...item, notice });
         });

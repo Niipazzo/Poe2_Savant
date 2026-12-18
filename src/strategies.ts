@@ -2,6 +2,7 @@ import {
   mechanics,
   reference,
   type Currency,
+  type CraftScope,
   type Equipment,
 } from "./crafting";
 import type { Summary } from "./catalogue";
@@ -127,8 +128,13 @@ function describeBoots(item: Equipment, summary: Summary) {
       "The beginner route ends at Rare. Check the value of the existing rolls before adding another affix.",
   };
 }
-export function guide(item: Equipment, summary: Summary) {
-  const { actions, issue } = mechanics(item, summary);
+export function guide(
+  item: Equipment,
+  summary: Summary,
+  scope?: CraftScope,
+  conflict = false,
+) {
+  const { actions, issue, context } = mechanics(item, summary, scope, conflict);
   const mismatch =
     issue ??
     (item.category !== "Boots"
@@ -136,17 +142,17 @@ export function guide(item: Equipment, summary: Summary) {
       : item.level < boots.minimumLevel
         ? "30% movement speed requires item level 65 or higher."
         : null);
-  const context =
+  const description =
     (mismatch ||
       (item.rarity === "Rare" &&
         summary.open &&
         summary.open.Prefix <= 1 &&
         summary.open.Suffix <= 1)) &&
-    (!item.patch || item.patch === reference.patch)
+    !context.error
       ? describeBoots(item, summary)
       : null;
   const decision: Decision = mismatch
-    ? { outcome: "unknown", reason: context?.reason ?? mismatch }
+    ? { outcome: "unknown", reason: description?.reason ?? mismatch }
     : evaluate(item, summary);
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
@@ -156,14 +162,18 @@ export function guide(item: Equipment, summary: Summary) {
       item.rarity === "Rare" &&
       summary.open?.Prefix === 0 &&
       summary.open.Suffix === 0,
-    title: context?.title,
-    reference,
+    title: description?.title,
+    reference: {
+      ...reference,
+      patch: context.error ? reference.patch : context.patch || reference.patch,
+    },
+    context,
     actions,
     issue,
     strategy: mismatch ? null : boots,
     next,
     outcome: decision.outcome,
-    reason: context?.reason ?? decision.reason,
+    reason: description?.reason ?? decision.reason,
     snapshot: {
       base: item.base,
       level: item.level,
