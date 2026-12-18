@@ -10,6 +10,7 @@ export function captureService(
   bind: (cb?: (get: () => Frame) => void) => boolean,
   context: () => Promise<Context>,
   notify: () => void,
+  accepted: () => void = () => {},
 ) {
   let enabled = false,
     busy = false,
@@ -40,40 +41,85 @@ export function captureService(
       });
     });
   }
-  function take(get: () => Frame) {
-    if (!enabled || busy) return;
-    const token = generation;
-    busy = true;
-    status = "Reading visible asks…";
+  const queue: { frame: Frame; scope: Promise<Context | null> }[] = [];
+  let missed = 0,
+    completed = 0,
+    failed = 0,
+    lastFailure = "";
+  function progress() {
+    const skipped = missed ? " · Queue full, skipped " + missed : "";
+    const errors = failed ? " · " + failed + " failed · " + lastFailure : "";
+    status =
+      (queue.length
+        ? "Reading " + queue.length + " remaining…"
+        : completed > 1
+          ? completed + " captures processed"
+          : status) +
+      errors +
+      skipped;
     notify();
-    let stage = "Windows";
-    void (async () => {
-      const frame = get();
-      stage = "Market settings";
-      const scope = await context();
-      stage = "Processing";
-      if (token !== generation) return;
-      const result = await run({ scan: { frame, context: scope } });
-      if (token === generation) status = result.status;
-    })()
-      .catch((error: unknown) => {
+  }
+  async function drain(token: number) {
+    busy = true;
+    while (queue.length && token === generation) {
+      const next = queue[0]!;
+      try {
+        const scope = await next.scope;
         if (token !== generation) return;
-        const reason =
-          stage === "Market settings"
-            ? "Could not load local exchange rates."
-            : error instanceof Error
-              ? error.message
-              : "Unavailable";
-        status = "Capture failed · " + stage + " · " + reason;
-      })
-      .finally(() => {
-        busy = false;
-        worker = undefined;
-        notify();
-      });
+        if (!scope) throw Error("Could not load local exchange rates.");
+        const result = await run({
+          scan: { frame: next.frame, context: scope },
+        });
+        if (token !== generation) return;
+        status = result.status;
+        completed++;
+      } catch (error) {
+        if (token !== generation) return;
+        lastFailure =
+          error instanceof Error ? error.message : "Processing unavailable";
+        failed++;
+        status = completed
+          ? completed + " captures processed"
+          : "Capture failed";
+      }
+      worker = undefined;
+      queue.shift();
+      busy = queue.length > 0;
+      progress();
+    }
+  }
+  function take(get: () => Frame) {
+    if (!enabled) return;
+    if (queue.length >= 5) {
+      missed++;
+      progress();
+      return;
+    }
+    if (!busy) {
+      missed = 0;
+      completed = 0;
+      failed = 0;
+      lastFailure = "";
+    }
+    try {
+      const frame = get();
+      queue.push({ frame, scope: context().catch(() => null) });
+    } catch (error) {
+      lastFailure =
+        error instanceof Error ? error.message : "Windows capture unavailable";
+      failed++;
+      status = "Capture failed";
+      progress();
+      return;
+    }
+    accepted();
+    if (!busy) void drain(generation);
+    progress();
   }
   function stop() {
     generation++;
+    queue.length = 0;
+    busy = false;
     enabled = false;
     bind();
     if (worker) void worker.terminate();

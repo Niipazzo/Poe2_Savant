@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { reviewState, classify, listings, identity } from "../src/capture";
+import {
+  description,
+  parseDescription,
+  reviewState,
+  classify,
+  listings,
+  identity,
+} from "../src/capture";
 const sample = [
   "Demon Pendant",
   "Gold Amulet",
@@ -154,4 +161,24 @@ it("accepts corroborated reads, asks about conflicts and drops weak unsupported 
     "Medium",
   );
   expect(classify({ ...row, unknown: 1 }).grade).toBe("Medium");
+});
+it("keeps description numbering out of mods and supports correcting a missing tier", () => {
+  const before = {
+    quality: null,
+    corrupted: null,
+    mods: ["+28 TO MAXIMUM ENERGY SHIELD", "+99 TO MAXIMUM ENERGY SHIELD"],
+    tiers: [null, null],
+  };
+  const text = description(before);
+  expect(parseDescription(text)).toEqual(before);
+  expect(
+    parseDescription(
+      text.replace("2. ?", "2. P1") + "\n+42% TO LIGHTNING RESISTANCE",
+    ),
+  ).toEqual({
+    quality: null,
+    corrupted: null,
+    mods: [...before.mods, "+42% TO LIGHTNING RESISTANCE"],
+    tiers: [null, "P1", null],
+  });
 });

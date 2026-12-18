@@ -1,3 +1,4 @@
+import { playCue, readCue, type Cue } from "./captureSound";
 import type { CaptureCommand, CaptureView } from "./capture";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
@@ -10,7 +11,12 @@ import type { Preferences } from "./preferences";
 
 import type { Inspection } from "./parser";
 import type { BenchState, Operation } from "./sessions";
+ipcRenderer.on("capture:cue", (_, value: unknown) => {
+  void playCue(readCue(value)).catch(() => {});
+});
 const bridge = {
+  captureSound: (input?: Cue) =>
+    ipcRenderer.invoke("capture:sound", input) as Promise<Cue>,
   captures: (command?: CaptureCommand) =>
     ipcRenderer.invoke("captures", command) as Promise<CaptureView>,
   onCapture: (fn: () => void) => {

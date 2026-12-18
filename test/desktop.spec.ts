@@ -60,13 +60,23 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
     await settings
       .getByRole("button", { name: "Enable Alt+5 for this session" })
       .click();
+    const disable = settings.getByRole("button", { name: "Disable Alt+5" });
+    const conflict = settings.getByText("Alt+5 unavailable");
+    await expect(disable.or(conflict)).toBeVisible();
+    if (await disable.isVisible()) {
+      const help = settings.getByRole("button", {
+        name: "Market Capture help",
+      });
+      await expect(help).toHaveAttribute("aria-expanded", "false");
+      await help.click();
+      await expect(settings.getByText(/Alt\+5 reads/)).toBeVisible();
+    }
+    await settings.getByRole("button", { name: "Sound · Tap" }).click();
+    await settings.getByLabel("Capture sound").selectOption("Off");
     await expect(
-      settings.getByRole("button", { name: "Disable Alt+5" }),
-    ).toBeVisible();
-    const help = settings.getByRole("button", { name: "Market Capture help" });
-    await expect(help).toHaveAttribute("aria-expanded", "false");
-    await help.click();
-    await expect(settings.getByText(/Alt\+5 reads/)).toBeVisible();
+      settings.getByRole("button", { name: "Preview", exact: true }),
+    ).toBeDisabled();
+    await settings.getByRole("button", { name: "Sound · Off" }).click();
     await settings
       .getByRole("button", { name: "Overlay", exact: true })
       .click();

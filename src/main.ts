@@ -948,6 +948,7 @@ async function start() {
     else if (resize) arrange();
   }
   const keys = shortcuts(overlay, inspect, toggle, openBench);
+  let cue = prefs.captureSound();
   const captures = captureService(
     home,
     workerRoot,
@@ -987,7 +988,21 @@ async function start() {
       if (settings && !settings.isDestroyed())
         settings.webContents.send("captures:update");
     },
+    () => {
+      if (!overlay.isDestroyed()) overlay.webContents.send("capture:cue", cue);
+    },
   );
+  ipcMain.handle("capture:sound", (event, input: unknown) => {
+    if (
+      !settings ||
+      settings.isDestroyed() ||
+      event.sender !== settings.webContents ||
+      event.senderFrame !== settings.webContents.mainFrame
+    )
+      throw Error("Invalid window");
+    if (input !== undefined) cue = prefs.captureSound(input);
+    return cue;
+  });
   app.on("before-quit", captures.stop);
   ipcMain.handle("captures", (event, command: unknown) => {
     if (

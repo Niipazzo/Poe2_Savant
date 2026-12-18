@@ -1535,18 +1535,83 @@ legend {
   color: #deb978;
 }
 .captures form {
+  display: grid;
+  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  gap: 24px;
+  margin: 14px 0 6px;
+}
+.captures form label {
+  margin: 0;
+}
+.ask-fields {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
-.captures input[type="number"] {
-  width: 90px;
+.ask-names,
+.ask-price {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
-.captures textarea {
-  width: 100%;
-  background: #101416;
+.ask-price {
+  grid-template-columns: minmax(68px, 0.65fr) minmax(0, 1fr) minmax(
+      112px,
+      1.3fr
+    );
+}
+.ask-fields input,
+.ask-fields select {
+  height: 36px;
+  min-width: 0;
+}
+.ask-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+.ask-actions button:first-child {
+  color: #ffda99;
+  border-color: #deb57477;
+  background: #b5843026;
+}
+.market .ask-description {
+  display: flex;
+  flex-direction: column;
+}
+.captures .ask-description textarea {
+  flex: 1;
+  field-sizing: content;
+  min-height: 8lh;
+  max-height: 24lh;
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 6px;
   color: #eee;
-  padding: 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.captures .ask-description textarea:hover {
+  border-color: #ffffff32;
+}
+.captures .ask-description textarea:focus {
+  border-color: #deb574;
+  background: #101416;
+}
+@media (max-width: 850px) {
+  .captures form {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .ask-fields {
+    display: contents;
+  }
+  .ask-actions {
+    grid-row: 4;
+  }
 }
 .settings-nav .segments {
   flex-wrap: wrap;
@@ -1594,4 +1659,27 @@ legend {
 .captures #capture-guide {
   color: #c3c6c8;
   line-height: 1.55;
+}
+.cue-control {
+  margin-left: auto;
+  position: relative;
+}
+.captures .capture-toggle {
+  margin-left: 0;
+}
+.cue-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 1;
+  background: #191e22;
+  padding: 12px 16px 16px;
+  width: 232px;
+  border: 1px solid #44494d;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px #0007;
+}
+.cue-options input[type="range"] {
+  padding: 0;
+  accent-color: #deb574;
 }

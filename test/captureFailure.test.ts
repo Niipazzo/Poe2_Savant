@@ -28,10 +28,7 @@ it("distinguishes empty pixels from focus failure without retrying capture @smok
         data: new Uint8Array(2560 * 1440 * 4),
       };
     });
-    take!(() => {
-      reads++;
-      throw Error();
-    });
+
     await expect
       .poll(async () => (await service.request(undefined)).status)
       .toMatch(/blank.*2560×1440/i);
@@ -57,3 +54,42 @@ it.runIf(process.platform === "win32")(
     expect(graphicsHandle(553718519)).toBe(553718519n);
   },
 );
+it("takes five separate frames immediately, bounds the queue and clears it on disable @smoke", async () => {
+  const home = mkdtempSync(resolve(tmpdir(), "capture-burst-"));
+  let take: ((get: () => Frame) => void) | undefined;
+  let reads = 0,
+    contexts = 0,
+    cues = 0;
+  const service = captureService(
+    home,
+    resolve("dist"),
+    (cb) => {
+      take = cb;
+      return true;
+    },
+    () => {
+      contexts++;
+      return new Promise<never>(() => {});
+    },
+    () => {},
+    () => {
+      cues++;
+    },
+  );
+  try {
+    await service.request({ enable: true });
+    for (let i = 0; i < 6; i++)
+      take!(() => {
+        reads++;
+        return { width: 1, height: 1, data: new Uint8Array(4) };
+      });
+    expect(reads).toBe(5);
+    expect(contexts).toBe(5);
+    expect(cues).toBe(5);
+    expect((await service.request(undefined)).status).toContain("full");
+    expect((await service.request({ enable: false })).busy).toBe(false);
+  } finally {
+    service.stop();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

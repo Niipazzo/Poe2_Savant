@@ -1,3 +1,4 @@
+import { readCue } from "./captureSound";
 import { initial, readProfiles } from "./financial";
 import { DatabaseSync } from "node:sqlite";
 
@@ -52,7 +53,22 @@ export function openPreferences(path: string) {
     db.exec(
       "CREATE TABLE IF NOT EXISTS currency_pins(name TEXT PRIMARY KEY, category INTEGER NOT NULL)",
     );
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS capture_sound (id INTEGER PRIMARY KEY CHECK(id=1),tone TEXT, volume INTEGER)",
+    );
     return {
+      captureSound(input?: unknown) {
+        if (input !== undefined) {
+          const { tone, volume } = readCue(input);
+          db.prepare("INSERT OR REPLACE INTO capture_sound VALUES(1,?,?)").run(
+            tone,
+            volume,
+          );
+        }
+        return readCue(
+          db.prepare("SELECT tone,volume FROM capture_sound WHERE id=1").get(),
+        );
+      },
       pins: (name?: unknown, category?: unknown) => {
         if (name !== undefined) {
           if (

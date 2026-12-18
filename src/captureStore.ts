@@ -11,6 +11,7 @@ import {
 } from "./capture";
 export function openCaptures(file: string) {
   const db = new DatabaseSync(file);
+  db.exec("PRAGMA busy_timeout=3000");
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
   if (version !== 0 && version !== 1) {
     db.close();
@@ -19,7 +20,8 @@ export function openCaptures(file: string) {
   db.exec(`PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS asks(id INTEGER PRIMARY KEY AUTOINCREMENT, fingerprint TEXT NOT NULL, payload TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS overlap(ask INTEGER REFERENCES asks(id) ON DELETE CASCADE, at INTEGER, search TEXT);
  CREATE INDEX IF NOT EXISTS fingerprint ON asks(fingerprint);
- PRAGMA user_version=1`);
+ `);
+  if (version === 0) db.exec("PRAGMA user_version=1");
   const parse = (r: Record<string, unknown>) => ({
     ...(JSON.parse(String(r.payload)) as Evidence),
     id: Number(r.id),
@@ -125,7 +127,17 @@ export function openCaptures(file: string) {
       !Array.isArray(c.mods) ||
       !c.mods.length ||
       c.mods.length > 24 ||
-      !c.mods.every(valid)
+      !c.mods.every(valid) ||
+      (c.quality != null &&
+        !/^QUALITY \([A-Z ]{1,60}\): \+\d{1,3}%$/.test(c.quality)) ||
+      (c.corrupted != null && c.corrupted !== true) ||
+      (c.tiers !== undefined &&
+        (!Array.isArray(c.tiers) ||
+          c.tiers.length !== c.mods.length ||
+          !c.tiers.every(
+            (t) =>
+              t === null || (typeof t === "string" && /^[PS]\d{1,2}$/.test(t)),
+          )))
     )
       throw Error("Invalid edit");
     const r = db.prepare("SELECT * FROM asks WHERE id=?").get(c.edit);
@@ -133,15 +145,19 @@ export function openCaptures(file: string) {
     const old = parse(r);
     write({
       ...old,
+      quality: c.quality === undefined ? old.quality : c.quality,
+      corrupted: c.corrupted === undefined ? old.corrupted : c.corrupted,
       name: c.name,
       base: c.base,
       level: c.level,
       amount: c.amount,
       unit: c.unit,
       mods: c.mods,
-      tiers: c.mods.map((m, i) =>
-        old.mods[i] === m ? (old.tiers[i] ?? null) : null,
-      ),
+      tiers:
+        c.tiers ??
+        c.mods.map((m, i) =>
+          old.mods[i] === m ? (old.tiers[i] ?? null) : null,
+        ),
       initialConfidence: old.initialConfidence ?? classify(old),
       reviewed: true,
       agreement: false,

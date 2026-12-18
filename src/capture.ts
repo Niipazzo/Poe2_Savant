@@ -162,6 +162,9 @@ export type CaptureCommand =
   | { remove: number }
   | {
       edit: number;
+      quality?: string | null;
+      corrupted?: boolean | null;
+      tiers?: (string | null)[];
       name: string;
       base: string;
       level: number;
@@ -196,4 +199,38 @@ export function classify(row: Row): Classification {
 export function reviewState(row: Evidence) {
   const result = row.initialConfidence ?? classify(row);
   return { ...result, pending: !row.reviewed && result.grade !== "High" };
+}
+export function description(
+  row: Pick<Row, "tiers" | "mods"> &
+    Partial<Pick<Row, "quality" | "corrupted">>,
+) {
+  return [
+    row.quality,
+    ...row.mods.map((m, i) => i + 1 + ". " + (row.tiers[i] ?? "?") + " " + m),
+    row.corrupted ? "CORRUPTED" : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+export function parseDescription(text: string) {
+  let quality: string | null = null,
+    corrupted: true | null = null;
+  const mods: string[] = [],
+    tiers: (string | null)[] = [];
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    const line = raw.trim().replace(/^\d+\.\s+/, "");
+    if (line.toUpperCase() === "CORRUPTED") {
+      corrupted = true;
+      continue;
+    }
+    if (/^QUALITY\b/i.test(line)) {
+      quality = line.toUpperCase();
+      continue;
+    }
+    const tag = /^([PS]\d{1,2}|\?)(?:\s+|$)/i.exec(line);
+    tiers.push(tag && tag[1] !== "?" ? tag[1]!.toUpperCase() : null);
+    mods.push(line.slice(tag?.[0].length ?? 0).trim());
+  }
+  return { mods, tiers, quality, corrupted };
 }
