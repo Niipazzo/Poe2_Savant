@@ -525,6 +525,12 @@ Patch: 1.0
           await scan(route.pair);
           await scan(sandals);
           await expect(view.locator(".magic-paths")).toContainText("100–119");
+          await scan(
+            sandals.replace(
+              "Item Level: 55",
+              "Item Level: 55\nLeague: Conquerors of Wraeclast",
+            ),
+          );
           const next = view.locator(".next-craft");
           await expect(next).toContainText("Profitability unverified");
           await expect(next.locator("details[open]")).toHaveCount(0);
@@ -532,6 +538,7 @@ Patch: 1.0
           await next.getByRole("checkbox").first().uncheck();
           await expect(next).toContainText("Expendable by choice");
           await next.getByText(/^Protect 1/).click();
+          await scan(sandals);
           await expect(panel.locator(".upgrade-options")).toContainText(
             "Regal Orb",
           );
