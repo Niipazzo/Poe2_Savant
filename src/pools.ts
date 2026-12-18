@@ -58,7 +58,7 @@ export type Pool = {
 export const reference: Pool = {
   patch: "1.0",
   league: null,
-  revision: "boots-1",
+  revision: "boots-2",
   source: "Path of Building 732031fad4a21147c6f15c3d18cb553a32c1d537",
   reuse: "Curated factual summary",
   checked: "2026-12-17",
@@ -66,12 +66,24 @@ export const reference: Pool = {
     .filter((b) => b.category === "Boots")
     .map((b) => ({ ...b, tags: ["boots"] })),
   mods: catalogue.mods
-    .filter((m) => ["MovementVelocity", "ColdResistance"].includes(m.group))
-    .map((m, i) => ({
+    .filter(
+      (m) =>
+        [
+          "MovementVelocity",
+          "ColdResistance",
+          "FireResistance",
+          "LightningResistance",
+          "LifeRegeneration",
+          "IncreasedLife",
+        ].includes(m.group) && m.classes.includes("Boots"),
+    )
+    .map((m, index, list) => ({
       id:
-        m.group === "MovementVelocity"
-          ? "MovementVelocity" + (i + 1)
-          : "ColdResist" + (i - 5),
+        m.name === "of Convalescence"
+          ? "LifeRegeneration7"
+          : m.group.replace(/Resistance$/, "Resist") +
+            (1 +
+              list.slice(0, index).filter((x) => x.group === m.group).length),
       side: m.side,
       name: m.name,
       group: m.group,
@@ -141,9 +153,29 @@ export function fits(t: Tier, lines: Equipment["mods"]) {
     )
   );
 }
-export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
+type RollInput = Scope & {
+  base: string;
+  category: string;
+  level: number;
+  rarity: string;
+  occupied: { Prefix: number; Suffix: number };
+  tiers: Tier[];
+  tagExcluded: number;
+  denied: { group: string; names: string[]; reason: string }[];
+  tags: string[];
+  restriction: string;
+  model?: import("./actionPools").RollModel;
+};
+export function resolvePool(
+  books: Pool[],
+  item: Equipment,
+  scope: Scope,
+  conflict = false,
+  model?: RollInput["model"],
+) {
   const empty = (reason: string) => ({
     reason,
+    input: null as RollInput | null,
     rows: [] as Tier[],
     blocked: [] as string[],
     revision: "",
@@ -189,6 +221,7 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
     )
   )
     return stop("Modification restricted or item unidentified.");
+  if (conflict) return stop("Conflicting modifier evidence.");
   const occupied = new Set<string>();
   const max = item.rarity === "Magic" ? 1 : item.category === "Jewels" ? 2 : 3;
   const left = { Prefix: max, Suffix: max };
@@ -201,6 +234,8 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
   }
   if (item.rarity !== "Normal" && !groups.size)
     return stop("Explicit modifiers missing.");
+  if (item.rarity === "Normal" && groups.size)
+    return stop("Unexpected explicit modifiers on Normal equipment.");
   const installed: Tier[] = [];
   for (const lines of groups.values()) {
     const first = lines[0]!;
@@ -208,12 +243,14 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
     if (!name)
       return stop("Need advanced modifier names to verify occupied groups.");
     const found = book.mods.filter(
-      (m) =>
-        m.name === name &&
-        m.side === first.type &&
-        allowed(m, tags) &&
-        fits(m, lines),
+      (m) => m.name === name && m.side === first.type && fits(m, lines),
     );
+    if (found.length > 1) {
+      const eligible = found.filter((m) =>
+        allowed(m, new Set(matches[0]!.tags)),
+      );
+      if (eligible.length === 1) found.splice(0, found.length, eligible[0]!);
+    }
     if (found.length !== 1)
       return stop("Unknown or ambiguous modifier · " + name);
     const mod = found[0]!;
@@ -234,10 +271,26 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
     if (!allowed(mod, others))
       return stop("Conflicting modifier tags · " + mod.name);
   }
-  const rows = book.mods
+  const tiers = book.mods.filter((m) => allowed(m, tags));
+  const denied = new Map<string, RollInput["denied"][number]>();
+  for (const m of book.mods) {
+    const rule = m.rules.find(([key]) => tags.has(key));
+    if (rule?.[1]) continue;
+    const reason = rule
+      ? "Blocked by " + rule[0] + " spawn tag"
+      : "No matching spawn tag";
+    const key = m.group + "|" + reason;
+    const row = denied.get(key) ?? {
+      group: m.group,
+      names: [] as string[],
+      reason,
+    };
+    row.names.push(m.name);
+    denied.set(key, row);
+  }
+  const rows = tiers
     .filter(
       (m) =>
-        allowed(m, tags) &&
         m.level <= item.level &&
         left[m.side] > 0 &&
         !occupied.has(m.group) &&
@@ -251,6 +304,21 @@ export function resolvePool(books: Pool[], item: Equipment, scope: Scope) {
     );
   return {
     ...details,
+    input: {
+      base: matches[0]!.name,
+      category: item.category,
+      level: item.level,
+      rarity: item.rarity,
+      patch,
+      league,
+      occupied: { Prefix: max - left.Prefix, Suffix: max - left.Suffix },
+      tiers,
+      tagExcluded: book.mods.length - tiers.length,
+      denied: [...denied.values()],
+      ...(model ? { model } : {}),
+      tags: [...tags],
+      restriction: item.restrictions.join(", "),
+    } satisfies RollInput,
     rows,
     blocked: [...occupied],
     reason:

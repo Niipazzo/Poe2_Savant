@@ -472,6 +472,21 @@ Patch: 1.0
           ).toBeVisible();
           await expect(panel.locator(".mechanic-list details")).toHaveCount(1);
           await click("Crafting");
+          const rollPanel = panel.locator(".roll-panel");
+          await rollPanel.getByText(/^Modifier pool/).click();
+          await expect(rollPanel).toContainText("2 prefix / 2 suffix");
+          await rollPanel.getByRole("button", { name: "Augmentation" }).click();
+          await expect(rollPanel).toContainText("Both affix sides are full");
+          await rollPanel.getByRole("button", { name: "Regal" }).click();
+          await rollPanel.getByRole("button", { name: "Perfect" }).click();
+          await expect(rollPanel).toContainText("Mod level 50+");
+          await rollPanel
+            .getByLabel("Target modifier")
+            .selectOption("IncreasedLife");
+          await rollPanel.getByLabel("Minimum target roll").fill("90");
+          await expect(rollPanel.locator(".roll-odds")).toContainText(
+            "Unknown",
+          );
           await scan(route.pair);
           await patch("0.5.5");
           await click("Currencies");

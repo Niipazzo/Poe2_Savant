@@ -1,4 +1,9 @@
-import { currencies, currentPatch, type Currency } from "./crafting";
+import {
+  modifierFloor,
+  currencies,
+  currentPatch,
+  type Currency,
+} from "./crafting";
 import type { Snapshot } from "./sessions";
 export const currencySource = "https://poe2db.tw/us/Stackable_Currency";
 export const exampleSource =
@@ -68,20 +73,14 @@ const additions = [
   ),
 ];
 const tiers = [...starter, ...additions].flatMap((base) =>
-  ["Greater", "Perfect"].map((tier, j) =>
+  (["Greater", "Perfect"] as const).map((tier) =>
     entry(
       "Tier variants",
       tier + " " + base.name,
       base.requires,
       base.effect +
         " · minimum modifier level " +
-        (base.action === "augment" || base.action === "transmute"
-          ? j
-            ? 70
-            : 44
-          : j
-            ? 50
-            : 35),
+        modifierFloor(base.action, tier),
       "Tier filters and remaining pool unverified.",
     ),
   ),
