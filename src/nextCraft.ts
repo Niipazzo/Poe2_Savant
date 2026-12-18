@@ -92,7 +92,7 @@ export function rankNext(
             ? 8
             : row.kind === "Quality"
               ? 7
-              : recipe.category || recipe.base
+              : recipe.category || recipe.base || recipe.required
                 ? 0
                 : m.id === "R-OPEN-ALCH-JUNK-BASE"
                   ? 6

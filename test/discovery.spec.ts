@@ -525,6 +525,13 @@ Patch: 1.0
           await scan(route.pair);
           await scan(sandals);
           await expect(view.locator(".magic-paths")).toContainText("100–119");
+          const next = view.locator(".next-craft");
+          await expect(next).toContainText("Profitability unverified");
+          await expect(next.locator("details[open]")).toHaveCount(0);
+          await next.getByText(/^Protect 2/).click();
+          await next.getByRole("checkbox").first().uncheck();
+          await expect(next).toContainText("Expendable by choice");
+          await next.getByText(/^Protect 1/).click();
           await expect(panel.locator(".upgrade-options")).toContainText(
             "Regal Orb",
           );

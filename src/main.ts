@@ -694,10 +694,14 @@ async function start() {
               reportId: token,
               budget,
             });
-            if (value.staleAt !== undefined)
+            const expiry = Math.min(
+              value.staleAt ?? Infinity,
+              sell && value.next.sale !== null ? sell.at + 3600000 : Infinity,
+            );
+            if (Number.isFinite(expiry))
               ageTimer = setTimeout(
                 refreshEstimate,
-                Math.max(1, value.staleAt - Date.now()),
+                Math.max(1, expiry - Date.now()),
               );
           }
         }),
