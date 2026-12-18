@@ -1,3 +1,4 @@
+import { Simulation } from "./RouteExplorer";
 import { usePriceDisplay } from "./PriceContext";
 import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
@@ -215,17 +216,23 @@ function Pending({
   const valid =
     units > 0 &&
     quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
-  const hint = valid
-    ? sessionTotal(
-        names,
-        units,
-        { ...data.indicative, ...data.costs },
-        quantities.slice(1),
-      )
-    : null;
-  const rate = valid
-    ? sessionTotal(names, units, data.costs, quantities.slice(1))
-    : null;
+  const scoped =
+    !data.rateScope ||
+    (p.scope.league === data.rateScope.league &&
+      p.scope.patch === data.rateScope.patch);
+  const hint =
+    valid && scoped
+      ? sessionTotal(
+          names,
+          units,
+          { ...data.indicative, ...data.costs },
+          quantities.slice(1),
+        )
+      : null;
+  const rate =
+    valid && scoped
+      ? sessionTotal(names, units, data.costs, quantities.slice(1))
+      : null;
   function change(next: typeof tags) {
     setTags(next);
     edit(undefined);
@@ -234,10 +241,20 @@ function Pending({
 
   const amount =
     edited ??
-    (!original && !gap && rate && Number.isSafeInteger(units)
-      ? String(Number(rate.toFixed(8)))
+    (!original && !gap && hint && Number.isSafeInteger(units)
+      ? hint.toFixed(10).replace(/\.?0+$/, "")
       : "");
   const total = cost(amount);
+  const estimated =
+    edited === undefined
+      ? !gap &&
+        !!hint &&
+        (!rate ||
+          data.stale ||
+          p.stale ||
+          names.some((n) => p.staleCosts.includes(n)) ||
+          Date.now() - p.at >= 3600000)
+      : !!original?.estimated && edited === String(original.cost);
   const ok =
     !extra.length && !!guess && guess.currency === currency && units === 1;
   return (
@@ -373,7 +390,7 @@ function Pending({
           {(!reveal || mode === "echo") && (
             <>
               <label>
-                Total cost (Ex)
+                Total cost (Ex) {estimated && <span aria-hidden="true">≈</span>}
                 <input
                   value={amount}
                   placeholder="Unknown"
@@ -384,19 +401,12 @@ function Pending({
                 {original
                   ? "Enter the actual historical total or leave blank for unknown. Changing inputs clears the old cost."
                   : total === null
-                    ? hint && !gap
-                      ? "Uncertain quote · ≈ " +
-                        hint.toFixed(2) +
-                        " Ex · verify before entering."
-                      : "Budget unknown until corrected."
-                    : edited === undefined && rate && !gap
-                      ? data.stale ||
-                        p.stale ||
-                        names.some((n) => p.staleCosts.includes(n)) ||
-                        Date.now() - p.at >= 3600000
-                        ? "Stale quote. Check the total."
-                        : "Suggested from saved prices. Check the total."
-                      : "Enter the actual total. Blank means unknown."}
+                    ? "Budget unknown until corrected."
+                    : estimated
+                      ? "≈ Uncertain or stale cached price. Enter a total to override."
+                      : edited === undefined && rate && !gap
+                        ? "Suggested from saved prices. Check the total."
+                        : "Enter the actual total. Blank means unknown."}
               </small>
             </>
           )}
@@ -429,6 +439,7 @@ function Pending({
                       op: "reveal",
                       echo: mode === "echo",
                       cost: mode === "free" ? 0 : total,
+                      estimated,
                     }
                   : gap
                     ? { op: "gap", reason, cost: total }
@@ -440,6 +451,7 @@ function Pending({
                         quantity: units,
                         cost: total,
                         explicit: confirm,
+                        estimated,
                       },
               )
             }
@@ -472,7 +484,7 @@ function History({
   const recorded = recordedCosts(s);
   const [editing, openEditor] = useState(0);
   const steps = effectiveSteps(s);
-  const market = data.latest?.scope;
+  const market = data.rateScope ?? data.latest?.scope;
   const rates =
     market &&
     market.patch === s.current.scope.patch &&
@@ -536,7 +548,7 @@ function History({
                   ? "≈ " + display.format(replacement)
                   : "Unpriced"
                 : paid !== undefined
-                  ? display.format(paid)
+                  ? (e.estimated ? "≈ " : "") + display.format(paid)
                   : ""}
             </b>
             {s.closed && e.after && (
@@ -637,11 +649,15 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
           <b>
             {missing && !totals.spent
               ? "Incomplete"
-              : display.format(totals.spent)}
+              : (totals.estimated ? "≈ " : "") + display.format(totals.spent)}
           </b>
         </span>
         <span>
-          Remaining<b>{display.format(totals.remaining)}</b>
+          Remaining
+          <b>
+            {totals.estimated && totals.remaining !== null ? "≈ " : ""}
+            {display.format(totals.remaining)}
+          </b>
         </span>
       </div>
       {missing > 0 && (
@@ -790,7 +806,12 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
     </div>
   );
 }
-export const craftSections = ["Overview", "Item prices", "Session"] as const;
+export const craftSections = [
+  "Overview",
+  "Simulation",
+  "Item prices",
+  "Session",
+] as const;
 export type CraftSection = (typeof craftSections)[number];
 export function Workbench({
   section,
@@ -843,6 +864,12 @@ export function Workbench({
   return (
     <>
       {error && <p role="alert">{error}</p>}
+      {section === "Simulation" &&
+        (data?.rollView && snap ? (
+          <Simulation key={data.token} data={data} />
+        ) : (
+          <p>Inspect equipment in Overview to simulate a craft.</p>
+        ))}
       <fieldset
         className="bench-card inspection-card"
         hidden={section !== "Overview"}

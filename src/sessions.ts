@@ -90,7 +90,7 @@ export function revealSide(s: Session) {
 }
 export type Command =
   | { op: "edit"; step: number; action: StepAction }
-  | { op: "reveal"; echo: boolean; cost: number | null }
+  | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
   | { op: "ignore" }
   | { op: "reset" }
   | { op: "stop"; reason: string }
@@ -103,10 +103,12 @@ export type Command =
       quantity: number;
       cost: number | null;
       explicit?: boolean;
+      estimated?: boolean;
     }
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  estimated?: boolean;
   revisionOfStep?: Pick<
     EventRow,
     | "currency"
@@ -271,6 +273,7 @@ export function effectiveSteps(s: Session) {
       rows.set(original.step, {
         ...original,
         ...e.revisionOfStep,
+        estimated: e.estimated === true,
         cost: e.cost,
       });
   }
@@ -296,6 +299,9 @@ export function balance(s: Session) {
   spent = Number(spent.toPrecision(14));
   return {
     spent,
+    ...(effectiveSteps(s).some((e) => e.estimated)
+      ? { estimated: true as const }
+      : {}),
     remaining: unknown
       ? null
       : Number((s.initial.policy.investment - spent).toPrecision(14)),
@@ -405,6 +411,12 @@ export function apply(s: Session, cmd: Command): Session {
       throw Error("Review item identity and spending");
     event.cost = cmd.cost;
     event.after = after;
+    if (
+      (cmd.op === "confirm" || (cmd.op === "reveal" && cmd.echo)) &&
+      cmd.estimated === true &&
+      cmd.cost !== null
+    )
+      event.estimated = true;
     if (cmd.op === "reveal") {
       const side = revealSide(s);
       if (
@@ -495,6 +507,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  rateScope?: Snapshot["scope"];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];
   advice?: import("./techniques").Advice;

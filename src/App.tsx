@@ -825,8 +825,10 @@ function Overlay({ prefs }: { prefs: Preferences }) {
       )}
       {assessment?.budget && result?.status === "Item" && (
         <div className="budget-strip">
-          Spent{" "}
-          {new PriceDisplay(assessment.display).format(assessment.budget.spent)}{" "}
+          Spent {assessment.budget.estimated ? "≈ " : ""}
+          {new PriceDisplay(assessment.display).format(
+            assessment.budget.spent,
+          )}{" "}
           · Remaining{" "}
           {assessment.budget.remaining === null
             ? "unknown"

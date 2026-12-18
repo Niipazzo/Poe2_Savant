@@ -375,6 +375,7 @@ async function start() {
       ...(candidate && rollView ? { rollView } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
+      rateScope: currentMarket(),
       indicative,
       token: revision,
       report,
@@ -442,6 +443,26 @@ async function start() {
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
+  async function loadSessionRates(token: number) {
+    const data = await market.read({ ...currentMarket(), unit: "Ex" }, null);
+    if (token !== revision || latest) return;
+    const manual = { ...data.costs };
+    for (const q of data.quotes)
+      if (
+        (q.confidence === "Thin" || q.confidence === "Conflict") &&
+        data.rates.find((r) => r.name === q.name)?.source.startsWith("GGG")
+      )
+        delete manual[q.name];
+    ({ rates: sessionRates, indicative } = getSessionRates(
+      manual,
+      data.quotes,
+    ));
+    stale =
+      !!data.feed &&
+      (data.feed.failed ||
+        Date.now() >= data.feed.staleAt ||
+        !!data.feed.legacy);
+  }
   function refreshEstimate(newScan = false) {
     clearTimeout(ageTimer);
     const token = ++revision;
@@ -451,7 +472,15 @@ async function start() {
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (!latest) {
+      sessionRates = {};
+      indicative = {};
       publish();
+      if (session)
+        void loadSessionRates(token)
+          .then(() => {
+            if (token === revision && !quitting) publish();
+          })
+          .catch(() => {});
       return;
     }
     refreshInspection?.();
@@ -1092,7 +1121,10 @@ async function start() {
       event.senderFrame !== settings.webContents.mainFrame
     )
       throw Error("Invalid workbench");
-    if (input === undefined) return state();
+    if (input === undefined) {
+      if (!latest && session) await loadSessionRates(revision).catch(() => {});
+      return state();
+    }
     if (!input || typeof input !== "object" || !("op" in input))
       throw Error("Invalid request");
     if (

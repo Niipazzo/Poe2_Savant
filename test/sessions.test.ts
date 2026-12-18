@@ -268,3 +268,11 @@ it("revises closed craft inputs without rewriting scans, closing reason or origi
     }),
   ).toThrow();
 });
+it("retains approximate spending until a cost is corrected", () => {
+  const s = apply(stage(start(first), fast), { ...confirm, estimated: true });
+  expect(balance(s)).toMatchObject({ spent: 5, estimated: true });
+  expect(effectiveSteps(s)[0]?.estimated).toBe(true);
+  const revised = apply(s, { op: "correct", step: 1, cost: 7 });
+  expect(balance(revised)).toEqual({ spent: 7, remaining: 143 });
+  expect(effectiveSteps(revised)[0]?.estimated).toBe(false);
+});
