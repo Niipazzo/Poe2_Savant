@@ -1,6 +1,7 @@
 import { Captures } from "./Captures";
 import { PriceDisplay } from "./priceDisplay";
 import { RecipesPage } from "./RecipesPage";
+import { NextCraft } from "./NextStep";
 import { Glance } from "./Advice";
 import { MechanicsPage } from "./MechanicsPage";
 import { KnowledgePage } from "./KnowledgePage";
@@ -594,7 +595,16 @@ function Details({
       )}
       {assessment?.advice && decision?.verdict === "Manual Review" && (
         <>
-          <Glance advice={assessment.advice} />
+          {result.pool && !result.pool.preview && assessment.next ? (
+            <NextCraft
+              key={assessment.next.scanId}
+              view={result.pool}
+              advice={assessment.advice}
+              context={assessment.next}
+            />
+          ) : (
+            <Glance advice={assessment.advice} />
+          )}
           {!!assessment.recipeCount && (
             <small>
               {assessment.recipeCount} recipe matches · Alt+4 → Recipes

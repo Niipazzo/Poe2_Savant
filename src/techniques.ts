@@ -75,6 +75,7 @@ export function price(row: ReturnType<typeof quote>) {
     .join(" · ");
 }
 type Option = ReturnType<typeof quote> & {
+  risk?: number[];
   caution?: string;
   name: string;
   effect: string;
@@ -217,6 +218,7 @@ export function techniques(
         rows.push({
           ...quote(["Orb of Annulment", "Omen of Light"], prices),
           kind: "Removal",
+          risk: [input.original.indexOf(loss.join(" / "))],
           name: "Orb of Annulment + Omen of Light",
           effect: "Remove only a desecrated modifier",
           caution: "Lose " + loss.join(" / "),
@@ -251,9 +253,13 @@ export function techniques(
     names: string[],
     effect: string,
     detail: string,
+    riskRolls?: Tier[],
   ) =>
     rows.push({
       ...quote(names, prices),
+      ...(riskRolls
+        ? { risk: riskRolls.map((t) => installed.indexOf(t)) }
+        : {}),
       kind,
       name: names.join(" + "),
       effect,
@@ -556,6 +562,7 @@ export function techniques(
             ["Orb of Annulment", omen],
             "Remove one " + side.toLowerCase(),
             risk(selected),
+            selected,
           );
           if (
             selected.length >= 2 &&
@@ -567,6 +574,7 @@ export function techniques(
               ["Orb of Annulment", omen, "Omen of Greater Annulment"],
               "Remove two " + side.toLowerCase() + "es",
               risk(selected),
+              selected,
             );
         }
         const replace = replaceable.filter((t) => t.side === side);
@@ -581,6 +589,7 @@ export function techniques(
             ["Chaos Orb", "Omen of " + direction(side) + " Erasure"],
             "Replace one " + side.toLowerCase(),
             risk(replace) + ". New side unrestricted within open slots.",
+            replace,
           );
       }
       if (!magic)
@@ -597,6 +606,7 @@ export function techniques(
             (low.length > 1
               ? ". Tied targets · stop if any must survive."
               : ". Confirm only this modifier is highlighted. Replacement is random."),
+          low,
         );
     }
   }

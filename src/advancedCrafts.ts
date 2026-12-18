@@ -140,6 +140,7 @@ export function targetedChaos(
       ...estimate(names),
       name: names.join(" + "),
       kind: "Removal",
+      risk: [installed.indexOf(target)],
       effect:
         "Check lowest " +
         side.toLowerCase() +

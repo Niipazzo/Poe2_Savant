@@ -1,5 +1,6 @@
 import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
+import { askSignals } from "./askSignals";
 import { matchRecipes, library } from "./recipes";
 import { techniques } from "./techniques";
 import { sourceURLs } from "./coverage";
@@ -633,6 +634,47 @@ async function start() {
                 pinnedMatches: pinned?.id === data.pin?.id,
               });
             const budget = tracking && session ? balance(session) : null;
+            const sell = data.items.find((r) => r.type === "As-is");
+            const checked = data.items.find((r) => r.type === "Checked");
+            const conflict =
+              sell &&
+              checked &&
+              checked.at >= sell.at &&
+              (checked.converted === null ||
+                checked.converted !== sell.converted);
+            value.next = {
+              scanId: inspectionId,
+              trade: policy.trade,
+              budget:
+                budget?.remaining === null
+                  ? null
+                  : Math.min(
+                      policy.investment,
+                      budget?.remaining ?? policy.investment,
+                    ),
+              sale:
+                data.compatible && sell && Date.now() - sell.at < 3600000
+                  ? sell.converted
+                  : null,
+              signals:
+                rollView?.input && !rollView.preview
+                  ? askSignals(
+                      join(home, "captures.sqlite"),
+                      rollView.input,
+                      Date.now(),
+                    )
+                  : [],
+              block: modifierConflict
+                ? "Conflicting modifier evidence."
+                : tracking && session?.pending
+                  ? "Reconcile the change in Workbench first."
+                  : conflict
+                    ? "Recheck conflicting sale estimates."
+                    : value.decision.verdict === "Sell" ||
+                        value.decision.verdict === "Vendor"
+                      ? "Stop · " + value.decision.verdict
+                      : "",
+            };
             report +=
               "\n" +
               JSON.stringify({

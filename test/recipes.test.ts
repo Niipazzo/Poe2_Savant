@@ -316,3 +316,46 @@ it("never targets a desecrated suffix with a vial", () => {
   );
   expect(advice.rows.some((r) => r.name.startsWith("Bloodvial"))).toBe(false);
 });
+import { rankNext } from "../src/nextCraft";
+const context = {
+  budget: 50,
+  trade: 20,
+  sale: null,
+  signals: [],
+  block: "",
+  scanId: 1,
+};
+it("ranks one actual step, with independent price and stop gates", () => {
+  const pick = (
+    costs: Record<string, number>,
+    text = sandals,
+    ctx: Parameters<typeof rankNext>[2] = context,
+  ) => {
+    const { view, advice } = scan(text, costs);
+    return rankNext(view, advice, ctx);
+  };
+  const cheap = { "Essence of the Body": 3, "Greater Essence of the Body": 4 };
+  expect(pick(cheap).first?.row.name).toBe("Essence of the Body");
+  expect(
+    pick({ ...cheap, "Greater Essence of the Body": 2 }).first?.row.name,
+  ).toBe("Greater Essence of the Body");
+  expect(pick({}, route.start).stop).toMatch(/Missing price/);
+  expect(pick({ "Orb of Transmutation": 1 }, route.start).first?.row.cost).toBe(
+    1,
+  );
+  expect(pick(cheap, sandals, { ...context, budget: 2 }).stop).toMatch(
+    /budget/,
+  );
+  expect(
+    pick({ "Exalted Orb": 1 }, route.hit, { ...context, sale: 30 }).stop,
+  ).toMatch(/sell-now/);
+});
+it("requires releasing the specific at-risk roll", () => {
+  const { view, advice } = scan(route.hit, {
+    "Chaos Orb": 1,
+    "Omen of Dextral Erasure": 2,
+  });
+  expect(rankNext(view, advice, context).first).toBeUndefined();
+  const released = view.input!.installed.map((t) => t.side === "Suffix");
+  expect(rankNext(view, advice, context, released).first?.row.cost).toBe(3);
+});

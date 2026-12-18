@@ -163,6 +163,7 @@ type RollInput = Scope & {
   installed: Tier[];
   baseTags: string[];
   removalExtras: Tier[];
+  grades?: { tier: number | null; marked: boolean }[];
   original: string[];
   rolled: number[][];
   tagExcluded: number;
@@ -331,6 +332,10 @@ export function resolvePool(
       rolled: [...groups.values()].map((lines) =>
         lines.flatMap((l) => l.values),
       ),
+      grades: [...groups.values()].map(([m]) => ({
+        tier: m?.tier ?? null,
+        marked: !!m?.evidence?.startsWith("{ Desecrated "),
+      })),
       original: [...groups.values()].map((lines) =>
         lines.map((l) => l.text).join(" / "),
       ),

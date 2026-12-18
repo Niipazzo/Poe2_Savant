@@ -1693,3 +1693,16 @@ legend {
 .captures .reviewed-asks[open] > summary {
   margin-bottom: 14px;
 }
+.next-craft summary {
+  cursor: pointer;
+}
+.next-craft label,
+.next-craft details div {
+  display: block;
+  margin: 5px 0;
+  color: #ddd;
+}
+.next-craft details[open] {
+  max-height: 180px;
+  overflow: auto;
+}
