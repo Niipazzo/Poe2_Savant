@@ -45,6 +45,9 @@ export type Tier = {
   bounds: [number, number][];
   weight: Weight;
 };
+export function zeroWeight(t: Tier) {
+  return t.weight.kind === "confirmed" && t.weight.value === 0;
+}
 export type Pool = {
   activated?: true;
   patch: string;
@@ -301,7 +304,7 @@ export function resolvePool(
         m.level <= item.level &&
         left[m.side] > 0 &&
         !occupied.has(m.group) &&
-        !(m.weight.kind === "confirmed" && m.weight.value === 0),
+        !zeroWeight(m),
     )
     .sort(
       (a, b) =>

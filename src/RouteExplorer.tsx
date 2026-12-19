@@ -1,3 +1,4 @@
+import { zeroWeight } from "./pools";
 import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
 import { balance, same } from "./sessions";
@@ -42,7 +43,7 @@ export function Simulation({
       [
         ...new Set(
           input?.tiers
-            .filter((t) => t.level <= input.level)
+            .filter((t) => t.level <= input.level && !zeroWeight(t))
             .map((t) => t.group),
         ),
       ].sort(),
@@ -70,7 +71,11 @@ export function Simulation({
     missing ||
     (!!floor &&
       !input?.tiers.some(
-        (t) => t.group === goal && t.level === floor && t.level <= input.level,
+        (t) =>
+          t.group === goal &&
+          t.level === floor &&
+          t.level <= input.level &&
+          !zeroWeight(t),
       ));
 
   const [history, travel] = useState<{ state: State; name: string }[]>([]);
@@ -229,7 +234,10 @@ export function Simulation({
                 input.tiers
                   .filter(
                     (t) =>
-                      t.group === goal && t.level <= input.level && t.level > 0,
+                      t.group === goal &&
+                      t.level <= input.level &&
+                      !zeroWeight(t) &&
+                      t.level > 0,
                   )
                   .map((t) => t.level),
               ),

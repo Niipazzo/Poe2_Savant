@@ -1,10 +1,5 @@
-// One supported release. A detected build must match all three client fields.
-export const release = Object.freeze({
-  build: "27491293",
-  version: "1.0.0c",
-  patch: "1.0",
-  league: "Conquerors of Wraeclast",
-});
+import { release } from "./release";
+export { release };
 export type EntityId<K extends string> = Readonly<{ kind: K; id: string }>;
 export type KnowledgeIdentity = EntityId<"knowledge"> & ScopeIdentity;
 export interface ContextSource {

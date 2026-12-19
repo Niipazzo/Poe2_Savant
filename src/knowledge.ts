@@ -56,7 +56,13 @@ const tier = z.strictObject({
   rules: z.array(z.tuple([text, z.boolean()])).min(1),
   lines: strings.min(1),
   bounds: ranges,
-  weight: z.strictObject({ kind: z.literal("unknown") }),
+  weight: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("unknown") }),
+    z.strictObject({
+      kind: z.literal("confirmed"),
+      value: z.number().nonnegative(),
+    }),
+  ]),
 });
 
 const entity = z.discriminatedUnion("kind", [

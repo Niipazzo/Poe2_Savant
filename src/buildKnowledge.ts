@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { release, type GameContext } from "./gameContext";
-import type { PoolView } from "./pools";
+import { zeroWeight, type PoolView } from "./pools";
 import type { Entity } from "./knowledge";
 
 const text = z.string().trim().min(1).max(256);
@@ -186,6 +186,7 @@ export function buildFit(
                 (t) =>
                   t.group === group &&
                   t.level <= input.level &&
+                  !zeroWeight(t) &&
                   (missing[0]!.minimum === undefined ||
                     Math.max(...(t.bounds[0] ?? [])) >= missing[0]!.minimum),
               )
