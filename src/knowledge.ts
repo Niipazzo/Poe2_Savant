@@ -270,14 +270,25 @@ export function resolveKnowledge(
   const classTokens = new Set<string>();
   for (const c of rows)
     if (c.kind === "class") {
-      const allowed = new Set(["Normal", "Magic", "Rare"]);
+      const allowed = new Set<string>();
       for (const s of c.states ?? []) {
-        if (allowed.has(s.rarity) || s.Prefix + s.Suffix === 0)
+        if (
+          allowed.has(s.rarity) ||
+          (s.rarity === "Normal"
+            ? s.Prefix + s.Suffix !== 0
+            : s.Prefix + s.Suffix === 0) ||
+          (["Normal", "Magic", "Rare"].includes(s.rarity) &&
+            s.named !== (s.rarity === "Rare"))
+        )
           throw Error("Invalid state");
         allowed.add(s.rarity);
       }
       for (const s of c.states ?? [])
-        if (s.transitions.some((t) => !allowed.has(t)))
+        if (
+          s.transitions.some(
+            (t) => !allowed.has(t) && t !== "Magic" && t !== "Rare",
+          )
+        )
           throw Error("Invalid transition");
       for (const alias of new Set([c.id, c.name, c.label ?? c.name])) {
         if (classTokens.has(alias)) throw Error("Duplicate class " + alias);

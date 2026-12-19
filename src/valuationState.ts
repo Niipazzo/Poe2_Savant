@@ -26,6 +26,7 @@ export function stateKey(
       return;
     rolls.push(JSON.stringify([t.id, t.bounds.map(([n]) => n)]));
   }
+  const groups = new Map<number, number>();
   return JSON.stringify([
     i.category,
     i.base,
@@ -35,7 +36,10 @@ export function stateKey(
     item.restrictions,
     item.mods
       .filter((m) => ["Implicit", "Enchant", "Rune"].includes(m.type ?? ""))
-      .map((m) => m.text),
+      .map((m) => {
+        if (!groups.has(m.instance)) groups.set(m.instance, groups.size);
+        return [m.type, groups.get(m.instance), m.text];
+      }),
     rolls.sort(),
   ]);
 }

@@ -130,7 +130,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     )
       return result("Choose the affix that was removed.");
     if (custom?.change?.sequential) {
-      const options = replacementChoices(view, custom, before[remove]!);
+      const options = replacementChoices(view, custom, before[remove]);
       if (!ids.length) return result("Choose a replacement.", options);
       const selected = options.find((t) => t.id === ids[0]);
       if (ids.length !== 1 || !selected)

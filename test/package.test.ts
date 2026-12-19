@@ -45,6 +45,15 @@ it("activates only explicit records on a different patch", async () => {
     expect(active.actions).toEqual([]);
     expect(active.recipes).toEqual([]);
     expect(active.pool.patch).toBe("2.0");
+    write("knowledge-package.json", rows + " ");
+    const blocked = loadKnowledge(
+      home,
+      { bases: [], mods: [] },
+      reference,
+      release,
+    );
+    expect(blocked.status).toContain("Manual Review");
+    expect(blocked.currencies.size).toBe(0);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

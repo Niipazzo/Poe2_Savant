@@ -85,7 +85,9 @@ async function start() {
     join(home, "knowledge.sqlite"),
     join(workerRoot, "storage-worker.js"),
   );
-  const bootstrap = await loadCatalogue(storage);
+  const bootstrap = selection.format
+    ? { bases: [], mods: [] }
+    : await loadCatalogue(storage);
   const lifecycle: { knowledgeChanged?: () => void } = {};
   const defaults = selection.sequence
     ? [bundledPool]

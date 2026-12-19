@@ -719,3 +719,23 @@ it("drops retired records from a full inventory without reviving dependent actio
     f.close();
   }
 });
+
+it("applies an approved delta without treating omissions as retirement @smoke", () => {
+  const f = fixture();
+  try {
+    const original = f.rows();
+    const delta = JSON.stringify([
+      { id: "fixture:new", name: "New Coin", kind: "currency", requires: [] },
+    ]);
+    writeFileSync(join(f.home, "knowledge-delta.json"), delta);
+    const a = f.apply({ delta: hash(delta) });
+    expect(a.status).toBe("Activated");
+    expect(a.currencies.get("fixture:new")).toBe("New Coin");
+    expect(f.rows()).toHaveLength(original.length + 1);
+    expect(f.open().pool.revision).toBe(a.pool.revision);
+    expect(f.apply({ delta: hash("wrong") }).status).toMatch(/Quarantined/);
+    expect(f.open().pool.revision).toBe(a.pool.revision);
+  } finally {
+    f.close();
+  }
+});

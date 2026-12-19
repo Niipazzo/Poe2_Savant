@@ -130,7 +130,11 @@ export function compileAction(
     }
     switch (instruction.kind) {
       case "rarity":
-        if (plan.to !== from || from === "Rare" || from === instruction.to)
+        if (
+          plan.to !== from ||
+          (from === "Rare" && instruction.to === "Magic") ||
+          from === instruction.to
+        )
           throw Error("Invalid rarity transition");
         plan.to = instruction.to;
         break;

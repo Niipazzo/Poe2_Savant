@@ -393,3 +393,18 @@ it("carries a custom rarity and asymmetric capacity through the scan and simulat
     parseItem(route.pair.replace("Magic", "Other"), active.acquisition).status,
   ).toBe("Unsupported");
 });
+
+it("requires a declared transition to leave a standard state for a custom rarity", async () => {
+  const { permits } = await import("../src/identities");
+  const state = {
+    rarity: "Rare",
+    Prefix: 3,
+    Suffix: 3,
+    named: true,
+    transitions: ["Tempered"],
+  };
+  expect(
+    permits({ category: "Boots", states: [state] }, "Rare", "Tempered"),
+  ).toBe(true);
+  expect(permits({ category: "Boots" }, "Rare", "Tempered")).toBe(false);
+});

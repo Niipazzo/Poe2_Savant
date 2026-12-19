@@ -62,11 +62,13 @@ export function matchesBuild(
   );
 }
 // An unconfirmed custom release must not advance the profile's sequence.
+export function blockRelease() {
+  selection = Object.freeze({ ...selection, blocked: true });
+}
 export function requireBuild(
   game: Pick<Release, "build" | "version" | "patch"> | undefined,
 ) {
-  if (selection.sequence && !matchesBuild(game))
-    selection = Object.freeze({ ...selection, blocked: true });
+  if (selection.sequence && !matchesBuild(game)) blockRelease();
 }
 export function workerName() {
   return prefix + JSON.stringify(selection);

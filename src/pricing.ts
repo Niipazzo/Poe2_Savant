@@ -199,6 +199,31 @@ export function priceInspection(
   const ledger = request.market.ledger;
   const wrongMarket =
     !!(
+      ledger?.provider?.expiresAt !== undefined &&
+      ledger.provider.expiresAt <= now &&
+      [
+        ...Object.values(request.market.conversions ?? {}),
+        ...request.market.items.flatMap((r) =>
+          r.conversion ? [r.conversion] : [],
+        ),
+        ...(request.market.sales ?? []).flatMap((r) =>
+          r.conversion ? [r.conversion] : [],
+        ),
+      ].some(
+        (q) =>
+          q.trusted &&
+          q.route.some(
+            (id, i) =>
+              i > 0 &&
+              !ledger.manual.some(
+                (m) =>
+                  (m.from === id && m.to === q.route[i - 1]) ||
+                  (m.to === id && m.from === q.route[i - 1]),
+              ),
+          ),
+      )
+    ) ||
+    !!(
       ledger &&
       (ledger.league !== scope.league ||
         ledger.patch !== scope.patch ||
@@ -549,6 +574,9 @@ export function priceInspection(
     delete value.next;
   const expiry = Math.min(
     value.staleAt ?? Infinity,
+    ledger?.provider?.expiresAt && ledger.provider.expiresAt > now
+      ? ledger.provider.expiresAt
+      : Infinity,
     ...(data.sales ?? []).flatMap((s) =>
       s.conversion?.trusted &&
       s.conversion.route.length > 1 &&

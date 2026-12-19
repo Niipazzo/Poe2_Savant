@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { selection as manifest, requireBuild } from "./release";
+import { selection as manifest, requireBuild, blockRelease } from "./release";
 import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
@@ -60,10 +60,13 @@ const review = z
         reason: z.enum(["removed", "deprecated"]),
       }),
     ),
+    delta: digest.optional(),
     replacement: digest.optional(),
     rollback: digest.optional(),
   })
-  .refine((x) => !(x.replacement && x.rollback));
+  .refine(
+    (x) => [x.delta, x.replacement, x.rollback].filter(Boolean).length <= 1,
+  );
 const snapshot = z.strictObject({
   ...binding,
   build: z.literal(release.build),
@@ -194,10 +197,19 @@ export function loadKnowledge(
       for (const r of entry.remove) removed.add(r.id);
     }
 
-    const initial = manifest.format
-      ? facts.nonempty().parse(packageBody(home, manifest))
-      : seed(book, pool, registry);
-    if (manifest.format) resolveKnowledge(initial, removed, pool, "validation");
+    let initial: Entity[] = [];
+    if (manifest.format) {
+      try {
+        const candidate = facts.nonempty().parse(packageBody(home, manifest));
+        resolveKnowledge(candidate, removed, pool, "validation");
+        initial = candidate;
+      } catch {
+        // A reviewed digest alone cannot establish semantic compatibility.
+        // Leave the previous release untouched and disable the rejected scope.
+        blockRelease();
+        last = undefined;
+      }
+    } else initial = seed(book, pool, registry);
     if (
       !manifest.format &&
       manifest.sequence &&
@@ -217,7 +229,11 @@ export function loadKnowledge(
     });
     const starterId = hash(JSON.stringify(starter));
     let current = last ? read(String(last.active)) : starter;
-    let id = last ? String(last.active) : save(current);
+    let id = last
+      ? String(last.active)
+      : manifest.blocked
+        ? starterId
+        : save(current);
     let rows = manifest.format ? current.rows : withClasses(current.rows);
     const key = (snapshotId = id) =>
       hash(
@@ -254,13 +270,23 @@ export function loadKnowledge(
         for (const r of change.remove) removed.add(r.id);
         status = "Confirmed exclusions";
         try {
-          if (change.replacement || change.rollback) {
+          if (change.delta || change.replacement || change.rollback) {
             const proposed = change.rollback
               ? read(change.rollback)
               : (() => {
-                  const body = readFileSync(file("replacement"), "utf8");
-                  if (hash(body) !== change.replacement)
-                    throw Error("Checksum mismatch");
+                  const body = readFileSync(
+                    file(change.delta ? "delta" : "replacement"),
+                    "utf8",
+                  );
+                  const origin = change.delta ?? change.replacement;
+                  if (hash(body) !== origin) throw Error("Checksum mismatch");
+                  const incoming = facts.parse(JSON.parse(body));
+                  const keys = new Set(incoming.map((r) => r.id));
+                  if (keys.size !== incoming.length)
+                    throw Error("Duplicate update");
+                  const merged = change.delta
+                    ? [...rows.filter((r) => !keys.has(r.id)), ...incoming]
+                    : incoming;
                   return snapshot.parse({
                     ...scope,
                     build: change.build,
@@ -268,8 +294,8 @@ export function loadKnowledge(
                     source: change.source,
                     reuse: change.permission,
                     checked: change.checked,
-                    origin: change.replacement,
-                    rows: JSON.parse(body) as unknown,
+                    origin,
+                    rows: merged,
                   });
                 })();
             complete(rows, proposed.rows, removed);

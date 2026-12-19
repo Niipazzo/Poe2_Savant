@@ -273,6 +273,18 @@ it("prices without a strategy and compares two verified paths against sale inclu
   input.tiers.forEach((t) => {
     t.bounds = t.bounds.map(([lo]) => [lo, lo]);
   });
+  const block = (type: string) =>
+    stateKey(
+      {
+        ...inspection.scan,
+        mods: [
+          ...inspection.scan.mods,
+          { ...inspection.scan.mods[0]!, type, instance: 100 },
+        ],
+      },
+      view,
+    );
+  expect(block("Implicit")).not.toBe(block("Rune"));
   const sales = input.tiers.map((tier, i) => ({
     state: stateKey(inspection.scan, view, { tier, rarity: "Rare" })!,
     type: "Sale" as const,
@@ -286,6 +298,24 @@ it("prices without a strategy and compares two verified paths against sale inclu
     market: { ...market, sales },
   });
   expect(auto.value.decision.verdict).toBe("Craft");
+  const expiring = {
+    ...market,
+    sales,
+    ledger: {
+      ...ledger,
+      provider: {
+        league: ledger.league,
+        patch: ledger.patch,
+        at: 100,
+        expiresAt: 110,
+        pairs: [],
+      },
+    },
+  };
+  expect(
+    priceInspection(inspection, { ...request, market: expiring }).expiry,
+  ).toBe(110);
+
   expect(
     priceInspection(inspection, {
       ...request,
@@ -375,8 +405,8 @@ it("returns the same scoped ranking and vetoes with replaceable local evidence",
   const a = await runInspection(route.pair, env, request, () =>
     Promise.resolve(request.market),
   );
-  const b = await runInspection(route.pair, env, request, async () =>
-    structuredClone(request.market),
+  const b = await runInspection(route.pair, env, request, () =>
+    Promise.resolve(structuredClone(request.market)),
   );
   if (a.status !== "Item" || b.status !== "Item") throw Error("fixture");
   expect(a.result.workflow).toEqual(b.result.workflow);

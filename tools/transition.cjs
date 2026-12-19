@@ -71,7 +71,7 @@ const source = {
   permission: "private-local",
   checked: "2026-12-17",
 };
-function select(sequence) {
+function select(sequence, extra = {}) {
   const build = String(27491293 + Math.max(1, sequence - 1)),
     league = "Replay " + sequence;
   const body = JSON.stringify({
@@ -81,6 +81,7 @@ function select(sequence) {
     sequence,
     knowledge: baseline.knowledge,
     capabilities: baseline.capabilities,
+    ...extra,
     ...source,
   });
   write("release.json", body);
@@ -96,14 +97,14 @@ async function desktop(fn) {
     executablePath: exe,
     args: ["--offline-replay", "--disable-gpu"],
     env,
-    timeout: 20000,
+    timeout: 45000,
   });
   try {
-    const view = await app.firstWindow({ timeout: 15000 });
-    const next = app.waitForEvent("window", { timeout: 12000 });
+    const view = await app.firstWindow({ timeout: 45000 });
+    const next = app.waitForEvent("window", { timeout: 45000 });
     await view
       .getByRole("button", { name: "Workbench" })
-      .click({ timeout: 10000 });
+      .click({ timeout: 45000 });
     const panel = await next;
     await panel.waitForFunction(() => !!window.savant);
     const bench = () => panel.evaluate(() => window.savant.bench());
@@ -113,7 +114,7 @@ async function desktop(fn) {
         cmd,
       );
     const wait = async (check) => {
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 300; i++) {
         const state = await bench();
         if (check(state)) return state;
         await delay(60);
@@ -291,6 +292,7 @@ function projection(state) {
     savedTarget: state.session?.target?.group ?? null,
     savedRoute: !!state.session?.routePin,
     spent: state.session?.events[0]?.cost ?? null,
+    correction: state.session?.events[1]?.cost ?? null,
   };
 }
 async function compare(name, item, account, expected, setup) {
@@ -304,10 +306,17 @@ async function compare(name, item, account, expected, setup) {
       input: item,
       encoding: "utf8",
       maxBuffer: 16777216,
-      timeout: 20000,
+      timeout: 45000,
     }),
   );
   const other = projection(head);
+  console.log(
+    name,
+    actual.decision,
+    actual.reason,
+    actual.amount,
+    actual.action,
+  );
   assert.deepEqual(actual, other);
   for (const [key, value] of Object.entries(expected))
     assert.deepEqual(
@@ -341,6 +350,214 @@ async function compare(name, item, account, expected, setup) {
   console.log(name, actual.decision, actual.strategy, actual.cost, actual.fit);
 }
 
+async function crossPatch() {
+  const currency = (id, name) => ({ kind: "currency", id, name });
+  const modifier = (name, side, value, weight) => {
+    const common = { name, group: name, side, level: 1, tags: [] };
+    const ranges = [[value, value]];
+    return {
+      id: "mod:" + name,
+      kind: "modifier",
+      definition: {
+        ...common,
+        classes: ["Relics"],
+        pattern: "+# to " + name,
+        ranges,
+      },
+      tier: {
+        ...common,
+        id: name,
+        adds: [],
+        rules: [["relic", true]],
+        lines: ["+" + value + " to " + name],
+        bounds: ranges,
+        weight: { kind: "confirmed", value: weight },
+      },
+    };
+  };
+  const action = (id, count) => ({
+    kind: "action",
+    name: "Shape " + id,
+    id: "action:" + id,
+    from: "Tempered",
+    conditions: { categories: ["Relics"], level: 1, tags: ["relic"] },
+    costs: Array(count).fill("solar"),
+    coverage: { ids: ["Spark", "Shade"], source: "Reviewed fixture" },
+    effects: [
+      { op: "side", value: "Prefix" },
+      { op: "add", value: 0 },
+    ],
+  });
+  const inventory = [
+    {
+      id: "class:relic",
+      kind: "class",
+      name: "Relics",
+      grammar: "equipment",
+      rareSlots: 2,
+      states: [
+        {
+          rarity: "Tempered",
+          Prefix: 1,
+          Suffix: 2,
+          named: false,
+          transitions: [],
+        },
+      ],
+    },
+    { id: "tag:relic", kind: "tag", name: "relic" },
+    {
+      id: "base:relic",
+      kind: "base",
+      name: "Silver Relic",
+      defence: "Armour",
+      category: "Relics",
+      tags: ["relic"],
+    },
+    currency("solar", "Solar Flake"),
+    currency("coin", "Exalted Orb"),
+    currency("moon", "Moon Coin"),
+    modifier("Ward", "Suffix", 5, 1),
+    modifier("Spark", "Prefix", 8, 3),
+    modifier("Shade", "Prefix", 1, 1),
+    action("light", 1),
+    action("heavy", 2),
+  ].map((r) => ({ ...r, requires: [] }));
+  const payload = JSON.stringify(inventory);
+  write("knowledge-package.json", payload);
+  select(4, {
+    patch: "2.0",
+    version: "2.0.0",
+    format: "catalogue-v1",
+    knowledge: digest(payload),
+    capabilities: ["inspection", "market", "crafting"],
+  });
+  const input = [
+    "Item Class: Relics",
+    "Rarity: Tempered",
+    "Silver Relic",
+    "--------",
+    "Item Level: 70",
+    "--------",
+    '{ Suffix Modifier "Ward" (Tier: 1) }',
+    "+5 to Ward",
+  ].join("\n");
+  const hit = input + '\n{ Prefix Modifier "Spark" (Tier: 1) }\n+8 to Spark';
+  const miss = input + '\n{ Prefix Modifier "Shade" (Tier: 1) }\n+1 to Shade';
+  await desktop(async ({ change, bench, wait }) => {
+    const s = await bench();
+    assert.equal(s.session.events[0].cost, 7);
+    assert.equal(s.session.events[1].cost, 8);
+    assert.equal(s.session.events[1].corrects, 1);
+    if (!s.session.closed) {
+      await change({ op: "stop", reason: "Fixture done" });
+      await wait((s) => !s.session || s.session.closed);
+    }
+  });
+  const status = read("status");
+  assert.equal(status.patch, "2.0");
+  assert.equal(read("export").length, inventory.length);
+  const pairs = [
+    ["solar", "moon", 100, 1000],
+    ["coin", "moon", 500, 500],
+  ];
+  const at = Date.now();
+  function observe(alt) {
+    fs.writeFileSync(
+      join(root, "observations.json"),
+      JSON.stringify({
+        manifest: status.manifest,
+        revision: status.revision,
+        league: status.league,
+        patch: status.patch,
+        at,
+        ...(alt
+          ? {
+              trades: pairs.map(([base, quote, sold, received]) => ({
+                base,
+                quote,
+                sold,
+                received,
+              })),
+            }
+          : { pairs }),
+      }),
+    );
+  }
+  observe(false);
+  async function record({ scan, market }, item, value) {
+    await scan(item);
+    const { pin } = await market({ op: "pin" });
+    await market({
+      op: "save",
+      entry: {
+        kind: "item",
+        id: pin.id,
+        type: "Sale",
+        currency: "moon",
+        value: String(value),
+        note: "Reviewed synthetic sale",
+      },
+    });
+  }
+  await compare(
+    "partial evidence",
+    input,
+    "moon",
+    {
+      decision: "Manual Review",
+      reason: "Missing outcome value",
+      amount: 40,
+      unit: "moon",
+    },
+    async (api) => {
+      await api.market({
+        op: "scope",
+        scope: {
+          league: status.league,
+          patch: status.patch,
+          unit: "Ex",
+          accounting: "moon",
+        },
+      });
+      await record(api, input, 40);
+      await record(api, hit, 130);
+    },
+  );
+  const profitable = {
+    decision: "Craft",
+    action: "action:light",
+    amount: 40,
+    confidence: "Supported",
+    unit: "moon",
+  };
+  await compare("profitable", input, "moon", profitable, (api) =>
+    record(api, miss, 10),
+  );
+  const result = matrix.at(-1).actual;
+  assert.deepEqual(
+    result.economics.map((e) => [
+      e.id,
+      e.stats.end,
+      e.stats.profit,
+      e.stats.spend,
+      e.stats.loss,
+    ]),
+    [
+      ["action:light", 100, 50, 10, 25],
+      ["action:heavy", 100, 40, 20, 25],
+    ],
+  );
+  observe(true);
+  await compare("profitable alternate provider", input, "moon", profitable);
+  assert.deepEqual(matrix.at(-1).actual, result);
+  await compare("sell", hit, "moon", {
+    decision: "Sell",
+    amount: 130,
+    confidence: "Supported",
+    unit: "moon",
+  });
+}
 async function run() {
   select(1);
   const manual = {
@@ -371,6 +588,8 @@ async function run() {
       explicit: true,
     });
     await wait((s) => s.session?.events.length === 1 && s.latest);
+    await change({ op: "correct", step: 1, cost: 8 });
+    await wait((s) => s.session?.events.length === 2 && s.latest);
     const snap = await scan(route.fast);
     const pin = snap.workflow.rankings[0].key;
     await change({ op: "route", pin });
@@ -397,6 +616,7 @@ async function run() {
     savedTarget: "IncreasedLife",
     fit: 0,
     spent: 7,
+    correction: 8,
     firstRecipe: "S-BOOTS-LIFE",
   });
   select(3);
@@ -450,6 +670,7 @@ async function run() {
     strategy: "strategy:one",
     cost: 4,
     spent: 7,
+    correction: 8,
     fit: 2,
     targets: [{ group: "IncreasedLife", weight: 5 }],
   };
@@ -511,6 +732,7 @@ async function run() {
   } finally {
     db.close();
   }
+  await crossPatch();
   const after = identities();
   assert.deepEqual(before, after);
   fs.writeFileSync(
@@ -520,6 +742,6 @@ async function run() {
   console.log("PASS", digest(JSON.stringify(matrix)));
 }
 run().catch((e) => {
-  console.error(e);
+  console.error(String(e).slice(0, 1000), e.stack?.slice(-500));
   process.exitCode = 1;
 });

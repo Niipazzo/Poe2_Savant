@@ -217,7 +217,10 @@ export function observedOutcomes(
   if (!i || !market.ledger) return [];
   const currencyId = market.ledger.account;
   return reviewedPaths(view).map(({ program, pool, coverage }) => {
-    const values: Record<string, Money> = Object.create(null);
+    const values: Record<string, Money> = Object.create(null) as Record<
+      string,
+      Money
+    >;
     let at = now;
     for (const tier of pool.rows) {
       const key = stateKey(item, view, { tier, rarity: program.to });

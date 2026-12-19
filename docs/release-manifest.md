@@ -37,3 +37,5 @@ Reviewed scopes store market observations, discovery evidence and captures under
 ## Evidence
 
 Run npm run test:smoke for the unchanged-executable transition and npm run test:e2e for desktop approval, tampering and client parity. The [transition test](../test/transition.test.ts) hashes the executable, probe and storage worker on each restart. It changes only the league, then the build at the same patch and league. It checks rollback isolation, retired options, market evidence and original recorded costs. The desktop test supplies a simulated installed game through the OS adapter. It restarts the same fixture for a league switch, mismatched build, approved build and tampered bytes. Full packaged expansion evidence is tracked in #98.
+
+For a partial update write only the added or edited complete entities to knowledge-delta.json. Supply the digest in the review field delta in place of replacement or rollback. The parent revision and independent approval still apply. Absent IDs stay unchanged. A full replacement may omit explicitly retired identities. The retirement record remains effective on rollback.
