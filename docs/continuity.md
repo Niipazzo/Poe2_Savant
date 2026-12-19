@@ -8,9 +8,9 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 - [Pending decisions](gaps/) carry forward ticket-specific decisions until reconciled with product docs. See [conventions](conventions.md).
 - [GitHub issues](https://github.com/Niipazzo/Poe2_Savant/issues) hold acceptance criteria and planned work. When an agreement changes behavior, record it in the appropriate ticket or project doc and explicitly distinguish proposals from implemented behavior. Update this handoff when priorities or durable preferences change.
 
-## Current priority · 2026-12-18
+## Current priority · 2026-12-19
 
-[Framework v1](framework-v1.md) precedes M2 expansion. Start with #76 on the framework-v1 integration branch. Follow [ADR 0006](adr/0006-framework-v1.md). PR #70 merged. Draft #75 for #62 is separate. Verify live status before resuming.
+[Framework v2](framework-v2.md) precedes M2 expansion. Start with [#90](https://github.com/Niipazzo/Poe2_Savant/issues/90) on framework-v2. Follow [ADR 0007](adr/0007-framework-v2.md) and [ADR 0006](adr/0006-framework-v1.md). The branch includes all seven v1 phases through 6b14c09. At planning time PRs #83–#89 were still open against framework-v1. Verify ancestry before bringing in later changes. Keep #62 and draft PR #75 separate. PR #70 merged.
 
 ## Historical checkpoint · 2026-12-18
 

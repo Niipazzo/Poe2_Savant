@@ -46,3 +46,14 @@ Use synthetic knowledge and the same executable for both league snapshots. Recor
 - [ ] Compare scan, conversion, legal actions, simulation, recipes, route recommendations and valuation before and after restart. Confirm dependent content disappears and unrelated options survive.
 - [ ] Reject stale worker replies, incompatible rollback and partial imports. Verify Manual Review for affected unknowns and unchanged historical spending and evidence.
 - [ ] Run the standard checks above and record exceptions. No gameplay automation or live provider access is required for these fixtures.
+
+## Framework v2
+
+[ADR 0007](adr/0007-framework-v2.md) applies to each phase. Record the scope, input, expected result and observed result for each check. These are future acceptance checks for [#98](https://github.com/Niipazzo/Poe2_Savant/issues/98).
+
+- [ ] Run the shared workflows headlessly without Electron or React. Confirm both clients enforce the same exclusions, financial protections and player choices.
+- [ ] Use unchanged packaged desktop and headless artifacts. Record SHA-256 for executables, bundles, workers, manifests and active knowledge. Activate two approved synthetic releases through the ordinary production loader. Include a league-only change and a build change. Reject test-only release substitution.
+- [ ] Add a class, base, currencies, accounting unit, composed action, entirely new recipe ID, competing strategies and build archetype through reviewed data. Change weights, retire a mechanic and invalidate an interaction. Verify a personal target and blocked pin survive.
+- [ ] Switch between two prebuilt provider adapters using equivalent offline evidence. Compare prices, conversion routes, confidence, simulation outcomes, eligible choices, ranking and explanations across clients. Check a priceable item with no crafting strategy.
+- [ ] Verify insufficient evidence yields unknowns or Manual Review. Exercise failed activation, stale workers, incompatible and compatible rollback and restart. Confirm retired advice stays excluded and historical costs, observations and corrections remain unchanged.
+- [ ] Record static, unit, smoke, desktop and Windows build results. Document manual checks and limitations. No game automation, live provider access, distribution or release is required.

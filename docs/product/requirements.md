@@ -2,9 +2,13 @@
 
 ## Milestones
 
-### Framework v1 — Current priority
+### Framework v2 — Current priority
 
-[Seven migration phases](../framework-v1.md) precede further M2 expansion. Existing requirement IDs and product milestones remain stable. The same executable must accept a verified league transition through knowledge updates and exclude superseded content from active decisions. See [ADR 0006](../adr/0006-framework-v1.md).
+[Nine phases](../framework-v2.md) precede further M2 expansion. Headless and packaged clients must agree on domain decisions and reasons after a data-only expansion through the production release workflow. See [ADR 0007](../adr/0007-framework-v2.md) and [exit checks](../quality.md#framework-v2). Product requirement IDs and M1–M5 remain stable.
+
+### Framework v1 — Baseline
+
+[Seven migration phases](../framework-v1.md) supply the v2 baseline. The same executable must accept a verified league transition through knowledge updates and exclude superseded content from active decisions. See [ADR 0006](../adr/0006-framework-v1.md).
 
 ### M1 — Usable crafting assistant
 

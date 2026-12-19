@@ -2,7 +2,7 @@
 
 [Milestone](https://github.com/Niipazzo/Poe2_Savant/milestone/2) · [Binding decision](adr/0006-framework-v1.md) · [Exit checks](quality.md#framework-v1) · [Local knowledge review](active-knowledge.md)
 
-This migration takes priority over new feature work. The phases describe planned capabilities. Track completion on GitHub. Start issue branches from `framework-v1` and explicitly target it in phase PRs. Keep master delivery separate.
+[Framework v2](framework-v2.md) now takes priority over feature expansion. The v1 phase PRs still target `framework-v1`. Their combined baseline is recorded in the [v1 transition evidence](league-transition.md). Check GitHub for current review and merge status.
 
 | Phase | Required outcome | Existing work to reconcile |
 |---|---|---|
@@ -14,13 +14,15 @@ This migration takes priority over new feature work. The phases describe planned
 | [6 · #81](https://github.com/Niipazzo/Poe2_Savant/issues/81) | Use league-aware build knowledge for equipment and crafting targets | #20, #29, #45, #65, #66 |
 | [7 · #82](https://github.com/Niipazzo/Poe2_Savant/issues/82) | Prove a league transition on one unchanged executable | #45, #46, #62, #66 |
 
-## Backlog order
+## Historical backlog order
+
+The [v2 backlog](framework-v2.md#backlog) supersedes this sequence.
 
 Keep #62 and draft PR #75 intact. Check context selection, historical rates and conversions against phases 1–2 before integrating. Merged work on open issues remains evidence to verify. Do not duplicate it or close tickets solely because code exists.
 
 - #24 and #48 consume phase 2. #36 consumes phase 3. #72 depends on phase 4. #61 uses phase 5.
 - #20, #29 and #65 consume phase 6. Keep personal targets, observed adoption and resale evidence distinct.
-- After phase 7 resume M2 with #63 including the sale-record foundation from #46, then #64, #66 and #45. Full history stays in #46. Keep #67 opt-in and separate.
+- The original plan was to resume M2 after phase 7 with #63 including the sale-record foundation from #46, then #64, #66 and #45. Full history stays in #46. Keep #67 opt-in and separate.
 - A dependency identifies the earliest usable contract. Framework completion takes priority over feature expansion. Independent fixes and player verification can continue.
 
 ## Review each phase

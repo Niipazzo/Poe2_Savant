@@ -6,3 +6,4 @@
 - [0004 — Modular application boundaries](0004-modules.md) · Accepted 2026-12-16
 - [0005 — Independent knowledge builder and imports](0005-knowledge-builder.md) · Accepted 2026-12-16
 - [0006 — Current game rules and replaceable domain components](0006-framework-v1.md) · Accepted 2026-12-18
+- [0007 — Framework ownership and release-independent clients](0007-framework-v2.md) · Accepted 2026-12-19

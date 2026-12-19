@@ -1,7 +1,8 @@
 # PoE2 Savant documentation
 
-- [Framework v1 priority and delivery order](framework-v1.md)
-- [Binding framework rules](adr/0006-framework-v1.md)
+- [Framework v2 priority, issues and delivery order](framework-v2.md)
+- [Framework ownership and client rules](adr/0007-framework-v2.md)
+- [Framework v1 baseline](framework-v1.md) and [current game rules](adr/0006-framework-v1.md)
 
 - [Technology decision](adr/0001-tech-selection.md)
 - [Local persistence and recovery](adr/0002-local-persistence.md)
