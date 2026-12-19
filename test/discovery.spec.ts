@@ -1,3 +1,4 @@
+import { baseline } from "../src/release";
 import { execFileSync } from "node:child_process";
 import { rankNext } from "../src/craftWorkflows";
 import { test, expect, _electron } from "@playwright/test";
@@ -1234,12 +1235,12 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       ).toEqual([]);
       const output = execFileSync(process.execPath, [script], {
         cwd: home,
+        env: { ...process.env, LOCALAPPDATA: home },
         encoding: "utf8",
         input: JSON.stringify({
           market,
           text: route.pair,
-          rows: JSON.parse(body) as unknown,
-          status: JSON.parse(await readFile(file("status"), "utf8")) as unknown,
+
           scanId: desktop.next!.scanId,
         }),
       });
@@ -1271,6 +1272,72 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       );
     } finally {
       await app.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+test("desktop resolves a reviewed league at restart and blocks tampered rules @e2e", async () => {
+  const home = await mkdtemp(join(tmpdir(), "release-"));
+  try {
+    await fixtureClient(home);
+    const dir = join(home, "PoE2Savant");
+    await mkdir(dir, { recursive: true });
+    const manifest = JSON.stringify({
+      ...baseline.game,
+      league: "Offline league",
+      sequence: 1,
+      knowledge: baseline.knowledge,
+      capabilities: baseline.capabilities,
+      source: "https://example.org/review",
+      checked: "2026-12-17",
+      permission: "private-local",
+      verified: true,
+    });
+    await writeFile(
+      join(dir, "release-approval.sha256"),
+      createHash("sha256").update(manifest).digest("hex"),
+    );
+    for (const approved of [true, false]) {
+      await writeFile(
+        join(dir, "release.json"),
+        approved ? manifest : manifest + " ",
+      );
+      const app = await _electron.launch({
+        args: [home],
+        env: { ...process.env, LOCALAPPDATA: home, TEST_BUILD: "yes" },
+      });
+      try {
+        const view = await app.firstWindow();
+        const next = app.waitForEvent("window");
+        await view.getByRole("button", { name: "Workbench" }).click();
+        const panel = await next;
+        await panel.getByText("Paste equipment", { exact: true }).click();
+        await panel.getByLabel("Paste item text").fill(route.pair);
+        await panel
+          .getByRole("button", { name: "Inspect pasted item" })
+          .click();
+        await expect
+          .poll(
+            async () =>
+              !!(await panel.evaluate(() => window.savant.bench())).latest,
+          )
+          .toBe(true);
+        const data = await panel.evaluate(() => window.savant.bench());
+        expect(await panel.evaluate(() => window.savant.release.blocked)).toBe(
+          !approved,
+        );
+        if (approved) {
+          expect(data.latest?.context?.league).toBe("Offline league");
+          expect(data.next).toBeDefined();
+          expect(data.rollView?.input?.league).toBe("Offline league");
+        } else {
+          expect(data.latest?.decision.verdict).toBe("Manual Review");
+          expect(data.next).toBeUndefined();
+        }
+      } finally {
+        await app.close();
+      }
     }
   } finally {
     await rm(home, { recursive: true, force: true, maxRetries: 3 });

@@ -1,7 +1,11 @@
 import { Worker } from "node:worker_threads";
 import type { Kind, Knowledge, Request, Stat, Observation } from "./records";
 
-export async function openStorage(path: string, script: string) {
+export async function openStorage(
+  path: string,
+  script: string,
+  revision?: string,
+) {
   const worker = new Worker(script, { workerData: path });
   type Result =
     Knowledge[] | import("./records").EvidencePage | { stats: Stat[] };
@@ -46,6 +50,7 @@ export async function openStorage(path: string, script: string) {
     throw error;
   }
   return {
+    revision,
     async observe(rows: Observation[]) {
       const result = await send({ op: "observe", rows });
       if (Array.isArray(result) || !("stats" in result))

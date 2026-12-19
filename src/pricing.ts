@@ -1,3 +1,4 @@
+import { selection } from "./release";
 import type { MarketEvidence } from "./marketEvidence";
 import type { MarketQuote } from "./consensus";
 import type { InspectionResult } from "./equipmentInspection";
@@ -21,6 +22,8 @@ import {
 import { rankNext } from "./nextCraft";
 
 export type PricingEvidence = Omit<MarketEvidence, "quotes"> & {
+  revision?: string | undefined;
+  manifest?: string;
   quotes: MarketQuote[];
   exchangeSource?: string | undefined;
 };
@@ -131,6 +134,10 @@ export function priceInspection(
   let session = request.session;
   const policy = limits(profiles);
   const wrongMarket =
+    ((selection.sequence > 0 || request.market.manifest !== undefined) &&
+      request.market.manifest !== selection.id) ||
+    ((selection.sequence > 0 || request.market.revision !== undefined) &&
+      request.market.revision !== active.pool.revision) ||
     !sameScope(request.market.scope, scope) ||
     request.market.scope.unit !== "Ex";
   const data: PricingEvidence = wrongMarket

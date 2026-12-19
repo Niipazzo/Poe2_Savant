@@ -2,9 +2,11 @@
 
 On 2026-12-19, [phase 7](https://github.com/Niipazzo/Poe2_Savant/issues/82) ran against framework-v1 phases 1–6 on Windows x64. Both fixture leagues use build 27491293 and patch 1.0. No live market or game was involved.
 
+The results below are historical. The current [production manifest check](release-manifest.md#Evidence) supersedes the v1 descriptor substitution.
+
 ## Scope and reproduction
 
-[The smoke test](../test/transition.test.ts) compiles [the probe](../test/leagueProbe.ts) and storage worker once. It starts a fresh process for every observation using Electron in Node mode. The test substitutes a local JSON file for [the release descriptor](../src/release.ts) in the probe only. Desktop builds still use their pinned release. This exercise covers framework decisions across two synthetic leagues. It does not activate a new live league or test automatic release detection.
+[The v1 smoke test](https://github.com/Niipazzo/Poe2_Savant/blob/6b14c09/test/transition.test.ts) compiles [the probe](../test/leagueProbe.ts) and storage worker once. It starts a fresh process for every observation using Electron in Node mode. The test substitutes a local JSON file for [the release descriptor](../src/release.ts) in the probe only. Desktop builds still use their pinned release. This exercise covers framework decisions across two synthetic leagues. It does not activate a new live league or test automatic release detection.
 
 Run the repository smoke suite in a clean temporary Windows checkout after npm ci. To retain expected and actual decisions, set SAVANT_TRANSITION_REPORT to a private absolute JSON path under the project temp directory before running npm run test:smoke. The fixture discards its temporary profile. Review the report alongside the test assertions. Hashes below identify this run. Timestamps, executable versions or bundler changes can alter hashes across runs.
 

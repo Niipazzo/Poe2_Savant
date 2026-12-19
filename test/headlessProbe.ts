@@ -1,7 +1,10 @@
+import "../src/startupRelease";
+import { join } from "node:path";
+import { catalogue } from "../src/definitions";
 import { readFileSync } from "node:fs";
-import { facts, resolveKnowledge } from "../src/knowledge";
+import { loadKnowledge } from "../src/knowledgeStore";
 import { reference } from "../src/pools";
-import { markActive } from "../src/poolTrust";
+
 import { initial } from "../src/financial";
 import {
   inspectText,
@@ -11,29 +14,17 @@ import {
 } from "../src/framework";
 import type { GameVersion } from "../src/gameContext";
 
-const { rows, status, market, text, scanId } = JSON.parse(
-  readFileSync(0, "utf8"),
-) as {
-  rows: unknown;
-  status: {
-    parent: string;
-    removed: string[];
-    source: string;
-    reuse: string;
-    checked: string;
-  };
+const { market, text, scanId } = JSON.parse(readFileSync(0, "utf8")) as {
   market: PricingEvidence & { game: GameVersion };
   text: string;
   scanId: number;
 };
-const { source, reuse, checked } = status;
-const active = resolveKnowledge(
-  facts.parse(rows),
-  new Set(status.removed),
-  { ...reference, source, reuse, checked },
-  status.parent,
+const active = loadKnowledge(
+  join(process.cwd(), "PoE2Savant"),
+  catalogue,
+  reference,
+  market.game,
 );
-markActive(active.pool);
 const parsed = inspectText(text, {
   active,
   game: market.game,

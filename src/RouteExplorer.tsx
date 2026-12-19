@@ -1,3 +1,4 @@
+import { workerName } from "./release";
 import { zeroWeight } from "./pools";
 import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
@@ -114,6 +115,7 @@ export function Simulation({
     try {
       worker = new Worker(new URL("./simulation.worker.ts", import.meta.url), {
         type: "module",
+        name: workerName(),
       });
     } catch {
       fail("Simulation worker unavailable.");

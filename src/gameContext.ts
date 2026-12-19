@@ -1,4 +1,4 @@
-import { release } from "./release";
+import { release, selection, matchesBuild } from "./release";
 export { release };
 export type EntityId<K extends string> = Readonly<{ kind: K; id: string }>;
 export type KnowledgeIdentity = EntityId<"knowledge"> & ScopeIdentity;
@@ -58,6 +58,7 @@ export function scopeError(
     (item.league && item.league !== league)
   )
     return "Scanned item and active market disagree.";
+  if (selection.blocked) return "Unapproved release. Manual Review.";
   if (patch !== release.patch)
     return patch ? "Unverified patch " + patch + "." : "Patch unconfirmed.";
   if (league !== release.league)
@@ -72,13 +73,10 @@ export function resolveContext(
 ): GameContext {
   const { patch, league } = scope;
   const { build = "", version = "" } = game ?? {};
-  const error =
-    build !== release.build ||
-    version !== release.version ||
-    game?.patch !== release.patch
-      ? "Game build unverified. Check the installed client and rescan."
-      : (scopeError(scope, item) ??
-        (!revision.trim() ? "No unique compatible knowledge revision." : null));
+  const error = !matchesBuild(game)
+    ? "Game build unverified. Check the installed client and rescan."
+    : (scopeError(scope, item) ??
+      (!revision.trim() ? "No unique compatible knowledge revision." : null));
   return {
     build,
     version,
@@ -86,6 +84,30 @@ export function resolveContext(
     league,
     revision,
     error,
-    key: JSON.stringify([build, version, patch, league, revision, error]),
+    key: JSON.stringify([
+      build,
+      version,
+      patch,
+      league,
+      revision,
+      error,
+      ...(selection.sequence ? [selection.id] : []),
+    ]),
   };
+}
+
+export function workerScope(
+  id: EvaluationId,
+  view: {
+    revision: string;
+    input?: ScopeIdentity | null | undefined;
+  },
+) {
+  return (
+    !!view.revision &&
+    !!view.input &&
+    sameScope(view.input, release) &&
+    id.key === resolveContext(release, release, view.revision, {}).key &&
+    !selection.blocked
+  );
 }

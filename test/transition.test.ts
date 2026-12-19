@@ -1,3 +1,5 @@
+import { baseline } from "../src/release";
+import { mkdirSync } from "node:fs";
 import { it, expect } from "vitest";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
@@ -12,7 +14,9 @@ import { buildSamples } from "./buildSamples";
 
 it("transitions offline between two leagues on one unchanged executable @smoke", async () => {
   const home = mkdtempSync(join(tmpdir(), "savant-transition-"));
-  const file = (id: string) => join(home, "knowledge-" + id + ".json");
+  const profile = join(home, "PoE2Savant");
+  mkdirSync(profile);
+  const file = (id: string) => join(profile, "knowledge-" + id + ".json");
   const hash = (body: string | Buffer) =>
     createHash("sha256").update(body).digest("hex");
   const exe = createRequire(import.meta.url)("electron") as string;
@@ -21,6 +25,8 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
   const identity = () => [exe, main, worker].map((p) => hash(readFileSync(p)));
   const status = () =>
     JSON.parse(readFileSync(file("status"), "utf8")) as {
+      league: string;
+      manifest: string;
       parent: string;
       snapshot: string;
     };
@@ -30,6 +36,8 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
     const review = JSON.stringify({
       build: release.build,
       patch: release.patch,
+      league: status().league,
+      manifest: status().manifest,
       parent: status().parent,
       source: "https://example.org/offline",
       checked: "2026-12-19",
@@ -50,7 +58,7 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
     });
   }
   try {
-    // The synthetic league source exists only in this test build.
+    // Same startup resolver as the desktop. Only the reviewed input files change.
     const opts = {
       bundle: true,
       platform: "node" as const,
@@ -65,24 +73,23 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
       ...opts,
       entryPoints: ["test/leagueProbe.ts"],
       outfile: main,
-      plugins: [
-        {
-          name: "synthetic-scope",
-          setup(b) {
-            b.onLoad({ filter: /[\\/]release[.]ts$/ }, () => ({
-              contents:
-                'export const release=JSON.parse(require("node:fs").readFileSync("league.json","utf8"))',
-            }));
-          },
-        },
-      ],
     });
     const binary = identity();
-    function run(league: string) {
-      writeFileSync(
-        join(home, "league.json"),
-        JSON.stringify({ ...release, league }),
-      );
+    function run(league: string, sequence = league === "Fixture A" ? 1 : 2) {
+      const body = JSON.stringify({
+        ...release,
+        league,
+        sequence,
+        build: sequence === 3 ? "27491294" : release.build,
+        knowledge: baseline.knowledge,
+        capabilities: baseline.capabilities,
+        source: "https://example.org/verified",
+        permission: "private-local",
+        verified: true,
+        checked: "2026-12-17",
+      });
+      writeFileSync(join(profile, "release.json"), body);
+      writeFileSync(join(profile, "release-approval.sha256"), hash(body));
       execFileSync(exe, [main], {
         cwd: home,
         env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", LOCALAPPDATA: home },
@@ -158,6 +165,8 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
       "base:Boots:Iron Greaves",
     ]);
     const interrupted = run("Fixture A");
+    const newLeague = run("Fixture B");
+    expect(newLeague.revision).not.toBe(a.revision);
     replace(rows);
     const b = run("Fixture B");
     const restarted = run("Fixture B");
@@ -180,6 +189,15 @@ it("transitions offline between two leagues on one unchanged executable @smoke",
     expect(changed.snapshot).not.toBe(b.snapshot);
     approve({ rollback: b.snapshot });
     const restored = run("Fixture B");
+    const newBuild = run("Fixture B", 3);
+    expect(newBuild).toMatchObject({
+      build: "27491294",
+      history: a.history,
+      spent: 2,
+      oldAdvice: false,
+    });
+    expect(newBuild.key).not.toBe(restored.key);
+    expect(newBuild.revision).not.toBe(restored.revision);
     const expectedA = {
       league: "Fixture A",
       status: "Activated",

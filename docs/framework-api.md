@@ -15,6 +15,6 @@ Use `compareRoutes(priced)` for ranked next steps. An absent result means no com
 
 ## Repeat the check
 
-Run `npm run test:e2e`. The reviewed-build fixture imports a private synthetic change, removes Greater Essence of the Body, scans the magic Rough Greaves and runs the same inputs through a separate Node process. The test compares exclusions, advice, ranked options, decision and the full evidence report. The Node probe takes JSON on stdin and needs no desktop, game or network. Its activation fixture represents previously checked local data. Production review stays in the knowledge store.
+Run `npm run test:e2e`. The reviewed-build fixture imports a private synthetic change, removes Greater Essence of the Body, scans the magic Rough Greaves and runs the same inputs through a separate Node process. The test compares exclusions, advice, ranked options, decision and the full evidence report. The Node probe takes scan and market JSON on stdin and opens the same reviewed profile. It needs no desktop, game or network.
 
-The current release is still compiled in. Release manifests, global identity enforcement and unified currency conversion follow in #91–#93.
+Load the [approved release](release-manifest.md) before importing catalogues. Pass the detected build to loadKnowledge and retain the manifest and revision on market evidence. Global identity enforcement and unified currency conversion follow in #92 and #93.

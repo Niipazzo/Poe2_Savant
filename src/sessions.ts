@@ -187,9 +187,10 @@ export function same(a: Snapshot, b: Snapshot) {
 }
 export function compatible(
   a: Snapshot,
-  b: Pick<Snapshot, "scope" | "source" | "item">,
+  b: Pick<Snapshot, "scope" | "source" | "item" | "context">,
 ) {
   return (
+    a.context?.key === b.context?.key &&
     a.source === b.source &&
     !!a.item.base &&
     a.item.base === b.item.base &&
