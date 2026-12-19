@@ -373,3 +373,20 @@ it("preserves route selection through session serialization until explicit relea
   expect(loaded.routePin).toBe("branch");
   expect(apply(loaded, { op: "route", pin: null }).routePin).toBeNull();
 });
+
+it("keeps historical spending in its original account when rates or units change", () => {
+  const account = (s: typeof first, accounting: string) => ({
+    ...s,
+    scope: { ...s.scope, accounting },
+  });
+  const paid = apply(
+    stage(start(account(first, "moon")), account(fast, "moon")),
+    confirm,
+  );
+  expect(paid.events[0]?.payment).toEqual({ amount: 5, currencyId: "moon" });
+  expect(stage(paid, account(pair, "dust"))).toBe(paid);
+  expect(balance(structuredClone(paid))).toEqual({
+    spent: 5,
+    remaining: 145,
+  });
+});

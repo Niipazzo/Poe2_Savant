@@ -1,3 +1,4 @@
+import { currencyService } from "./currencyService";
 import { PriceContext, usePriceDisplay } from "./PriceContext";
 import { PriceDisplay, type SmallUnit } from "./priceDisplay";
 import {
@@ -38,9 +39,11 @@ const labels = {
   GreaterHigh: "Boots · 100–119 life · High sale value",
 };
 function UnitSelect({
+  units = {},
   unit,
   change,
 }: {
+  units?: Record<string, string>;
   unit: Unit;
   change: (u: Unit) => void;
 }) {
@@ -48,11 +51,17 @@ function UnitSelect({
     <select
       value={unit}
       onChange={(e) => {
-        if (isUnit(e.target.value)) change(e.target.value);
+        if (isUnit(e.target.value) || Object.hasOwn(units, e.target.value))
+          change(e.target.value);
       }}
     >
       <option>Ex</option>
       <option>Div</option>
+      {Object.entries(units).map(([id, label]) => (
+        <option key={id} value={id}>
+          {label}
+        </option>
+      ))}
     </select>
   );
 }
@@ -75,14 +84,12 @@ function PriceEditor({
   const [currency, setCurrency] = useState<Unit>("Ex");
   const [paste, setPaste] = useState("");
   useEffect(() => dirty(Boolean(amount || paste)), [dirty, amount, paste]);
-  const raw = bulk
-    ? paste
-    : [name, amount, name === divineName ? "Ex" : currency].join(",");
+  const raw = bulk ? paste : [name, amount, currency].join(",");
   let warning = "",
     count = 0;
   if (bulk ? paste : amount) {
     try {
-      count = parsePrices(raw, materials).length;
+      count = parsePrices(raw, materials, data.units).length;
     } catch (error) {
       warning = error instanceof Error ? error.message : "Invalid prices";
     }
@@ -131,8 +138,8 @@ function PriceEditor({
               />
             </label>
             <p>
-              Paste name, unit price and Ex or Div. Use commas or tabs, one row
-              per material without headers. Quote Divine Orb in Ex.
+              Paste name, unit price and a registered unit. Use commas or tabs,
+              one row per material without headers.
             </p>
             <details>
               <summary>Supported names</summary>
@@ -161,14 +168,16 @@ function PriceEditor({
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </label>
-              {name === divineName ? (
-                <b>Exalted Orbs</b>
-              ) : (
+              {
                 <label>
                   Currency
-                  <UnitSelect unit={currency} change={setCurrency} />
+                  <UnitSelect
+                    units={data.units}
+                    unit={currency}
+                    change={setCurrency}
+                  />
                 </label>
-              )}
+              }
             </div>
           </>
         )}
@@ -265,7 +274,8 @@ function PriceList({
   const isStale = (rate: MarketData["rates"][number]) =>
     PriceDisplay.isStale(rate, data.feed, now);
   const display = usePriceDisplay();
-  const [displayUnit, setDisplayUnit] = useState<Unit | "Auto">("Auto");
+  const fx = data.ledger ? currencyService(data.ledger) : null;
+  const [displayUnit, setDisplayUnit] = useState<Unit>("Auto");
   useEffect(() => setDisplayUnit("Auto"), [display.rates.small]);
   const divisor = data.quotes.find((q) => q.name === divineName);
 
@@ -290,18 +300,39 @@ function PriceList({
       raw && raw.price !== null
         ? display.amount(raw.price, raw.currency)
         : null;
-    const unit = displayUnit === "Auto" ? (auto?.unit ?? "Ex") : displayUnit;
-    const value =
+    const target = data.scope.display || data.scope.accounting;
+    const unit =
       displayUnit === "Auto"
+        ? target && !offer && fx?.resolve(q.id)
+          ? (data.units[target] ?? target)
+          : (auto?.unit ?? "Ex")
+        : displayUnit;
+    const selected =
+      displayUnit === "Auto"
+        ? data.scope.display || data.scope.accounting
+        : displayUnit;
+    const evidence =
+      selected && fx && !offer && fx.resolve(q.id)
+        ? fx.quote(1, q.id, selected, now)
+        : null;
+    const value = evidence
+      ? evidence.amount
+      : displayUnit === "Auto"
         ? (auto?.value ?? null)
         : raw && raw.price !== null
           ? convert(raw.price, raw.currency, displayUnit, data.exchange)
           : null;
     const chaosRate = latest.get("Chaos Orb");
-    const stale =
-      !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
-      !!(raw && raw.currency !== unit && divisorRate && isStale(divisorRate)) ||
-      !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
+    const stale = evidence
+      ? evidence.reason === "Stale"
+      : !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
+        !!(
+          raw &&
+          raw.currency !== unit &&
+          divisorRate &&
+          isStale(divisorRate)
+        ) ||
+        !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
     // Manual observations keep the currency classification even when pinned by provider ID.
     const item = describeItem(names.has(q.name) ? q.id : q.name);
     return {
@@ -311,7 +342,8 @@ function PriceList({
       offer,
       value,
       stale,
-      at: raw?.at ?? data.snapshotAt,
+      conversion: evidence ?? data.conversions[q.name],
+      at: evidence?.at || (raw?.at ?? data.snapshotAt),
       category: offer ? "Listings · " + offer.category : item.category,
       label: offer
         ? [
@@ -494,6 +526,7 @@ function PriceList({
               at,
               label,
               category: section,
+              conversion,
               derived,
             }) => {
               if (offer)
@@ -516,8 +549,11 @@ function PriceList({
                     </div>
                   </details>
                 );
-              const source =
-                r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
+              const source = conversion?.reason
+                ? conversion.reason
+                : r?.source === "GGG"
+                  ? q.confidence
+                  : (r?.source ?? "Unpriced");
               return (
                 <details className="rate-row" key={q.id}>
                   <summary>
@@ -547,6 +583,18 @@ function PriceList({
                     </small>
                   </summary>
                   <div className="rate-evidence">
+                    {conversion && (
+                      <small>
+                        {conversion.reason || conversion.confidence} ·{" "}
+                        {conversion.route
+                          .map((id) => data.units[id] ?? id)
+                          .join(" → ")}{" "}
+                        · Capacity {conversion.liquidity ?? "—"}{" "}
+                        {conversion.at
+                          ? new Date(conversion.at).toLocaleString()
+                          : ""}
+                      </small>
+                    )}
                     <label>
                       Pin group
                       <select
@@ -692,7 +740,7 @@ function EquipmentEditor({
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const display = usePriceDisplay();
-  const [currency, setCurrency] = useState<Unit | "Chaos">(data.scope.unit);
+  const [currency, setCurrency] = useState<Unit>(data.scope.unit);
   useEffect(() => dirty(Boolean(value || note)), [dirty, value, note]);
   const pin = data.pin;
   let valid = false;
@@ -814,12 +862,22 @@ function EquipmentEditor({
                     value={currency}
                     onChange={(e) => {
                       const u = e.target.value;
-                      if (isUnit(u) || u === "Chaos") setCurrency(u);
+                      if (
+                        isUnit(u) ||
+                        u === "Chaos" ||
+                        Object.hasOwn(data.units, u)
+                      )
+                        setCurrency(u);
                     }}
                   >
                     <option>Ex</option>
                     <option>Div</option>
                     {type === "As-is" && <option>Chaos</option>}
+                    {Object.entries(data.units).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </div>
@@ -881,12 +939,14 @@ function EquipmentEditor({
   );
 }
 function Display({
+  units,
   game,
   leagues,
   scope,
   send,
   locked,
 }: {
+  units: Record<string, string>;
   game: MarketData["game"];
   leagues: string[];
   scope: Scope;
@@ -897,7 +957,8 @@ function Display({
   return (
     <details>
       <summary>
-        Market settings · {scope.unit} · {scope.league || "League unset"} ·{" "}
+        Market settings · {units[scope.unit] ?? scope.unit} ·{" "}
+        {scope.league || "League unset"} ·{" "}
         {game?.version || scope.patch || "Version unset"}
       </summary>
       {locked && (
@@ -937,10 +998,31 @@ function Display({
           <label>
             Entry unit
             <UnitSelect
+              units={units}
               unit={draft.unit}
               change={(unit) => set({ ...draft, unit })}
             />
           </label>
+          {(["accounting", "display"] as const).map((field) => (
+            <label key={field}>
+              {field === "accounting"
+                ? "Accounting currency"
+                : "Display currency"}
+              <select
+                value={draft[field] ?? ""}
+                onChange={(e) => set({ ...draft, [field]: e.target.value })}
+              >
+                <option value="">
+                  {field === "accounting" ? "Ex" : "Auto"}
+                </option>
+                {Object.entries(units).map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         </div>
         <p>
           {game
@@ -1090,7 +1172,9 @@ const fields = [
 function pricePreview(value: string, display: PriceDisplay) {
   try {
     const n = decimal(value);
-    return display.amount(n).unit === "Ex" ? null : display.format(n);
+    return display.amount(n, "Ex").unit === "Ex"
+      ? null
+      : display.format(n, "Ex");
   } catch {
     return null;
   }
@@ -1123,9 +1207,14 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
   }
   async function save(p: Profiles) {
     const changes = { ...overrides };
+    const units = { ...p.units?.[profile] };
     try {
       for (const [key] of fields) {
         const value = draft[key];
+        if (value !== undefined && key !== "roi" && key !== "loss") {
+          if (value === null || !data.scope.accounting) delete units[key];
+          else units[key] = data.scope.accounting;
+        }
         if (value === null) delete changes[key];
         else if (value !== undefined) changes[key] = decimal(value);
       }
@@ -1142,6 +1231,7 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
         await window.savant.financial({
           ...p,
           active: profile,
+          units: { ...p.units, [profile]: units },
           [profile]: changes,
         }),
       );
@@ -1175,12 +1265,32 @@ function RiskProfiles({ data, stale }: { data: MarketData; stale: boolean }) {
       </div>
       {fields.map(([key, label, unit]) => {
         const custom = draft[key] === undefined ? overrides[key] : draft[key];
-        const value = String(custom ?? presets[profile][key]);
-        const div = unit === "Ex" && pricePreview(value, display);
+        const account = data.scope.accounting || "Ex",
+          source =
+            custom == null ? "Ex" : (saved.units?.[profile]?.[key] ?? "Ex");
+        const monetary = unit === "Ex";
+        const q =
+          monetary && data.ledger && draft[key] == null
+            ? currencyService(data.ledger).quote(
+                Number(custom ?? presets[profile][key]),
+                source,
+                account,
+                Date.now(),
+              )
+            : null;
+        const value =
+          q && !q.trusted
+            ? ""
+            : String(q?.amount ?? custom ?? presets[profile][key]);
+        const div =
+          q && !q.trusted
+            ? "Rate unavailable"
+            : monetary && account === "Ex" && pricePreview(value, display);
         return (
           <div className="risk-row" key={key}>
             <label htmlFor={key}>
-              {label} ({unit}){div && <small>{div}</small>}
+              {label} ({monetary ? (data.units[account] ?? account) : unit})
+              {div && <small>{div}</small>}
             </label>
             <input
               id={key}
@@ -1313,6 +1423,7 @@ export function MarketPanel({
               {item && <h2>Item prices</h2>}
               {!item && !risk && <h2>Exchange &amp; manual prices</h2>}
               <Display
+                units={data.units}
                 key={data.feed?.league ?? "local"}
                 locked={priceDirty || itemDirty}
                 scope={data.scope}
@@ -1350,7 +1461,11 @@ export function MarketPanel({
                 />
               </div>
               <div hidden={!risk}>
-                <RiskProfiles data={data} stale={stale} />
+                <RiskProfiles
+                  key={data.scope.accounting}
+                  data={data}
+                  stale={stale}
+                />
               </div>
             </fieldset>
           )}

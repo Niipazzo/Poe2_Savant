@@ -1,3 +1,4 @@
+import { coversInputs } from "./currencyService";
 import { displayCurrency } from "./identities";
 import { workerName } from "./release";
 import { zeroWeight } from "./pools";
@@ -88,6 +89,7 @@ export function Simulation({
       view,
       goal,
       floor,
+      ...(data.conversions ? { conversions: data.conversions } : {}),
       prices: { ...data.indicative, ...data.costs },
       uncertain: [
         ...Object.keys(data.indicative ?? {}),
@@ -171,7 +173,9 @@ export function Simulation({
     return n === null
       ? "Unpriced"
       : (names.length &&
-        (data.stale || names.some((n) => config.uncertain.includes(n)))
+        (!coversInputs(config.conversions, names) ||
+          data.stale ||
+          names.some((n) => config.uncertain.includes(n)))
           ? "≈ "
           : "") + display.format(n);
   }

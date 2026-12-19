@@ -74,8 +74,14 @@ export const types = [
 ] as const;
 
 export type Valuation = (typeof types)[number];
-export type Unit = "Ex" | "Div";
-export type Scope = { league: string; patch: string; unit: Unit };
+export type Unit = string;
+export type Scope = {
+  league: string;
+  patch: string;
+  unit: Unit;
+  accounting?: string;
+  display?: string;
+};
 export type Pin = {
   rarity?: string;
   id: string;
@@ -93,7 +99,7 @@ export type Entry =
       confirmAgainst?: string;
       type: Valuation;
       value: string;
-      currency: Unit | "Chaos";
+      currency: Unit;
       note: string;
     };
 import { release } from "./gameContext";
@@ -113,6 +119,7 @@ export function convert(
   rate: number | null,
 ) {
   if (from === to) return exchangeAmount(amount, 1);
+  if (!isUnit(from) || !isUnit(to)) return null;
   return from === "Div"
     ? exchangeAmount(amount, rate)
     : exchangeAmount(amount, 1, rate);
@@ -125,6 +132,7 @@ export function decimal(text: string) {
 export function parsePrices(
   raw: string,
   supported: readonly string[] = materials,
+  units?: Record<string, string>,
 ): Price[] {
   if (raw.length > 8192 || !raw.trim())
     throw Error("Paste up to 8,192 characters.");
@@ -139,22 +147,29 @@ export function parsePrices(
         (m) => m.toLowerCase() === key?.toLowerCase(),
       );
       const currency =
-        unit?.toLowerCase() === "div"
+        (unit && units
+          ? Object.entries(units).find(([key, value]) =>
+              [key, value].some((x) => x.toLowerCase() === unit.toLowerCase()),
+            )?.[0]
+          : undefined) ??
+        (unit?.toLowerCase() === "div"
           ? "Div"
           : unit?.toLowerCase() === "ex"
             ? "Ex"
-            : null;
+            : null);
       if (
         parts.length !== 3 ||
         !name ||
         !currency ||
         seen.has(name) ||
-        (name === "Divine Orb" && currency !== "Ex")
+        (!units && name === "Divine Orb" && currency !== "Ex")
       )
         throw Error(
           "Row " +
             (i + 1) +
-            " needs a unique supported name, price and Ex or Div. Quote Divine Orb in Ex.",
+            (units
+              ? " needs a unique supported name, price and registered unit."
+              : " needs a unique supported name, price and Ex or Div. Quote Divine Orb in Ex."),
         );
       seen.add(name);
       let price = 0;
@@ -173,7 +188,7 @@ const displayRate = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-export function currencyPrice(n: number | null, unit: Unit | "Chaos") {
+export function currencyPrice(n: number | null, unit: Unit) {
   if (n === null) return "Rate missing";
   return (n > 0 && n < 0.005 ? "<0.01" : displayRate.format(n)) + " " + unit;
 }

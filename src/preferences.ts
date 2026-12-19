@@ -48,6 +48,9 @@ export function openPreferences(path: string) {
       "CREATE TABLE IF NOT EXISTS market_display (id INTEGER PRIMARY KEY CHECK(id=1), league TEXT, patch TEXT, unit TEXT)",
     );
     db.exec(
+      "CREATE TABLE IF NOT EXISTS market_units(id INTEGER PRIMARY KEY CHECK(id=1),accounting TEXT, display TEXT)",
+    );
+    db.exec(
       "CREATE TABLE IF NOT EXISTS financial (id INTEGER PRIMARY KEY CHECK(id=1), profiles TEXT NOT NULL)",
     );
     db.exec(
@@ -104,17 +107,28 @@ export function openPreferences(path: string) {
         );
         return profiles;
       },
-      marketScope: () => {
+      marketScope: (): import("./prices").Scope => {
+        const options = db
+          .prepare("SELECT accounting,display FROM market_units WHERE id=1")
+          .get();
         const row = db
           .prepare("SELECT league,patch,unit FROM market_display WHERE id=1")
           .get();
         return {
+          ...(options?.accounting
+            ? { accounting: String(options.accounting) }
+            : {}),
+          ...(options?.display ? { display: String(options.display) } : {}),
           league: String(row?.league ?? ""),
           patch: String(row?.patch ?? ""),
-          unit: row?.unit === "Div" ? ("Div" as const) : ("Ex" as const),
+          unit: String(row?.unit ?? "Ex"),
         };
       },
       setMarketScope: (scope: import("./prices").Scope) => {
+        db.prepare("INSERT OR REPLACE INTO market_units VALUES(1,?,?)").run(
+          scope.accounting ?? null,
+          scope.display ?? null,
+        );
         db.prepare("INSERT OR REPLACE INTO market_display VALUES(1,?,?,?)").run(
           scope.league,
           scope.patch,

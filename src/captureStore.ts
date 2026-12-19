@@ -123,7 +123,7 @@ export function openCaptures(file: string) {
       c.level > 100 ||
       !Number.isFinite(c.amount) ||
       c.amount <= 0 ||
-      !units.includes(c.unit) ||
+      !valid(c.unit) ||
       !Array.isArray(c.mods) ||
       !c.mods.length ||
       c.mods.length > 24 ||
@@ -143,6 +143,11 @@ export function openCaptures(file: string) {
     const r = db.prepare("SELECT * FROM asks WHERE id=?").get(c.edit);
     if (!r) throw Error("Missing observation");
     const old = parse(r);
+    if (
+      !units.includes(c.unit) &&
+      !Object.values(old.context.ledger?.labels ?? {}).includes(c.unit)
+    )
+      throw Error("Invalid currency");
     write({
       ...old,
       quality: c.quality === undefined ? old.quality : c.quality,

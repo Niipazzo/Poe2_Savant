@@ -1,3 +1,4 @@
+import { currencyService } from "./currencyService";
 import { supportedConfidence } from "./conversion";
 import { parseItem } from "./parser";
 import { displayName } from "./exchangeCatalogue";
@@ -52,7 +53,9 @@ function key(text: string) {
 export function priceScan(
   scan: TradeScan,
   data: Pick<MarketData, "rates" | "exchange"> &
-    Partial<Pick<MarketData, "feed" | "quotes" | "labels">>,
+    Partial<
+      Pick<MarketData, "feed" | "quotes" | "labels" | "scope" | "ledger">
+    >,
   aliases: ReadonlyMap<string, string>,
   now: number,
   small?: SmallUnit,
@@ -70,6 +73,32 @@ export function priceScan(
     ];
     if (names.some((n) => n && (key(n) === target || key(n) === qualified)))
       matches.set(rate.name, rate);
+  }
+  if (data.ledger) {
+    const l = data.ledger,
+      fx = currencyService(l);
+    const entries = Object.entries(l.names).filter(([name]) =>
+      [name, l.labels[name], aliases.get(name)].some(
+        (n) => n && key(n) === target,
+      ),
+    );
+    if (entries.length === 1) {
+      const id = entries[0]![1],
+        targetId = data.scope?.display || data.scope?.accounting || "Ex";
+      const q = fx.quote(1, id, targetId, now);
+      if (q.amount !== null)
+        return {
+          status: "Price",
+          name: scan.name,
+          price: PriceDisplay.from(data, small).format(
+            q.amount,
+            targetId,
+            true,
+          ),
+          stale: q.reason === "Stale",
+          ...(!q.trusted ? { review: "Manual Review" } : {}),
+        };
+    }
   }
   const [r] = matches.values();
   if (matches.size !== 1 || !r) return null;

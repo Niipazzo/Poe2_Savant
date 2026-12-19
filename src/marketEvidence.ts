@@ -3,6 +3,8 @@ import type { Price, Scope, Unit, Valuation } from "./prices";
 // Consumers need the observations and confidence, never a provider digest or storage row.
 export type MarketEvidence = {
   scope: Scope;
+  ledger?: import("./currencyService").Ledger | null;
+  conversions?: Record<string, import("./currencyService").Conversion>;
   compatible: boolean;
   rates: (Price & { at: number; source: string })[];
   feed: { failed: boolean; staleAt: number; legacy: boolean } | null;
@@ -14,9 +16,11 @@ export type MarketEvidence = {
   }[];
   items: {
     type: Valuation;
+    conversion?: import("./currencyService").Conversion;
+    currencyId?: string;
     original: number;
     converted: number | null;
-    currency: Unit | "Chaos";
+    currency: Unit;
     at: number;
   }[];
   exchange: number | null;

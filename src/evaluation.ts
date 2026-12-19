@@ -208,9 +208,11 @@ export function assessMarket(
   const check = (reason: string) => ({ estimate, decision: review(reason) });
   const issue = scopeError(data.scope, g?.context);
   if (issue) return check(issue);
-  if (!data.compatible || data.scope.unit !== "Ex")
+  if (!data.compatible || (!data.ledger && data.scope.unit !== "Ex"))
     return check("Match the market league and patch to this item.");
-  if (row?.currency === "Chaos") {
+  if (row?.conversion && !row.conversion.trusted)
+    return check("Exchange rate unavailable · " + row.conversion.reason);
+  if (!data.ledger && row?.currency === "Chaos") {
     const status = chaosConversion(data, now);
     if (status.reason) return check(status.reason);
   }
@@ -265,7 +267,12 @@ export function assessMarket(
     relevant.push(...comparables);
   }
   const rates: MarketData["rates"] = [];
-  if ([...rates, ...relevant].some((r) => r.currency === "Div")) {
+  if (relevant.some((r) => r.conversion && !r.conversion.trusted))
+    return check("Uncertain exchange evidence.");
+  if (
+    !data.ledger &&
+    [...rates, ...relevant].some((r) => r.currency === "Div")
+  ) {
     const exchange = data.rates.find((r) => r.name === "Divine Orb");
     if (!exchange) return check("Missing Divine exchange rate.");
     rates.push(exchange);
@@ -331,7 +338,10 @@ export function assessMarket(
         );
     }
   }
-  const oldest = Math.min(...[...relevant, ...rates].map((r) => r.at));
+  const oldest = Math.min(
+    ...relevant.map((r) => Math.min(r.at, r.conversion?.at ?? Infinity)),
+    ...rates.map((r) => r.at),
+  );
   if (oldest > now)
     return check("Check the date of the saved market evidence.");
   const staleAt = oldest + 3600000;

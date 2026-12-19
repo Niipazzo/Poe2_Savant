@@ -1,3 +1,4 @@
+import { coversInputs } from "./currencyService";
 import { workerName } from "./release";
 import { cost as inputCost } from "./actionPrograms";
 import { blank, targetDefaults } from "./craftTargets";
@@ -41,6 +42,10 @@ export function ReturnPanel({
     view = data.rollView;
   const session = data.session && !data.session.closed ? data.session : null;
   const display = usePriceDisplay();
+  const unit = snap.scope.accounting
+    ? (display.rates.factors?.[snap.scope.accounting]?.label ??
+      snap.scope.accounting)
+    : "Ex";
   const money = (n: number | null) => display.format(n);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [status, setStatus] = useState("Checking eligible actions…");
@@ -122,7 +127,11 @@ export function ReturnPanel({
   const uncertain = (n: string) =>
     !!data.indicative?.[n] || data.rateWarnings?.includes(n) || data.stale;
   const planCost = (p: Plan) => inputCost(p.inputs ?? [p.name], prices);
-  const uncertainPlan = (p: Plan) => (p.inputs ?? [p.name]).some(uncertain);
+  const uncertainPlan = (p: Plan) =>
+    !coversInputs(data.conversions, [
+      ...(p.inputs ?? [p.name]),
+      ...(p.recovery ? [p.recovery] : []),
+    ]) || (p.inputs ?? [p.name]).some(uncertain);
   const evaluated = rows.map((r, i) => {
     const options = plans
       .filter((p) => p.group === r.group)
@@ -274,8 +283,8 @@ export function ReturnPanel({
         <>
           <small>
             Compare one added modifier per target. Enter estimated resale values
-            in Ex for this scan. Hit means any tier in the selected group. No
-            odds are inferred from listings.
+            in {unit} for this scan. Hit means any tier in the selected group.
+            No odds are inferred from listings.
           </small>
           <div className="return-grid">
             {evaluated.map(
@@ -421,10 +430,10 @@ export function ReturnPanel({
                           </small>
                         )}
                         <div className="return-prices">
-                          {field("hit", "Hit (Ex)")}
-                          {plan.p !== 1 && field("miss", "Miss (Ex)")}
+                          {field("hit", "Hit (" + unit + ")")}
+                          {plan.p !== 1 && field("miss", "Miss (" + unit + ")")}
                           {plan.recovery &&
-                            field("recovered", "Recovered (Ex)")}
+                            field("recovered", "Recovered (" + unit + ")")}
                         </div>
                         {threshold !== null && plan.p !== 1 && (
                           <p>Break-even hit rate · {pct(threshold * 100)}</p>

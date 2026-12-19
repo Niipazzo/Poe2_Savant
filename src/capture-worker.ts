@@ -31,7 +31,10 @@ async function run({ file, scan, command }: Task) {
           "). Try borderless windowed mode.",
       };
     try {
-      found = await recognise(scan.frame);
+      found = await recognise(
+        scan.frame,
+        Object.values(scan.context.ledger?.labels ?? {}),
+      );
     } catch (error) {
       return {
         failure:

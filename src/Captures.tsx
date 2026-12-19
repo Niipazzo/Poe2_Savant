@@ -213,7 +213,10 @@ export function Captures() {
             <label>
               Currency
               <select name="unit" defaultValue={r.unit}>
-                {units.map((u) => (
+                {[
+                  ...units,
+                  ...Object.values(r.context.ledger?.labels ?? {}),
+                ].map((u) => (
                   <option key={u}>{u}</option>
                 ))}
               </select>

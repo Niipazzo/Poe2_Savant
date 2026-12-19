@@ -402,6 +402,7 @@ async function start() {
   let scan: Equipment | undefined;
   let tradeScan: import("./scanPrice").TradeScan | undefined;
   let source: "game" | "paste" = "game";
+  let conversions: NonNullable<BenchState["conversions"]> = {};
   let rateWarnings: string[] = [];
   let sessionRates: BenchState["costs"] = {},
     indicative: BenchState["costs"] = {};
@@ -431,6 +432,7 @@ async function start() {
       ...(priced ? { rollView: priced.view } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
+      conversions,
       rateWarnings,
       rateScope: currentMarket(),
       indicative,
@@ -505,22 +507,27 @@ async function start() {
   function currentMarket() {
     const saved = prefs.marketScope();
     if (selection.sequence)
-      return { league: release.league, patch: release.patch, unit: saved.unit };
+      return { ...saved, league: release.league, patch: release.patch };
     return {
       ...saved,
       league: chooseLeague(saved.league),
       patch: game?.patch ?? saved.patch,
     };
   }
+  function accountingScope() {
+    const scope = currentMarket();
+    return { ...scope, unit: scope.accounting || "Ex" };
+  }
   const fetchCurrency = loadPrices(evidence);
   const evaluations = evaluationGate(inspectionScope().key);
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
   async function loadSessionRates(token: number) {
-    const data = await market.read({ ...currentMarket(), unit: "Ex" }, null);
+    const data = await market.read(accountingScope(), null);
     if (token !== evaluations.current.token || latest) return;
     useRates(classifyRates(data, active, Date.now()));
   }
   function useRates(r: ReturnType<typeof classifyRates>) {
+    conversions = r.conversions;
     sessionRates = r.sessionRates;
     indicative = r.indicative;
     rateWarnings = r.staleCosts;
@@ -542,7 +549,8 @@ async function start() {
       !quitting &&
       !overlay.isDestroyed();
 
-    if (switched) {
+    if (switched || latest) {
+      conversions = {};
       sessionRates = {};
       indicative = {};
       rateWarnings = [];
@@ -575,7 +583,7 @@ async function start() {
     }
     refreshInspection?.();
     void market
-      .read({ ...currentMarket(), unit: "Ex" }, latest)
+      .read(accountingScope(), latest)
       .then((data) =>
         serial(async () => {
           if (current() && scan && prepared) {
@@ -696,7 +704,10 @@ async function start() {
       pinned = lastSuccess;
       publishLatest();
     } else if (input.op === "scope" && "scope" in input) {
-      const next = readScope(input.scope);
+      const next = readScope(input.scope, active.currencies);
+      for (const id of [next.accounting, next.display])
+        if (id && !active.currencies.has(id))
+          throw Error("Choose a registered currency");
       if (
         next.league !== currentMarket().league &&
         !leagues.includes(next.league)
@@ -865,7 +876,7 @@ async function start() {
         return;
       }
       void market
-        .read({ ...currentMarket(), unit: "Ex" }, null)
+        .read(accountingScope(), null)
         .then((data) =>
           present(
             priceScan(result, data, aliases, Date.now(), prefs.read().small) ??
@@ -954,10 +965,17 @@ async function start() {
     keys.capture,
     async () => {
       if (!marketAvailable(game)) throw Error("Unverified release");
-      const { league, patch } = currentMarket(),
+      const scope = accountingScope();
+      const { league, patch } = scope,
         at = Date.now();
-      const data = await market.read({ league, patch, unit: "Ex" }, null);
-      return { league, patch, at, rates: captureRates(data, at) };
+      const data = await market.read(scope, null);
+      return {
+        league,
+        patch,
+        at,
+        ...(data.ledger ? { ledger: data.ledger } : {}),
+        rates: captureRates(data, at),
+      };
     },
     () => {
       if (settings && !settings.isDestroyed())

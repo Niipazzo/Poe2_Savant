@@ -416,7 +416,7 @@ Patch: 1.0
           await click("Clear");
           await panel.getByLabel("Mechanic family").selectOption("Reforging");
           await expect(
-            panel.getByText("Sanguar Resin", { exact: true }),
+            panel.locator("b").filter({ hasText: /^Sanguar Resin$/ }),
           ).toBeVisible();
           await click("Crafting");
           await click("Mechanics");
@@ -1166,6 +1166,10 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     const rows = z
       .array(z.unknown())
       .parse(JSON.parse(await readFile(file("export"), "utf8")));
+    rows.push(
+      { kind: "currency", id: "dust", name: "Dawn Dust", requires: [] },
+      { kind: "currency", id: "moon", name: "Moon Coin", requires: [] },
+    );
     const renamed = route.pair.replace("Rough Greaves", "Stone Treads");
     for (const row of rows) {
       if (
@@ -1289,6 +1293,33 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       await expect(panel.getByLabel("Target modifier")).toHaveValue(
         "ColdResistance",
       );
+      await panel
+        .getByRole("button", { name: "Currencies", exact: true })
+        .click();
+      await panel.getByRole("button", { name: "Bulk import" }).click();
+      await panel
+        .getByLabel("Price rows")
+        .fill(
+          "Dawn Dust,3,Ex\nMoon Coin,0.5,Dawn Dust\nCrown Token,4,Moon Coin",
+        );
+      await panel.getByRole("button", { name: "Import 3 prices" }).click();
+      await panel.getByText(/^Market settings/).click();
+      await panel.getByLabel("Accounting currency").selectOption("moon");
+      await panel.getByLabel("Display currency").selectOption("dust");
+      await panel.getByRole("button", { name: "Apply settings" }).click();
+      await expect(
+        panel
+          .locator(".rate-row")
+          .filter({ hasText: "Crown Token" })
+          .locator("b"),
+      ).toHaveText("2.00 Dawn Dust");
+      await expect
+        .poll(
+          async () =>
+            (await panel.evaluate(() => window.savant.bench())).latest?.policy
+              .investment,
+        )
+        .toBe(100);
     } finally {
       await app.close();
     }

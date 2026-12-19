@@ -35,30 +35,41 @@ export function exchangeAmount(
 export function fresh(at: number, now: number) {
   return Number.isFinite(at) && at >= 0 && now >= at && now - at < hour;
 }
-function route(first: Pair, second?: Pair): Route | null {
+function route(
+  first: Pair,
+  second?: Pair,
+  manual?: ReadonlySet<Pair>,
+): Route | null {
   const ratio = first[3] / first[2];
-  const capacity = second ? Math.min(first[2], second[2] / ratio) : first[2];
+  const depth = (p: Pair) => (manual?.has(p) ? Infinity : p[2]);
+  const capacity = second
+    ? Math.min(depth(first), depth(second) / ratio)
+    : depth(first);
   const price = ratio * (second ? second[3] / second[2] : 1);
-  if (!positive(capacity) || !positive(price)) return null;
+  if (!(capacity > 0) || !positive(price)) return null;
   const legs: Pair[] = second ? [[...first], [...second]] : [[...first]];
   return {
     legs,
     price,
-    weight: Math.sqrt(capacity),
+    weight: Number.isFinite(capacity) ? Math.sqrt(capacity) : 1,
     capacity,
-    thin: legs.some(([, , x, y]) => Math.min(x, y) <= 1),
+    thin: [first, second].some(
+      (p) => p && !manual?.has(p) && Math.min(p[2], p[3]) <= 1,
+    ),
   };
 }
 // One graph per league and observed instant. Only direct or single-intermediate paths.
 export function currencyBook(
   { league, at }: Snapshot,
-  rows: Iterable<Observation>,
+  rows: Iterable<Observation & { manual?: boolean }>,
   eligible?: ReadonlySet<CurrencyId>,
 ) {
+  const manual = new Set<Pair>();
+  const priority = new Map<Pair, number>();
   const edges = new Map<string, Map<string, Pair | null>>();
   const volumes = new Map<string, number>();
   const bridges = eligible && new Set(eligible);
-  function add(a: string, b: string, x: number, y: number) {
+  function add(a: string, b: string, x: number, y: number, fixed = false) {
     const targets = edges.get(a) ?? new Map<string, Pair | null>();
     edges.set(a, targets);
     if (targets.has(b)) {
@@ -69,7 +80,12 @@ export function currencyBook(
     }
     const active = x > 0 && y > 0;
     volumes.set(a, (volumes.get(a) ?? 0) + (active ? x : 0));
-    targets.set(b, active ? [a, b, x, y] : null);
+    const pair: Pair = [a, b, x, y];
+    if (fixed) {
+      manual.add(pair);
+      priority.set(pair, priority.size);
+    }
+    targets.set(b, active ? pair : null);
   }
   for (const row of rows) {
     if (
@@ -88,8 +104,8 @@ export function currencyBook(
       ![x, y].every((n) => Number.isFinite(n) && n >= 0)
     )
       continue;
-    add(a, b, x, y);
-    add(b, a, y, x);
+    add(a, b, x, y, row.manual);
+    add(b, a, y, x, row.manual);
   }
   function convert(
     amount: number,
@@ -102,18 +118,36 @@ export function currencyBook(
     if (!targets || !edges.has(to)) return null;
     const routes: Route[] = [];
     const direct = targets.get(to);
+    let preferred: Route | undefined;
+    let rank = Infinity;
     if (from !== to) {
       if (direct) {
-        const r = route(direct);
-        if (r) routes.push(r);
+        const r = route(direct, undefined, manual);
+        if (r) {
+          routes.push(r);
+          if (manual.has(direct)) {
+            preferred = r;
+            rank = priority.get(direct)!;
+          }
+        }
       }
       for (const via of allowed ?? targets.keys()) {
         if (via === from || via === to) continue;
         const first = targets.get(via),
           second = edges.get(via)?.get(to);
         if (first && second) {
-          const r = route(first, second);
-          if (r) routes.push(r);
+          const r = route(first, second, manual);
+          if (r) {
+            routes.push(r);
+            if (
+              manual.has(first) &&
+              manual.has(second) &&
+              priority.get(first)! < rank
+            ) {
+              preferred = r;
+              rank = priority.get(first)!;
+            }
+          }
         }
       }
     }
@@ -123,7 +157,8 @@ export function currencyBook(
     if (from !== to && (!low || !high)) return null;
     // Preserve the observed square-root bottleneck weighted median, including outliers for review.
     let remaining = ordered.reduce((total, x) => total + x.weight, 0) / 2;
-    const selected = ordered.find((x) => (remaining -= x.weight) <= 0) ?? high;
+    const selected =
+      preferred ?? ordered.find((x) => (remaining -= x.weight) <= 0) ?? high;
     const price = selected?.price ?? 1;
     const converted = exchangeAmount(amount, price);
     if (converted === null) return null;
@@ -136,7 +171,8 @@ export function currencyBook(
           : routes.length === 1
             ? "Single route"
             : "Supported";
-    const liquidity = selected?.capacity ?? null;
+    const liquidity =
+      selected && Number.isFinite(selected.capacity) ? selected.capacity : null;
     return {
       league,
       at,

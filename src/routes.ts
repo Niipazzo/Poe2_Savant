@@ -1,3 +1,4 @@
+import { coversInputs } from "./currencyService";
 import { choices, expand, type Config, type State } from "./simulation";
 type Path = {
   first: string;
@@ -79,6 +80,7 @@ export function discover(
         const route = [...steps, action.name + " → " + b.label];
         if (b.result === "Hit") {
           const uncertain =
+            !coversInputs(c.conversions, next.used) ||
             next.spent === null ||
             next.used.some((n) => c.uncertain.includes(n));
 

@@ -113,6 +113,7 @@ export type Command =
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  payment?: import("./currencyService").Money;
   currencyIds?: string[];
   estimated?: boolean;
   revisionOfStep?: Pick<
@@ -180,6 +181,7 @@ export function same(a: Snapshot, b: Snapshot) {
     item.properties,
     item.restrictions,
     item.mods.map((m) => [m.text, m.type]).sort(),
+    scope.accounting || "Ex",
     scope.league,
     scope.patch,
     item.league,
@@ -199,6 +201,7 @@ export function compatible(
     a.item.category === b.item.category &&
     a.item.level === b.item.level &&
     a.scope.league === b.scope.league &&
+    (a.scope.accounting || "Ex") === (b.scope.accounting || "Ex") &&
     a.scope.patch === b.scope.patch &&
     a.item.league === b.item.league &&
     a.item.patch === b.item.patch
@@ -508,6 +511,12 @@ export function apply(
     next.current = after;
     next.pending = null;
   }
+  if (event.cost !== null)
+    event.payment = {
+      amount: event.cost,
+      currencyId:
+        s.initial.scope.accounting || resources?.get("Exalted Orb")?.id || "Ex",
+    };
   if (resources && event.currency)
     event.currencyIds = [event.currency, ...(event.additional ?? [])].map(
       (n) => resources.get(n)?.id ?? n,
@@ -556,6 +565,7 @@ export type BenchState = {
   unavailable?: string[];
   contextKey?: string;
   rateScope?: Snapshot["scope"];
+  conversions?: Record<string, import("./currencyService").Conversion>;
   rateWarnings?: string[];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];
