@@ -5,7 +5,7 @@ import {
   initialAction,
   chance,
   rolls,
-  type Action,
+  legalPrograms,
   type Odds,
   type View,
 } from "./actionPools";
@@ -38,15 +38,27 @@ function percent(o: Odds) {
 }
 function Inspector({ pool, bench }: { pool: View; bench: boolean }) {
   const input = pool.input!;
-  const [action, choose] = useState<Action>(
+  const [selected, choose] = useState<string>(
     initialAction(input.rarity, input.occupied.Prefix + input.occupied.Suffix),
   );
   const [variant, setVariant] = useState<Variant>("Base");
   const [search, filter] = useState("");
   const [group, target] = useState("");
   const [minimum, threshold] = useState("");
+  const custom = legalPrograms(pool)
+    .filter((a) => a.id === a.program.id && !a.program.rescan)
+    .map((a) => a.program);
+  const list = [
+    ...rolls.filter(
+      (r) =>
+        !pool.actions || pool.actions.some((a) => a.id === "action:" + r.id),
+    ),
+    ...custom,
+  ].filter((r) => r.from === input.rarity);
+  const rule = list.find((r) => r.id === selected) ?? list[0];
+  if (!rule) return <p>No available addition for this item.</p>;
+  const action = rule.id;
   const roll = actionPool(pool, action, variant);
-  const rule = rolls.find((r) => r.id === action)!;
   const groups = [...new Set(input.tiers.map((t) => t.group))].sort();
   const match = (t: Tier) =>
     (!group || t.group === group) &&
@@ -73,28 +85,27 @@ function Inspector({ pool, bench }: { pool: View; bench: boolean }) {
   return (
     <>
       <div className="roll-picks">
-        {rolls
-          .filter((r) => r.from === input.rarity)
-          .map((r) => (
-            <button
-              key={r.id}
-              aria-pressed={action === r.id}
-              onClick={() => choose(r.id)}
-            >
-              {r.name.replace("Orb of ", "").replace(" Orb", "")}
-            </button>
-          ))}
-      </div>
-      <div className="roll-picks">
-        {(["Base", "Greater", "Perfect"] as const).map((v) => (
+        {list.map((r) => (
           <button
-            key={v}
-            aria-pressed={variant === v}
-            onClick={() => setVariant(v)}
+            key={r.id}
+            aria-pressed={action === r.id}
+            onClick={() => choose(r.id)}
           >
-            {v}
+            {r.name.replace("Orb of ", "").replace(" Orb", "")}
           </button>
         ))}
+      </div>
+      <div className="roll-picks">
+        {!custom.includes(rule as (typeof custom)[number]) &&
+          (["Base", "Greater", "Perfect"] as const).map((v) => (
+            <button
+              key={v}
+              aria-pressed={variant === v}
+              onClick={() => setVariant(v)}
+            >
+              {v}
+            </button>
+          ))}
       </div>
       <b>
         {rule.from} → {rule.to} ·{" "}

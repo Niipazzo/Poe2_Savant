@@ -69,7 +69,11 @@ export function mechanics(
     context.error ??
     (conflict ? "Conflicting modifier evidence." : uncertainty(item, summary));
   const actions = currencies
-    .filter((c) => !scope?.unavailable?.includes(c.name))
+    .filter(
+      (c) =>
+        !scope?.unavailable?.includes(c.name) &&
+        (!scope?.legalActions || scope.legalActions.includes(c.id)),
+    )
     .map((currency) => {
       let reason = issue;
       if (!reason) {

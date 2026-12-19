@@ -1,3 +1,4 @@
+import { legalPrograms } from "./actionPools";
 import { release } from "./gameContext";
 import { loadKnowledge } from "./knowledgeStore";
 import { captureRates } from "./captureRates";
@@ -590,7 +591,7 @@ async function start() {
             const currentGuide = guide(
               scan,
               analyse(scan, active.book),
-              context,
+              actionScope(context),
               modifierConflict,
             );
             const scope = currentMarket();
@@ -1021,6 +1022,15 @@ async function start() {
       error: blocked ? "Retired equipment base. Manual Review." : context.error,
     };
   }
+  function actionScope(scope: ReturnType<typeof inspectionScope>) {
+    if (!rollView || scope.error) return scope;
+    return {
+      ...scope,
+      legalActions: legalPrograms(rollView)
+        .filter((a) => !a.program.rescan)
+        .map((a) => a.id),
+    };
+  }
   function prepareInspection(result: Equipment) {
     const summary = analyse(result, active.book);
     const scope = inspectionScope(); // Includes scan identity checks.
@@ -1040,6 +1050,7 @@ async function start() {
       modifierConflict,
     );
     rollView = {
+      actions: active.actions,
       ...pool,
       unavailable: [...active.blocked],
       preview,
@@ -1051,7 +1062,14 @@ async function start() {
       checks: evidenceReport.checks,
       summary,
       ...(summary.base || result.category === "Boots"
-        ? { guidance: guide(result, summary, scope, modifierConflict) }
+        ? {
+            guidance: guide(
+              result,
+              summary,
+              actionScope(scope),
+              modifierConflict,
+            ),
+          }
         : {}),
     };
     scanDetails =

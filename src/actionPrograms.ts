@@ -1,0 +1,156 @@
+import { currencies, modifierFloor, type Variant } from "./crafting";
+export const rolls = [
+  ...currencies,
+  { id: "exalt", name: "Exalted Orb", from: "Rare", to: "Rare" },
+] as const;
+type Rarity = "Normal" | "Magic" | "Rare";
+type Effect = { op: string; value: string | number };
+export type Definition = {
+  id: string;
+  name: string;
+  from: Rarity;
+  costs: string[];
+  conditions: { level: number; categories: string[]; tags: string[] };
+  effects: Effect[];
+};
+export type Instruction =
+  | { kind: "rarity"; to: "Magic" | "Rare" }
+  | { kind: "side"; side: "Prefix" | "Suffix" }
+  | { kind: "add"; floor: number }
+  | { kind: "rescan"; reason: string };
+// Only trusted code supplies handlers. IPC carries their data output, never callbacks.
+type Operation = (value: Effect["value"]) => Instruction;
+export type OperationRegistry = ReadonlyMap<string, Operation>;
+export const operations: OperationRegistry = new Map<string, Operation>([
+  [
+    "rarity",
+    (value) => {
+      if (value !== "Magic" && value !== "Rare") throw Error("Invalid rarity");
+      return { kind: "rarity", to: value };
+    },
+  ],
+  [
+    "add",
+    (value) => {
+      if (
+        typeof value !== "number" ||
+        !Number.isSafeInteger(value) ||
+        value < 0
+      )
+        throw Error("Invalid floor");
+      return { kind: "add", floor: value };
+    },
+  ],
+  [
+    "side",
+    (value) => {
+      if (value !== "Prefix" && value !== "Suffix") throw Error("Invalid side");
+      return { kind: "side", side: value };
+    },
+  ],
+  [
+    "rescan",
+    (value) => {
+      if (typeof value !== "string" || !value.trim())
+        throw Error("Missing stop reason");
+      return { kind: "rescan", reason: value };
+    },
+  ],
+]);
+export type Program = Pick<
+  Definition,
+  "id" | "name" | "from" | "conditions"
+> & {
+  inputs: { id: string; name: string }[];
+  to: Rarity;
+  floor: number;
+  side?: "Prefix" | "Suffix";
+  rescan?: string;
+};
+export function compileAction(
+  d: Definition,
+  lookup: (id: string) => string,
+  registry = operations,
+): Program {
+  const { id, name, from, conditions } = d;
+  const inputs = d.costs.map((id) => ({ id, name: lookup(id) }));
+  const plan: Program = {
+    id,
+    name,
+    from,
+    conditions,
+    inputs,
+    to: from,
+    floor: 0,
+  };
+  let terminal = false;
+  for (const effect of d.effects) {
+    const handler = registry.get(effect.op);
+    if (!handler || terminal)
+      throw Error("Unsupported or unreachable operation " + effect.op);
+    const instruction = handler(effect.value);
+    switch (instruction.kind) {
+      case "rarity":
+        if (plan.to !== from || from === "Rare" || from === instruction.to)
+          throw Error("Invalid rarity transition");
+        plan.to = instruction.to;
+        break;
+      case "side":
+        if (plan.side) throw Error("Duplicate side restriction");
+        plan.side = instruction.side;
+        break;
+      case "add":
+        if (plan.to === "Normal")
+          throw Error("Cannot add a modifier to Normal equipment");
+        plan.floor = instruction.floor;
+        terminal = true;
+        break;
+      case "rescan":
+        if (plan.side || plan.to !== from)
+          throw Error("Cannot predict an unverified outcome");
+        plan.rescan = instruction.reason;
+        terminal = true;
+        break;
+    }
+  }
+  if (!terminal) throw Error("Missing action outcome");
+  return plan;
+}
+export function actionKey(id: string, variant: Variant = "Base") {
+  return "action:" + id + (variant === "Base" ? "" : ":" + variant);
+}
+export const defaults: Definition[] = (
+  ["Base", "Greater", "Perfect"] as const
+).flatMap((variant) =>
+  rolls.map((rule) => {
+    const name = (variant === "Base" ? "" : variant + " ") + rule.name;
+    return {
+      id: actionKey(rule.id, variant),
+      name,
+      from: rule.from,
+      costs: [name],
+      conditions: { level: 1, categories: [], tags: [] },
+      effects: [
+        ...(rule.from === rule.to ? [] : [{ op: "rarity", value: rule.to }]),
+        { op: "add", value: modifierFloor(rule.id, variant) },
+      ],
+    };
+  }),
+);
+export const defaultPrograms = defaults.map((row) =>
+  compileAction(row, (id) => id),
+);
+export function selectionId(program: Program) {
+  return defaults.some((row) => row.id === program.id)
+    ? program.id.slice(7)
+    : program.id;
+}
+export function cost(names: string[], prices: Record<string, number | null>) {
+  let total = 0;
+  for (const name of names) {
+    const n = prices[name];
+    if (!n || n < 0 || !Number.isFinite(n)) return null;
+    total += n;
+  }
+  return Number.isFinite(total) ? total : null;
+}

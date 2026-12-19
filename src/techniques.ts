@@ -9,7 +9,12 @@ import {
 } from "./advancedCrafts";
 import type { MarketQuote } from "./consensus";
 import type { Equipment } from "./crafting";
-import { actionPool, scopeBlock, type View } from "./actionPools";
+import {
+  legalPrograms,
+  actionPool,
+  scopeBlock,
+  type View,
+} from "./actionPools";
 import { preview } from "./preview";
 import {
   marks,
@@ -28,9 +33,13 @@ export type Prices = {
   staleCosts: string[];
   stale: boolean;
 };
-export function quote(names: string[], prices: Prices) {
-  const inputs = names.map((name) => {
-    const id = resourceId(name);
+export function quote(
+  names: string[],
+  prices: Prices,
+  declared?: readonly string[],
+) {
+  const inputs = names.map((name, index) => {
+    const id = declared?.[index] ?? resourceId(name);
     if (!id) throw Error("Missing exchange ID for " + name);
     const q = prices.quotes.find((x) => x.id === id);
     const price = prices.costs[name] ?? q?.price ?? null;
@@ -382,14 +391,6 @@ export function techniques(
         "Rare · four random affixes",
         "Split unverified. Check base value before committing.",
       );
-    const pool = actionPool(view, "transmute");
-    if (pool.rows.length)
-      add(
-        "Random",
-        ["Orb of Transmutation"],
-        "Magic · one random affix",
-        "Keep the base and check the first roll before spending more.",
-      );
     if (category !== "Jewels") {
       for (const side of sides) {
         const choices = preview(view, "alchemy").choices;
@@ -407,20 +408,6 @@ export function techniques(
       }
     }
   }
-  if (rarity === "Normal" || rarity === "Magic") {
-    const opening = rarity === "Normal" ? "transmute" : "augment";
-    if (actionPool(view, opening, "Perfect").rows.length)
-      add(
-        "Random",
-        [
-          opening === "transmute"
-            ? "Perfect Orb of Transmutation"
-            : "Perfect Orb of Augmentation",
-        ],
-        "One random affix · modifier level 70 floor",
-        "Whole-type exceptions can roll below the floor. Check the result before continuing.",
-      );
-  }
   const magic = rarity === "Magic";
   if (magic || rarity === "Rare") {
     const currency = magic ? "Regal Orb" : "Exalted Orb";
@@ -429,25 +416,8 @@ export function techniques(
     const choices = pool.rows.filter((t) =>
       t.adds.every((tag) => input.tags.includes(tag)),
     );
-    if (magic && actionPool(view, "augment").rows.length)
-      add(
-        "Random",
-        ["Orb of Augmentation"],
-        "Fill the open Magic affix",
-        "Keep existing rolls. Rescan before upgrading.",
-      );
     if (choices.length) {
       const forced = !magic && (!open.Prefix || !open.Suffix);
-      add(
-        "Random",
-        [currency],
-        forced
-          ? "Only a " +
-              (open.Prefix ? "prefix" : "suffix") +
-              " can roll · no side omen needed"
-          : (magic ? "Rare · " : "") + "one random affix",
-        "Keep existing rolls. Stop and rescan before adding another.",
-      );
       if (!magic && open.Prefix + open.Suffix >= 2) {
         for (const grade of ["Base", "Greater", "Perfect"] as const) {
           const pool = actionPool(view, "exalt", grade);
@@ -590,6 +560,32 @@ export function techniques(
           low,
         );
     }
+  }
+  for (const { program, pool } of legalPrograms(view)) {
+    const only =
+      program.side ??
+      (!pool.open.Prefix ? "Suffix" : !pool.open.Suffix ? "Prefix" : undefined);
+    const effect =
+      program.rescan ??
+      (only
+        ? "Only a " + only.toLowerCase() + " can roll · no side omen needed"
+        : program.to + " · one random affix") +
+        (program.floor ? " · modifier level " + program.floor + " floor" : "");
+    rows.push({
+      ...quote(
+        program.inputs.map((i) => i.name),
+        prices,
+        view.actions ? program.inputs.map((i) => i.id) : undefined,
+      ),
+      kind: program.rescan ? "Check" : "Random",
+      name: program.name,
+      effect,
+      detail:
+        program.rescan ??
+        (program.floor
+          ? "Whole-type exceptions can roll below the floor. Check the result before continuing."
+          : "Keep existing rolls. Stop and rescan before adding another."),
+    });
   }
   if (!rows.length && !limits.length)
     limits.push("No verified technique for this scan.");

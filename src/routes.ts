@@ -1,4 +1,3 @@
-import { modifierFloor } from "./crafting";
 import { choices, expand, type Config, type State } from "./simulation";
 type Path = {
   first: string;
@@ -56,9 +55,7 @@ export function discover(
     if (seen.has(key) && seen.get(key)! <= spent) continue;
     seen.set(key, spent);
     const actions = choices(config, state)
-      .filter((a) =>
-        /^(transmute|augment|regal|exalt|annul|essence)(:|$)/.test(a.id),
-      )
+      .filter((a) => a.search)
       .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
     for (const action of actions) {
       if (
@@ -79,7 +76,7 @@ export function discover(
         over = true;
         continue;
       }
-      if (action.id === "annul" && risk) continue;
+      if (action.search === "recovery" && risk) continue;
       const page = expand(config, state, action.id, cancelled);
       if (page.reason) limited = true;
       for (const b of page.branches) {
@@ -89,12 +86,9 @@ export function discover(
           const uncertain =
             next.spent === null ||
             next.used.some((n) => c.uncertain.includes(n));
-          const [roll, grade] = action.id.split(":");
+
           paths.push({
-            floor: modifierFloor(
-              roll,
-              grade === "Greater" || grade === "Perfect" ? grade : "Base",
-            ),
+            floor: action.program?.floor ?? 0,
             guaranteed: !!action.essence && steps.length === 0,
             first: id,
             steps: route,
@@ -119,7 +113,7 @@ export function discover(
           state: next,
           steps: route,
           first: id,
-          risk: risk || action.id === "annul",
+          risk: risk || action.search === "recovery",
         });
       }
     }

@@ -1,3 +1,4 @@
+import { cost as inputCost } from "./actionPrograms";
 import { blank, targetDefaults } from "./craftTargets";
 import { accepts, type Scoped } from "./gameContext";
 import { useEffect, useState } from "react";
@@ -116,19 +117,21 @@ export function ReturnPanel({
   const quote = (n: string) => prices[n] ?? null;
   const uncertain = (n: string) =>
     !!data.indicative?.[n] || data.rateWarnings?.includes(n) || data.stale;
+  const planCost = (p: Plan) => inputCost(p.inputs ?? [p.name], prices);
+  const uncertainPlan = (p: Plan) => (p.inputs ?? [p.name]).some(uncertain);
   const evaluated = rows.map((r, i) => {
     const options = plans
       .filter((p) => p.group === r.group)
       .sort(
         (a, b) =>
-          Number(!!uncertain(a.name)) - Number(!!uncertain(b.name)) ||
+          Number(!!uncertainPlan(a)) - Number(!!uncertainPlan(b)) ||
           Number(b.p === 1) - Number(a.p === 1) ||
-          (quote(a.name) ?? Infinity) - (quote(b.name) ?? Infinity),
+          (planCost(a) ?? Infinity) - (planCost(b) ?? Infinity),
       );
     const plan = r.method
       ? options.find((p) => method(p) === r.method)
       : options[0];
-    const cost = plan ? quote(plan.name) : null,
+    const cost = plan ? planCost(plan) : null,
       extra = plan?.recovery ? quote(plan.recovery) : 0;
     const hit = moneyInput(r.hit),
       miss = moneyInput(r.miss),
@@ -138,7 +141,7 @@ export function ReturnPanel({
       : null;
     const tentative = !!(
       !plan?.verified ||
-      uncertain(plan.name) ||
+      uncertainPlan(plan) ||
       (plan.recovery && uncertain(plan.recovery)) ||
       context?.block ||
       context?.saleUncertain ||
@@ -386,7 +389,7 @@ export function ReturnPanel({
                             ))}
                           </select>
                           <span>
-                            {uncertain(plan.name) ? "≈ " : ""}
+                            {uncertainPlan(plan) ? "≈ " : ""}
                             {money(cost)}
                             {plan.recovery
                               ? " + " + money(extra) + " on miss"

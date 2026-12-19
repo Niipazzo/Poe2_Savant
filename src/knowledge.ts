@@ -1,3 +1,10 @@
+import {
+  compileAction,
+  defaults,
+  operations,
+  type OperationRegistry,
+  type Program,
+} from "./actionPrograms";
 import { z } from "zod";
 import type { catalogue } from "./definitions";
 import { release } from "./gameContext";
@@ -35,6 +42,23 @@ const tier = z.strictObject({
   weight: z.strictObject({ kind: z.literal("unknown") }),
 });
 const entity = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("action"),
+    id: z.string().regex(/^action:[A-Za-z0-9_-]+(:Greater|:Perfect)?$/),
+    name: text,
+    from: z.enum(["Normal", "Magic", "Rare"]),
+    conditions: z.strictObject({
+      level: z.int().positive(),
+      categories: strings,
+      tags: strings,
+    }),
+    costs: strings.min(1).max(32),
+    effects: z
+      .array(z.strictObject({ op: text, value: z.union([text, z.number()]) }))
+      .min(1)
+      .max(8),
+  }),
   z.strictObject({
     ...common,
     kind: z.literal("base"),
@@ -111,9 +135,28 @@ export function seed(
     for (const name of tags(row))
       if (!rows.has(tagId(name)))
         add({ kind: "tag", name, id: tagId(name), requires: [] });
-  return facts.parse([...rows.values()]);
+  return withActions(facts.parse([...rows.values()]));
+}
+// Bootstrap snapshots created before actions were a first-class entity.
+export function withActions(rows: Entity[]): Entity[] {
+  if (rows.some((row) => row.kind === "action")) return rows;
+  const ids = new Map(
+    rows.flatMap((r) =>
+      r.kind === "currency" ? [[r.name, r.id] as const] : [],
+    ),
+  );
+  return [
+    ...rows,
+    ...defaults.flatMap((row) => {
+      const id = ids.get(row.name);
+      return id
+        ? [{ ...row, kind: "action" as const, requires: [], costs: [id] }]
+        : [];
+    }),
+  ];
 }
 function tags(row: Entity) {
+  if (row.kind === "action") return row.conditions.tags;
   if (row.kind === "base") return row.tags;
   if (row.kind !== "modifier") return [];
   const t = row.tier;
@@ -129,6 +172,7 @@ export function resolveKnowledge(
   removed: ReadonlySet<string>,
   pool: Pool,
   revision: string,
+  registry: OperationRegistry = operations,
 ) {
   const index = new Map<string, Entity>(),
     unique = new Set<string>();
@@ -145,6 +189,7 @@ export function resolveKnowledge(
       if (!row.defence && !row.tags.length) throw Error("Empty base");
       claim("base:" + row.category + ":" + row.name);
     }
+    if (row.kind === "action") claim("action:" + row.name);
     if (row.kind === "currency") claim("currency:" + row.name);
     if (row.kind === "modifier") {
       const { tier: t, definition: d } = row;
@@ -173,7 +218,11 @@ export function resolveKnowledge(
     for (const tag of tags(row))
       if (index.get(tagId(tag))?.kind !== "tag")
         throw Error("Missing tag " + tag);
-    for (const ref of [...row.requires, ...tags(row).map(tagId)]) {
+    for (const ref of [
+      ...row.requires,
+      ...(row.kind === "action" ? row.costs : []),
+      ...tags(row).map(tagId),
+    ]) {
       visit(ref);
       if (retired.has(ref)) retired.add(id);
     }
@@ -181,6 +230,21 @@ export function resolveKnowledge(
     done.add(id);
   }
   for (const id of index.keys()) visit(id);
+  const actions: Program[] = [];
+  for (const row of rows)
+    if (row.kind === "action") {
+      const program = compileAction(
+        row,
+        (id) => {
+          const input = index.get(id);
+          if (input?.kind !== "currency")
+            throw Error("Invalid action cost " + id);
+          return input.name;
+        },
+        registry,
+      );
+      if (!retired.has(row.id)) actions.push(program);
+    }
   const book: typeof catalogue = { bases: [], mods: [] };
   const active: Pool = {
     ...pool,
@@ -216,6 +280,14 @@ export function resolveKnowledge(
       if (row.tier) active.mods.push(row.tier);
     }
   }
-  return { book, pool: active, currencies, blocked, blockedBases, retired };
+  return {
+    actions,
+    book,
+    pool: active,
+    currencies,
+    blocked,
+    blockedBases,
+    retired,
+  };
 }
 export type ActiveKnowledge = ReturnType<typeof resolveKnowledge>;

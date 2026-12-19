@@ -5,7 +5,13 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { release } from "./gameContext";
-import { facts, resolveKnowledge, seed, type Entity } from "./knowledge";
+import {
+  withActions,
+  facts,
+  resolveKnowledge,
+  seed,
+  type Entity,
+} from "./knowledge";
 import { names } from "./exchangeCatalogue";
 import { resourceNames } from "./resources";
 import type { catalogue } from "./definitions";
@@ -106,7 +112,8 @@ export function loadKnowledge(
         .get(id)?.body;
       if (typeof body !== "string" || hash(body) !== id)
         throw Error("Unavailable snapshot");
-      return snapshot.parse(JSON.parse(body));
+      const record = snapshot.parse(JSON.parse(body));
+      return { ...record, rows: withActions(record.rows) };
     }
     const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
     const removed = new Set<string>();

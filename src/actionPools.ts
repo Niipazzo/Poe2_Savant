@@ -1,22 +1,21 @@
+import { currentPatch, type Variant } from "./crafting";
 import {
-  currencies,
-  currentPatch,
-  modifierFloor,
-  type Variant,
-} from "./crafting";
+  rolls,
+  actionKey,
+  defaultPrograms,
+  selectionId,
+  type Program,
+} from "./actionPrograms";
+export { rolls };
 import { scopeError } from "./gameContext";
 import type { PoolView, Tier } from "./pools";
 
-export const rolls = [
-  ...currencies,
-  { id: "exalt", name: "Exalted Orb", from: "Rare", to: "Rare" },
-] as const;
 export type Action = (typeof rolls)[number]["id"];
 export type RollModel = {
   patch: string;
   league: string;
   revision: string;
-  action: Action;
+  action: string;
   variant: Variant;
   source: string;
   complete: boolean;
@@ -29,6 +28,7 @@ export type RollModel = {
 };
 type RuleOut = { tier: Tier; reason: string };
 export type View = PoolView & {
+  actions?: readonly Program[];
   preview?: boolean;
   unavailable?: readonly string[];
 };
@@ -43,17 +43,28 @@ export function scopeBlock(pool: View) {
 }
 export function actionPool(
   pool: View,
-  action: Action,
+  action: string,
   variant: Variant = "Base",
 ) {
+  const program = (pool.actions ?? defaultPrograms).find(
+    (a) => a.id === actionKey(action, variant) || a.id === action,
+  );
+  return programPool(pool, program, action, variant);
+}
+function programPool(
+  pool: View,
+  program: Program | undefined,
+  action: string,
+  variant: Variant,
+) {
   const { input, revision } = pool;
-  const rule = rolls.find((r) => r.id === action)!;
-  const floor = modifierFloor(action, variant);
+  const floor = program?.floor ?? 0;
   const rows: Tier[] = [],
     excluded: RuleOut[] = [],
     uncertain: Tier[] = [];
   const open = { Prefix: 0, Suffix: 0 };
   const result = (reason = "") => ({
+    program,
     rows,
     excluded,
     uncertain,
@@ -68,31 +79,44 @@ export function actionPool(
   });
   if (!input) return result(pool.reason);
   if (
-    pool.unavailable?.includes(
-      (variant === "Base" ? "" : variant + " ") + rule.name,
-    )
+    !program ||
+    program.inputs.some((i) => pool.unavailable?.includes(i.name))
   )
     return result("Currency unavailable in active knowledge.");
+  const { conditions } = program;
+  if (
+    conditions.categories.length &&
+    !conditions.categories.includes(input.category)
+  )
+    return result("Unsupported equipment class.");
+  if (conditions.tags.some((tag) => !input.tags.includes(tag)))
+    return result("Required tag missing.");
+  if (input.level < conditions.level)
+    return result("Item level below the action minimum.");
   const block = scopeBlock(pool);
   if (block) return result(block);
-  if (input.rarity !== rule.from)
-    return result("Requires " + rule.from + " equipment.");
+  if (input.rarity !== program.from)
+    return result("Requires " + program.from + " equipment.");
   if (input.level < floor)
     return result("Requires item level " + floor + " or higher.");
-  const max = rule.to === "Magic" ? 1 : input.category === "Jewels" ? 2 : 3;
+  if (program.rescan) return result();
+  const max = program.to === "Magic" ? 1 : input.category === "Jewels" ? 2 : 3;
   open.Prefix = max - input.occupied.Prefix;
   open.Suffix = max - input.occupied.Suffix;
   if (!open.Prefix && !open.Suffix) return result("Both affix sides are full.");
   for (const tier of input.tiers) {
-    const reason = pool.blocked.includes(tier.group)
-      ? "Occupied modifier group"
-      : !open[tier.side]
-        ? tier.side + " slots full"
-        : tier.level > input.level
-          ? "Requires item level " + tier.level
-          : tier.weight.kind === "confirmed" && tier.weight.value === 0
-            ? "Confirmed zero weight"
-            : "";
+    const reason =
+      program.side && program.side !== tier.side
+        ? "Restricted affix side"
+        : pool.blocked.includes(tier.group)
+          ? "Occupied modifier group"
+          : !open[tier.side]
+            ? tier.side + " slots full"
+            : tier.level > input.level
+              ? "Requires item level " + tier.level
+              : tier.weight.kind === "confirmed" && tier.weight.value === 0
+                ? "Confirmed zero weight"
+                : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
     else if (tier.level < floor) uncertain.push(tier);
@@ -100,6 +124,35 @@ export function actionPool(
   }
   rows.sort((a, b) => a.group.localeCompare(b.group) || b.level - a.level);
   return result();
+}
+export function legalPrograms(view: View) {
+  const input = view.input;
+  if (
+    !input ||
+    scopeBlock(view) ||
+    ["Life Flasks", "Mana Flasks", "Charms", "Waystones"].includes(
+      input.category,
+    )
+  )
+    return [];
+  return (view.actions ?? defaultPrograms).flatMap((program) => {
+    const id = selectionId(program);
+    const [base, grade] = id.split(":");
+    const variant = grade === "Greater" || grade === "Perfect" ? grade : "Base";
+    const pool = programPool(
+      view,
+      program,
+      id === program.id ? id : base!,
+      variant,
+    );
+    if (
+      pool.reason ||
+      (!program.rescan &&
+        !pool.rows.some((t) => t.adds.every((tag) => input.tags.includes(tag))))
+    )
+      return [];
+    return [{ id, program, pool }];
+  });
 }
 export type Roll = ReturnType<typeof actionPool>;
 export type Odds = {
