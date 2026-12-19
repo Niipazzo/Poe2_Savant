@@ -81,3 +81,52 @@ export function Verdict({
     </div>
   );
 }
+
+export function EquipmentInput({
+  text,
+  edit,
+  inspect,
+  inline = false,
+  rows,
+  children,
+}: {
+  text: string;
+  edit: (t: string) => void;
+  inspect: () => void;
+  inline?: boolean;
+  rows: number;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <label>
+        {inline ? "Paste item text" : "Item text"}
+        <textarea
+          rows={rows}
+          value={text}
+          maxLength={64000}
+          placeholder="Paste English item text here…"
+          onChange={(e) => edit(e.target.value)}
+        />
+      </label>
+      <div className={inline ? undefined : "row between"}>
+        <button
+          type="button"
+          className={inline ? undefined : "primary"}
+          onClick={inspect}
+          disabled={!text.trim()}
+        >
+          {inline ? (
+            "Inspect pasted item"
+          ) : (
+            <>
+              <Icon name="Inspect" />
+              Inspect item
+            </>
+          )}
+        </button>
+        {children}
+      </div>
+    </>
+  );
+}

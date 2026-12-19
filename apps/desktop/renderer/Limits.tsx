@@ -4,8 +4,7 @@ import type { ScreenProps } from "./main";
 export function Limits({ state: s, send }: ScreenProps) {
   const [profile, choose] = useState(s.profile),
     [account, accountIn] = useState(s.account),
-    [display, showIn] = useState(s.display),
-    [message, status] = useState("");
+    [display, showIn] = useState(s.display);
   const current = s.options.find((o) => o.profile === profile)!;
   const choices = (
     <>
@@ -25,7 +24,7 @@ export function Limits({ state: s, send }: ScreenProps) {
     <Panel title="Profile and currencies">
       <form
         className="stack"
-        onChange={() => status("")}
+
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
@@ -43,8 +42,6 @@ export function Limits({ state: s, send }: ScreenProps) {
               roi: Number(data.get("roi")),
               loss: Number(data.get("loss")),
             },
-          }).then((ok) => {
-            if (ok) status("Saved");
           });
         }}
       >
@@ -138,7 +135,6 @@ export function Limits({ state: s, send }: ScreenProps) {
           >
             Save limits
           </button>
-          <span role="status">{message}</span>
         </div>
       </form>
     </Panel>

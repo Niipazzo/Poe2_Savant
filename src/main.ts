@@ -906,6 +906,7 @@ async function start() {
     import.meta.dirname,
     icon,
     clientState,
+    () => settings,
     async (cmd, live) => {
       if (
         quitting ||
@@ -1203,16 +1204,6 @@ async function start() {
     }
     if (!input || typeof input !== "object" || !("op" in input))
       throw Error("Invalid request");
-    if (
-      input.op === "paste" &&
-      "text" in input &&
-      typeof input.text === "string"
-    ) {
-      const parsed = parseItem(input.text, active.acquisition);
-      if (parsed.status !== "Item") throw Error("Paste English equipment");
-      await inspect(parsed, "paste");
-      return;
-    }
     await serial(async () => {
       if (
         !("token" in input) ||

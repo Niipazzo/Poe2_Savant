@@ -1,6 +1,6 @@
 import { it, expect, describe } from "vitest";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openPreferences } from "../src/preferences";
@@ -38,11 +38,21 @@ describe("SQLite @smoke", () => {
       expect(next.shortcut()).toBe("2");
       next.close();
       const db = new DatabaseSync(path);
+      const backup = await readFile(path);
       db.exec("PRAGMA user_version=99");
       db.close();
       const before = await readFile(path);
       expect(() => openPreferences(path)).toThrow(/unsupported/i);
       expect(await readFile(path)).toEqual(before);
+      const copy = join(dir, "restored.db");
+      await writeFile(copy, backup);
+      const restored = openPreferences(copy);
+      try {
+        expect(restored.profiles()).toEqual(profiles);
+        expect(restored.read()).toEqual(prefs);
+      } finally {
+        restored.close();
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

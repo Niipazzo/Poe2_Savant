@@ -1,3 +1,4 @@
+import { EquipmentInput } from "../packages/ui";
 import { displayCurrency } from "./identities";
 import { coversInputs } from "./currencyService";
 import { PriceDisplay } from "./priceDisplay";
@@ -930,8 +931,11 @@ export function Workbench({
     if (!data || busy) return;
     lock(true);
     fail("");
-    void window.savant
-      .change(data, cmd)
+    void (
+      cmd.op === "paste"
+        ? window.savant.inspectText(cmd.text)
+        : window.savant.change(data, cmd)
+    )
       .then(
         () => {
           if (cmd.op === "paste") set("");
@@ -1048,27 +1052,21 @@ export function Workbench({
             ) : (
               <>
                 <h2>Inspect equipment</h2>
-                <p>Hover an item in PoE2 and press Alt+2.</p>
+                <p>Use your game shortcut or paste equipment in Savant.</p>
+                <button onClick={() => window.savant.openStudio()}>
+                  Open Savant
+                </button>
               </>
             )}
             <details>
               <summary>Paste equipment</summary>
-              <label>
-                Paste item text
-                <textarea
-                  rows={4}
-                  value={text}
-                  maxLength={32768}
-                  placeholder="Item Class: Boots"
-                  onChange={(e) => set(e.target.value)}
-                />
-              </label>
-              <button
-                disabled={!text.trim()}
-                onClick={() => send({ op: "paste", text })}
-              >
-                Inspect pasted item
-              </button>
+              <EquipmentInput
+                inline
+                rows={4}
+                text={text}
+                edit={set}
+                inspect={() => send({ op: "paste", text })}
+              />
             </details>
             {snap && (
               <div hidden={!detail}>

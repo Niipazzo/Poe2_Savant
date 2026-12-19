@@ -123,7 +123,7 @@ async function desktop(fn) {
     };
     const scan = async (text) => {
       const token = (await bench()).token;
-      await change({ op: "paste", text });
+      await panel.evaluate((value) => window.savant.inspectText(value), text);
       return wait((s) => s.token > token && s.latest?.item.itemText === text);
     };
     const market = (cmd) => panel.evaluate((c) => window.savant.market(c), cmd);

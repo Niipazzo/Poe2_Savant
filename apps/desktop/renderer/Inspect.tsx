@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ScreenProps } from "./main";
-import { Panel, Icon, Verdict } from "../../../packages/ui";
+import { EquipmentInput, Panel, Icon, Verdict } from "../../../packages/ui";
 export function Inspect({ state: s, send }: ScreenProps) {
   const [text, edit] = useState("");
   const r = s.result,
@@ -135,36 +135,23 @@ export function Inspect({ state: s, send }: ScreenProps) {
         </div>
       )}
       <Panel title={r ? "Rescan equipment" : "Inspect an item"}>
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send({ version: 1, op: "inspect", text }).then((ok) => {
-              if (ok) edit((old) => (old === text ? "" : old));
-            });
-          }}
-        >
+        <div className="stack">
           {!r && (
             <p>
               Hover over equipment in Path of Exile 2 and press <kbd>Ctrl</kbd>{" "}
               + <kbd>C</kbd>. Paste the copied text below.
             </p>
           )}
-          <label>
-            Item text
-            <textarea
-              rows={r ? 3 : 8}
-              maxLength={64000}
-              value={text}
-              onChange={(e) => edit(e.target.value)}
-              placeholder="Paste English item text here…"
-            />
-          </label>
-          <div className="row between">
-            <button className="primary" disabled={!text.trim()}>
-              <Icon name="Inspect" />
-              Inspect item
-            </button>
+          <EquipmentInput
+            text={text}
+            edit={edit}
+            rows={r ? 3 : 8}
+            inspect={() => {
+              void send({ version: 1, op: "inspect", text }).then((ok) => {
+                if (ok) edit((old) => (old === text ? "" : old));
+              });
+            }}
+          >
             {r || s.pending ? (
               <button
                 type="button"
@@ -177,8 +164,8 @@ export function Inspect({ state: s, send }: ScreenProps) {
             ) : (
               <small>Configure a game shortcut in Settings</small>
             )}
-          </div>
-        </form>
+          </EquipmentInput>
+        </div>
       </Panel>
       {!r && !s.pending && (
         <div className="row between">

@@ -341,12 +341,14 @@ export function loadKnowledge(
                   });
               if (excluded.size) proposed.exclusions = [...excluded.values()];
             }
+            diagnostic = unsupportedEffect(proposed.rows);
             const next = resolveKnowledge(
               proposed.rows,
               removed,
               pool,
               "validation",
             );
+            diagnostic = "";
             if (change.rollback) {
               const prior = resolveKnowledge(rows, removed, pool, "prior");
               for (const excluded of prior.retired)
@@ -400,6 +402,7 @@ export function loadKnowledge(
           status,
           league: release.league,
           manifest: scope.manifest,
+          ...(diagnostic ? { diagnostic } : {}),
           capabilities: manifest.capabilities,
           knowledge: hash(JSON.stringify(initial)),
           parent: key(),

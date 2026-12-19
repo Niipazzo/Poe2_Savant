@@ -2,11 +2,11 @@
 
 [Milestone 6](https://github.com/Niipazzo/Poe2_Savant/milestone/6) · [ADR 0010](adr/0010-application-v1.md) · [Exit checks](quality.md#application-v1)
 
-The application-v1 branch starts at [ba379fd](https://github.com/Niipazzo/Poe2_Savant/commit/ba379fd8dde8eda201c77d061616a429efdfee02), including all ten [Framework v4](framework-v4.md) phases. This roadmap describes planned work. Build a new Windows desktop client around the existing engines. Keep reusable styles, verified adapters and durable local data.
+The application-v1 branch starts at [ba379fd](https://github.com/Niipazzo/Poe2_Savant/commit/ba379fd8dde8eda201c77d061616a429efdfee02), including all ten [Framework v4](framework-v4.md) phases. The Windows workspace now runs on those engines. See [migration inventory and verification](application-v1-transition.md) for what moved, what remains in the specialist windows and how to repeat the checks.
 
 ## Delivery order
 
-Start with #122. Each phase follows the previous one on application-v1. Keep framework-v4 as the reference. Review player tasks and visual choices in #125 before committing to full screens.
+The phases below were developed directly on application-v1. Keep framework-v4 as the reference. The desktop entry point is apps/desktop, with host integration in src/main.ts. Use Open Savant in the tray or on the compact overlay.
 
 | Phase | Supports | Required outcome |
 |---|---|---|

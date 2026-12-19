@@ -65,7 +65,8 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     }
   };
   try {
-    await cp("dist", join(install, "dist"), { recursive: true });
+    const baseline = process.env.SAVANT_V4_DIST;
+    await cp(baseline || "dist", join(install, "dist"), { recursive: true });
     await cp("assets", join(install, "assets"), { recursive: true });
     for (const pkg of ["koffi", "@koromix/koffi-win32-x64"]) {
       await cp(join("node_modules", pkg), join(install, "node_modules", pkg), {
@@ -111,6 +112,15 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     } finally {
       await db.close();
     }
+    // Exercise a copied profile. Keep the pre-upgrade data intact for recovery.
+    const original = join(root, "saved-profile");
+    await rename(home, original);
+    await cp(original, home, { recursive: true });
+    const active = await readFile(join(original, "active-knowledge.sqlite"));
+    if (baseline) {
+      await rename(join(install, "dist"), join(root, "old-dist"));
+      await cp("dist", join(install, "dist"), { recursive: true });
+    }
     await writeFile(
       manifest,
       JSON.stringify({
@@ -124,6 +134,9 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     await rename(install, moved);
     await launch(moved);
     expect(await readFile(prefsPath)).toEqual(previous);
+    expect(await readFile(join(home, "active-knowledge.sqlite"))).toEqual(
+      active,
+    );
     const reopened = await open();
     try {
       expect(await reopened.get("craft", activeKey)).toEqual(

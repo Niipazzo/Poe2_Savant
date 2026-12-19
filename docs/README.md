@@ -1,6 +1,6 @@
 # PoE2 Savant documentation
 
-- [Application v1 priority, issues and backlog](application-v1.md) and [binding rules](adr/0010-application-v1.md)
+- [Application v1 priority, issues and backlog](application-v1.md), [migration inventory and verification](application-v1-transition.md) and [binding rules](adr/0010-application-v1.md)
 - [Framework v4 baseline](framework-v4.md) and [binding rules](adr/0009-framework-v4.md)
 - [Framework v4 Windows verification and limits](framework-v4-transition.md)
 - [Framework v3 baseline](framework-v3.md) and [binding rules](adr/0008-framework-v3.md)

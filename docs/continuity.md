@@ -1,5 +1,7 @@
 # Savant session handoff
 
+Application v1 work through #131 lives on application-v1. See [transition evidence](application-v1-transition.md) before changing the workspace or retiring further specialist tools. Preserve the separate #62 worktree and framework-v4 reference.
+
 Start by checking the current branch, worktrees, open PRs and their linked issues. An open issue can already have merged code. Use Git history and tests to verify shipped behavior. This is a dated handoff, not a live status board.
 
 ## Where decisions live

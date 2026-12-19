@@ -28,3 +28,18 @@ Expected edge cases include an explicit choice without a reference, preserved re
 [Recorded synthetic outcomes and hashes](evidence/application-v1.json) cover 15 ordinary and 15 extended cases. Both runs matched the archived v4 decisions and semantic projections. Missing outcomes and incomplete recovery produced Manual Review. Two provider representations produced the same profitable Craft without a recipe. A 50% loss chance vetoed crafting.
 
 Set NO_EX=1 for the separate clean-profile run. The client required a reference, saved limits in Moon Coin, restarted, displayed 40 Moon Coin as 4 Solar Flake and selected Craft with a 10 Moon Coin upfront cost. The headless client must install the selected release before importing the public package. Loading the package first reproduced an incorrect Sell on partial evidence during development.
+
+## Retirement and upgrade
+
+The two equipment entry forms share EquipmentInput. The old bench paste command was removed. Inline inspection uses the same validated versioned request as the workspace and only the recognised editor main frame may submit it. The separate journal, market controls, report copying, specialist overlay details and editor operations are still in service. No stored records or supported workflows were intentionally removed.
+
+For the upgrade test, compile the pinned ba379fd tree separately and point SAVANT_V4_DIST at its dist folder. The test starts that build with an isolated profile, copies the closed profile, swaps the installation to the new dist, launches, relocates and launches again. The saved preferences and active knowledge database matched byte for byte. The private observation, pending session and correction survived. The preferences smoke test rejects schema 99 without altering the file and reopens a separate compatible backup.
+
+The Windows checks use synthetic data. Live game hotkeys, real monitor disconnects and provider permissions still require player verification. No distribution or master promotion is part of this milestone.
+
+## Check results
+
+- Type checking, package boundaries, lint, formatting and 316 unit tests passed.
+- All seven desktop tests passed on the replacement build. The new workspace test exercises a 150% display scale, navigation, isolation, bad commands, rapid scans, unsupported input and reopening. The packaged matrix uses normal scaling.
+- All 53 smoke tests passed across runs. Startup timed out under concurrent Windows workloads and took 29.28 seconds of its 30-second allowance in isolation. Keep startup latency under review. The desktop preview test now waits up to 45 seconds for window creation.
+- Both replay matrices and the clean catalogue scenario passed again after removing the separate paste command. Evidence records the final unpacked production build.

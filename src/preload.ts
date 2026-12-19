@@ -63,7 +63,15 @@ const bridge = {
     };
   },
   bench: () => ipcRenderer.invoke("bench") as Promise<BenchState>,
-  change: (s: BenchState, cmd: Operation | { op: "paste"; text: string }) =>
+  inspectText: async (text: string) => {
+    const reply = (await ipcRenderer.invoke("studio:request", {
+      version: 1,
+      op: "inspect",
+      text,
+    })) as import("../packages/framework").Reply;
+    if (!reply.ok) throw Error(reply.message);
+  },
+  change: (s: BenchState, cmd: Operation) =>
     ipcRenderer.invoke("bench", {
       ...cmd,
       token: s.token,

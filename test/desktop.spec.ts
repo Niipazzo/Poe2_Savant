@@ -21,6 +21,7 @@ test("preview, settings, dismissal and restart @e2e", async ({}, info) => {
       .poll(
         () =>
           app.windows().filter((w) => w.url().endsWith("index.html")).length,
+        { timeout: 45000 },
       )
       .toBe(1);
     const win = app.windows().find((w) => w.url().endsWith("index.html"));
