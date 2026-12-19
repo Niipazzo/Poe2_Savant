@@ -1,115 +1,11 @@
 [
   {
-    "file": "advancedCrafts.ts",
-    "line": 93,
-    "rule": "unchecked monetary arithmetic",
-    "owner": "currency",
-    "until": 115,
-    "code": "2 * orb.price"
-  },
-  {
-    "file": "captureRates.ts",
-    "line": 77,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "target !== \"Metadata/Items/Currency/CurrencyAddModToRare\""
-  },
-  {
-    "file": "captureRates.ts",
-    "line": 109,
-    "rule": "unchecked monetary arithmetic",
-    "owner": "currency",
-    "until": 115,
-    "code": "amount * source.price"
-  },
-  {
-    "file": "comparables.ts",
-    "line": 110,
-    "rule": "unchecked monetary arithmetic",
-    "owner": "currency",
-    "until": 115,
-    "code": "(values[Math.floor(count / 2)]!.price + values[Math.floor((count - 1) / 2)]!.price) / 2"
-  },
-  {
-    "file": "evaluation.ts",
-    "line": 163,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "r.name === \"Chaos Orb\""
-  },
-  {
-    "file": "evaluation.ts",
-    "line": 166,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "r.name === \"Divine Orb\""
-  },
-  {
-    "file": "evaluation.ts",
-    "line": 276,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "r.name === \"Divine Orb\""
-  },
-  {
-    "file": "exchange.ts",
-    "line": 17,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "p.name !== \"Exalted Orb\""
-  },
-  {
     "file": "main.ts",
     "line": 609,
     "rule": "client decision",
     "owner": "workflows",
     "until": 120,
     "code": "priceInspection( { ...prepared, scope }, { market: data, source, session, profiles: prefs.profiles(), small: prefs.read().small, now, scanId: ticket, newScan, pinnedMatches: pinned?.id === data.pin?.id, comparison: data.compatible ? localAsks(file, scan, scope, now) : undefined, signals: marketAvailable(game) && rollView?.input && !rollView.preview ? askSignals(file, rollView.input, now) : [], }, )"
-  },
-  {
-    "file": "market.ts",
-    "line": 414,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "r.name === \"Divine Orb\""
-  },
-  {
-    "file": "priceDisplay.ts",
-    "line": 28,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "r.name === \"Chaos Orb\""
-  },
-  {
-    "file": "prices.ts",
-    "line": 59,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "n !== \"Exalted Orb\""
-  },
-  {
-    "file": "prices.ts",
-    "line": 167,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "name === \"Divine Orb\""
-  },
-  {
-    "file": "pricing.ts",
-    "line": 526,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "staleCosts.includes(\"Divine Orb\")"
   },
   {
     "file": "RecipesPage.tsx",
@@ -134,29 +30,5 @@
     "owner": "workflows",
     "until": 120,
     "code": "rank(sale ?? NaN, evaluated, snap.policy, budget, pinnedIndex)"
-  },
-  {
-    "file": "scanPrice.ts",
-    "line": 108,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "row.name === \"Divine Orb\""
-  },
-  {
-    "file": "scanPrice.ts",
-    "line": 110,
-    "rule": "content dispatch",
-    "owner": "currency",
-    "until": 115,
-    "code": "row.name === \"Chaos Orb\""
-  },
-  {
-    "file": "sessions.ts",
-    "line": 25,
-    "rule": "unchecked monetary arithmetic",
-    "owner": "currency",
-    "until": 115,
-    "code": "price * (i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1))"
   }
 ]

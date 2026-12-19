@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
 import type { Assessment } from "./evaluation";
@@ -22,7 +23,12 @@ export function sessionTotal(
   for (const [i, n] of names.entries()) {
     const price = costs[n];
     if (!price || price <= 0 || !Number.isFinite(price)) return null;
-    total += price * (i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1));
+    const amount = exchangeAmount(
+      i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1),
+      price,
+    );
+    if (amount === null || !Number.isFinite(total + amount)) return null;
+    total += amount;
   }
   return total;
 }

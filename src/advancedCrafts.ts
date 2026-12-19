@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 import { PriceDisplay } from "./priceDisplay";
 import type { Tier } from "./pools";
 import { bloodvials, bones, direction, sides } from "./resources";
@@ -77,6 +78,8 @@ export function compareDouble(row: Offer) {
   if (!orb || !omen || row.inputs.length !== 2) return;
   row.detail += " Two separate uses let you stop after the first roll.";
   if (orb.price === null || omen.price === null) return;
+  const twice = exchangeAmount(2, orb.price);
+  if (twice === null) return;
   const delta = orb.price - omen.price;
   const amount = Math.abs(delta);
   const display = new PriceDisplay(row.display);
@@ -84,7 +87,7 @@ export function compareDouble(row: Offer) {
     " " +
     (row.warning || row.stale ? "Estimate · " : "") +
     "Two separately · " +
-    display.format(2 * orb.price) +
+    display.format(twice) +
     " · " +
     (!amount
       ? "same rounded price"

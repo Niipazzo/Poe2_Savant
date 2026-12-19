@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { selection, matchesBuild } from "./release";
 import { release } from "./gameContext";
 import { names as defaults } from "./exchangeCatalogue";
@@ -124,6 +125,7 @@ export function marketBook(
   game?: import("./gameContext").GameVersion,
   knowledge?: import("./knowledge").ActiveKnowledge,
   adapter?: CurrencyProvider,
+  policy: Pick<Ledger, "bridges" | "maxHops"> = {},
 ) {
   const revision = knowledge?.pool.revision;
   function check(scope: { league: string; patch?: string }) {
@@ -411,7 +413,7 @@ export function marketBook(
       })),
     ].sort((a, b) => b.at - a.at);
     const rate = rates.find(
-      (r) => r.name === "Divine Orb" && r.currency === "Ex",
+      (r) => r.name === legacyUnits.Div && r.currency === "Ex",
     );
     let exchange = rate?.price ?? null;
     const provider = adapter
@@ -429,6 +431,7 @@ export function marketBook(
     const account =
       lookup(scope.accounting || scope.unit) || scope.accounting || scope.unit;
     const ledger: Ledger = {
+      ...policy,
       league: scope.league,
       patch: scope.patch,
       account,
@@ -538,7 +541,31 @@ export function marketBook(
       costs,
       exchange,
       rates,
-      quotes,
+      quotes:
+        adapter || scope.accounting || policy.bridges || policy.maxHops
+          ? projectBook(
+              exchangeBook(ledger.provider?.pairs ?? [], {
+                league: scope.league,
+                at: ledger.provider?.at ?? 0,
+              }),
+              {},
+              now,
+              knowledge?.currencies,
+              {
+                reference: account,
+                ...(policy.bridges ? { bridges: new Set(policy.bridges) } : {}),
+                maxHops: policy.maxHops ?? 4,
+              },
+            ).map((row) => {
+              const q = fx.quote(1, row.id, account, now);
+              return {
+                ...row,
+                price: q.trusted ? q.amount : null,
+                confidence: q.confidence as MarketQuote["confidence"],
+                liquidity: q.liquidity,
+              };
+            })
+          : quotes,
       snapshotAt: feed?.at,
       exchangeSource: rate?.source,
       provider: saved

@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { currencyService } from "./currencyService";
 import { exchangeAmount, staleRate } from "./conversion";
 import { convert, currencyPrice, type Unit } from "./prices";
@@ -25,7 +26,7 @@ export class PriceDisplay {
       Partial<Pick<MarketData, "scope">>,
     small: SmallUnit = "Ex",
   ) {
-    const chaos = data.rates.find((r) => r.name === "Chaos Orb");
+    const chaos = data.rates.find((r) => r.name === legacyUnits.Chaos);
     const l = data.ledger,
       account = data.scope?.accounting || "Ex",
       target = data.scope?.display || data.scope?.accounting;

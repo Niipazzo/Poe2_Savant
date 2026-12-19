@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { currencyService } from "./currencyService";
 import { supportedConfidence } from "./conversion";
 import { parseItem } from "./parser";
@@ -105,9 +106,10 @@ export function priceScan(
   const display = PriceDisplay.from(data, small);
   const unit = display.amount(r.price, r.currency).unit;
   const aged = (row: typeof r) => PriceDisplay.isStale(row, data.feed, now);
-  const divisor = data.rates.find((row) => row.name === "Divine Orb");
+  const divisor = data.rates.find((row) => row.name === legacyUnits.Div);
   const chaos =
-    unit === "Chaos" && data.rates.find((row) => row.name === "Chaos Orb");
+    unit === "Chaos" &&
+    data.rates.find((row) => row.name === legacyUnits.Chaos);
   const uncertain = [r, divisor, chaos].some(
     (row) =>
       row &&

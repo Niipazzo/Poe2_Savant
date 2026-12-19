@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { currencyService } from "./currencyService";
 import { units, type Context } from "./capture";
 import {
@@ -72,11 +73,7 @@ export function capturedAmount(
     );
     return q.trusted ? q.amount : null;
   }
-  if (
-    target !== "Ex" &&
-    target !== "Metadata/Items/Currency/CurrencyAddModToRare"
-  )
-    return null;
+  if (target !== "Ex" && target !== legacyUnits.reference) return null;
   if (unit === "Exalted") return exchangeAmount(amount, 1);
   function rate(name: string, quantity: number) {
     const rows = ctx.rates?.filter((r) => r.name === name);
@@ -106,7 +103,9 @@ export function capturedAmount(
   if (!source) return null;
   if (source.currency === "Ex") return exchangeAmount(amount, source.price);
   if (source.currency !== "Div") return null;
-  const div = rate("Divine Orb", amount * source.price);
+  const quantity = exchangeAmount(amount, source.price);
+  if (quantity === null) return null;
+  const div = rate(legacyUnits.Div, quantity);
   if (
     !div ||
     div.currency !== "Ex" ||

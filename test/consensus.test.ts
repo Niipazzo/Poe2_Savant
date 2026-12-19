@@ -60,3 +60,22 @@ it("sums own units once per market and orders zero before missing", () => {
   );
   expect(all.map((x) => x.units)).toEqual([16, 3, 1, 0, null]);
 });
+
+import { exchangeBook, projectBook } from "../src/consensus";
+it("replaces the feed reference and controls every intermediate bridge", () => {
+  const book = exchangeBook(
+    [
+      ["a", "b", 100, 200],
+      ["b", "c", 100, 300],
+      ["c", "d", 100, 400],
+    ],
+    { league: "L", at: 1 },
+  );
+  const q = (via: string[]) =>
+    projectBook(book, {}, 1, new Map(), {
+      reference: "d",
+      bridges: new Set(via),
+    }).find((r) => r.id === "a");
+  expect(q(["b", "c"])?.price).toBe(24);
+  expect(q(["b"])?.price).toBeNull();
+});

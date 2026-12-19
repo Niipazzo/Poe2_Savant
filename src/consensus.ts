@@ -36,17 +36,32 @@ export function priceMarkets(
 ): MarketQuote[] {
   return projectBook(exchangeBook(pairs, scope), lastSeen, scope.at);
 }
+export type ProjectionPolicy = {
+  reference: string;
+  bridges?: Set<string>;
+  maxHops?: number;
+};
 export function projectBook(
   book: ReturnType<typeof exchangeBook>,
   lastSeen: Record<string, number>,
   at: number,
   registry: ReadonlyMap<string, string> = names,
+  policy: ProjectionPolicy = { reference: exalt, bridges, maxHops: 2 },
 ): MarketQuote[] {
   const ids = new Set([...Object.keys(lastSeen), ...book.volumes.keys()]);
   const result: MarketQuote[] = [];
   for (const id of ids) {
     const units = book.volumes.get(id) ?? null;
-    const q = units ? book.convert(1, id, exalt, at, bridges) : null;
+    const q = units
+      ? book.convert(
+          1,
+          id,
+          policy.reference,
+          at,
+          policy.bridges,
+          policy.maxHops ?? 4,
+        )
+      : null;
     result.push({
       id,
       name: registry.get(id) ?? id,

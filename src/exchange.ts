@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import type { Feed, Knowledge, TradePair } from "./records";
 import { exchangeLeague, type Price } from "./prices";
 
@@ -14,7 +15,7 @@ function availableAt(feed: Feed) {
 }
 export function feedStatus(feed: Feed) {
   const checked = feed.checked ?? feed.at;
-  const marketPrices = feed.prices.filter((p) => p.name !== "Exalted Orb");
+  const marketPrices = feed.prices.filter((p) => p.name !== legacyUnits.Ex);
   const retained =
     marketPrices.length > 0 &&
     marketPrices.every((p) => p.retainedAt !== undefined || p.legacy);

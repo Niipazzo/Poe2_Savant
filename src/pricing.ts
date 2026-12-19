@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { inspectEquipment } from "./equipmentInspection";
 import {
   compareEvidence,
@@ -94,7 +95,7 @@ export function classifyRates(
       .map((q) => q.name),
   );
   const uncertainDiv =
-    uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
+    uncertain.has(legacyUnits.Div) && data.exchangeSource === "GGG";
   const selected = new Set<string>();
   for (const r of data.rates) {
     if (selected.has(r.name)) continue;
@@ -523,8 +524,8 @@ export function priceInspection(
         (!!sell &&
           sell.currency === "Div" &&
           (stale ||
-            staleCosts.includes("Divine Orb") ||
-            !prices["Divine Orb"])),
+            staleCosts.includes(legacyUnits.Div) ||
+            !prices[legacyUnits.Div])),
     scanId: inspectionId,
     trade: policy.trade,
     budget:

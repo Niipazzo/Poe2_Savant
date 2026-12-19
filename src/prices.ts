@@ -1,8 +1,9 @@
+import { legacyUnits } from "./currencyDefaults";
 import { exchangeAmount } from "./conversion";
-export const divineName = "Divine Orb";
+export const divineName = legacyUnits.Div;
 export const ids: Record<string, string> = {
   ModValues: divineName,
-  RerollRare: "Chaos Orb",
+  RerollRare: legacyUnits.Chaos,
   EssenceLife: "Essence of the Body",
   GreaterEssenceLife: "Greater Essence of the Body",
   UpgradeToRare: "Orb of Alchemy",
@@ -18,8 +19,8 @@ for (const [key, name] of Object.entries({
   UpgradeToMagic: "Orb of Transmutation",
   AddModToMagic: "Orb of Augmentation",
   UpgradeMagicToRare: "Regal Orb",
-  AddModToRare: "Exalted Orb",
-  RerollRare: "Chaos Orb",
+  AddModToRare: legacyUnits.Ex,
+  RerollRare: legacyUnits.Chaos,
 })) {
   ids[key] = name;
   ids[key + "2"] = "Greater " + name;
@@ -56,7 +57,7 @@ Object.assign(ids, {
   IncursionMutateCorruptionEnchantJewel: "Yugul's Orb of Sacrifice",
   UpgradeMagicToRareShard: "Regal Shard",
 });
-export const materials = Object.values(ids).filter((n) => n !== "Exalted Orb");
+export const materials = Object.values(ids).filter((n) => n !== legacyUnits.Ex);
 export const activeTypes = [
   "As-is",
   "Listing",
@@ -164,7 +165,7 @@ export function parsePrices(
         !name ||
         !currency ||
         seen.has(name) ||
-        (!units && name === "Divine Orb" && currency !== "Ex")
+        (!units && name === legacyUnits.Div && currency !== "Ex")
       )
         throw Error(
           "Row " +

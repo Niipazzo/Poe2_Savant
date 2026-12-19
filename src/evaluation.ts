@@ -1,3 +1,4 @@
+import { legacyUnits } from "./currencyDefaults";
 import { exchangeAmount } from "./conversion";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import { eligibility, type Limits } from "./financial";
@@ -160,10 +161,10 @@ export function assess(
 }
 
 export function chaosConversion(data: MarketData, now: number) {
-  const rate = data.rates.find((r) => r.name === "Chaos Orb");
+  const rate = data.rates.find((r) => r.name === legacyUnits.Chaos);
   const needed =
     rate?.currency === "Div"
-      ? [rate, data.rates.find((r) => r.name === "Divine Orb")]
+      ? [rate, data.rates.find((r) => r.name === legacyUnits.Div)]
       : [rate];
   let expiry = Infinity;
   for (const r of needed) {
@@ -273,7 +274,7 @@ export function assessMarket(
     !data.ledger &&
     [...rates, ...relevant].some((r) => r.currency === "Div")
   ) {
-    const exchange = data.rates.find((r) => r.name === "Divine Orb");
+    const exchange = data.rates.find((r) => r.name === legacyUnits.Div);
     if (!exchange) return check("Missing Divine exchange rate.");
     rates.push(exchange);
   }
@@ -302,7 +303,7 @@ export function assessMarket(
       );
   }
   if (alternatives.size) {
-    for (const div of alternatives.get("Divine Orb") ?? [data.exchange]) {
+    for (const div of alternatives.get(legacyUnits.Div) ?? [data.exchange]) {
       const values = { ...data.values };
       for (const item of relevant)
         if (item.currency === "Div" && div)

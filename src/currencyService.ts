@@ -14,6 +14,7 @@ export type CurrencyProvider = (scope: {
 }) => Promise<ProviderSnapshot | null>;
 export type Ledger = {
   maxHops?: number;
+  bridges?: string[];
   league: string;
   patch: string;
   account: string;
@@ -70,6 +71,7 @@ export function currencyService(l: Ledger) {
       conflicts.add(k);
     return false;
   });
+  const allowed = l.bridges ? new Set(l.bridges) : undefined;
   const book = currencyBook(snapshot, [
     ...pairs.map((pair) => ({ ...snapshot, pair })),
     ...[...fixed.values()].map((m) => ({
@@ -102,7 +104,7 @@ export function currencyService(l: Ledger) {
         trusted: true,
         reason: "",
       };
-    const q = book.convert(amount, from, to, 0, undefined, l.maxHops ?? 4);
+    const q = book.convert(amount, from, to, 0, allowed, l.maxHops ?? 4);
     if (!q) return unavailable;
     let at = Infinity,
       reason = q.trusted ? "" : String(q.confidence);

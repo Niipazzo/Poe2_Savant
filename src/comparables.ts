@@ -106,10 +106,10 @@ export function compareAsks(
       low,
       high,
       count,
-      median:
-        (values[Math.floor(count / 2)]!.price +
-          values[Math.floor((count - 1) / 2)]!.price) /
-        2,
+      median: midpoint(
+        values[Math.floor(count / 2)]!.price,
+        values[Math.floor((count - 1) / 2)]!.price,
+      ),
       oldest: Math.min(...values.map((v) => v.at)),
       wide: high > low * 2,
     };
@@ -117,4 +117,8 @@ export function compareAsks(
     else out.current = band;
   }
   return out;
+}
+
+function midpoint(a: number, b: number) {
+  return b + (a - b) / 2;
 }
