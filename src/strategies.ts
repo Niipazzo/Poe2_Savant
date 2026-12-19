@@ -166,8 +166,9 @@ export function guide(
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   // A legal upgrade is independent of the starter route and its profitability.
   const upgrades: { name: string; effect: string }[] = [];
-  if (actions.some((a) => a.id === "regal" && !a.reason)) {
-    upgrades.push({ name: "Regal Orb", effect: "Add one random modifier" });
+  const upgrade = actions.find((a) => a.id === "regal" && !a.reason);
+  if (upgrade) {
+    upgrades.push({ name: upgrade.name, effect: "Add one random modifier" });
   }
   return {
     upgrades,

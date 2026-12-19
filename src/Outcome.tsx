@@ -1,13 +1,20 @@
 import { usePriceDisplay } from "./PriceContext";
 import { useState } from "react";
-import { actions, preview, tiered, type Step, type Selection } from "./preview";
+import { cost } from "./actionPrograms";
+import {
+  previewActions,
+  preview,
+  tiered,
+  type Step,
+  type Selection,
+} from "./preview";
 import type { Snapshot } from "./sessions";
-import { initialAction, type View } from "./actionPools";
+import { selectedProgram, initialAction, type View } from "./actionPools";
 
 export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const display = usePriceDisplay();
   const input = view.input;
-  const available = actions.filter((a) => !view.unavailable?.includes(a.name));
+  const available = previewActions(view);
   const [selected, choose] = useState<Step>(
     initialAction(snap.item.rarity, input?.installed.length ?? 0),
   );
@@ -20,7 +27,10 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const step = available.find((a) => a.id === selected)?.id ?? available[0]?.id;
   if (!step) return null;
   const p = preview(view, step, sel);
-  const price = snap.costs[p.currency];
+  const names = selectedProgram(view, step, sel.variant)?.inputs.map(
+    (i) => i.name,
+  ) ?? [p.currency];
+  const price = cost(names, snap.costs);
   const ids = sel.ids ?? [];
   const choices = p.choices.filter((t) =>
     [t.name, t.group, t.side, ...t.lines, ...t.tags]
@@ -41,7 +51,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
         <select
           value={step}
           onChange={(e) => {
-            choose(e.target.value as Step);
+            choose(e.target.value);
             reset({});
           }}
         >
@@ -140,7 +150,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
             ? "Price unknown"
             : display.format(price) +
               " each" +
-              (snap.staleCosts.includes(p.currency) || snap.stale
+              (names.some((n) => snap.staleCosts.includes(n)) || snap.stale
                 ? " · stale"
                 : "")}
         </b>

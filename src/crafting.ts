@@ -68,11 +68,11 @@ export function mechanics(
   const issue =
     context.error ??
     (conflict ? "Conflicting modifier evidence." : uncertainty(item, summary));
-  const actions = currencies
+  const actions = (scope?.legalActions ?? currencies)
     .filter((c) => !scope?.unavailable?.includes(c.name))
     .map((currency) => {
       let reason = issue;
-      if (!reason) {
+      if (!reason && !scope?.legalActions) {
         if (item.rarity !== currency.from)
           reason = "Requires " + currency.from + " equipment.";
         else if (
@@ -85,6 +85,7 @@ export function mechanics(
           reason = "No eligible modifier confirmed for this slot.";
       }
       const blocked =
+        !scope?.legalActions &&
         !issue &&
         (item.rarity !== currency.from ||
           (currency.id === "augment" &&

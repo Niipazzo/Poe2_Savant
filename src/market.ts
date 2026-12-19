@@ -92,7 +92,12 @@ export function marketBook(
   game?: import("./gameContext").GameVersion,
   knowledge?: import("./knowledge").ActiveKnowledge,
 ) {
-  const supported = materials.filter((name) => !knowledge?.blocked.has(name));
+  const supported = [
+    ...new Set([
+      ...materials,
+      ...(knowledge?.actions.flatMap((a) => a.inputs.map((i) => i.name)) ?? []),
+    ]),
+  ].filter((name) => name !== "Exalted Orb" && !knowledge?.blocked.has(name));
   const removed = (id: string) => knowledge?.retired.has(id);
   const blocked = (name: string) => knowledge?.blocked.has(name);
   const materialsInUse = new Set(

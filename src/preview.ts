@@ -1,4 +1,11 @@
-import { actionPool, scopeBlock, rolls, type View } from "./actionPools";
+import {
+  selectedProgram,
+  rollOptions,
+  actionPool,
+  scopeBlock,
+  rolls,
+  type View,
+} from "./actionPools";
 import { type Tier, allowed } from "./pools";
 import { type Variant } from "./crafting";
 
@@ -9,7 +16,17 @@ export const actions = [
   { id: "annul", name: "Orb of Annulment", from: "Magic or Rare", to: "Same" },
   { id: "divine", name: "Divine Orb", from: "Magic or Rare", to: "Same" },
 ] as const;
-export type Step = (typeof actions)[number]["id"];
+export type Step = string;
+export function previewActions(view: View) {
+  return [
+    ...rollOptions(view),
+    ...actions.filter(
+      (a) =>
+        !rolls.some((r) => r.id === a.id) &&
+        !view.unavailable?.includes(a.name),
+    ),
+  ];
+}
 export type Selection = {
   variant?: Variant;
   remove?: number | undefined;
@@ -23,14 +40,19 @@ export function tiered(step: Step) {
 export function preview(view: View, step: Step, selection: Selection = {}) {
   const { input } = view;
   const { variant = "Base", remove, ids = [], edge } = selection;
-  const rule = actions.find((r) => r.id === step)!;
-  const currency = (variant === "Base" ? "" : variant + " ") + rule.name;
+  const custom = selectedProgram(view, step, variant);
+  const rule =
+    custom ??
+    actions.find((r) => r.id === step && !rolls.some((t) => t.id === step));
+  const currency =
+    custom?.name ??
+    (variant === "Base" ? "" : variant + " ") + (rule?.name ?? "");
   const before = input?.installed ?? [];
   const after = [...before];
   let tiers = input?.tiers ?? [];
   let activeTags = input?.tags ?? [];
   const originalIndices: (number | null)[] = before.map((_, i) => i);
-  const rarity = rule.to === "Same" ? input?.rarity : rule.to;
+  const rarity = !rule || rule.to === "Same" ? input?.rarity : rule.to;
   const values: number[] = [];
   const result = (reason = "", choices: Tier[] = []) => ({
     currency,
@@ -45,6 +67,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     selectRange: step === "divine",
     selectRemoval: step === "chaos" || step === "annul",
   });
+  if (!rule) return result("Action unavailable in active knowledge.");
+  if (custom?.rescan) return result(custom.rescan);
   if (view.unavailable?.includes(currency))
     return result("Currency unavailable in active knowledge.");
   if (!input) return result(view.reason);
@@ -114,13 +138,15 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
           occupied,
           tiers,
           tags: activeTags,
-          rarity: add === "exalt" ? "Rare" : input.rarity,
+          rarity:
+            step === "chaos" || step === "alchemy" ? "Rare" : input.rarity,
         },
       },
       add,
       variant,
     );
-    if (pool.reason) return result(pool.reason);
+    if (pool.reason || pool.program?.rescan)
+      return result(pool.reason || pool.program?.rescan);
     const choices = pool.rows.filter((t) =>
       t.adds.every((tag) => activeTags.includes(tag)),
     );
