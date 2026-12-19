@@ -47,7 +47,7 @@ function crop(
     }
   return PNG.sync.write(out);
 }
-export async function recognise(frame: Frame) {
+export async function recognise(frame: Frame, units: string[] = []) {
   const w = await createWorker("eng", 1, {
     langPath: join(require.resolve("@tesseract.js-data/eng"), "..", "4.0.0"),
     cacheMethod: "none",
@@ -127,8 +127,8 @@ export async function recognise(frame: Frame) {
       ...l,
       text: l.text.replace(/^[5$](?=\d$)/, "S"),
     }));
-    const items = listings(joinWrapped(await read(box, 0), marks));
-    const other = listings(joinWrapped(await read(box, 95, 2), marks));
+    const items = listings(joinWrapped(await read(box, 0), marks), units);
+    const other = listings(joinWrapped(await read(box, 95, 2), marks), units);
     const check = joinWrapped(await read(box, 75, 3), marks);
     const rows: Row[] = [];
     for (const item of items) {

@@ -26,7 +26,7 @@ export type Band = {
 export type Comparison = { current: Band | null; added: Record<string, Band> };
 export function compareAsks(
   item: Equipment,
-  scope: { league: string; patch: string },
+  scope: { league: string; patch: string; accounting?: string },
   rows: Evidence[],
   now: number,
 ): Comparison {
@@ -63,7 +63,7 @@ export function compareAsks(
       row.mods.length > item.mods.length + 1
     )
       continue;
-    const price = capturedAmount(ctx, row.amount, row.unit);
+    const price = capturedAmount(ctx, row.amount, row.unit, scope.accounting);
     if (price === null || price <= 0) continue;
     const rest = row.mods.map((m, i) => ({
       line: canon(m),

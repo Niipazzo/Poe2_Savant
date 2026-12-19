@@ -5,7 +5,34 @@ export const presets = {
 };
 export type Profile = keyof typeof presets;
 export type Limits = typeof presets.Balanced;
-export type Profiles = { active: Profile } & Record<Profile, Partial<Limits>>;
+export type Units = Partial<
+  Record<Profile, Partial<Record<keyof Limits, string>>>
+>;
+function validUnits(value: unknown): value is Units {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([profile, fields]) =>
+        Object.hasOwn(presets, profile) &&
+        fields &&
+        typeof fields === "object" &&
+        !Array.isArray(fields) &&
+        Object.entries(fields).every(
+          ([k, id]) =>
+            ["trade", "investment", "profit"].includes(k) &&
+            typeof id === "string" &&
+            id.length > 0 &&
+            id.length <= 512,
+        ),
+    )
+  );
+}
+export type Profiles = { active: Profile; units?: Units } & Record<
+  Profile,
+  Partial<Limits>
+>;
 export const initial: Profiles = {
   active: "Balanced",
   Conservative: {},
@@ -16,6 +43,10 @@ export function limits(p: Profiles): Limits {
   return { ...presets[p.active], ...p[p.active] };
 }
 
+function readUnits(value: unknown) {
+  if (!validUnits(value)) throw Error("Invalid risk units");
+  return value;
+}
 function validOverrides(value: unknown): value is Partial<Limits> {
   return (
     !!value &&
@@ -47,6 +78,7 @@ export function readProfiles(input: unknown): Profiles {
     validOverrides(input.Aggressive)
   ) {
     return {
+      ...("units" in input ? { units: readUnits(input.units) } : {}),
       active: input.active,
       Conservative: input.Conservative,
       Balanced: input.Balanced,
@@ -56,7 +88,7 @@ export function readProfiles(input: unknown): Profiles {
   throw Error("Invalid financial preferences");
 }
 
-// Supplied amounts are Ex and percentages are percentage points.
+// Supplied amounts share the selected accounting unit and percentages are percentage points.
 // null means evidence is insufficient, never permission to vendor.
 export function eligibility(
   policy: Limits,

@@ -416,7 +416,7 @@ Patch: 1.0
           await click("Clear");
           await panel.getByLabel("Mechanic family").selectOption("Reforging");
           await expect(
-            panel.getByText("Sanguar Resin", { exact: true }),
+            panel.locator("b").filter({ hasText: /^Sanguar Resin$/ }),
           ).toBeVisible();
           await click("Crafting");
           await click("Mechanics");

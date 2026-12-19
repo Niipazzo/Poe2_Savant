@@ -41,6 +41,10 @@ export function ReturnPanel({
     view = data.rollView;
   const session = data.session && !data.session.closed ? data.session : null;
   const display = usePriceDisplay();
+  const unit = snap.scope.accounting
+    ? (display.rates.factors?.[snap.scope.accounting]?.label ??
+      snap.scope.accounting)
+    : "Ex";
   const money = (n: number | null) => display.format(n);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [status, setStatus] = useState("Checking eligible actions…");
@@ -274,8 +278,8 @@ export function ReturnPanel({
         <>
           <small>
             Compare one added modifier per target. Enter estimated resale values
-            in Ex for this scan. Hit means any tier in the selected group. No
-            odds are inferred from listings.
+            in {unit} for this scan. Hit means any tier in the selected group.
+            No odds are inferred from listings.
           </small>
           <div className="return-grid">
             {evaluated.map(
@@ -421,10 +425,10 @@ export function ReturnPanel({
                           </small>
                         )}
                         <div className="return-prices">
-                          {field("hit", "Hit (Ex)")}
-                          {plan.p !== 1 && field("miss", "Miss (Ex)")}
+                          {field("hit", "Hit (" + unit + ")")}
+                          {plan.p !== 1 && field("miss", "Miss (" + unit + ")")}
                           {plan.recovery &&
-                            field("recovered", "Recovered (Ex)")}
+                            field("recovered", "Recovered (" + unit + ")")}
                         </div>
                         {threshold !== null && plan.p !== 1 && (
                           <p>Break-even hit rate · {pct(threshold * 100)}</p>

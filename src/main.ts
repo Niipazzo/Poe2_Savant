@@ -505,7 +505,7 @@ async function start() {
   function currentMarket() {
     const saved = prefs.marketScope();
     if (selection.sequence)
-      return { league: release.league, patch: release.patch, unit: saved.unit };
+      return { ...saved, league: release.league, patch: release.patch };
     return {
       ...saved,
       league: chooseLeague(saved.league),
@@ -697,6 +697,9 @@ async function start() {
       publishLatest();
     } else if (input.op === "scope" && "scope" in input) {
       const next = readScope(input.scope);
+      for (const id of [next.accounting, next.display])
+        if (id && !active.currencies.has(id))
+          throw Error("Choose a registered currency");
       if (
         next.league !== currentMarket().league &&
         !leagues.includes(next.league)
@@ -957,7 +960,13 @@ async function start() {
       const { league, patch } = currentMarket(),
         at = Date.now();
       const data = await market.read({ league, patch, unit: "Ex" }, null);
-      return { league, patch, at, rates: captureRates(data, at) };
+      return {
+        league,
+        patch,
+        at,
+        ...(data.ledger ? { ledger: data.ledger } : {}),
+        rates: captureRates(data, at),
+      };
     },
     () => {
       if (settings && !settings.isDestroyed())

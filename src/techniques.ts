@@ -28,6 +28,7 @@ import {
 } from "./resources";
 import type { Tier } from "./pools";
 export type Prices = {
+  conversions?: Record<string, import("./currencyService").Conversion>;
   display?: DisplayRates;
   costs: Record<string, number | null>;
   quotes: Pick<MarketQuote, "id" | "confidence" | "price">[];
@@ -43,7 +44,14 @@ export function quote(
     const id = declared?.[index] ?? resourceId(name);
     if (!id) throw Error("Missing exchange ID for " + name);
     const q = prices.quotes.find((x) => x.id === id);
-    const price = prices.costs[name] ?? q?.price ?? null;
+    const evidence = prices.conversions?.[name];
+    const price =
+      evidence &&
+      (!evidence.trusted ||
+        (evidence.liquidity !== null &&
+          names.filter((n) => n === name).length > evidence.liquidity))
+        ? null
+        : (prices.costs[name] ?? q?.price ?? null);
     const confidence = prices.costs[name] == null ? q?.confidence : undefined;
     return {
       id,

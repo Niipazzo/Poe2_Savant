@@ -1,3 +1,5 @@
+import { currencyService } from "./currencyService";
+import { fresh } from "./conversion";
 import { selection } from "./release";
 import type { MarketEvidence } from "./marketEvidence";
 import type { MarketQuote } from "./consensus";
@@ -48,6 +50,32 @@ export function classifyRates(
 ) {
   const prices = { ...data.costs };
   for (const name of active.blocked) delete prices[name];
+  if (data.ledger) {
+    const reliable: typeof prices = {},
+      indicative: typeof prices = {},
+      staleCosts: string[] = [];
+    for (const [name, q] of Object.entries(data.conversions ?? {})) {
+      if (
+        q.amount === null ||
+        active.blocked.has(name) ||
+        q.route.some((id) => active.retired.has(id))
+      )
+        continue;
+      if (q.trusted && (q.route.length === 1 || fresh(q.at, now)))
+        reliable[name] = q.amount;
+      else {
+        indicative[name] = q.amount;
+        staleCosts.push(name);
+      }
+    }
+    return {
+      reliable,
+      indicative,
+      staleCosts,
+      sessionRates: reliable,
+      stale: false,
+    };
+  }
   const uncertain = new Set(
     data.quotes
       .filter((q) => q.confidence === "Thin" || q.confidence === "Conflict")
@@ -139,7 +167,8 @@ export function priceInspection(
     ((selection.sequence > 0 || request.market.revision !== undefined) &&
       request.market.revision !== active.pool.revision) ||
     !sameScope(request.market.scope, scope) ||
-    request.market.scope.unit !== "Ex";
+    (request.market.scope.accounting || "Ex") !== (scope.accounting || "Ex") ||
+    (!request.market.ledger && request.market.scope.unit !== "Ex");
   const data: PricingEvidence = wrongMarket
     ? {
         scope: request.market.scope,
@@ -173,6 +202,24 @@ export function priceInspection(
   for (const name of active.blocked) delete data.costs[name];
   const rates = classifyRates(data, active, now);
   const { reliable: prices, staleCosts, stale } = rates;
+  let missingLimits = false;
+  if (scope.accounting || profiles.units?.[profiles.active] || data.ledger) {
+    const fx = data.ledger && currencyService(data.ledger);
+    for (const key of ["trade", "investment", "profit"] as const) {
+      const source = profiles.units?.[profiles.active]?.[key] ?? "Ex";
+      const q = fx?.quote(policy[key], source, scope.accounting || "Ex", now);
+      if (!q?.trusted || q.amount === null) {
+        missingLimits = true;
+        break;
+      }
+      policy[key] = q.amount;
+    }
+    if (missingLimits) {
+      policy.investment = 0;
+      policy.trade = Number.MAX_VALUE;
+      policy.profit = Number.MAX_VALUE;
+    }
+  }
   const current = () =>
     makeSnapshot(
       scan,
@@ -212,24 +259,27 @@ export function priceInspection(
       ).decision;
   }
   if (
+    missingLimits ||
     context.error ||
     modifierConflict ||
     ["Vendor", "Craft"].includes(value.decision.verdict)
   ) {
     value.decision = {
       verdict: "Manual Review",
-      reason:
-        context.error ??
-        (modifierConflict
-          ? "Resolve conflicting modifier evidence before acting."
-          : "Crafting outcomes are unverified for this scope."),
+      reason: missingLimits
+        ? "Missing trusted accounting rate for risk limits."
+        : (context.error ??
+          (modifierConflict
+            ? "Resolve conflicting modifier evidence before acting."
+            : "Crafting outcomes are unverified for this scope.")),
     };
   }
   const advice =
     !context.error && !wrongMarket
       ? techniques(scan, rollView, {
           costs: prices,
-          quotes: data.quotes,
+          quotes: data.ledger ? [] : data.quotes,
+          ...(data.conversions ? { conversions: data.conversions } : {}),
           display: display.rates,
           stale,
           staleCosts,
@@ -273,13 +323,14 @@ export function priceInspection(
     JSON.stringify({
       verdict: value.decision,
       profile: profiles.active,
-      limitsEx: policy,
+      limits: policy,
+      accounting: data.ledger?.account ?? "Ex",
       market: scope,
       game,
       compatible: data.compatible,
       observations,
-      bodyEx: data.costs["Essence of the Body"],
-      greaterBodyEx: data.costs["Greater Essence of the Body"],
+      bodyCost: data.costs["Essence of the Body"],
+      greaterBodyCost: data.costs["Greater Essence of the Body"],
       divineEx: data.exchange,
       pinnedMatches: request.pinnedMatches,
     });
@@ -292,15 +343,21 @@ export function priceInspection(
     checked.at >= sell.at &&
     (checked.converted === null || checked.converted !== sell.converted);
   const comparison = data.compatible ? request.comparison : undefined;
-  const chaos = sell?.currency === "Chaos" ? chaosConversion(data, now) : null;
+  const chaos =
+    !data.ledger && sell?.currency === "Chaos"
+      ? chaosConversion(data, now)
+      : null;
   value.next = {
     routePin: tracking ? (session?.routePin ?? null) : null,
     comparison,
-    saleUncertain:
-      !!chaos?.reason ||
-      (!!sell &&
-        sell.currency === "Div" &&
-        (stale || staleCosts.includes("Divine Orb") || !prices["Divine Orb"])),
+    saleUncertain: sell?.conversion
+      ? !sell.conversion.trusted
+      : !!chaos?.reason ||
+        (!!sell &&
+          sell.currency === "Div" &&
+          (stale ||
+            staleCosts.includes("Divine Orb") ||
+            !prices["Divine Orb"])),
     scanId: inspectionId,
     trade: policy.trade,
     budget:
@@ -336,9 +393,12 @@ export function priceInspection(
     });
   if (tracking && session?.pending)
     candidate = { ...candidate, decision: value.decision };
-  if (context.error || wrongMarket) delete value.next;
+  if (missingLimits || context.error || wrongMarket) delete value.next;
   const expiry = Math.min(
     value.staleAt ?? Infinity,
+    ...Object.values(data.conversions ?? {})
+      .filter((q) => q.trusted && q.route.length > 1 && q.at + 3600000 > now)
+      .map((q) => q.at + 3600000),
     chaos?.expiry ?? Infinity,
     ...[comparison?.current, ...Object.values(comparison?.added ?? {})].map(
       (b) => (b ? b.oldest + 86400000 : Infinity),

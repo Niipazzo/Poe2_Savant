@@ -1,5 +1,6 @@
 import { displayCurrency } from "./identities";
-import { sameScope } from "./gameContext";
+import { PriceDisplay } from "./priceDisplay";
+import { sameScope as sameGame } from "./gameContext";
 import { ReturnPanel, type Draft } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
 import { Simulation, type Target } from "./RouteExplorer";
@@ -62,6 +63,18 @@ function Item({
       ))}
     </div>
   );
+}
+function sameScope(a: import("./prices").Scope, b: import("./prices").Scope) {
+  return sameGame(a, b) && (a.accounting || "Ex") === (b.accounting || "Ex");
+}
+function historical(unit: string | undefined, display: PriceDisplay) {
+  return {
+    format: (n: number | null) =>
+      new PriceDisplay().format(
+        n,
+        unit ? (display.rates.factors?.[unit]?.label ?? unit) : "Ex",
+      ),
+  };
 }
 function cost(text: string) {
   try {
@@ -230,6 +243,9 @@ function Pending({
   const valid =
     units > 0 &&
     quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
+  const prices = usePriceDisplay();
+  const unit = p.scope.accounting;
+  const labelUnit = unit ? (prices.rates.factors?.[unit]?.label ?? unit) : "Ex";
   const scoped = !data.rateScope || sameScope(p.scope, data.rateScope);
   const hint =
     valid && scoped
@@ -315,7 +331,7 @@ function Pending({
                       }}
                     >
                       {x === "free"
-                        ? "Free · 0 Ex"
+                        ? "Free · 0 " + labelUnit + ""
                         : x === "echo"
                           ? echoName
                           : "Other action"}
@@ -408,7 +424,8 @@ function Pending({
           {(!reveal || mode === "echo") && (
             <>
               <label>
-                Total cost (Ex) {estimated && <span aria-hidden="true">≈</span>}
+                Total cost ({labelUnit}){" "}
+                {estimated && <span aria-hidden="true">≈</span>}
                 <input
                   value={amount}
                   placeholder="Unknown"
@@ -513,7 +530,8 @@ function History({
       ? { ...data.indicative, ...data.costs }
       : {};
 
-  const display = usePriceDisplay();
+  const currentDisplay = usePriceDisplay();
+  const display = historical(s.initial.scope.accounting, currentDisplay);
   const [step, set] = useState(0);
   const [value, edit] = useState("");
   return (
@@ -609,7 +627,13 @@ function History({
               (step === e.step ? (
                 <div className="market-line">
                   <label>
-                    Corrected total (Ex)
+                    Corrected total (
+                    {s.initial.scope.accounting
+                      ? (currentDisplay.rates.factors?.[
+                          s.initial.scope.accounting
+                        ]?.label ?? s.initial.scope.accounting)
+                      : "Ex"}
+                    )
                     <input
                       value={value}
                       onChange={(x) => edit(x.target.value)}
@@ -657,8 +681,8 @@ function History({
   );
 }
 function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
-  const display = usePriceDisplay();
   const s = data.session;
+  const display = historical(s?.initial.scope.accounting, usePriceDisplay());
   const [reason, note] = useState("");
   const [reset, askReset] = useState(false);
   const totals = s && balance(s);

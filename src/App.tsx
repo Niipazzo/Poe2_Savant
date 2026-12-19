@@ -551,11 +551,7 @@ function Recommendation({
             ? "Your estimate · " +
               new PriceDisplay(value.display).format(
                 estimate.price,
-                estimate.currency === "Chaos"
-                  ? "Chaos"
-                  : estimate.currency === "Div"
-                    ? "Div"
-                    : "Ex",
+                estimate.currency,
               ) +
               " · " +
               (estimate.at > now + 60000

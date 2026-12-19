@@ -1,9 +1,13 @@
+import { currencyService } from "./currencyService";
 import { exchangeAmount, staleRate } from "./conversion";
 import { convert, currencyPrice, type Unit } from "./prices";
 import type { MarketEvidence as MarketData } from "./marketEvidence";
 
 export type SmallUnit = "Ex" | "Chaos";
 export type DisplayRates = {
+  account?: string;
+  target?: string;
+  factors?: Record<string, { rate: number | null; label: string }>;
   small: SmallUnit;
   divine: number | null;
   chaos: number | null;
@@ -17,11 +21,33 @@ export class PriceDisplay {
   }
   static isStale = staleRate;
   static from(
-    data: Pick<MarketData, "rates" | "exchange">,
+    data: Pick<MarketData, "rates" | "exchange" | "ledger"> &
+      Partial<Pick<MarketData, "scope">>,
     small: SmallUnit = "Ex",
   ) {
     const chaos = data.rates.find((r) => r.name === "Chaos Orb");
+    const l = data.ledger,
+      account = data.scope?.accounting || "Ex",
+      target = data.scope?.display || data.scope?.accounting;
+    const factors: NonNullable<DisplayRates["factors"]> = {};
+    if (l) {
+      const fx = currencyService(l);
+      for (const token of ["Ex", "Div", "Chaos", ...Object.values(l.names)]) {
+        const id = fx.resolve(token);
+        if (!id) continue;
+        const name = Object.keys(l.names).find((k) => l.names[k] === id)!;
+        factors[token] = {
+          label: ["Ex", "Div", "Chaos"].includes(token)
+            ? token
+            : (l.labels[name] ?? name),
+          rate: fx.quote(1, id, target || "Ex", Date.now()).amount,
+        };
+      }
+    }
     return new PriceDisplay({
+      account,
+      ...(target ? { target } : {}),
+      ...(l ? { factors } : {}),
       small,
       divine: data.exchange,
       chaos: chaos
@@ -31,9 +57,17 @@ export class PriceDisplay {
   }
   amount(
     n: number,
-    source: Unit = "Ex",
-  ): { value: number; unit: Unit | "Chaos" } {
+    source: Unit = this.rates.account ?? "Ex",
+  ): { value: number; unit: Unit } {
     const { divine, chaos, small } = this.rates;
+    const { target, factors } = this.rates;
+    const factor = factors?.[source];
+    if (target || !["Ex", "Div", "Chaos"].includes(source)) {
+      const value = exchangeAmount(n, factor?.rate ?? null);
+      if (value === null) return { value: n, unit: factor?.label ?? source };
+      if (target) return { value, unit: factors?.[target]?.label ?? target };
+      return this.amount(value, "Ex");
+    }
     const ex = convert(n, source, "Ex", divine);
     if (ex === null) return { value: n, unit: source };
     const div = convert(ex, "Ex", "Div", divine);
@@ -43,10 +77,14 @@ export class PriceDisplay {
       return { value: smallAmount, unit: "Chaos" };
     return { value: ex, unit: "Ex" };
   }
-  format(n: number | null, source: Unit | "Chaos" = "Ex", fixed = false) {
+  format(
+    n: number | null,
+    source: Unit = this.rates.account ?? "Ex",
+    fixed = false,
+  ) {
     if (n === null || !Number.isFinite(n)) return "Unknown";
     const { value, unit } =
-      source === "Chaos"
+      source === "Chaos" && !this.rates.target
         ? { value: Math.abs(n), unit: source }
         : this.amount(Math.abs(n), source);
     return (

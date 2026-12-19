@@ -200,6 +200,7 @@ it("activates a new action and manual price then retires it without touching his
     const rows = f.rows();
     const id = "action:fixture";
     rows.push(
+      { kind: "currency", id: "moon", name: "Moon Coin", requires: [] },
       { kind: "currency", id: "dust", name: "Dawn Dust", requires: [] },
       {
         id,
@@ -232,9 +233,16 @@ it("activates a new action and manual price then retires it without touching his
       source: "manual",
     });
     expect((await market.read(scope, null)).costs["Dawn Dust"]).toBe(3);
+    const account = { ...scope, unit: "moon" };
+    await market.save(scope, null, {
+      kind: "rates",
+      raw: "Moon Coin,1.5,Ex",
+      source: "manual",
+    });
+    expect((await market.read(account, null)).costs["Dawn Dust"]).toBe(2);
     f.apply({ remove: [{ id, reason: "deprecated" }] });
     expect(f.open().actions.some((a) => a.id === id)).toBe(false);
-    expect(await db.rates(scope.league, scope.patch)).toHaveLength(1);
+    expect(await db.rates(scope.league, scope.patch)).toHaveLength(2);
   } finally {
     await db.close();
     f.close();

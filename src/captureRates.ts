@@ -1,3 +1,4 @@
+import { currencyService } from "./currencyService";
 import { units, type Context } from "./capture";
 import {
   exchangeAmount,
@@ -53,7 +54,29 @@ export function captureRates(
   }
   return result;
 }
-export function capturedAmount(ctx: Context, amount: number, unit: string) {
+export function capturedAmount(
+  ctx: Context,
+  amount: number,
+  unit: string,
+  target = "Ex",
+) {
+  if (ctx.ledger) {
+    const l = ctx.ledger;
+    if (ctx.league !== l.league || ctx.patch !== l.patch) return null;
+    const fx = currencyService(l);
+    const q = fx.quote(
+      amount,
+      fx.resolve(unit) ?? currency(unit),
+      target,
+      ctx.at,
+    );
+    return q.trusted ? q.amount : null;
+  }
+  if (
+    target !== "Ex" &&
+    target !== "Metadata/Items/Currency/CurrencyAddModToRare"
+  )
+    return null;
   if (unit === "Exalted") return exchangeAmount(amount, 1);
   function rate(name: string, quantity: number) {
     const rows = ctx.rates?.filter((r) => r.name === name);
