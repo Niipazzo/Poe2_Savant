@@ -153,7 +153,7 @@ function storage(path: string) {
       case "sales":
         return db
           .prepare(
-            "SELECT data FROM records WHERE kind='market' AND data->>'purpose'='Sale' AND data->>'stateKey' IN (SELECT value FROM json_each(?)) ORDER BY data->>'at' DESC",
+            "SELECT data FROM records WHERE kind='market' AND data->>'purpose'='Sale' AND id NOT IN (SELECT data->>'corrects' FROM records WHERE kind='market' AND data->>'corrects' IS NOT NULL) AND data->>'stateKey' IN (SELECT value FROM json_each(?)) ORDER BY data->>'at' DESC",
           )
           .all(JSON.stringify(request.keys))
           .map(decode);

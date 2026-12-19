@@ -142,6 +142,8 @@ export async function createRuntime(
     return inspectionContext(environment(), scan);
   }
   let inspectionId = 0;
+  let observations: ClientState["observations"] = [],
+    asks: ClientState["asks"] = null;
   let failure: string | null = null;
 
   function publish() {
@@ -153,6 +155,8 @@ export async function createRuntime(
     const id = evaluations.begin(inspectionScope().key);
     const ticket = inspectionId;
     failure = null;
+    observations = [];
+    asks = null;
     priced = undefined;
     publish();
     if (!scan || quitting) return;
@@ -173,6 +177,7 @@ export async function createRuntime(
               scope = currentMarket();
             const file = join(evidenceHome, "captures.sqlite");
             const rollView = prepared.item.pool;
+            const comparison = localAsks(file, scan, scope, now);
             const result = finishInspection(
               { ...prepared, scope },
               {
@@ -187,7 +192,7 @@ export async function createRuntime(
                 pinnedMatches: false,
               },
               {
-                comparison: () => localAsks(file, scan!, scope, now),
+                comparison: () => comparison,
                 signals: () =>
                   marketAvailable(game) && rollView?.input
                     ? askSignals(file, rollView.input, now)
@@ -207,6 +212,22 @@ export async function createRuntime(
               session = result.session;
               if (!current()) return;
             }
+            observations = data.items.map((o) => ({
+              id: o.id,
+              purpose: o.type,
+              amount: o.original,
+              currency: o.currencyId,
+              note: o.note ?? "",
+              at: o.at,
+              corrects: o.corrects,
+            }));
+            asks = comparison?.current
+              ? {
+                  median: comparison.current.median,
+                  count: comparison.current.count,
+                  oldest: comparison.current.oldest,
+                }
+              : null;
             priced = result;
             publish();
             const { expiry } = result;
@@ -239,6 +260,8 @@ export async function createRuntime(
     return {
       version: 1,
       scope: ctx.key,
+      observations,
+      asks,
       leagues,
       favourites: prefs
         .pins()
@@ -329,6 +352,7 @@ export async function createRuntime(
                 .join(" + "),
       };
     } else if (
+      cmd.op === "record" ||
       cmd.op === "reference" ||
       cmd.op === "rates" ||
       cmd.op === "refresh" ||
@@ -340,7 +364,39 @@ export async function createRuntime(
           throw Error("Stale");
         const valid = (id: string) =>
           clientState().units.some((x) => x.id === id);
-        if (cmd.op === "reference") {
+        if (cmd.op === "record") {
+          if (
+            !priced ||
+            !scan ||
+            !valid(cmd.currency) ||
+            (cmd.corrects &&
+              !observations.some(
+                (x) => x.id === cmd.corrects && x.purpose === cmd.purpose,
+              ))
+          )
+            throw Error("Invalid observation");
+          const id = "receipt:" + cmd.key,
+            pin = pinItem(scan, priced.view);
+          if (
+            (await evidence.get("market", id)) ||
+            cmd.token !== evaluations.current.token ||
+            !live()
+          )
+            throw Error("Duplicate or stale");
+          await market.save(
+            currentMarket(),
+            pin,
+            {
+              kind: "item",
+              id: pin.id,
+              type: cmd.purpose,
+              value: String(cmd.value),
+              currency: cmd.currency,
+              note: cmd.note,
+            },
+            { id, ...(cmd.corrects ? { corrects: cmd.corrects } : {}) },
+          );
+        } else if (cmd.op === "reference") {
           if (!valid(cmd.account) || !valid(cmd.display))
             throw Error("Unavailable currency");
           prefs.setMarketScope({

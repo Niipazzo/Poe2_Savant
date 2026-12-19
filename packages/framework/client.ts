@@ -36,6 +36,16 @@ const command = z.discriminatedUnion("op", [
   z.strictObject({ ...scoped, op: z.literal("refresh") }),
   z.strictObject({ ...scoped, op: z.literal("league"), league: text }),
   z.strictObject({ ...envelope, op: z.literal("check") }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("record"),
+    key: z.uuid(),
+    purpose: z.enum(["As-is", "Sale", "Listing", "Hit", "Miss", "Checked"]),
+    value: z.number().positive(),
+    currency: text,
+    note: z.string().trim().min(1).max(240),
+    corrects: text.optional(),
+  }),
   z.strictObject({ ...envelope, op: z.literal("read") }),
   z.strictObject({
     ...envelope,
@@ -129,6 +139,16 @@ export type ClientState = {
   version: 1;
   token: number;
   scope: string;
+  observations: {
+    id: string;
+    purpose: string;
+    currency: string;
+    amount: number;
+    at: number;
+    note: string;
+    corrects: string | null;
+  }[];
+  asks: { median: number; count: number; oldest: number } | null;
   leagues: string[];
   favourites: string[];
   quote: null | {

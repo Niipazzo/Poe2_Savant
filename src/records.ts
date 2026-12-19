@@ -66,7 +66,7 @@ export type Knowledge = {
   | ({
       kind: "market";
       currencyId?: string;
-      equipment: string;
+      equipment: string;corrects?:string;
       stateKey?: string;
       purpose?: string;
       note?: string;
