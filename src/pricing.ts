@@ -28,6 +28,8 @@ import {
   stage,
   type Session,
 } from "./sessions";
+import { startTree, expand } from "./simulation";
+import { selectionId } from "./actionPrograms";
 import { rankNext } from "./nextCraft";
 
 export type PricingEvidence = Omit<MarketEvidence, "quotes"> & {
@@ -566,7 +568,58 @@ export function priceInspection(
   );
 
   const matches = matchRecipes(rollView, advice);
+  const ranked =
+    advice && value.next ? rankNext(rollView, advice, value.next) : undefined;
+  const rankings =
+    ranked?.options.map((o) => ({
+      key: o.key,
+      reason: o.reason,
+      risk: o.row.risk ?? [],
+      warning: o.warning ?? "",
+    })) ?? [];
+  const goal = rollView.goals.targets[0]?.group;
+  const actionId = ranked?.first?.row.actionId;
+  const selected = actionId && active.actions.find((a) => a.id === actionId);
+  function projected() {
+    if (!selected || !goal || selected.change || selected.rescan) return null;
+    const config = {
+      view: rollView,
+      prices,
+      goal,
+      floor: 0,
+      limit: 100,
+      uncertain: staleCosts,
+    };
+    const page = expand(config, startTree(config), selectionId(selected));
+    if (!page.action) return null;
+    return {
+      actionId: selected.id,
+      cost: page.action.cost,
+      reason: page.reason,
+      branches: page.branches.map((b) => [
+        b.result,
+        b.state.mass,
+        b.state.stop,
+        b.state.rarity,
+      ]),
+    };
+  }
+  const workflow = {
+    rankings,
+    first: ranked?.first?.key ?? null,
+    stop: ranked?.stop ?? "",
+    simulation: projected(),
+    decision: value.decision,
+    valuation,
+    economics: economics.map(({ id, stats, reason }) => ({
+      id,
+      stats,
+      reason,
+    })),
+  };
+
   return {
+    workflow,
     valuation,
     economics,
     candidate,

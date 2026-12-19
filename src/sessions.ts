@@ -562,6 +562,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  workflow?: import("./pricing").PricedInspection["workflow"];
   resources?: import("./identities").CurrencyRef[];
   recipes?: import("./recipes").Entry[];
   unavailable?: string[];

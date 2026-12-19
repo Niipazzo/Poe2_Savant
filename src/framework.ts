@@ -114,3 +114,28 @@ export async function saveEvaluation(
   await write(previous);
   return false;
 }
+
+import {
+  inspectText,
+  type Environment,
+  type InspectionResult,
+} from "./equipmentInspection";
+import {
+  priceInspection,
+  type PricingRequest,
+  type PricingEvidence,
+} from "./pricing";
+export async function runInspection(
+  text: string,
+  env: Environment,
+  request: Omit<PricingRequest, "market">,
+  read: (inspection: InspectionResult) => Promise<PricingEvidence>,
+) {
+  const scan = inspectText(text, env);
+  if (scan.status !== "Item") return scan;
+  const market = await read(scan.inspection);
+  return {
+    ...scan,
+    result: priceInspection(scan.inspection, { ...request, market }),
+  };
+}

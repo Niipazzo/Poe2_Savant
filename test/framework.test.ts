@@ -369,3 +369,17 @@ it("prices without a strategy and compares two verified paths against sale inclu
     }).economics.every((r) => !r.stats),
   ).toBe(true);
 });
+
+it("returns the same scoped ranking and vetoes with replaceable local evidence", async () => {
+  const { runInspection } = await import("../src/framework");
+  const a = await runInspection(route.pair, env, request, () =>
+    Promise.resolve(request.market),
+  );
+  const b = await runInspection(route.pair, env, request, async () =>
+    structuredClone(request.market),
+  );
+  if (a.status !== "Item" || b.status !== "Item") throw Error("fixture");
+  expect(a.result.workflow).toEqual(b.result.workflow);
+  expect(a.result.workflow.rankings.length).toBeGreaterThan(0);
+  expect(a.result.workflow.decision).toEqual(a.result.candidate.decision);
+});

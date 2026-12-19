@@ -30,3 +30,7 @@ Use sessionCommand with target or route to persist a choice and null to release 
 ## Reviewed outcomes
 
 An action can declare coverage with a reviewed source and the exact list of eligible tier IDs for a flat weighted draw. Confirmed weights and exact matching are mandatory. Pin and save Sale observations for the source and resulting items. Market reads supply comparable sales matched on class, base, level, rarity, properties, restrictions, non-affix modifiers and sorted tier IDs with rolled values. Generated names are ignored. Fixed-roll additions are supported. Ranged or tag-changing additions and incomplete evidence leave returns unknown. Manual gameplay and financial limits remain binding.
+
+## Client results
+
+Use runInspection with a scoped environment, request and an asynchronous evidence reader, or priceInspection after a prepared scan. Both return workflow with the financial decision, valuation, economics, route keys, veto reasons, protected indices and a projected first action when an eligible target is available. Electron exposes the same result via BenchState.workflow. Use sessionCommand and the evaluation gate for edits. Never reconstruct recommendations in an adapter.

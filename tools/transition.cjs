@@ -31,7 +31,7 @@ buildSync({
 buildSync({
   stdin: {
     contents:
-      'export {replaySimulation} from "./test/replaySimulation";export {baseline,installRelease} from "./src/release";export {route} from "./test/item-samples";export {buildSamples} from "./test/buildSamples";export {rankNext} from "./src/nextCraft";',
+      'export {baseline} from "./src/release";export {route} from "./test/item-samples";export {buildSamples} from "./test/buildSamples";',
     resolveDir: process.cwd(),
   },
   platform: "node",
@@ -255,21 +255,26 @@ function records(status) {
 const text = route.pair
   .replace("Class: Boots", "Class: Mantles")
   .replace("Rough Greaves", "Frost Mantle");
-function projection(state, rankNext) {
+function projection(state) {
   const row = state.advice?.rows.find((r) => r.actionId === "action:dawn");
-  const info =
-    state.valuation ?? JSON.parse(state.report.split("\n").at(-2)).valuation;
-  const ranked =
-    state.ranked ??
-    (state.next && state.advice
-      ? rankNext(state.rollView, state.advice, state.next).options.map(
-          (o) => o.key,
-        )
-      : []);
+  const {
+    valuation: info,
+    rankings,
+    simulation,
+    stop,
+    economics,
+    decision,
+  } = state.workflow;
+  const ranked = rankings.map((o) => o.key);
   return {
+    rankings,
+    stop,
+    economics,
+    action: decision.action ?? null,
+    amount: info.amount,
     firstRecipe: ranked.length ? JSON.parse(ranked[0])[0] : null,
     scope: state.latest.context.key,
-    simulation: state.simulation,
+    simulation: simulation?.actionId === "action:dawn" ? simulation : null,
     options: state.advice?.rows.map((r) => [r.actionId ?? r.name, r.cost]),
     ranked,
     targets: state.rollView.goals.targets,
@@ -291,14 +296,7 @@ function projection(state, rankNext) {
 async function compare(name, item, account, expected, setup) {
   const actual = await desktop(async (api) => {
     if (setup) await setup(api);
-    delete require.cache[kit];
-    const client = require(kit);
-    client.installRelease(
-      await api.panel.evaluate(() => window.savant.release),
-    );
-    const state = await api.scan(item);
-    state.simulation = client.replaySimulation(state.rollView, state.costs);
-    return projection(state, client.rankNext);
+    return projection(await api.scan(item));
   });
   const head = JSON.parse(
     execFileSync(process.execPath, [probe], {
@@ -374,11 +372,7 @@ async function run() {
     });
     await wait((s) => s.session?.events.length === 1 && s.latest);
     const snap = await scan(route.fast);
-    delete require.cache[kit];
-    const client = require(kit);
-    client.installRelease(await panel.evaluate(() => window.savant.release));
-    const pin = client.rankNext(snap.rollView, snap.advice, snap.next)
-      .options[0].key;
+    const pin = snap.workflow.rankings[0].key;
     await change({ op: "route", pin });
     await wait((s) => s.session?.routePin);
     await change({

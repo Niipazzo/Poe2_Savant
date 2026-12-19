@@ -432,7 +432,7 @@ async function start() {
       latest: priced?.candidate ?? null,
       next: priced?.value.next,
       ...(priced?.advice ? { advice: priced.advice } : {}),
-      ...(priced ? { rollView: priced.view } : {}),
+      ...(priced ? { rollView: priced.view, workflow: priced.workflow } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
       conversions,
