@@ -2,7 +2,12 @@ import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
 import { balance } from "./sessions";
 import type { Search } from "./routes";
-export type Target = { id: string; goal: string; floor: number };
+export type Target = {
+  session?: string | undefined;
+  id: string;
+  goal: string;
+  floor: number;
+};
 type Results = Expansion & { routes: Search };
 import { useEffect, useMemo, useState } from "react";
 import type { BenchState } from "./sessions";
@@ -47,13 +52,24 @@ export function Simulation({
   const remaining = routeBudget(session, data.latest!);
   const budget = session ? balance(session) : null;
   const id = JSON.stringify([data.contextKey, session?.id ?? data.token]);
-  const prior = saved?.id === id && groups.includes(saved.goal) ? saved : null;
+  const prior =
+    saved && (saved.id === id || (session && saved.session === session.id))
+      ? saved
+      : null;
   const [goal, target] = useState(
     () => prior?.goal ?? preferredGoal(groups, view.blocked),
   );
   const [floor, minimum] = useState(prior?.floor ?? 0);
+  const missing = !!goal && !groups.includes(goal);
+  const unavailable =
+    missing ||
+    (!!floor &&
+      !input?.tiers.some(
+        (t) => t.group === goal && t.level === floor && t.level <= input.level,
+      ));
   useEffect(() => {
-    if (session && !prior && goal) remember({ id, goal, floor });
+    if (session && !prior && goal)
+      remember({ id, session: session?.id, goal, floor });
   }, [session, prior, goal, floor, remember, id]);
   const [history, travel] = useState<{ state: State; name: string }[]>([]);
   const [action, choose] = useState<string>();
@@ -86,7 +102,7 @@ export function Simulation({
     fail("");
     search("");
     more(12);
-    if (cancel || state.stop || session?.pending) return;
+    if (unavailable || cancel || state.stop || session?.pending) return;
     let worker: Worker;
     try {
       worker = new Worker(new URL("./simulation.worker.ts", import.meta.url), {
@@ -132,6 +148,7 @@ export function Simulation({
     cancel,
     retry,
     remaining,
+    unavailable,
     session?.pending,
   ]);
   function go(path: typeof history) {
@@ -167,12 +184,18 @@ export function Simulation({
           <select
             value={goal}
             onChange={(e) => {
-              remember({ id, goal: e.target.value, floor: 0 });
+              remember({
+                id,
+                session: session?.id,
+                goal: e.target.value,
+                floor: 0,
+              });
               target(e.target.value);
               minimum(0);
               go([]);
             }}
           >
+            {missing && <option value={goal}>{goal} - unavailable</option>}
             {groups.map((g) => (
               <option key={g} value={g}>
                 {groupName(g)}
@@ -185,11 +208,19 @@ export function Simulation({
           <select
             value={floor}
             onChange={(e) => {
-              remember({ id, goal, floor: Number(e.target.value) });
+              remember({
+                id,
+                session: session?.id,
+                goal,
+                floor: Number(e.target.value),
+              });
               minimum(Number(e.target.value));
               go([]);
             }}
           >
+            {unavailable && !!floor && (
+              <option value={floor}>{floor} - unavailable</option>
+            )}
             <option value={0}>Any level</option>
             {[
               ...new Set(
@@ -216,216 +247,222 @@ export function Simulation({
         changes to your item or session. A partial hit is a lower-level roll in
         the target group.
       </small>
-      <div className="sim-columns">
-        <div>
-          <h3>
-            {state.rarity} · {input.base} · iLvl {input.level}
-          </h3>
-          {state.installed.map((t, i) => (
-            <div className="sim-roll" key={t.id}>
-              <b>
-                {t.side[0]} · {t.name}
-              </b>{" "}
-              {state.original[i] ?? t.lines.join(" / ")}
-              {state.marks.find((m) => m.index === i) && (
-                <strong>
-                  {" "}
-                  → {state.marks.find((m) => m.index === i)?.name}
-                </strong>
-              )}
-            </div>
-          ))}
-          {state.forced && (
-            <div className="sim-roll">
-              <b>{state.forced.side} · Essence</b> {state.forced.effect}
-            </div>
-          )}
-          {state.hidden && (
-            <p>
-              Reserved {state.hidden.toLowerCase()} ·{" "}
-              {state.echo ? "Echo used" : "unrevealed"}
-            </p>
-          )}
-          {!state.stop?.includes("irreversible") && (
-            <small>
-              Open · {open("Prefix")} prefix / {open("Suffix")} suffix
-            </small>
-          )}
-          <h3>Path · {money(state.spent, state.used)}</h3>
+      {unavailable ? (
+        <p role="status">
+          Saved goal unavailable. Choose a new target or tier.
+        </p>
+      ) : (
+        <div className="sim-columns">
           <div>
-            Chance of reaching this state · {state.estimated ? "≈ " : ""}
-            {percent(state.mass)}
-          </div>
-          {state.used.length > 0 && <small>{state.used.join(" + ")}</small>}
-          {page && (
-            <div className="route-list">
-              <h3>Alternative routes</h3>
-              <small>
-                {budget && (
-                  <>
-                    {budget.remaining === null ? "Known spend" : "Spent"}{" "}
-                    {budget.estimated ? "≈ " : ""}
-                    {display.format(budget.spent)} ·{" "}
-                  </>
+            <h3>
+              {state.rarity} · {input.base} · iLvl {input.level}
+            </h3>
+            {state.installed.map((t, i) => (
+              <div className="sim-roll" key={t.id}>
+                <b>
+                  {t.side[0]} · {t.name}
+                </b>{" "}
+                {state.original[i] ?? t.lines.join(" / ")}
+                {state.marks.find((m) => m.index === i) && (
+                  <strong>
+                    {" "}
+                    → {state.marks.find((m) => m.index === i)?.name}
+                  </strong>
                 )}
-                Session budget left {budget?.estimated ? "≈ " : ""}
-                {display.format(remaining)} · Stop costs {display.format(0)}
+              </div>
+            ))}
+            {state.forced && (
+              <div className="sim-roll">
+                <b>{state.forced.side} · Essence</b> {state.forced.effect}
+              </div>
+            )}
+            {state.hidden && (
+              <p>
+                Reserved {state.hidden.toLowerCase()} ·{" "}
+                {state.echo ? "Echo used" : "unrevealed"}
+              </p>
+            )}
+            {!state.stop?.includes("irreversible") && (
+              <small>
+                Open · {open("Prefix")} prefix / {open("Suffix")} suffix
               </small>
-              <small>{page.routes.reason}</small>
-              {page.routes.paths.length > 0 && (
-                <small>
-                  Path totals include simulated steps.{" "}
-                  {page.routes.paths.some((p) => p.uncertain) ||
-                  data.stale ||
-                  budget?.estimated
-                    ? "Manual Review · verify missing or estimated prices."
-                    : ""}
-                </small>
-              )}
-              {page.routes.paths.map((path) => (
-                <button
-                  type="button"
-                  className="sim-back"
-                  key={path.first}
-                  onClick={() => {
-                    search("");
-                    if (action !== path.first) {
-                      show(undefined);
-                      choose(path.first);
-                    }
-                  }}
-                >
-                  <b>
-                    {money(path.cost, path.inputs)} ·{" "}
-                    {path.guaranteed
-                      ? "Guaranteed mod"
-                      : path.steps.length === 1
-                        ? "Direct"
-                        : path.steps.length + " steps"}
-                  </b>{" "}
-                  {path.risk
-                    ? "Random removal · any affix at risk"
-                    : "Keeps current rolls"}
-                  {path.floor > 0 &&
-                    " · Mod level " + path.floor + "+ (exceptions possible)"}
-                  <small>{path.steps.join(" → ")}</small>
-                </button>
-              ))}
+            )}
+            <h3>Path · {money(state.spent, state.used)}</h3>
+            <div>
+              Chance of reaching this state · {state.estimated ? "≈ " : ""}
+              {percent(state.mass)}
             </div>
-          )}
-          {history.map((h, k) => (
-            <button
-              key={k}
-              className="sim-back"
-              onClick={() => go(history.slice(0, k))}
-            >
-              ↶ Before {k + 1} · {h.name}
-            </button>
-          ))}
-        </div>
-        <div>
-          {state.stop ? (
-            <>
-              <h3>{state.stop}</h3>
-              {state.stop === "Stop · target reached" &&
-                history.length < 10 && (
-                  <button
-                    onClick={() =>
-                      go([
-                        ...history.slice(0, -1),
-                        {
-                          name: history.at(-1)!.name,
-                          state: { ...state, stop: "" },
-                        },
-                      ])
-                    }
-                  >
-                    Inspect other actions
-                  </button>
-                )}
-            </>
-          ) : cancel || error ? (
-            <>
-              <p>{error || "Cancelled · remaining branches unexplored."}</p>
-              <button
-                onClick={() => {
-                  abort(false);
-                  again((x) => x + 1);
-                }}
-              >
-                Retry simulation
-              </button>
-            </>
-          ) : !page ? (
-            <button onClick={() => abort(true)}>Cancel simulation</button>
-          ) : (
-            <>
-              <label>
-                Next action
-                <select
-                  value={picked?.id ?? ""}
-                  onChange={(e) => {
-                    show(undefined);
-                    choose(e.target.value);
-                  }}
-                >
-                  {page.actions.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} · {money(a.cost, a.inputs)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {picked?.cost === null && (
+            {state.used.length > 0 && <small>{state.used.join(" + ")}</small>}
+            {page && (
+              <div className="route-list">
+                <h3>Alternative routes</h3>
                 <small>
-                  Missing price ·{" "}
-                  {picked.inputs
-                    .filter((name) => !config.prices[name])
-                    .join(", ")}
+                  {budget && (
+                    <>
+                      {budget.remaining === null ? "Known spend" : "Spent"}{" "}
+                      {budget.estimated ? "≈ " : ""}
+                      {display.format(budget.spent)} ·{" "}
+                    </>
+                  )}
+                  Session budget left {budget?.estimated ? "≈ " : ""}
+                  {display.format(remaining)} · Stop costs {display.format(0)}
                 </small>
-              )}
-              {picked?.warning && <p>{picked.warning}</p>}
-              {picked && picked.inputs.length > 1 && (
-                <small>{picked.inputs.join(" + ")}</small>
-              )}
-              {page.reason && <small>{page.reason}</small>}
-              <small>
-                Unverified odds · {percent(page.unknown)} · Unexplored ·{" "}
-                {percent(page.unexplored)}
-              </small>
-              {page.branches.length > 6 && (
-                <input
-                  aria-label="Filter results"
-                  value={filter}
-                  placeholder="Filter shown rolls, hits, partials or misses"
-                  onChange={(e) => search(e.target.value)}
-                />
-              )}
-              <div className="sim-options">
-                {matching.slice(0, size).map((b, j) => (
+                <small>{page.routes.reason}</small>
+                {page.routes.paths.length > 0 && (
+                  <small>
+                    Path totals include simulated steps.{" "}
+                    {page.routes.paths.some((p) => p.uncertain) ||
+                    data.stale ||
+                    budget?.estimated
+                      ? "Manual Review · verify missing or estimated prices."
+                      : ""}
+                  </small>
+                )}
+                {page.routes.paths.map((path) => (
                   <button
-                    key={j}
-                    onClick={() =>
-                      go([...history, { state: b.state, name: picked!.name }])
-                    }
+                    type="button"
+                    className="sim-back"
+                    key={path.first}
+                    onClick={() => {
+                      search("");
+                      if (action !== path.first) {
+                        show(undefined);
+                        choose(path.first);
+                      }
+                    }}
                   >
                     <b>
-                      {b.result} · {b.state.estimated ? "≈ " : ""}
-                      {percent(b.state.mass)}
+                      {money(path.cost, path.inputs)} ·{" "}
+                      {path.guaranteed
+                        ? "Guaranteed mod"
+                        : path.steps.length === 1
+                          ? "Direct"
+                          : path.steps.length + " steps"}
                     </b>{" "}
-                    {b.label}
-                    <small>{b.next}</small>
+                    {path.risk
+                      ? "Random removal · any affix at risk"
+                      : "Keeps current rolls"}
+                    {path.floor > 0 &&
+                      " · Mod level " + path.floor + "+ (exceptions possible)"}
+                    <small>{path.steps.join(" → ")}</small>
                   </button>
                 ))}
               </div>
-              {!matching.length && <p>No matching outcomes.</p>}
-              {matching.length > size && (
-                <button onClick={() => more(size + 20)}>More outcomes</button>
-              )}
-            </>
-          )}
+            )}
+            {history.map((h, k) => (
+              <button
+                key={k}
+                className="sim-back"
+                onClick={() => go(history.slice(0, k))}
+              >
+                ↶ Before {k + 1} · {h.name}
+              </button>
+            ))}
+          </div>
+          <div>
+            {state.stop ? (
+              <>
+                <h3>{state.stop}</h3>
+                {state.stop === "Stop · target reached" &&
+                  history.length < 10 && (
+                    <button
+                      onClick={() =>
+                        go([
+                          ...history.slice(0, -1),
+                          {
+                            name: history.at(-1)!.name,
+                            state: { ...state, stop: "" },
+                          },
+                        ])
+                      }
+                    >
+                      Inspect other actions
+                    </button>
+                  )}
+              </>
+            ) : cancel || error ? (
+              <>
+                <p>{error || "Cancelled · remaining branches unexplored."}</p>
+                <button
+                  onClick={() => {
+                    abort(false);
+                    again((x) => x + 1);
+                  }}
+                >
+                  Retry simulation
+                </button>
+              </>
+            ) : !page ? (
+              <button onClick={() => abort(true)}>Cancel simulation</button>
+            ) : (
+              <>
+                <label>
+                  Next action
+                  <select
+                    value={picked?.id ?? ""}
+                    onChange={(e) => {
+                      show(undefined);
+                      choose(e.target.value);
+                    }}
+                  >
+                    {page.actions.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} · {money(a.cost, a.inputs)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {picked?.cost === null && (
+                  <small>
+                    Missing price ·{" "}
+                    {picked.inputs
+                      .filter((name) => !config.prices[name])
+                      .join(", ")}
+                  </small>
+                )}
+                {picked?.warning && <p>{picked.warning}</p>}
+                {picked && picked.inputs.length > 1 && (
+                  <small>{picked.inputs.join(" + ")}</small>
+                )}
+                {page.reason && <small>{page.reason}</small>}
+                <small>
+                  Unverified odds · {percent(page.unknown)} · Unexplored ·{" "}
+                  {percent(page.unexplored)}
+                </small>
+                {page.branches.length > 6 && (
+                  <input
+                    aria-label="Filter results"
+                    value={filter}
+                    placeholder="Filter shown rolls, hits, partials or misses"
+                    onChange={(e) => search(e.target.value)}
+                  />
+                )}
+                <div className="sim-options">
+                  {matching.slice(0, size).map((b, j) => (
+                    <button
+                      key={j}
+                      onClick={() =>
+                        go([...history, { state: b.state, name: picked!.name }])
+                      }
+                    >
+                      <b>
+                        {b.result} · {b.state.estimated ? "≈ " : ""}
+                        {percent(b.state.mass)}
+                      </b>{" "}
+                      {b.label}
+                      <small>{b.next}</small>
+                    </button>
+                  ))}
+                </div>
+                {!matching.length && <p>No matching outcomes.</p>}
+                {matching.length > size && (
+                  <button onClick={() => more(size + 20)}>More outcomes</button>
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -47,7 +47,7 @@ function Focus({
             <div className="recipe-next">
               <h3>
                 Next step
-                {r.steps.length > 1 && r.id !== "S-QUALITY"
+                {r.steps.length > 1 && !r.parallel
                   ? " · " + (match.step + 1) + " of " + r.steps.length
                   : ""}
               </h3>
@@ -165,8 +165,10 @@ export function RecipesPage() {
       off();
     };
   }, []);
-  const item = data?.latest?.item;
-  const library = availableRecipes(data?.unavailable);
+  if (!data?.recipes)
+    return <p role="status">{message || "Loading reviewed recipes..."}</p>;
+  const item = data.latest?.item;
+  const library = availableRecipes(data.unavailable, data.recipes);
   const matches = matchRecipes(data?.rollView, data?.advice);
   const map = new Map(matches.map((m) => [m.id, m]));
   const block = !item
@@ -199,7 +201,7 @@ export function RecipesPage() {
           .includes(query.trim().toLowerCase()),
     )
     .sort((a, b) => rank(a) - rank(b));
-  const selected = rows.find((r) => r.id === picked) || rows[0];
+  const selected = picked ? rows.find((r) => r.id === picked) : rows[0];
   const input = data?.rollView?.input;
   return (
     <div className="mechanics recipes">
@@ -228,7 +230,6 @@ export function RecipesPage() {
           value={query}
           onChange={(e) => {
             search(e.target.value);
-            pick("");
           }}
           placeholder="Search goals, items or currencies"
         />
@@ -238,7 +239,6 @@ export function RecipesPage() {
             aria-pressed={mode === m}
             onClick={() => {
               filter(m);
-              pick("");
             }}
           >
             {m}
@@ -264,7 +264,7 @@ export function RecipesPage() {
         <button
           onClick={() => {
             try {
-              const r = decodeRecipe(raw);
+              const r = decodeRecipe(raw, library);
               pick(r.id);
               filter("All");
               search("");
@@ -299,6 +299,12 @@ export function RecipesPage() {
           ))}
           {!rows.length && <p>No recipes match these filters.</p>}
         </div>
+        {picked && !selected && (
+          <p role="status">
+            Selected recipe unavailable or filtered out. Choose another recipe
+            or clear the filters.
+          </p>
+        )}
         {selected && (
           <Focus
             key={selected.id + item?.itemText}

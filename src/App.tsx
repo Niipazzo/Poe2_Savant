@@ -417,7 +417,11 @@ function Crafting({ data, decision }: { data: Guidance; decision: Decision }) {
       {data.context?.preview && (
         <small>Preview only · confirm patch and league before crafting.</small>
       )}
-      {strategy && <small>Boots · {strategy.name}</small>}
+      {strategy && (
+        <small>
+          {strategy.category} · {strategy.name}
+        </small>
+      )}
       {decision.verdict !== "Craft" && (
         <>
           <div>

@@ -15,6 +15,9 @@ import {
 import { notes, early } from "./recipeNotes";
 
 type Step = {
+  ids?: string[][];
+  actionIds?: (string | null)[];
+  blocked?: string;
   rarity: "Normal" | "Magic" | "Rare";
   count?: number;
   instruction: string;
@@ -22,6 +25,16 @@ type Step = {
   choices: string[][];
 };
 type Recipe = {
+  version?: number;
+  priority?: number;
+  quick?: number;
+  slots?: "open" | "full";
+  mark?: "upgrade" | "suffix";
+  double?: boolean;
+  tie?: boolean;
+  parallel?: boolean;
+  stopAt?: string[];
+  recovery?: string;
   id: string;
   title: string;
   goal: string;
@@ -74,6 +87,7 @@ const life = one("Essence of the Body", "Greater Essence of the Body");
 const active: Recipe[] = [
   {
     id: "S-BOOTS-LIFE",
+    quick: 1,
     title: "Keep movement speed and add Life",
     category: "Boots",
     speed: 25,
@@ -110,6 +124,7 @@ const active: Recipe[] = [
   },
   {
     id: "S-RING-LIFE",
+    quick: 1,
     title: "Keep a resistance ring and add Life",
     category: "Rings",
     resistance: true,
@@ -172,6 +187,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-OPEN-TRANS-AUG-REGAL",
+    quick: 2,
     title: "Inspect each roll before Regal",
     goal: "Build two useful Magic affixes before paying for a random Rare upgrade.",
     source: currency,
@@ -212,6 +228,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-OPEN-ALCH-JUNK-BASE",
+    priority: 6,
     title: "Roll four affixes on a spare base",
     goal: "Create a Rare in one action on a disposable Normal base.",
     source: currency,
@@ -227,6 +244,8 @@ const active: Recipe[] = [
   },
   {
     id: "R-ESSENCE-MAGIC-TO-RARE",
+    priority: 4,
+    quick: 1,
     title: "Choose a guaranteed Rare upgrade",
     goal: "Keep the Magic rolls and add a specific compatible modifier.",
     source: essence,
@@ -256,6 +275,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-EXALT-SIDE-FILL",
+    version: 2,
     title: "Fill one side without removing rolls",
     goal: "Spend one open prefix or suffix slot while preserving the other side.",
     source: omen,
@@ -269,6 +289,8 @@ const active: Recipe[] = [
   },
   {
     id: "R-PERFECT-EXALT-DOUBLE",
+    version: 2,
+    double: true,
     title: "Add two high-level affixes on one side",
     minimum: 50,
     goal: "Fill two free slots on the same side. The level 50 floor has exceptions.",
@@ -286,6 +308,7 @@ const active: Recipe[] = [
   },
   {
     id: "S-QUALITY",
+    parallel: true,
     title: "Scale a matching modifier with quality",
     goal: "Improve a matching explicit tag on jewellery or a jewel.",
     source: db + "Catalysts",
@@ -327,6 +350,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-UPGRADE-FORGEMARK-LEVELING",
+    mark: "upgrade",
     title: "Upgrade a levelling affix",
     guard: "mark",
     goal: "Raise a non-top tier on item level 35 or lower.",
@@ -341,6 +365,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-BLOODMARK-EXCLUSIVE",
+    mark: "suffix",
     title: "Replace an ordinary suffix with a Bloodmark",
     minimum: 65,
     guard: "mark",
@@ -356,6 +381,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-DESECRATE-LAST-SLOT",
+    slots: "open",
     title: "Desecrate an open affix",
     goal: "Reserve an open slot and choose a roll at the Well of Souls.",
     source: "https://mobalytics.gg/poe-2/guides/abyss-crafting",
@@ -369,6 +395,7 @@ const active: Recipe[] = [
   },
   {
     id: "R-DESECRATE-FULL-SWAP",
+    slots: "full",
     title: "Risk a random loss on full gear",
     goal: "Exchange one random modifier for a hidden roll. Every current affix is at risk.",
     source: db + "Desecrated_Modifiers",
@@ -382,6 +409,7 @@ const active: Recipe[] = [
   },
   {
     id: "S-SIDE-WHITTLING",
+    tie: true,
     title: "Check the lowest modifier on one side",
     goal: "Isolate a different affix than Whittling alone. Confirm the in-game highlight before spending.",
     source: omen,
@@ -461,13 +489,15 @@ export const library = [
 ].map((r) => ({
   ...r,
   patch: release.patch,
-  revision: ["R-EXALT-SIDE-FILL", "R-PERFECT-EXALT-DOUBLE"].includes(r.id)
-    ? 2
-    : 1,
+  revision: r.version ?? 1,
   league: exchangeLeague,
 }));
 export type Entry = (typeof library)[number];
-export function availableRecipes(unavailable: readonly string[] = []) {
+export function availableRecipes(
+  unavailable: readonly string[] = [],
+  resolved?: Entry[],
+) {
+  if (resolved) return [...resolved, ...library.filter((r) => r.reason)];
   if (!unavailable.length) return library;
   return library.flatMap((recipe) => {
     const steps = recipe.steps.map((step) => ({
@@ -491,9 +521,9 @@ export function requirements(r: Entry) {
     r.speed && r.speed + "%+ movement speed",
     r.resistance && "elemental resistance",
     r.required && "cast speed",
-    r.id === "R-DESECRATE-LAST-SLOT" && "open slot",
-    r.id === "R-DESECRATE-FULL-SWAP" && "six ordinary affixes",
-    r.id === "R-BLOODMARK-EXCLUSIVE" && "ordinary suffix",
+    r.slots === "open" && "open slot",
+    r.slots === "full" && "six ordinary affixes",
+    r.mark === "suffix" && "ordinary suffix",
     r.guard === "isolated" && "one affix on the chosen side",
     r.guard === "lowest" && "unique lowest level",
     r.guard === "desecrated" && "one desecrated affix",
@@ -514,12 +544,13 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
     ),
   );
   const out: Match[] = [];
-  for (const recipe of availableRecipes(view?.unavailable)) {
+  for (const recipe of availableRecipes(view?.unavailable, view?.recipes)) {
     if (
-      (recipe.id === "R-DESECRATE-LAST-SLOT" &&
+      (recipe.slots === "open" &&
         input.occupied.Prefix + input.occupied.Suffix >= 6) ||
-      (recipe.id === "R-DESECRATE-FULL-SWAP" &&
+      (recipe.slots === "full" &&
         input.occupied.Prefix + input.occupied.Suffix !== 6) ||
+      recipe.stopAt?.includes(rarity) ||
       recipe.reason ||
       (recipe.category && recipe.category !== input.category) ||
       (recipe.base && recipe.base !== input.base) ||
@@ -552,19 +583,27 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
         (s.count === undefined || s.count === installed.length),
     );
     if (step < 0) continue;
-    const options = recipe.steps[step]!.choices.flatMap((names) => {
+    const current = recipe.steps[step]!;
+    if (current.blocked) continue;
+    const options = current.choices.flatMap((names, index) => {
+      const ids = current.ids?.[index] ?? names.map(resourceId);
+      const action = current.actionIds?.[index];
       if (
         recipe.guard === "isolated" &&
         !sides.some(
           (side) =>
             input.occupied[side] === 1 &&
-            names[1]?.startsWith("Omen of " + direction(side) + " "),
+            ["Annulment", "Erasure"].some(
+              (effect) =>
+                ids[1] ===
+                resourceId("Omen of " + direction(side) + " " + effect),
+            ),
         )
       )
         return [];
 
       if (
-        recipe.id === "R-PERFECT-EXALT-DOUBLE" &&
+        recipe.double &&
         names.length === 2 &&
         input.occupied.Prefix < (input.category === "Jewels" ? 2 : 3) &&
         input.occupied.Suffix < (input.category === "Jewels" ? 2 : 3)
@@ -573,11 +612,9 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
       const row = advice.rows.find(
         (r) =>
           r.kind !== "Check" &&
+          (!action || r.actionId === action) &&
           r.inputs.length === names.length &&
-          names.every(
-            (n, i) =>
-              r.inputs[i]!.id === resourceId(n) && r.inputs[i]!.name === n,
-          ),
+          ids.every((id, i) => r.inputs[i]!.id === id),
       );
       return row ? [row] : [];
     });
@@ -590,7 +627,7 @@ export function encodeRecipe(recipe: Entry) {
   if (recipe.reason) throw Error("Inactive recipe.");
   return JSON.stringify(recipe, null, 2);
 }
-export function decodeRecipe(text: string) {
+export function decodeRecipe(text: string, source = library) {
   if (text.length > 64000) throw Error("Recipe exceeds 64,000 characters.");
   let input: unknown;
   try {
@@ -600,7 +637,7 @@ export function decodeRecipe(text: string) {
   }
   if (!input || typeof input !== "object" || !("id" in input))
     throw Error("Recipe ID missing.");
-  const recipe = library.find((r) => r.id === input.id);
+  const recipe = source.find((r) => r.id === input.id);
   if (!recipe || recipe.reason) throw Error("Unknown or inactive recipe.");
   if (!("patch" in input) || input.patch !== recipe.patch)
     throw Error("Incompatible patch.");
@@ -637,6 +674,14 @@ export function recipeMismatch(
   block: string,
   advice?: Advice,
 ) {
+  const step = r.steps.find(
+    (s) =>
+      s.rarity === input?.rarity &&
+      (s.count === undefined || s.count === input?.installed.length),
+  );
+  if (input && r.stopAt?.includes(input.rarity))
+    return r.stop ?? "Stop and reassess.";
+  if (step?.blocked) return step.blocked;
   if (block || !input) return block;
   if (r.category && r.category !== input.category)
     return (
@@ -667,7 +712,7 @@ export function recipeMismatch(
         "%."
       );
   }
-  if (r.id === "S-SIDE-WHITTLING")
+  if (r.tie)
     return (
       advice?.limits.filter((l) => l.includes("Whittling tie")).join(" ") ||
       "No additional isolated target. Compare Whittling alone or a single Erasure omen."

@@ -91,6 +91,7 @@ export function revealSide(s: Session) {
     : null;
 }
 export type Command =
+  | { op: "route"; pin: string | null }
   | { op: "target"; target: { group: string; label: string } | null }
   | { op: "edit"; step: number; action: StepAction }
   | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
@@ -140,6 +141,7 @@ type EventRow = {
   deviation: boolean;
 };
 export type Session = {
+  routePin?: string | null;
   target?: { group: string; label: string } | null;
   version: 1;
   id: string;
@@ -310,6 +312,16 @@ const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
 export function apply(s: Session, cmd: Command, key?: string): Session {
+  if (cmd.op === "route") {
+    if (
+      s.closed ||
+      s.pending ||
+      (cmd.pin !== null &&
+        (!cmd.pin || typeof cmd.pin !== "string" || cmd.pin.length > 8192))
+    )
+      throw Error("Invalid route pin");
+    return { ...s, routePin: cmd.pin, revision: s.revision + 1 };
+  }
   if (cmd.op === "target") {
     if (
       s.closed ||
@@ -503,6 +515,10 @@ export function validSession(s: unknown): s is Session {
     validCost(a.policy?.investment);
   return (
     v.version === 1 &&
+    (v.routePin == null ||
+      (typeof v.routePin === "string" &&
+        !!v.routePin &&
+        v.routePin.length <= 8192)) &&
     typeof v.id === "string" &&
     (v.closed === null || !!reason(v.closed)) &&
     Number.isSafeInteger(v.revision) &&
@@ -520,6 +536,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  recipes?: import("./recipes").Entry[];
   unavailable?: string[];
   contextKey?: string;
   rateScope?: Snapshot["scope"];

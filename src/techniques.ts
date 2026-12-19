@@ -86,6 +86,9 @@ export function price(row: ReturnType<typeof quote>) {
     .join(" · ");
 }
 type Option = ReturnType<typeof quote> & {
+  actionId?: string;
+  upgrade?: boolean;
+  basicAddition?: boolean;
   risk?: number[];
   caution?: string;
   name: string;
@@ -577,6 +580,9 @@ export function techniques(
         prices,
         view.actions ? program.inputs.map((i) => i.id) : undefined,
       ),
+      actionId: program.id,
+      upgrade: !program.rescan && program.from !== program.to,
+      basicAddition: !program.rescan && !program.floor && !program.side,
       kind: program.rescan ? "Check" : "Random",
       name: program.name,
       effect,
@@ -593,7 +599,7 @@ export function techniques(
 }
 
 export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
-  if (rules) rows = rows.filter((x) => !alternativeReason(x.name, rules));
+  if (rules) rows = rows.filter((x) => !alternativeReason(x.inputs, rules));
   const picks: Option[] = [];
   function pick(test: (x: Option) => boolean) {
     const entry = rows.find((x) => test(x) && !picks.includes(x));
@@ -601,12 +607,7 @@ export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
   }
   pick((x) => x.kind === "Guaranteed" && x.name.startsWith("Greater "));
   pick((x) => x.name === "Essence of the Body" || x.kind === "Quality");
-  pick(
-    (x) =>
-      x.name === "Regal Orb" ||
-      x.name === "Exalted Orb" ||
-      x.name === "Orb of Transmutation",
-  );
+  pick((x) => !!x.basicAddition);
   pick((x) => x.name === "Orb of Annulment + Omen of Light");
   for (const row of rows)
     if (picks.length < 3 && !picks.includes(row) && row.kind !== "Check")
@@ -615,5 +616,5 @@ export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
 }
 
 export function randomUpgrade(picks: Option[]) {
-  return picks.find((x) => x.name === "Regal Orb");
+  return picks.find((x) => x.upgrade);
 }

@@ -74,4 +74,18 @@ Each cost is a currency ID. Repeat an ID for multiple units. All tags must match
 
 The [operation registry](../src/actionPrograms.ts) compiles ordered effects into data that workers can receive. A rarity upgrade and side restriction are optional. Finish with one addition whose value is the modifier level floor. Alternatively use a single `rescan` effect with a reason for an unverified outcome. It consumes the declared inputs in the simulation and stops without predicting a roll or probability. Unknown operations, impossible transitions and trailing effects reject the replacement.
 
-The [resolver](../src/actionPools.ts) supplies advice, previews, returns and simulated choices. Search follows the capabilities on those choices. A new effect needs a trusted handler and tests. Code is never loaded from knowledge. Specialized essence, removal, mark and reveal mechanics retain their existing handlers. Recipe composition and starter strategy priorities remain separate work under #80.
+The [resolver](../src/actionPools.ts) supplies advice, previews, returns and simulated choices. Search follows the capabilities on those choices. A new effect needs a trusted handler and tests. Code is never loaded from knowledge. Specialized essence, removal, mark and reveal mechanics retain their existing handlers.
+
+## Strategies and recipes
+
+The first load of an older inventory adds the reviewed starter strategy and active recipe definitions. Use the same export, review and restart workflow above. The [route schemas](../src/routeData.ts) accept data only. Keep IDs stable when editing titles and labels. Increase the revision when changing a route's meaning so existing pins and session comparisons stop for reassessment.
+
+The starter strategy uses a category, minimum item level and goals. Each goal checks the first numeric value of a matching modifier group. For example, raising the speed minimum from 30 to 31 means a 30% roll no longer qualifies. Rules run in order. The first matching rarity, met and missing goals and optional open side determine the outcome. A progress rule must name an action. The action must also be legal for the actual item. No matching rule or an unavailable action leaves the decision unknown.
+
+Each reviewed recipe has item level and optional movement speed thresholds. The first step matching rarity and optional explicit count supplies alternatives. An action contributes its declared costs, followed by any extra currency IDs. Specialized methods use their complete ordered input list. The corresponding legal technique must exist. Family-specific restrictions and risk checks still apply.
+
+- Use `stopAt` to stop at a rarity and show the recipe's stop instruction.
+- Set `recovery.onUnavailable` to `compare` to compare remaining verified alternatives, or `stop` to block the step when any dependency disappears. With no remaining alternatives the step always stops and shows the recovery reason.
+- Pin a route in the Workbench session to keep one recipe revision, step and input choice. After a rescan or knowledge change, an unavailable pin stops suggestions until the player unpins it. Protected rolls, an unknown cost or an exhausted budget can still block spending. A match does not establish odds or profit.
+
+New specialized mechanics and recipe families need reviewed code and tests. The editor and additional recipe collections remain outside this phase.

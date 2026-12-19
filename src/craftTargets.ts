@@ -1,3 +1,4 @@
+import { resourceId, essences } from "./resources";
 import type { Equipment } from "./crafting";
 // Resale preferences only. Recipe legality always comes from the mechanics layer.
 const defaults = [
@@ -5,7 +6,9 @@ const defaults = [
     category: "Helmets",
     requires: ["Energy Shield"],
     excludes: ["Armour", "Evasion Rating"],
-    alternative: "Essence of the Body",
+    inputs: essences
+      .filter((e) => e.name.endsWith("Essence of the Body"))
+      .map((e) => resourceId(e.name)),
     reason: "Hybrid Life/ES target only",
   },
 ];
@@ -19,10 +22,10 @@ export function alternativesFor(item: Equipment) {
   );
 }
 export function alternativeReason(
-  name: string,
+  inputs: { id: string }[],
   rules: ReturnType<typeof alternativesFor> = [],
 ) {
-  return rules.find((r) => name.endsWith(r.alternative))?.reason;
+  return rules.find((r) => inputs.some((i) => r.inputs.includes(i.id)))?.reason;
 }
 
 import { modifierLabel as label } from "./modifierLabel";
@@ -56,7 +59,7 @@ export function targetDefaults(
           ? "Hybrid Life / ES"
           : label(group),
   }));
-  if (pinned)
+  if (pinned && groups.includes(pinned.group))
     return [pinned, ...rows.filter((r) => r.group !== pinned.group)].slice(
       0,
       3,
