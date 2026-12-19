@@ -122,7 +122,10 @@ export function decimal(text: string) {
     throw Error("Enter a non-negative decimal amount.");
   return Number(text);
 }
-export function parsePrices(raw: string): Price[] {
+export function parsePrices(
+  raw: string,
+  supported: readonly string[] = materials,
+): Price[] {
   if (raw.length > 8192 || !raw.trim())
     throw Error("Paste up to 8,192 characters.");
   const seen = new Set<string>();
@@ -132,7 +135,7 @@ export function parsePrices(raw: string): Price[] {
     .map((line, i) => {
       const parts = line.split(/[,\t]/).map((s) => s.trim());
       const [key, amount = "", unit] = parts;
-      const name = materials.find(
+      const name = supported.find(
         (m) => m.toLowerCase() === key?.toLowerCase(),
       );
       const currency =

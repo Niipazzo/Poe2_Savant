@@ -520,6 +520,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  unavailable?: string[];
   contextKey?: string;
   rateScope?: Snapshot["scope"];
   rateWarnings?: string[];

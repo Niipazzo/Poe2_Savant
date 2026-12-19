@@ -40,6 +40,7 @@ export function projectBook(
   book: ReturnType<typeof exchangeBook>,
   lastSeen: Record<string, number>,
   at: number,
+  registry: ReadonlyMap<string, string> = names,
 ): MarketQuote[] {
   const ids = new Set([...Object.keys(lastSeen), ...book.volumes.keys()]);
   const result: MarketQuote[] = [];
@@ -48,7 +49,7 @@ export function projectBook(
     const q = units ? book.convert(1, id, exalt, at, bridges) : null;
     result.push({
       id,
-      name: names.get(id) ?? id,
+      name: registry.get(id) ?? id,
       units,
       liquidity: q?.liquidity ?? null,
       price: q?.price ?? null,

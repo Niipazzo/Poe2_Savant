@@ -90,7 +90,17 @@ function matches(scope: Scope, pin: Pin) {
 export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
   game?: import("./gameContext").GameVersion,
+  knowledge?: import("./knowledge").ActiveKnowledge,
 ) {
+  const supported = materials.filter((name) => !knowledge?.blocked.has(name));
+  const removed = (id: string) => knowledge?.retired.has(id);
+  const blocked = (name: string) => knowledge?.blocked.has(name);
+  const materialsInUse = new Set(
+    knowledge ? knowledge.currencies.values() : materials,
+  );
+  function eligible(name: string) {
+    return name !== "Exalted Orb" && materialsInUse.has(name) && !blocked(name);
+  }
   let cache:
     { key: string; book: CurrencyBook; quotes: MarketQuote[] } | undefined;
   async function snapshot(league: string, at: number) {
@@ -102,16 +112,19 @@ export function marketBook(
     ]);
     const book = exchangeBook(
       digest?.kind === "digest" && digest.league === league && digest.at === at
-        ? digest.pairs
+        ? digest.pairs.filter(([a, b]) => !removed(a) && !removed(b))
         : [],
       { league, at },
     );
     const quotes = projectBook(
       book,
       catalogue?.kind === "catalogue" && catalogue.league === league
-        ? catalogue.lastSeen
+        ? Object.fromEntries(
+            Object.entries(catalogue.lastSeen).filter(([id]) => !removed(id)),
+          )
         : {},
       at,
+      knowledge?.currencies,
     );
     const result = { key, quotes, book };
     if (
@@ -149,7 +162,7 @@ export function marketBook(
       (input.source === "manual" || input.source === "paste")
     ) {
       const source = input.source;
-      const rows = parsePrices(input.raw).map(
+      const rows = parsePrices(input.raw, supported).map(
         ({ name, price, currency }): Knowledge => ({
           ...meta,
           kind: "currency",
@@ -159,6 +172,12 @@ export function marketBook(
           source,
         }),
       );
+      if (
+        rows.some(
+          (r) => r.kind === "currency" && blocked(r.pair.split("/")[0]!),
+        )
+      )
+        throw Error("Retired currency");
       return db.save(rows);
     }
     if (
@@ -219,7 +238,7 @@ export function marketBook(
       const [name, currency, ...rest] = r.pair.split("/");
       if (
         !name ||
-        !materials.includes(name) ||
+        !eligible(name) ||
         !isUnit(currency) ||
         rest.length ||
         (name === "Divine Orb" && currency !== "Ex")
@@ -248,7 +267,12 @@ export function marketBook(
       : [];
     const computed = projectPrices(quotes);
     const current = new Set(computed.map((p) => p.name));
-    const stored = (feed?.prices ?? []).filter((p) => !current.has(p.name));
+    const stored = (feed?.prices ?? []).filter(
+      (p) =>
+        !current.has(p.name) &&
+        !blocked(p.name) &&
+        !knowledge?.retired.has(p.name),
+    );
     const providerPrices: NonNullable<typeof feed>["prices"] = [
       ...computed,
       ...stored,
@@ -268,11 +292,13 @@ export function marketBook(
     const rate = rates.find((r) => r.name === "Divine Orb");
     const exchange = rate?.price ?? null;
     const costs: Record<string, number | null> = {
-      "Exalted Orb": convert(1, "Ex", scope.unit, exchange),
+      ...(blocked("Exalted Orb")
+        ? {}
+        : { "Exalted Orb": convert(1, "Ex", scope.unit, exchange) }),
     };
-    if (scope.unit === "Div") costs["Divine Orb"] = 1;
+    if (scope.unit === "Div" && !blocked("Divine Orb")) costs["Divine Orb"] = 1;
     for (const r of rates)
-      if (materials.includes(r.name) && !(r.name in costs))
+      if (eligible(r.name) && !(r.name in costs))
         costs[r.name] = convert(r.price, r.currency, scope.unit, exchange);
     const compatible = !!pin && matches(scope, pin);
     const records = pin && compatible ? await db.find("market", pin.id) : [];
@@ -314,6 +340,7 @@ export function marketBook(
     });
     return {
       game,
+      supported,
       pin,
       compatible,
       scope,

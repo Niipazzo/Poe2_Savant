@@ -3,7 +3,7 @@ import { price } from "./techniques";
 import { useEffect, useState } from "react";
 import type { BenchState } from "./sessions";
 import {
-  library,
+  availableRecipes,
   matchRecipes,
   recipeMismatch,
   requirements,
@@ -166,6 +166,7 @@ export function RecipesPage() {
     };
   }, []);
   const item = data?.latest?.item;
+  const library = availableRecipes(data?.unavailable);
   const matches = matchRecipes(data?.rollView, data?.advice);
   const map = new Map(matches.map((m) => [m.id, m]));
   const block = !item
