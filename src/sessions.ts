@@ -113,6 +113,7 @@ export type Command =
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  currencyIds?: string[];
   estimated?: boolean;
   revisionOfStep?: Pick<
     EventRow,
@@ -171,7 +172,7 @@ export function same(a: Snapshot, b: Snapshot) {
   const key = ({ item, scope, source, context }: Snapshot) => [
     context?.key,
     source,
-    item.name,
+    item.identityName ?? item.name,
     item.category,
     item.base,
     item.level,
@@ -314,7 +315,14 @@ const validCost = (n: unknown): n is number =>
 const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
-export function apply(s: Session, cmd: Command, key?: string): Session {
+export function apply(
+  s: Session,
+  cmd: Command,
+  key?: string,
+  resources?: ReadonlyMap<string, import("./identities").CurrencyRef>,
+): Session {
+  const known = (name: string) =>
+    currencies.includes(name) || !!resources?.has(name);
   if (cmd.op === "route") {
     if (
       s.closed ||
@@ -357,7 +365,7 @@ export function apply(s: Session, cmd: Command, key?: string): Session {
       events: [],
       closed: null,
     };
-    const row = apply(review, cmd.action).events[0]!;
+    const row = apply(review, cmd.action, undefined, resources).events[0]!;
     const {
       currency,
       quantity,
@@ -467,11 +475,11 @@ export function apply(s: Session, cmd: Command, key?: string): Session {
       const proposal = suggest(s, key);
       if (
         (!proposal && cmd.explicit !== true) ||
-        !currencies.includes(cmd.currency) ||
+        !known(cmd.currency) ||
         (cmd.additional !== undefined &&
           (!Array.isArray(cmd.additional) ||
             cmd.additional.length > 8 ||
-            cmd.additional.some((n) => !currencies.includes(n)) ||
+            cmd.additional.some((n) => !known(n)) ||
             (cmd.additional.length > 0 && cmd.explicit !== true))) ||
         (cmd.additionalQuantities !== undefined &&
           (!Array.isArray(cmd.additionalQuantities) ||
@@ -500,6 +508,10 @@ export function apply(s: Session, cmd: Command, key?: string): Session {
     next.current = after;
     next.pending = null;
   }
+  if (resources && event.currency)
+    event.currencyIds = [event.currency, ...(event.additional ?? [])].map(
+      (n) => resources.get(n)?.id ?? n,
+    );
   return { ...next, events: [...s.events, event] };
 }
 
@@ -539,6 +551,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  resources?: import("./identities").CurrencyRef[];
   recipes?: import("./recipes").Entry[];
   unavailable?: string[];
   contextKey?: string;

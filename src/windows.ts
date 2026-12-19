@@ -125,6 +125,7 @@ export function readFreshItem(
   expected: number,
   state: ClipboardState,
   readText: () => string | null | { status: "NoText" },
+  index?: import("./identities").Acquisition,
 ) {
   if (state.generation !== expected || state.foreground !== id)
     return { status: "Replaced" } as const;
@@ -132,7 +133,7 @@ export function readFreshItem(
     return { status: "Owner" } as const;
   const text = readText();
   if (state.writer === null && typeof text === "string") {
-    const result = parseScan(text);
+    const result = parseScan(text, index);
     if (result.status === "Unsupported" && text.startsWith("Item Class: "))
       return { status: "Unsupported" } as const;
     if (result.status !== "Item" && result.status !== "Trade")
@@ -158,7 +159,11 @@ function readText() {
   }
 }
 
-function read(id: number, expected: number) {
+function read(
+  id: number,
+  expected: number,
+  index?: import("./identities").Acquisition,
+) {
   if (!openClipboard(0)) return { status: "Busy" } as const;
   try {
     const window = Number(owner());
@@ -171,6 +176,7 @@ function read(id: number, expected: number) {
         writer: window === 0 ? null : pid(window),
       },
       readText,
+      index,
     );
   } finally {
     closeClipboard();
@@ -181,6 +187,7 @@ export function shortcuts(
   report: (result: Inspection) => void,
   toggle: () => void,
   openBench: (currency: boolean) => void,
+  acquisition: () => import("./identities").Acquisition,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
   let stopWatching: (() => void) | undefined;
@@ -217,10 +224,11 @@ export function shortcuts(
       },
       sequence: () => Number(sequence()),
       copy,
-      read,
+      read: (id, seq) => read(id, seq, acquisition()),
       wait: () => delay(25),
     },
     report,
+    acquisition,
   );
   let current = "";
   const copyMode = "Ctrl+C";
@@ -253,7 +261,7 @@ export function shortcuts(
         return;
       }
       if (typeof input === "string") {
-        const result = parseScan(input);
+        const result = parseScan(input, acquisition());
         if (result.status === "Item" || result.status === "Trade")
           report(result);
       }

@@ -17,7 +17,8 @@ export function Glance({ advice }: { advice: Advice }) {
     );
   return (
     <div className="magic-paths">
-      {advice.preview ? "Preview" : "Option"} · {row.name} · {price(row)}
+      {advice.preview ? "Preview" : "Option"} · {row.label ?? row.name} ·{" "}
+      {price(row)}
       <br />
       {row.effect}
       {row.kind === "Quality"
@@ -28,7 +29,7 @@ export function Glance({ advice }: { advice: Advice }) {
       {regal && row.kind === "Guaranteed" && (
         <>
           <br />
-          {regal.name} · {price(regal)} · random affix
+          {regal.label ?? regal.name} · {price(regal)} · random affix
         </>
       )}
     </div>
@@ -38,7 +39,7 @@ function Line({ row, detailed }: { row: Option; detailed: boolean }) {
   return (
     <div className="technique">
       <div>
-        <strong>{row.name}</strong>
+        <strong>{row.label ?? row.name}</strong>
         <b>{price(row)}</b>
       </div>
       <span>
@@ -79,7 +80,7 @@ export function Methods({
   const picks = highlights(advice.rows, advice.alternatives).slice(0, 3);
   const rows = detailed
     ? [...picks, ...advice.rows.filter((r) => !picks.includes(r))].filter((r) =>
-        [r.name, r.effect, r.detail, r.kind]
+        [r.name, r.label ?? "", r.effect, r.detail, r.kind]
           .join(" ")
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
@@ -107,7 +108,13 @@ export function Methods({
         </p>
       )}
       {rows.map((row) => (
-        <Line row={row} key={row.name} detailed={detailed} />
+        <Line
+          row={row}
+          key={
+            row.actionId ?? row.inputs.map((i) => i.id).join("|") + row.effect
+          }
+          detailed={detailed}
+        />
       ))}
       {detailed && advice.limits.length > 0 && (
         <details>

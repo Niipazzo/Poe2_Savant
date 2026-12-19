@@ -1,3 +1,4 @@
+import { displayCurrency } from "./identities";
 import { sameScope } from "./gameContext";
 import { ReturnPanel, type Draft } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
@@ -70,10 +71,12 @@ function cost(text: string) {
   }
 }
 function CurrencyField({
+  data,
   unavailable,
   onChange,
   full,
 }: {
+  data: BenchState;
   unavailable: readonly string[];
   onChange: (name: string) => void;
   full: boolean;
@@ -82,14 +85,16 @@ function CurrencyField({
   const [open, show] = useState(false);
   const [active, focus] = useState(0);
 
-  const filtered = currencies.filter(
+  const filtered = [
+    ...new Set([...currencies, ...(data.resources ?? []).map((r) => r.name)]),
+  ].filter(
     (n) =>
       !unavailable.includes(n) &&
       value
         .toLowerCase()
         .trim()
         .split(/\s+/)
-        .every((w) => n.toLowerCase().includes(w)),
+        .every((w) => displayCurrency(data, n).toLowerCase().includes(w)),
   );
   function select(n: string) {
     onChange(n);
@@ -160,7 +165,7 @@ function CurrencyField({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => select(n)}
                 >
-                  {n}
+                  {displayCurrency(data, n)}
                 </button>
               ))
             : "No matching currency"}
@@ -292,25 +297,30 @@ function Pending({
             <>
               <h4>Reveal desecrated {side.toLowerCase()}</h4>
               <div className="reveal-choices">
-                {(["free", "echo", "other"] as const).map((x) => (
-                  <button
-                    key={x}
-                    aria-pressed={mode === x}
-                    onClick={() => {
-                      choose(x);
-                      skip(false);
-                      change(
-                        x === "echo" ? [{ name: echoName, qty: "1" }] : [],
-                      );
-                    }}
-                  >
-                    {x === "free"
-                      ? "Free · 0 Ex"
-                      : x === "echo"
-                        ? echoName
-                        : "Other action"}
-                  </button>
-                ))}
+                {(["free", "echo", "other"] as const)
+                  .filter(
+                    (x) =>
+                      x !== "echo" || !data.unavailable?.includes(echoName),
+                  )
+                  .map((x) => (
+                    <button
+                      key={x}
+                      aria-pressed={mode === x}
+                      onClick={() => {
+                        choose(x);
+                        skip(false);
+                        change(
+                          x === "echo" ? [{ name: echoName, qty: "1" }] : [],
+                        );
+                      }}
+                    >
+                      {x === "free"
+                        ? "Free · 0 Ex"
+                        : x === "echo"
+                          ? echoName
+                          : "Other action"}
+                    </button>
+                  ))}
               </div>
             </>
           )}
@@ -345,6 +355,7 @@ function Pending({
               ) : (
                 <div className="action-inputs">
                   <CurrencyField
+                    data={data}
                     unavailable={data.unavailable ?? []}
                     full={tags.length >= 9}
                     onChange={(name) =>
@@ -362,7 +373,7 @@ function Pending({
                   <div className="currency-tags">
                     {tags.map(({ name, qty }) => (
                       <span key={name}>
-                        {name} ×
+                        {displayCurrency(data, name)} ×
                         <input
                           aria-label={"Quantity of " + name}
                           inputMode="numeric"
@@ -435,7 +446,11 @@ function Pending({
                 : Number.isNaN(total) ||
                   (gap
                     ? !confirm || !reason.trim()
-                    : names.some((n) => !currencies.includes(n)) ||
+                    : names.some(
+                        (n) =>
+                          !currencies.includes(n) &&
+                          !data.resources?.some((r) => r.name === n),
+                      ) ||
                       !valid ||
                       (!ok && !confirm))
             }

@@ -92,10 +92,9 @@ async function start() {
   let game = await detectGame();
   let active = loadKnowledge(home, bootstrap, defaults[0]!, game);
   let pools = [active.pool];
-  const evidenceHome =
-    selection.sequence || active.locked
-      ? evidenceDirectory(home, active.pool.revision)
-      : home;
+  const evidenceHome = !active.bundledEvidence
+    ? evidenceDirectory(home, active.pool.revision)
+    : home;
   const evidence =
     evidenceHome === home
       ? storage
@@ -421,6 +420,9 @@ async function start() {
   function state(): BenchState {
     return {
       recipes: active.recipes,
+      resources: [...new Set(active.resources.values())].filter(
+        (r) => !active.retired.has(r.id),
+      ),
       unavailable: [...active.blocked],
       session,
       latest: priced?.candidate ?? null,
@@ -943,6 +945,7 @@ async function start() {
     },
     toggle,
     openBench,
+    () => active.acquisition,
   );
   let cue = prefs.captureSound();
   const captures = captureService(
@@ -1005,7 +1008,7 @@ async function start() {
       "text" in input &&
       typeof input.text === "string"
     ) {
-      const parsed = parseItem(input.text);
+      const parsed = parseItem(input.text, active.acquisition);
       if (parsed.status !== "Item") throw Error("Paste English equipment");
       await inspect(parsed, "paste");
       return;

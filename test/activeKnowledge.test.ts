@@ -296,3 +296,309 @@ it("recomputes build targets after approved refresh, nerf, exclusion and restart
     f.close();
   }
 });
+
+import { inspectText, sessionCommand } from "../src/framework";
+import { legalPrograms } from "../src/actionPools";
+import { techniques } from "../src/techniques";
+import { pinItem } from "../src/market";
+import { plans } from "../src/returnPlans";
+import { preview } from "../src/preview";
+import { expand, startTree } from "../src/simulation";
+import { matchRecipes } from "../src/recipes";
+import { echoName } from "../src/sessions";
+const scope92 = {
+  patch: release.patch,
+  league: release.league,
+  unit: "Ex" as const,
+};
+function inspect92(active: ReturnType<typeof loadKnowledge>, text: string) {
+  const scan = inspectText(text, { active, game: release, scope: scope92 });
+  if (scan.status !== "Item") throw Error(scan.status);
+  return scan.inspection;
+}
+it("loads a two-slot fictional equipment class with reviewed class and action references @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows();
+    const id = "class:mantle";
+    const base = rows.find(
+      (r) => r.kind === "base" && r.name === "Rough Greaves",
+    );
+    if (base?.kind !== "base") throw Error("fixture");
+    rows.push(
+      {
+        id,
+        kind: "class",
+        name: "Mantles",
+        grammar: "equipment",
+        rareSlots: 2,
+        requires: [],
+      },
+      { ...base, id: "base:mantle", name: "Frost Mantle", category: id },
+    );
+    for (const row of rows) {
+      if (row.kind === "modifier" && row.definition?.classes.includes("Boots"))
+        row.definition.classes.push(id);
+      if (row.kind === "action" && row.id === "action:regal")
+        row.conditions.categories = [id];
+    }
+    const text = route.pair
+      .replace("Class: Boots", "Class: Mantles")
+      .replace("Rough Greaves", "Frost Mantle");
+    expect(parseItem(text).status).toBe("Unsupported");
+    const active = f.apply({}, rows);
+    expect(active.status).toBe("Activated");
+    const scan = inspect92(active, text);
+    expect(scan.scan).toMatchObject({
+      baseId: "base:mantle",
+      classId: id,
+      rareSlots: 2,
+    });
+    expect(scan.item.summary.lines.every((m) => !!m.group)).toBe(true);
+    expect(scan.item.pool.input?.rareSlots).toBe(2);
+    expect(
+      legalPrograms(scan.item.pool).some(
+        (a) => a.program.id === "action:regal",
+      ),
+    ).toBe(true);
+    expect(
+      legalPrograms(inspect92(active, route.pair).item.pool).some(
+        (a) => a.program.id === "action:regal",
+      ),
+    ).toBe(false);
+    const rare = inspect92(
+      active,
+      route.hit
+        .replace("Class: Boots", "Class: Mantles")
+        .replace("Rough Greaves", "Frost Mantle"),
+    );
+    expect(rare.item.summary.open?.Prefix).toBe(0);
+    for (const bad of [{ grammar: "unverified" }, { rareSlots: 5 }])
+      expect(
+        f.apply(
+          {},
+          rows.map((r) => (r.id === id ? { ...r, ...bad } : r)) as Entity[],
+        ).status,
+      ).toMatch(/Quarantined/);
+    const ambiguous = structuredClone(rows);
+    for (const r of ambiguous) {
+      if (r.kind === "class" && r.id === id) r.label = "Drapes";
+      if (r.kind === "action" && r.id === "action:regal")
+        r.conditions.categories = ["Drapes"];
+    }
+    expect(f.apply({}, ambiguous).status).toMatch(/Quarantined/);
+    const removed = f.apply({ remove: [{ id, reason: "removed" }] });
+    expect(parseItem(text, removed.acquisition).status).toBe("Unsupported");
+    expect(removed.retired.has("base:mantle")).toBe(true);
+  } finally {
+    f.close();
+  }
+});
+it("keeps labels separate from base identity, costs and action eligibility @smoke", async () => {
+  const f = fixture();
+  const db = await openStorage(
+    join(f.home, "rates.sqlite"),
+    resolve("dist/storage-worker.js"),
+  );
+  try {
+    const rows = f.rows();
+    const orb = rows.find(
+        (r) => r.kind === "currency" && r.name === "Regal Orb",
+      ),
+      base = rows.find((r) => r.kind === "base" && r.name === "Rough Greaves");
+    if (orb?.kind !== "currency" || base?.kind !== "base")
+      throw Error("fixture");
+    const before = inspect92(f.initial, route.pair);
+    const market = marketBook(db, release, f.initial);
+    await market.save(scope92, null, {
+      kind: "rates",
+      raw: "Regal Orb,2,Ex",
+      source: "manual",
+    });
+    orb.label = "Crown Token";
+    base.label = "Stone Treads";
+    const active = f.apply({}, rows);
+    expect(active.status).toBe("Activated");
+    const scan = inspect92(
+      active,
+      route.pair.replace("Rough Greaves", base.label),
+    );
+    expect(active.pool.revision).toBe(f.initial.pool.revision);
+    expect(active.bundledEvidence).toBe(true);
+    expect(scan.item.summary.base).toBe(base.label);
+    expect(pinItem(scan.scan).id).toBe(pinItem(before.scan).id);
+    const prices = marketBook(db, release, active);
+    const read = await prices.read(scope92, null);
+    expect(read.costs[orb.name]).toBe(2);
+    const advice = techniques(scan.scan, scan.item.pool, {
+      costs: read.costs,
+      quotes: [],
+      staleCosts: [],
+      stale: false,
+    });
+    expect(
+      advice.rows.find((o) => o.actionId === "action:regal"),
+    ).toMatchObject({ label: orb.label, cost: 2, inputs: [{ id: orb.id }] });
+    await prices.save(scope92, null, {
+      kind: "rates",
+      raw: "Crown Token,4,Ex",
+      source: "manual",
+    });
+    expect((await prices.read(scope92, null)).costs[orb.name]).toBe(4);
+    expect(
+      f.apply(
+        {},
+        rows.map((r) => (r === orb ? { ...orb, label: "Exalted Orb" } : r)),
+      ).status,
+    ).toMatch(/Quarantined/);
+    expect(
+      f.apply(
+        {},
+        rows.map((r) => (r === base ? { ...base, name: "Different base" } : r)),
+      ).status,
+    ).toMatch(/Quarantined/);
+    expect(
+      f.apply(
+        {},
+        rows.map((r) =>
+          r === base ? { ...base, category: "class:missing" } : r,
+        ),
+      ).status,
+    ).toMatch(/Quarantined/);
+  } finally {
+    await db.close();
+    f.close();
+  }
+});
+it("keeps exclusions across failed import and rollback, including specialized consumers @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows(),
+      prior = f.snapshot().snapshot;
+    const removed = rows.filter(
+      (r) =>
+        r.kind === "currency" &&
+        [echoName, "Essence of the Body", "Regal Orb"].includes(r.name),
+    );
+    expect(removed).toHaveLength(3);
+    const broken = f.apply(
+      { remove: removed.map((r) => ({ id: r.id, reason: "removed" })) },
+      rows.slice(1),
+    );
+    expect(broken.status).toMatch(/Quarantined/);
+    for (const active of [broken, f.apply({ rollback: prior }), f.open()]) {
+      const scan = inspect92(active, route.pair),
+        view = scan.item.pool;
+      const advice = techniques(scan.scan, view, {
+        costs: {},
+        quotes: [],
+        stale: false,
+        staleCosts: [],
+      });
+      expect(
+        advice.rows.some((r) => r.inputs.some((i) => active.retired.has(i.id))),
+      ).toBe(false);
+      expect(
+        advice.rows.some((r) => r.name === "Greater Essence of the Body"),
+      ).toBe(true);
+      expect(
+        matchRecipes(view, advice)
+          .flatMap((m) => m.options)
+          .some((o) => o.inputs.some((i) => active.retired.has(i.id))),
+      ).toBe(false);
+      expect(preview(view, "regal").used).toBe(0);
+      const config = {
+        view,
+        prices: {},
+        goal: "IncreasedLife",
+        floor: 0,
+        limit: 10,
+        uncertain: [],
+      };
+      expect(
+        expand(config, startTree(config)).actions.some((a) =>
+          a.inputs.some((i) => active.blocked.has(i)),
+        ),
+      ).toBe(false);
+      expect(plans(view).some((p) => active.blocked.has(p.name))).toBe(false);
+      expect(() =>
+        sessionCommand(
+          { op: "reveal", echo: true, cost: 2 },
+          active,
+          null,
+          undefined,
+        ),
+      ).toThrow(/Retired/);
+    }
+  } finally {
+    f.close();
+  }
+});
+
+it("rejects repurposed tier-only IDs and excludes retired outcome groups @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows();
+    const seed = rows.find(
+      (r) => r.kind === "modifier" && r.tier?.group === "IncreasedLife",
+    );
+    if (seed?.kind !== "modifier" || !seed.tier) throw Error("fixture");
+    const tier = { ...seed.tier, name: "Fictional", id: "fixture-tier" };
+    const added: Entity = {
+      kind: "modifier",
+      id: "mod:fixture",
+      requires: [],
+      tier,
+    };
+    rows.push(added);
+    expect(f.apply({}, rows).status).toBe("Activated");
+    for (const update of [
+      { group: "IncreasedMana" },
+      { side: "Suffix" as const },
+    ]) {
+      expect(
+        f.apply(
+          {},
+          rows.map((r) =>
+            r === added ? { ...added, tier: { ...tier, ...update } } : r,
+          ),
+        ).status,
+      ).toMatch(/Quarantined/);
+    }
+    const remove = rows
+      .filter((r) => r.kind === "modifier" && r.tier?.group === "IncreasedLife")
+      .map((r) => ({ id: r.id, reason: "deprecated" }));
+    const active = f.apply({ remove });
+    const {
+      item: { pool: view },
+      scan,
+    } = inspect92(active, route.pair);
+    expect(view.input).toBeTruthy();
+    const config = {
+      view,
+      goal: "IncreasedLife",
+      floor: 0,
+      limit: 10,
+      prices: {},
+      uncertain: [],
+    };
+    expect(
+      expand(config, startTree(config)).actions.some((a) =>
+        a.essence?.targets.includes(config.goal),
+      ),
+    ).toBe(false);
+    expect(plans(view).some((p) => p.group === config.goal)).toBe(false);
+    const advice = techniques(scan, view, {
+      costs: {},
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+    });
+    expect(advice.rows.some((r) => r.name === "Essence of the Body")).toBe(
+      false,
+    );
+    expect(advice.rows.some((r) => r.actionId === "action:regal")).toBe(true);
+  } finally {
+    f.close();
+  }
+});

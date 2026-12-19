@@ -28,7 +28,7 @@ After independent review, store the lowercase SHA-256 of the exact file in relea
 
 ## Activation and history
 
-The detected build, version and patch must match before a custom release commits. The release digest covers the league and capability set. The knowledge transaction rechecks the approval and records the release, snapshot and exclusions together. The effective revision combines the manifest, snapshot and exclusion history. For a custom release, copy both league and manifest from knowledge-status.json into every knowledge-review.json. A review or rollback from another release cannot activate. Confirmed removals continue across releases.
+The detected build, version and patch must match before a custom release commits. The release digest covers the league and capability set. The knowledge transaction rechecks the approval and records the release, snapshot and exclusions together. The effective revision combines the manifest, [rules snapshot](stable-identities.md#Rename-labels) and exclusion history. Display-only reviews retain the previous rules snapshot. For a custom release, copy both league and manifest from knowledge-status.json into every knowledge-review.json. A review or rollback from another release cannot activate. Confirmed removals continue across releases.
 
 Missing approval, changed bytes, an older sequence or an unverified build blocks advice. A detected unsupported installation disables active market reads and refreshes. Offline browsing remains available for the bundled profile without an installed game. Restore the last approved files or review a later sequence and restart. Preserve active-knowledge.sqlite. The bundled profile retains its original unscoped review format. Legacy snapshots belong only to that release.
 

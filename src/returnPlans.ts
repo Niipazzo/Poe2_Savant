@@ -1,3 +1,4 @@
+import { excluded } from "./identities";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { upgrades } from "./essences";
 import type { Tree } from "./returns";
@@ -16,11 +17,8 @@ export function plans(view: View) {
   const list: Plan[] = [];
   if (!input || scopeBlock(view)) return list;
   if (input.rarity === "Magic")
-    for (const e of upgrades(input.category, view.blocked, input.occupied)) {
-      const group =
-        e.targets.find((g) =>
-          input.tiers.some((t) => t.group === g && t.side === e.side),
-        ) ?? e.targets[0]!;
+    for (const e of upgrades(input, view.blocked)) {
+      const group = e.targets[0]!;
       list.push({
         name: e.name,
         group,
@@ -51,11 +49,7 @@ export function plans(view: View) {
       // Transmutation leaves one Magic roll. An Essence may recover every miss
       // only when none of those rolls conflicts with its target or changes tags.
       if (id === "transmute" && p !== 1) {
-        for (const e of upgrades(
-          input.category,
-          view.blocked,
-          input.occupied,
-        )) {
+        for (const e of upgrades(input, view.blocked)) {
           if (
             !e.targets.includes(group) ||
             pool.rows.some(
@@ -77,7 +71,7 @@ export function plans(view: View) {
   return list.filter(
     (p) =>
       ![...(p.inputs ?? [p.name]), ...(p.recovery ? [p.recovery] : [])].some(
-        (n) => view.unavailable?.includes(n),
+        (n) => excluded(view, n),
       ),
   );
 }

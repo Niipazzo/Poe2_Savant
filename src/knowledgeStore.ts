@@ -9,6 +9,7 @@ import { commitRelease } from "./releaseStore";
 import { release } from "./gameContext";
 import {
   withActions,
+  withClasses,
   facts,
   resolveKnowledge,
   seed,
@@ -70,6 +71,7 @@ const snapshot = z.strictObject({
   source: z.string().min(1),
   checked: z.iso.date(),
   reuse: z.string().min(1),
+  rules: digest.optional(),
   origin: z.string().min(1),
   rows: facts,
 });
@@ -87,14 +89,28 @@ function identity(row: Entity) {
       return [
         row.kind,
         row.tier?.id,
+        row.tier?.group,
+        row.tier?.side,
+        row.tier?.name,
+        row.definition?.side,
         row.definition?.group,
         row.definition?.name,
       ];
+    case "class":
+      return [row.kind, row.name, row.grammar, row.rareSlots];
     case "base":
       return [row.kind, row.category, row.name];
     default:
       return [row.kind, row.name];
   }
+}
+function rules(rows: Entity[]) {
+  return JSON.stringify(
+    facts.parse(rows).map((row) => {
+      if ("label" in row) delete row.label;
+      return row;
+    }),
+  );
 }
 function complete(old: Entity[], next: Entity[]) {
   const map = new Map(next.map((row) => [row.id, row]));
@@ -148,7 +164,7 @@ export function loadKnowledge(
         throw Error("Unavailable snapshot");
       const record = snapshot.parse(JSON.parse(body));
       if (!belongs(record)) throw Error("Cross-release rollback");
-      return { ...record, rows: withActions(record.rows) };
+      return { ...record, rows: withClasses(withActions(record.rows)) };
     }
     const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
     const removed = new Set<string>();
@@ -167,26 +183,26 @@ export function loadKnowledge(
       hash(JSON.stringify(initial)) !== manifest.knowledge
     )
       throw Error("Unapproved seed");
-    let current = last
-      ? read(String(last.active))
-      : snapshot.parse({
-          ...scope,
-          build: release.build,
-          patch: release.patch,
-          source: pool.source,
-          reuse: pool.reuse,
-          checked: pool.checked,
-          origin: pool.revision,
-          rows: initial,
-        });
-    let id = save(current);
-    let rows = current.rows;
-    const key = () =>
+    const starter = snapshot.parse({
+      ...scope,
+      build: release.build,
+      patch: release.patch,
+      source: pool.source,
+      reuse: pool.reuse,
+      checked: pool.checked,
+      origin: pool.revision,
+      rows: initial,
+    });
+    const starterId = hash(JSON.stringify(starter));
+    let current = last ? read(String(last.active)) : starter;
+    let id = last ? String(last.active) : save(current);
+    let rows = withClasses(current.rows);
+    const key = (snapshotId = id) =>
       hash(
         JSON.stringify([
           ...(manifest.sequence ? [manifest.id] : []),
           release.build,
-          id,
+          snapshotId,
           [...removed].sort(),
         ]),
       );
@@ -246,7 +262,10 @@ export function loadKnowledge(
               for (const excluded of prior.retired)
                 if (!next.retired.has(excluded)) throw Error("Unsafe rollback");
             }
-            id = save(proposed);
+            // Display changes update review history without invalidating evidence or sessions.
+            if (!change.rollback && rules(rows) === rules(proposed.rows))
+              proposed.rules = current.rules ?? id;
+            id = change.rollback ?? save(proposed);
             current = proposed;
             rows = current.rows;
             status = change.rollback ? "Rolled back" : "Activated";
@@ -271,7 +290,7 @@ export function loadKnowledge(
       rows,
       removed,
       { ...pool, source, reuse, checked },
-      key(),
+      key(current.rules ?? id),
     );
     commitRelease(home, db, manifest);
     db.exec("COMMIT");
@@ -287,6 +306,7 @@ export function loadKnowledge(
           capabilities: manifest.capabilities,
           knowledge: hash(JSON.stringify(initial)),
           parent: key(),
+          revision: selection.pool.revision,
           snapshot: id,
           build: release.build,
           patch: release.patch,
@@ -303,6 +323,11 @@ export function loadKnowledge(
     markActive(selection.pool);
     return {
       ...selection,
+      bundledEvidence:
+        !manifest.sequence &&
+        !manifest.blocked &&
+        !removed.size &&
+        (current.rules ?? id) === starterId,
       locked: !!last || accepted || !!manifest.sequence || manifest.blocked,
       status,
     };

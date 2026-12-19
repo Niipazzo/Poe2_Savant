@@ -1,3 +1,5 @@
+import { excluded as unavailable } from "./identities";
+import { slots } from "./identities";
 import { currentPatch, type Variant } from "./crafting";
 import {
   rolls,
@@ -27,13 +29,13 @@ export type RollModel = {
   prefix?: number;
 };
 type RuleOut = { tier: Tier; reason: string };
-export type View = PoolView & {
-  fit?: import("./buildKnowledge").BuildFit;
-  recipes?: import("./recipes").Entry[];
-  actions?: readonly Program[];
-  preview?: boolean;
-  unavailable?: readonly string[];
-};
+export type View = PoolView &
+  import("./identities").Eligibility & {
+    fit?: import("./buildKnowledge").BuildFit;
+    recipes?: import("./recipes").Entry[];
+    actions?: readonly Program[];
+    preview?: boolean;
+  };
 export function scopeBlock(pool: View) {
   const { input } = pool;
   if (!input) return pool.reason;
@@ -56,7 +58,7 @@ export function rollOptions(view: View) {
   return (view.actions ?? defaultPrograms)
     .filter(
       (p) =>
-        !p.rescan && !p.inputs.some((i) => view.unavailable?.includes(i.name)),
+        !p.rescan && !p.inputs.some((i) => unavailable(view, i.name, i.id)),
     )
     .flatMap((program) => {
       const id = selectionId(program);
@@ -110,10 +112,7 @@ function programPool(
     floor,
   });
   if (!input) return result(pool.reason);
-  if (
-    !program ||
-    program.inputs.some((i) => pool.unavailable?.includes(i.name))
-  )
+  if (!program || program.inputs.some((i) => unavailable(pool, i.name, i.id)))
     return result("Currency unavailable in active knowledge.");
   const { conditions } = program;
   if (
@@ -132,7 +131,7 @@ function programPool(
   if (input.level < floor)
     return result("Requires item level " + floor + " or higher.");
   if (program.rescan) return result();
-  const max = program.to === "Magic" ? 1 : input.category === "Jewels" ? 2 : 3;
+  const max = program.to === "Magic" ? 1 : slots(input);
   open.Prefix = max - input.occupied.Prefix;
   open.Suffix = max - input.occupied.Suffix;
   if (open.Prefix < 0 || open.Suffix < 0)

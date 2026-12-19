@@ -1,3 +1,4 @@
+import { slots } from "./identities";
 import { reviewedSource, isActivated } from "./poolTrust";
 import { createHash } from "node:crypto";
 import { parseItem } from "./parser";
@@ -179,7 +180,7 @@ export function evaluateEvidence(
           ? "T" + rank + " confirmed"
           : "T" + first.tier + " observed");
   }
-  const max = item.rarity === "Magic" ? 1 : item.category === "Jewels" ? 2 : 3;
+  const max = item.rarity === "Magic" ? 1 : slots(item);
   for (const [c, t] of matched) {
     const others = [...matched]
       .filter(([other]) => other !== c)

@@ -1,3 +1,5 @@
+import { excluded } from "./identities";
+import { slots } from "./identities";
 import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { cost, type Program } from "./actionPrograms";
@@ -187,7 +189,7 @@ export function choices(c: Config, s: State) {
       );
     }
     if (s.rarity === "Magic" && !s.hidden) {
-      for (const e of upgrades(i.category, view.blocked, i.occupied)) {
+      for (const e of upgrades(i, view.blocked)) {
         list.push({
           operation: { kind: "guarantee" },
           id: "essence:" + e.name,
@@ -207,7 +209,7 @@ export function choices(c: Config, s: State) {
       }
     }
     const bone = bones.find((b) => b.classes.split("|").includes(i.category));
-    const open = sides.filter((side) => i.occupied[side] < 3);
+    const open = sides.filter((side) => i.occupied[side] < slots(i));
     if (rare && !s.hidden && bone && open.length) {
       add({ kind: "reserve" }, "reserve", "Reserve with " + bone.name, [
         bone.name,
@@ -283,8 +285,8 @@ export function choices(c: Config, s: State) {
   return list.filter(
     (choice) =>
       (choice.operation.kind !== "mark" ||
-        !view.unavailable?.includes(choice.operation.mark.name)) &&
-      choice.inputs.every((name) => !view.unavailable?.includes(name)),
+        !excluded(view, choice.operation.mark.name)) &&
+      choice.inputs.every((name) => !excluded(view, name)),
   );
 }
 function guidance(c: Config, s: State) {
@@ -305,7 +307,7 @@ function guidance(c: Config, s: State) {
   const side = c.view.input?.tiers.find((t) => t.group === c.goal)?.side;
   return side &&
     s.installed.filter((t) => t.side === side).length <
-      (c.view.input?.category === "Jewels" ? 2 : 3)
+      (c.view.input ? slots(c.view.input) : 3)
     ? "Compare eligible additions"
     : "Target side full · stop or inspect removal risk";
 }
@@ -386,7 +388,7 @@ export function expand(
     );
   else if (op.kind === "reserve") {
     const open = sides.filter(
-      (side) => i.occupied[side] < 3 && (!op.side || side === op.side),
+      (side) => i.occupied[side] < slots(i) && (!op.side || side === op.side),
     );
     for (const side of open)
       push(
@@ -522,8 +524,16 @@ export function preferredGoal(
     ""
   );
 }
-export function openSlots(state: State, category: string, side: string) {
-  const cap = state.rarity === "Magic" ? 1 : category === "Jewels" ? 2 : 3;
+export function openSlots(
+  state: State,
+  category: string,
+  side: string,
+  rareSlots?: number,
+) {
+  const cap =
+    state.rarity === "Magic"
+      ? 1
+      : (rareSlots ?? (category === "Jewels" ? 2 : 3));
   return (
     cap -
     state.installed.filter((t) => t.side === side).length -

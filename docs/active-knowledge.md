@@ -2,6 +2,8 @@
 
 Phase 3 of [Framework v1](framework-v1.md) uses one snapshot for both desktop builds. Activation runs at startup. The development builder can propose its compatible pool until the first local review takes effect. A pinned selection takes precedence over bundled and builder defaults.
 
+See [stable identities](stable-identities.md) for class records, mutable display labels and identity checks.
+
 ## Local review
 
 Only a trusted maintainer should create an approval. Keep the files private under `%LOCALAPPDATA%\PoE2Savant`. Never distribute a pool, the database or its export. A checksum binds bytes to the maintainer's decision. It does not authenticate a publisher or verify a game fact.

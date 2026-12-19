@@ -1,3 +1,4 @@
+import { displayCurrency } from "./identities";
 import { workerName } from "./release";
 import { zeroWeight } from "./pools";
 import { accepts, type Scoped } from "./gameContext";
@@ -184,7 +185,8 @@ export function Simulation({
     page?.branches.filter((b) =>
       (b.label + " " + b.result).toLowerCase().includes(filter.toLowerCase()),
     ) ?? [];
-  const open = (side: string) => openSlots(state, input.category, side);
+  const open = (side: string) =>
+    openSlots(state, input.category, side, input.rareSlots);
   return (
     <div className="bench-card simulation">
       <div className="simulation-controls">
@@ -272,7 +274,7 @@ export function Simulation({
             {state.installed.map((t, i) => (
               <div className="sim-roll" key={t.id}>
                 <b>
-                  {t.side[0]} · {t.name}
+                  {t.side[0]} · {t.label ?? t.name}
                 </b>{" "}
                 {state.original[i] ?? t.lines.join(" / ")}
                 {state.marks.find((m) => m.index === i) && (
@@ -419,7 +421,8 @@ export function Simulation({
                   >
                     {page.actions.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name} · {money(a.cost, a.inputs)}
+                        {displayCurrency(view, a.name)} ·{" "}
+                        {money(a.cost, a.inputs)}
                       </option>
                     ))}
                   </select>

@@ -1,3 +1,4 @@
+import { displayCurrency } from "./identities";
 import { usePriceDisplay } from "./PriceContext";
 import { useState } from "react";
 import { cost } from "./actionPrograms";
@@ -57,7 +58,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
         >
           {available.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name}
+              {displayCurrency(view, a.name)}
             </option>
           ))}
         </select>
@@ -93,7 +94,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
             <option value="">Select a possible loss</option>
             {p.before.map((t, i) => (
               <option key={t.id} value={i}>
-                {t.name} · {input.original[i]}
+                {t.label ?? t.name} · {input.original[i]}
               </option>
             ))}
           </select>
@@ -135,7 +136,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
             </option>
             {choices.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.side} · {t.name} · {t.lines.join(" / ")}
+                {t.side} · {t.label ?? t.name} · {t.lines.join(" / ")}
               </option>
             ))}
           </select>
@@ -175,7 +176,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
                 <div key={t.id}>
                   {index < 0 ? (
                     <ins>
-                      + {t.name} · {t.lines.join(" / ")}
+                      + {t.label ?? t.name} · {t.lines.join(" / ")}
                     </ins>
                   ) : value !== undefined ? (
                     <span>

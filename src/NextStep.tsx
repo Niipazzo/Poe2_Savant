@@ -31,7 +31,7 @@ export function NextCraft({
       ) : first ? (
         <>
           <strong>
-            {first.row.name} · {price(first.row)}
+            {first.row.label ?? first.row.name} · {price(first.row)}
           </strong>
           <div>
             {first.recipe.title} · {first.row.effect}
@@ -95,7 +95,7 @@ export function NextCraft({
           {others.map((o) => (
             <div key={o.key}>
               <strong>
-                {o.row.name} · {price(o.row)}
+                {o.row.label ?? o.row.name} · {price(o.row)}
               </strong>{" "}
               {o.reason &&
                 !o.reason.startsWith("Missing price") &&
