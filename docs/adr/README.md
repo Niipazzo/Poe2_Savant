@@ -8,3 +8,4 @@
 - [0006 — Current game rules and replaceable domain components](0006-framework-v1.md) · Accepted 2026-12-18
 - [0007 — Framework ownership and release-independent clients](0007-framework-v2.md) · Accepted 2026-12-19
 - [0008 — Independent game content and shared decisions](0008-framework-v3.md) · Accepted 2026-12-19
+- [0009 — One framework for bundled and independent content](0009-framework-v4.md) · Accepted 2026-12-19

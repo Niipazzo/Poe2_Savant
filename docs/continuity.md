@@ -10,7 +10,7 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 
 ## Current priority · 2026-12-19
 
-The combined framework-v3 branch includes #103–#111. Read the [Windows replay and limitations](framework-v3-transition.md) before resuming the backlog. Follow the [nine phases and backlog](framework-v3.md), [ADR 0008](adr/0008-framework-v3.md) and [exit checks](quality.md#framework-v3). Branch point a58bca2 includes all v1 and v2 phases. PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Framework work stays off master until explicitly promoted.
+Start [#112](https://github.com/Niipazzo/Poe2_Savant/issues/112) on framework-v4 from e99432b, including #103–#111 and the earlier frameworks. Read the [v3 evidence](framework-v3-transition.md), [v4 order](framework-v4.md), [ADR 0009](adr/0009-framework-v4.md) and [exit checks](quality.md#framework-v4). PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Framework work stays off master until explicitly promoted.
 
 ## Historical checkpoint · 2026-12-18
 

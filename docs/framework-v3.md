@@ -1,5 +1,7 @@
 # Framework v3
 
+[Framework v4](framework-v4.md) now governs delivery order and backlog dependencies.
+
 [Milestone 4](https://github.com/Niipazzo/Poe2_Savant/milestone/4) · [ADR 0008](adr/0008-framework-v3.md) · [Exit checks](quality.md#framework-v3)
 
 ## Starting point

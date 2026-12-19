@@ -40,7 +40,8 @@ For unresolved decisions, stop the affected work and report the options. Do the 
 - Apply [ADR 0006](adr/0006-framework-v1.md) to all new work. Review for named content in engines, duplicate rules, stale scope and unverified evidence. Require a data-only change test for each migrated content type.
 - Apply [ADR 0007](adr/0007-framework-v2.md) to framework and client changes. Verify headless behavior, one source of decisions, stable identities and scope. Check the [v2 exit criteria](quality.md#framework-v2).
 - Apply [ADR 0008](adr/0008-framework-v3.md). Require data-only content tests, one interpretation of item changes, scoped financial evidence and decisions returned by the framework. Check [v3 exit criteria](quality.md#framework-v3).
-- Integrate each verified [Framework v3](framework-v3.md) phase on the latest combined framework-v3 branch. Keep delivery to master separate.
+- Apply [ADR 0009](adr/0009-framework-v4.md). Review capability compatibility, shared transitions, evidence quality and client independence against the [v4 checks](quality.md#framework-v4).
+- Integrate each verified [Framework v4](framework-v4.md) phase on the latest combined framework-v4 branch. Keep delivery to master separate.
 
 - For routine choices above 90% confidence, take the recommended option and mark it Self-approved with a reason. Surface lower-confidence questions for a decision. Explicit approval gates remain in force.
 - Work test-first to make valuation and risk rules independently checkable.

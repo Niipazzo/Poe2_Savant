@@ -2,7 +2,11 @@
 
 ## Milestones
 
-### Framework v3 — Current priority
+### Framework v4 — Current priority
+
+[Ten phases](../framework-v4.md) consolidate the framework before product expansion and UI replacement. Apply [ADR 0009](../adr/0009-framework-v4.md) and the [graduation checks](../quality.md#framework-v4). Existing requirement IDs and product milestones remain stable.
+
+### Framework v3 — Baseline
 
 [Nine phases](../framework-v3.md) precede further M2 expansion. Require independent releases, one crafting interpretation, scoped money and evidence-backed valuation through interchangeable clients. See [ADR 0008](../adr/0008-framework-v3.md) and [exit checks](../quality.md#framework-v3). Product requirement IDs and M1–M5 remain stable.
 
