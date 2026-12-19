@@ -1,3 +1,4 @@
+import { container, layout } from "./identities";
 import type { Equipment } from "./crafting";
 import { legalPrograms, type View } from "./actionPools";
 import type { Tier } from "./pools";
@@ -17,6 +18,22 @@ export function stateKey(
     i.installed.length !== i.rolled.length
   )
     return;
+  const rarity = addition?.rarity ?? i.rarity;
+  const tiers = addition ? [...i.installed, addition.tier] : i.installed;
+  if (
+    !layout(
+      i,
+      rarity,
+      tiers.map((t) => t.group),
+    )
+  )
+    return;
+  const containers = tiers
+    .flatMap((t) => {
+      const c = container(i, rarity, t.group);
+      return c ? [JSON.stringify([t.id, c.id])] : [];
+    })
+    .sort();
   const rolls = i.installed.map((t, index) =>
     JSON.stringify([t.id, i.rolled[index]]),
   );
@@ -41,6 +58,7 @@ export function stateKey(
         return [m.type, groups.get(m.instance), m.text];
       }),
     rolls.sort(),
+    ...(containers.length ? [containers] : []),
   ]);
 }
 export function reviewedPaths(view: View) {

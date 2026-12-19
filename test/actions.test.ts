@@ -381,6 +381,44 @@ it("carries a custom rarity and asymmetric capacity through the scan and simulat
   const p = preview(view, action.id);
   expect(p.choices.length).toBeGreaterThan(0);
   expect(p.choices.every((t) => t.side === "Prefix")).toBe(true);
+  const third = {
+    ...record,
+    states: [
+      {
+        ...record.states[0]!,
+        Prefix: 1,
+        containers: [{ id: "extra", groups: [p.choices[0]!.group], limit: 1 }],
+      },
+    ],
+  };
+  const custom = resolveKnowledge(
+    facts.parse([
+      ...base,
+      third,
+      token,
+      { ...action, from: "Tempered", effects: [{ op: "add", value: 0 }] },
+    ]),
+    new Set(),
+    reference,
+    "third",
+  );
+  const parsed = parseItem(
+    route.pair.replace("Magic", "Tempered"),
+    custom.acquisition,
+  );
+  if (parsed.status !== "Item") throw Error("missing container scan");
+  const v = {
+    ...resolvePool([custom.pool], parsed, release),
+    actions: custom.actions,
+  };
+  const available = preview(v, action.id).choices;
+  expect([...new Set(available.map((t) => t.group))]).toEqual([
+    p.choices[0]!.group,
+  ]);
+  const config = { ...setup().c, view: v };
+  expect(expand(config, startTree(config), action.id).branches.length).toBe(
+    available.length,
+  );
   const c = { ...setup().c, view };
   const page = expand(c, startTree(c), action.id);
   expect(page.branches.length).toBeGreaterThan(0);
@@ -451,4 +489,31 @@ it("uses the reviewed class technique contract regardless of catalogue origin", 
   expect(resolve([])).toEqual([]);
   expect(resolve(["equipment@1"])).toEqual(["equipment@1"]);
   expect(() => resolve(["equipment@2"])).toThrow();
+});
+
+it("validates conditional containers independently of roll order", async () => {
+  const { layout, validateContainers } = await import("../src/identities");
+  const core = { id: "Core", groups: ["seed"], limit: 1 };
+  const extra = { id: "Rune", groups: ["a", "b"], limit: 1, requires: "Core" };
+  const item = {
+    states: [
+      {
+        rarity: "Rare",
+        named: true,
+        transitions: [],
+        Prefix: 1,
+        Suffix: 1,
+        containers: [core, extra],
+      },
+    ],
+  };
+  expect(layout(item, "Rare", ["a"])).toBe(false);
+  expect(layout(item, "Rare", ["a", "seed"])).toBe(true);
+  expect(layout(item, "Rare", ["seed", "a", "b"])).toBe(false);
+  expect(() =>
+    validateContainers([{ ...core, requires: "Rune" }, extra]),
+  ).toThrow(/Cyclic/);
+  expect(() =>
+    validateContainers([core, { ...extra, groups: ["seed"] }]),
+  ).toThrow(/Ambiguous/);
 });

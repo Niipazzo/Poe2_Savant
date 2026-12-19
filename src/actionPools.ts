@@ -1,3 +1,4 @@
+import { container, layout } from "./identities";
 import { excluded as unavailable } from "./identities";
 import { capacity, permits } from "./identities";
 import { currentPatch, type Variant } from "./crafting";
@@ -179,7 +180,20 @@ function programPool(
   open.Suffix = max.Suffix - input.occupied.Suffix;
   if (open.Prefix < 0 || open.Suffix < 0)
     return result("Existing affixes exceed capacity.");
-  if (!open.Prefix && !open.Suffix) return result("Both affix sides are full.");
+  if (
+    !layout(
+      input,
+      program.to,
+      input.installed.map((t) => t.group),
+    )
+  )
+    return result("Invalid container relationship.");
+  if (
+    !open.Prefix &&
+    !open.Suffix &&
+    !input.states?.find((s) => s.rarity === program.to)?.containers?.length
+  )
+    return result("Both affix sides are full.");
   for (const tier of input.tiers) {
     const reason =
       program.force && tier.group !== program.force
@@ -188,13 +202,18 @@ function programPool(
           ? "Restricted affix side"
           : pool.blocked.includes(tier.group)
             ? "Occupied modifier group"
-            : !open[tier.side]
-              ? tier.side + " slots full"
-              : tier.level > input.level
-                ? "Requires item level " + tier.level
-                : zeroWeight(tier)
-                  ? "Confirmed zero weight"
-                  : "";
+            : !layout(input, program.to, [
+                  ...input.installed.map((t) => t.group),
+                  tier.group,
+                ])
+              ? "Container unavailable"
+              : !container(input, program.to, tier.group) && !open[tier.side]
+                ? tier.side + " slots full"
+                : tier.level > input.level
+                  ? "Requires item level " + tier.level
+                  : zeroWeight(tier)
+                    ? "Confirmed zero weight"
+                    : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
     else if (tier.level < floor) uncertain.push(tier);
@@ -392,7 +411,7 @@ export function replacementChoices(
     return [];
   const installed = input.installed.filter((t) => t !== removed);
   const occupied = { ...input.occupied };
-  occupied[removed.side]--;
+  if (!container(input, input.rarity, removed.group)) occupied[removed.side]--;
   const addition = { ...program };
   delete addition.change;
   const next = programPool(

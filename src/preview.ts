@@ -1,3 +1,4 @@
+import { container, layout } from "./identities";
 import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import {
@@ -146,6 +147,14 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       return result();
     }
     after.splice(remove, 1);
+    if (
+      !layout(
+        input,
+        input.rarity,
+        after.map((t) => t.group),
+      )
+    )
+      return result("Removal breaks container requirement.");
     originalIndices.splice(remove, 1);
     const tags = new Set([...input.baseTags, ...after.flatMap((t) => t.adds)]);
     if (
@@ -171,7 +180,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   if (ids.length > count) return result("Too many additions.");
   for (let i = 0; i < count; i++) {
     const occupied = { Prefix: 0, Suffix: 0 };
-    for (const t of after) occupied[t.side]++;
+    for (const t of after)
+      if (!container(input, input.rarity, t.group)) occupied[t.side]++;
     const add = step === "alchemy" || step === "chaos" ? "exalt" : step;
     const replacement =
       custom?.change?.mode === "replace" ? { ...custom } : undefined;
@@ -187,6 +197,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
         input: {
           ...input,
           occupied,
+          installed: after,
           tiers,
           tags: activeTags,
           rarity:

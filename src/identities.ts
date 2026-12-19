@@ -4,7 +4,14 @@ export const supportedClasses = new Set(
   ),
 );
 
+export type Container = {
+  id: string;
+  groups: string[];
+  limit: number;
+  requires?: string | undefined;
+};
 export type ItemState = {
+  containers?: Container[] | undefined;
   rarity: string;
   Prefix: number;
   Suffix: number;
@@ -83,4 +90,48 @@ export function permits(item: CapacityInput, from: string, to: string) {
 // Unscoped views are the original in-memory fixtures. Production supplies a reviewed list.
 export function supportsTechniques(view: Eligibility) {
   return view.techniques?.includes("equipment@1") ?? !view.resources;
+}
+
+type Layout = { states?: ItemState[] };
+export function container(item: Layout, rarity: string, group: string) {
+  return item.states
+    ?.find((s) => s.rarity === rarity)
+    ?.containers?.find((c) => c.groups.includes(group));
+}
+export function layout(item: Layout, rarity: string, groups: Iterable<string>) {
+  const rules = item.states?.find((s) => s.rarity === rarity)?.containers ?? [];
+  const counts = new Map<string, number>();
+  for (const group of groups) {
+    const c = container(item, rarity, group);
+    if (c) counts.set(c.id, (counts.get(c.id) ?? 0) + 1);
+  }
+  return rules.every(
+    (c) =>
+      !counts.has(c.id) ||
+      ((counts.get(c.id) ?? 0) <= c.limit &&
+        (!c.requires || counts.has(c.requires))),
+  );
+}
+export function validateContainers(rules: Container[]) {
+  const names = new Set(["Prefix", "Suffix"]),
+    groups = new Set<string>();
+  for (const c of rules) {
+    if (
+      names.has(c.id) ||
+      (c.requires && !rules.some((x) => x.id === c.requires))
+    )
+      throw Error("Invalid container");
+    names.add(c.id);
+    const seen = new Set<string>();
+    for (let current: Container | undefined = c; current;) {
+      if (seen.has(current.id)) throw Error("Cyclic container");
+      seen.add(current.id);
+      const parent: string | undefined = current.requires;
+      current = rules.find((x) => x.id === parent);
+    }
+    for (const g of c.groups) {
+      if (groups.has(g)) throw Error("Ambiguous container");
+      groups.add(g);
+    }
+  }
 }

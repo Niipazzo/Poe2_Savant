@@ -1,3 +1,4 @@
+import { container, layout } from "./identities";
 import { capacity } from "./identities";
 import { release } from "./gameContext";
 import { catalogue, type Side } from "./definitions";
@@ -271,7 +272,7 @@ export function resolvePool(
     const mod = found[0]!;
     if (
       occupied.has(mod.group) ||
-      --left[mod.side] < 0 ||
+      (!container(item, item.rarity, mod.group) && --left[mod.side] < 0) ||
       mod.level > item.level
     )
       return stop("Conflicting evidence · " + name);
@@ -279,6 +280,8 @@ export function resolvePool(
     occupied.add(mod.group);
     for (const tag of mod.adds) tags.add(tag);
   }
+  if (!layout(item, item.rarity, occupied))
+    return stop("Conflicting container evidence.");
   for (const mod of installed) {
     const others = new Set(matches[0]!.tags);
     for (const other of installed)
@@ -307,7 +310,8 @@ export function resolvePool(
     .filter(
       (m) =>
         m.level <= item.level &&
-        left[m.side] > 0 &&
+        (container(item, item.rarity, m.group) || left[m.side] > 0) &&
+        layout(item, item.rarity, [...occupied, m.group]) &&
         !occupied.has(m.group) &&
         !zeroWeight(m),
     )

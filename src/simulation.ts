@@ -1,3 +1,4 @@
+import { container } from "./identities";
 import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import { slots, capacity } from "./identities";
@@ -106,7 +107,8 @@ function key(s: State) {
 function rebuild(c: Config, s: State): View {
   const input = c.view.input!;
   const occupied = { Prefix: 0, Suffix: 0 };
-  for (const t of s.installed) occupied[t.side]++;
+  for (const t of s.installed)
+    if (!container(input, s.rarity, t.group)) occupied[t.side]++;
   if (s.hidden) occupied[s.hidden]++;
   return {
     ...c.view,

@@ -1,3 +1,4 @@
+import { container, layout } from "./identities";
 import { capacity } from "./identities";
 import type { catalogue, Definition } from "./definitions";
 import type { parseItem } from "./parser";
@@ -58,7 +59,11 @@ export function analyse(item: Item, book: typeof catalogue) {
     const definition = match(lines, definitions);
     const side = first.type ?? definition?.side;
     if (side === "Prefix" || side === "Suffix") {
-      if (--remaining[side] < 0) certain = false;
+      if (
+        !(definition && container(item, item.rarity, definition.group)) &&
+        --remaining[side] < 0
+      )
+        certain = false;
     } else certain = false;
     if (!definition) {
       complete = false;
@@ -84,12 +89,14 @@ export function analyse(item: Item, book: typeof catalogue) {
     details.set(id, { definition, conflict });
   }
   if (
+    !occupied.size &&
     max.Prefix + max.Suffix > 0 &&
     remaining.Prefix === max.Prefix &&
     remaining.Suffix === max.Suffix
   )
     certain = false;
-  const open = certain ? remaining : null;
+  const open =
+    layout(item, item.rarity, occupied) && certain ? remaining : null;
   const locked = item.restrictions.some((r) =>
     ["Mirrored", "Unmodifiable", "Sanctified"].includes(r),
   );
@@ -98,7 +105,10 @@ export function analyse(item: Item, book: typeof catalogue) {
     : open && complete
       ? definitions.filter(
           (d) =>
-            item.level >= d.level && open[d.side] > 0 && !occupied.has(d.group),
+            item.level >= d.level &&
+            (container(item, item.rarity, d.group) || open[d.side] > 0) &&
+            layout(item, item.rarity, [...occupied, d.group]) &&
+            !occupied.has(d.group),
         )
       : null;
   const lines = item.mods.map((m) => {

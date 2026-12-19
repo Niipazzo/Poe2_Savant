@@ -34,6 +34,7 @@ const ranges = z.array(
   z.tuple([z.number(), z.number()]).refine(([lo, hi]) => lo <= hi),
 );
 import {
+  validateContainers,
   supportedClasses,
   baseKey,
   type Acquisition,
@@ -86,6 +87,17 @@ const entity = z.discriminatedUnion("kind", [
           rarity: text,
           Prefix: z.int().min(0).max(12),
           Suffix: z.int().min(0).max(12),
+          containers: z
+            .array(
+              z.strictObject({
+                id: text,
+                groups: strings.min(1),
+                limit: z.int().min(1).max(12),
+                requires: text.optional(),
+              }),
+            )
+            .max(32)
+            .optional(),
           named: z.boolean(),
           transitions: strings,
         }),
@@ -280,11 +292,12 @@ export function resolveKnowledge(
     if (c.kind === "class") {
       const allowed = new Set<string>();
       for (const s of c.states ?? []) {
+        validateContainers(s.containers ?? []);
         if (
           allowed.has(s.rarity) ||
           (s.rarity === "Normal"
-            ? s.Prefix + s.Suffix !== 0
-            : s.Prefix + s.Suffix === 0) ||
+            ? s.Prefix + s.Suffix !== 0 || !!s.containers?.length
+            : s.Prefix + s.Suffix === 0 && !s.containers?.length) ||
           (["Normal", "Magic", "Rare"].includes(s.rarity) &&
             s.named !== (s.rarity === "Rare"))
         )
