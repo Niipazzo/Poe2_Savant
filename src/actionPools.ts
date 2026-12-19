@@ -217,11 +217,13 @@ function programPool(
               ? "Container unavailable"
               : !container(input, program.to, tier.group) && !open[tier.side]
                 ? tier.side + " slots full"
-                : tier.level > input.level
-                  ? "Requires item level " + tier.level
-                  : zeroWeight(tier)
-                    ? "Confirmed zero weight"
-                    : "";
+                : program.ceiling !== undefined && tier.level > program.ceiling
+                  ? "Above modifier level ceiling"
+                  : tier.level > input.level
+                    ? "Requires item level " + tier.level
+                    : zeroWeight(tier)
+                      ? "Confirmed zero weight"
+                      : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
     else if (tier.level < floor) uncertain.push(tier);

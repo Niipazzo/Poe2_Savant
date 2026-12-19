@@ -523,3 +523,25 @@ it("validates conditional containers independently of roll order", async () => {
     validateContainers([core, { ...extra, groups: ["seed"] }]),
   ).toThrow(/Ambiguous/);
 });
+
+it("rejects contradictory level bands and excludes higher levels before weighting", () => {
+  const band = (n: number) => ({
+    ...action,
+    effects: [
+      action.effects[0]!,
+      { op: "ceiling", value: n },
+      { op: "add", value: 1 },
+    ],
+  });
+  const { c } = setup([], band(1));
+  const choices = preview(c.view, action.id).choices;
+  expect(choices.length).toBeGreaterThan(0);
+  expect(choices.every((t) => t.level === 1)).toBe(true);
+  expect(() => setup([], band(0))).toThrow(/ceiling/);
+  expect(() =>
+    setup([], {
+      ...band(1),
+      effects: [...band(1).effects.slice(0, 2), { op: "add", value: 2 }],
+    }),
+  ).toThrow(/ceiling/);
+});

@@ -29,6 +29,7 @@ export type Instruction =
   | { kind: "change"; mode: Change; target: string }
   | { kind: "rarity"; to: string }
   | { kind: "side"; side: "Prefix" | "Suffix" }
+  | { kind: "ceiling"; max: number }
   | { kind: "add"; floor: number }
   | { kind: "rescan"; reason: string };
 // Only trusted code supplies handlers. IPC carries their data output, never callbacks.
@@ -63,6 +64,14 @@ export const operations: OperationRegistry = new Map<string, Operation>([
       if (typeof value !== "string" || !value.trim() || value === "Normal")
         throw Error("Invalid rarity");
       return { kind: "rarity", to: value };
+    },
+  ],
+  [
+    "ceiling",
+    (v) => {
+      if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 1)
+        throw Error("Invalid level ceiling");
+      return { kind: "ceiling", max: v };
     },
   ],
   [
@@ -101,6 +110,7 @@ export type Program = Pick<
   to: Rarity;
   coverage?: Coverage;
   floor: number;
+  ceiling?: number;
   side?: "Prefix" | "Suffix";
   force?: string;
   change?: { mode: Change; target: string; sequential?: boolean };
@@ -149,6 +159,10 @@ export function compileAction(
           throw Error("Invalid rarity transition");
         plan.to = instruction.to;
         break;
+      case "ceiling":
+        if (plan.ceiling !== undefined) throw Error("Duplicate ceiling");
+        plan.ceiling = instruction.max;
+        break;
       case "side":
         if (plan.side) throw Error("Duplicate side restriction");
         plan.side = instruction.side;
@@ -183,6 +197,11 @@ export function compileAction(
     }
   }
   if (!terminal) throw Error("Missing action outcome");
+  if (
+    plan.ceiling !== undefined &&
+    (plan.rescan || plan.change || plan.floor > plan.ceiling)
+  )
+    throw Error("Incompatible level ceiling");
   return plan;
 }
 export function actionKey(id: string, variant: Variant = "Base") {
