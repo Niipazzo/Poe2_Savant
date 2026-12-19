@@ -163,3 +163,54 @@ it("keeps unavailable prices and insufficient budgets separate from eligibility"
   expect(unknown.options[0]?.row.cost).toBeNull();
   expect(unknown.stop).toMatch(/Missing price/);
 });
+
+it("ranks new routes, filters retired strategies first and refuses unsafe definitions", () => {
+  const rows = structuredClone(initial);
+  const first = rows.find((r) => r.kind === "strategy")!;
+  const competing = {
+    ...structuredClone(first),
+    id: "route:second",
+    priority: -3,
+  };
+  const recipe = facts.parse([
+    {
+      kind: "recipe",
+      id: "recipe:unseen",
+      category: "Boots",
+      priority: -2,
+      revision: 1,
+      requires: [],
+      goal: "Keep rolls",
+      title: "New route",
+      minimum: 10,
+      stop: "Rescan",
+      stopAt: ["Rare"],
+      recovery: { onUnavailable: "stop", reason: "Keep it" },
+      steps: [
+        {
+          rarity: "Magic",
+          instruction: "Upgrade",
+          alternatives: [{ action: "action:regal", inputs: [] }],
+        },
+      ],
+    },
+  ])[0]!;
+  rows.push(competing, recipe);
+  const resolve = (removed: string[] = []) =>
+    resolveKnowledge(facts.parse(rows), new Set(removed), reference, "test");
+  expect(resolve().strategies.map((s) => s.id)).toEqual([
+    competing.id,
+    first.id,
+  ]);
+  expect(resolve([first.id]).strategy?.id).toBe(competing.id);
+  const { view, advice } = scan(rows);
+  expect(rankNext(view, advice, context).options[0]?.recipe.id).toBe("unseen");
+  competing.priority = 5;
+  expect(resolve().strategy?.id).toBe(first.id);
+  if (recipe.kind !== "recipe") throw Error();
+  recipe.steps[0]!.alternatives[0]!.inputs.push("fake");
+  expect(() => resolve()).toThrow();
+  recipe.steps[0]!.alternatives[0]!.inputs = [];
+  recipe.requires.push(recipe.id);
+  expect(() => resolve()).toThrow(/cyclic/);
+});

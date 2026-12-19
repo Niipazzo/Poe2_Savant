@@ -3,6 +3,7 @@ import type { Summary } from "./catalogue";
 export type Outcome =
   "progress" | "success" | "partial" | "failure" | "unknown";
 export type Strategy = {
+  priority?: number | undefined;
   kind: "strategy";
   id: string;
   requires: string[];

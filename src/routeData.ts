@@ -1,3 +1,4 @@
+import { release } from "./gameContext";
 import { z } from "zod";
 import { starter, type Strategy } from "./strategyRules";
 import { library, type Entry } from "./recipes";
@@ -7,7 +8,12 @@ import { defaults, type Program } from "./actionPrograms";
 const text = z.string().trim().min(1).max(1024);
 const positive = z.int().positive();
 const list = z.array(text).max(128);
-const common = { id: text, requires: list, revision: positive };
+const common = {
+  priority: z.int().min(-100).max(100).optional(),
+  id: text,
+  requires: list,
+  revision: positive,
+};
 const rarity = z.enum(["Normal", "Magic", "Rare"]);
 export const strategySchema = z.strictObject({
   ...common,
@@ -51,6 +57,8 @@ export const strategySchema = z.strictObject({
 export const recipeSchema = z.strictObject({
   ...common,
   kind: z.literal("recipe"),
+  category: text.optional(),
+  guard: z.enum(["protect", "isolated"]).optional(),
   title: text,
   goal: text,
   minimum: positive,
@@ -147,7 +155,31 @@ export function compileRecipe(
   currencies: Map<string, string>,
 ): Entry {
   const template = templates.find((r) => "recipe:" + r.id === record.id);
-  if (!template) throw Error("Unknown recipe family");
+  if (!template) {
+    if (
+      !/^recipe:[a-zA-Z0-9_-]+$/.test(record.id) ||
+      !record.category ||
+      !record.stopAt.length ||
+      library.some((r) => r.id === record.id.slice(7))
+    )
+      throw Error("New recipe needs an independent ID, class and stop rule");
+    const seen = new Set<string>();
+    for (const s of record.steps) {
+      const key = s.rarity + ":" + s.count;
+      if (seen.has(key) || record.stopAt.includes(s.rarity))
+        throw Error("Unreachable recipe step");
+      seen.add(key);
+      for (const a of s.alternatives) {
+        const p = a.action && programs.get(a.action);
+        if (
+          !a.action ||
+          a.inputs.length ||
+          (p && (p.rescan || p.from !== s.rarity || p.change))
+        )
+          throw Error("Unsafe recipe action");
+      }
+    }
+  }
   const { revision, title, goal, minimum, stop, recovery } = record;
   const steps = record.steps.map((step) => {
     const { rarity, count, instruction } = step;
@@ -188,7 +220,15 @@ export function compileRecipe(
     };
   });
   return {
-    ...template,
+    ...(template ?? {
+      id: record.id.slice(7),
+      source: "Reviewed knowledge",
+      patch: release.patch,
+      league: release.league,
+      category: record.category!,
+      ...(record.guard === "isolated" ? { guard: "isolated" as const } : {}),
+    }),
+    ...(record.priority === undefined ? {} : { priority: record.priority }),
     ...(record.speed ? { speed: record.speed } : {}),
     stopAt: record.stopAt,
     revision,

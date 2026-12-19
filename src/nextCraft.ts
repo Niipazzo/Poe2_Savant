@@ -108,9 +108,12 @@ export function rankNext(
               ? 8
               : row.kind === "Quality"
                 ? 7
-                : recipe.category || recipe.base || recipe.required
-                  ? 0
-                  : (recipe.priority ?? (row.inputs.length > 1 ? 5 : 2));
+                : (recipe.priority ??
+                  (recipe.category || recipe.base || recipe.required
+                    ? 0
+                    : row.inputs.length > 1
+                      ? 5
+                      : 2));
         const key = JSON.stringify([
           recipe.id,
           recipe.revision,
@@ -132,8 +135,12 @@ export function rankNext(
     )
     .filter(
       (o) =>
-        !seen.has(JSON.stringify(o.row.inputs.map((i) => i.id))) &&
-        seen.add(JSON.stringify(o.row.inputs.map((i) => i.id))),
+        !seen.has(
+          JSON.stringify([o.row.actionId, ...o.row.inputs.map((i) => i.id)]),
+        ) &&
+        seen.add(
+          JSON.stringify([o.row.actionId, ...o.row.inputs.map((i) => i.id)]),
+        ),
     );
   const money = new PriceDisplay(advice.rows[0]?.display);
   const stop =

@@ -67,13 +67,22 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     reason: scope.error ?? pool.reason,
   };
 
-  const guidance = guide(
-    result,
-    summary,
-    scope.error ? scope : { ...scope, legalActions: guidanceActions(rollView) },
-    modifierConflict,
-    active.strategy,
+  const candidates = active.strategies.map((strategy) =>
+    guide(
+      result,
+      summary,
+      scope.error
+        ? scope
+        : { ...scope, legalActions: guidanceActions(rollView) },
+      modifierConflict,
+      strategy,
+    ),
   );
+  const guidance =
+    candidates.find((g) => g.strategy && g.outcome !== "unknown") ??
+    candidates.find((g) => g.strategy) ??
+    candidates[0] ??
+    guide(result, summary, scope, modifierConflict, null);
   const item = {
     ...result,
     pool: rollView,
@@ -102,6 +111,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
         l.group,
         l.conflict,
       ]),
+      strategies: candidates.map((g) => [g.strategy?.id, g.outcome, g.reason]),
       route: item.guidance?.outcome,
       reason: item.guidance?.reason,
       issue: item.guidance?.issue,
@@ -111,6 +121,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     item,
     scan: result,
     guidance,
+    candidates,
     context: scope,
     scope: env.scope,
     game: env.game,

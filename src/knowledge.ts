@@ -274,6 +274,8 @@ export function resolveKnowledge(
   }
   rows = rows.map((r): Entity => {
     switch (r.kind) {
+      case "recipe":
+        return r.category ? { ...r, category: canonical(r.category) } : r;
       case "base":
       case "strategy":
         return { ...r, category: canonical(r.category) };
@@ -379,6 +381,7 @@ export function resolveKnowledge(
         ? [classId(row.category)]
         : []),
       ...dependencies(row),
+      ...(row.kind === "recipe" && row.category ? [classId(row.category)] : []),
       ...(row.kind === "action" ? row.costs : []),
       ...tags(row).map(tagId),
     ]) {
@@ -463,7 +466,7 @@ export function resolveKnowledge(
   );
   const programs = new Map(actions.map((a) => [a.id, a]));
   const strategies = rows.filter((r) => r.kind === "strategy");
-  if (strategies.length > 1) throw Error("Ambiguous active strategy");
+
   const groups = new Set(
     rows.flatMap((r) =>
       r.kind === "modifier"
@@ -477,12 +480,17 @@ export function resolveKnowledge(
   for (const a of actions)
     if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
   for (const s of strategies) checkStrategy(s, groups, knownActions);
-  const strategy =
-    strategies.find(
+  const ranked = strategies
+    .filter(
       (s) =>
         !retired.has(s.id) &&
         s.goals.every((g) => g.groups.some((id) => liveGroups.has(id))),
-    ) ?? null;
+    )
+    .sort(
+      (a, b) =>
+        (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id),
+    );
+  const strategy = ranked[0] ?? null;
   const recipes = rows
     .filter((r) => r.kind === "recipe")
     .flatMap((r) => {
@@ -499,6 +507,7 @@ export function resolveKnowledge(
     acquisition,
     resources,
     builds: resolveBuilds(index, disabled, groups, liveGroups),
+    strategies: ranked,
     strategy,
     recipes,
     actions,
