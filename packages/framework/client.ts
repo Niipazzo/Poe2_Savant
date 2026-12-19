@@ -226,6 +226,7 @@ export type InspectionCard = {
   modifiers: string[];
   verdict: "Sell" | "Vendor" | "Manual Review" | "Craft";
   reason: string;
+  valuationReason: string;
   confidence: string;
   source: string | null;
   amount: number | null;
@@ -564,6 +565,7 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
     unit: w.valuation.currencyId,
     at: w.valuation.at,
     source: w.valuation.source,
+    valuationReason: w.valuation.reason,
     confidence: w.valuation.confidence,
     stale: p.candidate.stale,
     plans,

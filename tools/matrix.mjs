@@ -71,7 +71,7 @@ function select(sequence, extra = {}) {
   );
 }
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-function review(status, change) {
+function review(status, change, approved = true) {
   const { build, league, manifest, patch, parent } = status;
   const body = JSON.stringify({
     ...source,
@@ -84,7 +84,7 @@ function review(status, change) {
     ...change,
   });
   write("knowledge-review.json", body);
-  write("knowledge-approval.json", digest(body));
+  write("knowledge-approval.json", approved ? digest(body) : "");
 }
 function install(status, rows, remove = []) {
   const payload = JSON.stringify(rows);
@@ -517,7 +517,7 @@ async function patch(risk = false, clean = false) {
     ...(clean ? [] : [["coin", "moon", 500, 500]]),
   ];
   const at = Date.now();
-  function observe(alt) {
+  function observe(alt, override = {}) {
     fs.writeFileSync(
       join(root, "observations.json"),
       JSON.stringify({
@@ -536,6 +536,7 @@ async function patch(risk = false, clean = false) {
               })),
             }
           : { pairs }),
+        ...override,
       }),
     );
   }
@@ -551,7 +552,38 @@ async function patch(risk = false, clean = false) {
       profile: "Balanced",
       limits: s.limits,
     });
-  } else await command("reference", { account: "moon", display: "moon" });
+  } else {
+    // Denominate this fixture's original limits explicitly before changing account.
+    await command("profile", {
+      account: "coin",
+      display: "coin",
+      profile: "Balanced",
+      limits: s.limits,
+    });
+    await command("reference", { account: "moon", display: "moon" });
+  }
+  function assertSale(amount, valuationReason, verdict) {
+    const { confidence } = s.result;
+    const actual = {
+      amount: s.result.amount,
+      confidence,
+      valuationReason: s.result.valuationReason,
+      verdict: s.result.verdict,
+    };
+    const expected = {
+      amount,
+      confidence: valuationReason ? "Low" : "Supported",
+      valuationReason,
+      verdict,
+    };
+    assert.deepEqual(actual, expected);
+    assert.throws(() =>
+      assert.deepEqual(
+        { ...actual, confidence: confidence === "Low" ? "Supported" : "Low" },
+        expected,
+      ),
+    );
+  }
   async function record(text, value) {
     await scan(text);
     const fields = {
@@ -573,6 +605,10 @@ async function patch(risk = false, clean = false) {
       ).ok,
       false,
     );
+  }
+  if (clean) {
+    await scan(input);
+    assertSale(null, "Missing current sale evidence", "Manual Review");
   }
   await record(input, 40);
   await record(hit, risk || clean ? 200 : 130);
@@ -696,15 +732,26 @@ async function patch(risk = false, clean = false) {
     await command("valuation", { policy: "net", fee: 0.1 });
     assert.equal(s.result.amount, 36);
     assert.equal(plan().profit, 92.125);
+    const key = randomUUID();
     await command("record", {
       purpose: "As-is",
+      key,
+      currency: "moon",
+      value: 36,
+      note: "Conflicting gross assessment",
+    });
+    assertSale(null, "Conflicting sale evidence", "Manual Review");
+    await command("record", {
+      purpose: "As-is",
+      corrects: "receipt:" + key,
       key: randomUUID(),
       currency: "moon",
       value: 40,
       note: "Matching gross assessment",
     });
     assert.equal(s.result.amount, 36);
-    assert.equal(s.result.confidence, "Supported");
+    assertSale(36, "", "Craft");
+    assert.equal(decision.sale - s.result.amount, 4);
     assert.equal(plan().profit, 92.125);
     assert.equal(plan().expected, 12.5);
     await command("valuation", { policy: "gross", fee: 0 });
@@ -714,6 +761,32 @@ async function patch(risk = false, clean = false) {
     assert.equal(s.quote.amount, 20);
     await command("quote", { from: "moon", to: "solar", amount: 20 });
     assert.equal(s.quote.amount, 2);
+    for (const override of [{ at: 1 }, { league: "other" }, { pairs: [] }]) {
+      observe(false, override);
+      await restart();
+      await scan(input);
+      await command("quote", { from: "solar", to: "moon", amount: 2 });
+      const stale = override.at === 1;
+      const { amount, confidence, trusted, reason } = s.quote;
+      assert.deepEqual(
+        { amount, confidence, trusted, reason },
+        {
+          amount: stale ? 20 : null,
+          confidence: stale ? "Single route" : "Unpriced",
+          trusted: false,
+          reason: stale ? "Stale" : "Missing",
+        },
+      );
+      assertSale(40, "", "Manual Review");
+      assert.equal(s.result.reason, "Unverified cost");
+      assert.equal(
+        s.result.options.find((x) => x.id === "action:light")?.cost,
+        null,
+      );
+    }
+    observe(false);
+    await restart();
+    await scan(input);
     if (!page) {
       const provider = {
         manifest: s.manifest,
@@ -858,7 +931,10 @@ async function patch(risk = false, clean = false) {
       assert.deepEqual(effects.removed, ["moon"]);
       assert.ok(effects.changed.includes("class:relic"));
       assert.ok(effects.missing.includes("action:heavy"));
-      assert.ok(effects.affected.includes("base:relic"));
+      assert.deepEqual([...effects.affected].sort(), [
+        "action:recover",
+        "base:relic",
+      ]);
       assert.throws(() => compare(["solar"]));
       assert.throws(() =>
         sdk.compareRelease(payload, body, pack + " ", {
@@ -1044,6 +1120,23 @@ async function run() {
   observations(next, true);
   await restart();
   await verify("second provider", text);
+  const remove = rows
+    .filter(
+      (x) =>
+        x.kind === "modifier" &&
+        [x.tier?.group, x.definition?.group].includes("IncreasedLife"),
+    )
+    .map((x) => ({ id: x.id, reason: "removed" }));
+  assert.equal(remove.length, 9);
+  review(next, { remove }, false);
+  await command("read");
+  const affected = s.review.changes
+    .filter((x) => x.startsWith("Affected · build:"))
+    .map((x) => x.split(" · ")[1])
+    .sort();
+  const expectedBuilds = ["build:competition", "build:echo", "build:plain"];
+  assert.deepEqual(affected, expectedBuilds);
+  assert.throws(() => assert.deepEqual(affected.slice(1), expectedBuilds));
   const altered = structuredClone(rows);
   altered.find((r) => r.id === "strategy:one").priority = 10;
   const builds = altered.filter((r) => r.kind === "build");
