@@ -344,6 +344,14 @@ it("prices without a strategy and compares two verified paths against sale inclu
     restricted.economics.find((x) => x.id === regal.id)?.stats?.profit,
   ).toBe(50);
   expect(restricted.workflow.recoveries).toEqual([]);
+  const { inspectionCard } = await import("../packages/framework");
+  const card = JSON.parse(
+    JSON.stringify(inspectionCard(planned)),
+  ) as ReturnType<typeof inspectionCard>;
+  expect(card.plans.find((p) => p.id === regal.id)?.recovery?.tier).toBe(
+    input.tiers[1]!.id,
+  );
+  expect(card).not.toHaveProperty("rollView");
   expect(planned.workflow.recoveries).toEqual([
     { first: regal.id, follow: recovery.id },
   ]);

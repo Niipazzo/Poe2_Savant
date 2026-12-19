@@ -5,3 +5,5 @@ export {
   sessionCommand,
 } from "../../src/framework";
 export { parseItem } from "../../src/parser";
+
+export * from "./client";
