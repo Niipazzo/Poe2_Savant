@@ -45,9 +45,9 @@ async function steamRoot() {
     "Steam",
   );
 }
-export async function detectGame() {
+export async function detectGame(library?: string) {
   if (process.platform !== "win32") return;
-  const root = await steamRoot();
+  const root = library ?? (await steamRoot());
   const vdf = await readFile(
     win32.join(root, "steamapps", "libraryfolders.vdf"),
     "utf8",

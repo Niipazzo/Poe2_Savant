@@ -164,13 +164,12 @@ export function priceInspection(
   request: PricingRequest,
 ) {
   const saved = request.session;
-  const personal =
+  const sameBase =
     saved &&
     !saved.closed &&
     saved.initial.item.category === inspection.scan.category &&
-    saved.initial.item.base === inspection.scan.base
-      ? saved.target
-      : null;
+    saved.initial.item.base === inspection.scan.base;
+  const personal = sameBase ? saved.target : null;
   if (personal)
     inspection = inspectEquipment(inspection.scan, {
       active: inspection.active,
@@ -407,6 +406,12 @@ export function priceInspection(
   session = reconcile(session, candidate, context, newScan);
   const tracking =
     !!session && !session.closed && compatible(session.current, candidate);
+  const blockedRoute =
+    sameBase && saved.routePin && !tracking
+      ? "Pinned route unavailable in this context. Review the session before spending."
+      : "";
+  if (blockedRoute)
+    value.decision = { verdict: "Manual Review", reason: blockedRoute };
   if (
     tracking &&
     session?.pending &&
@@ -466,7 +471,7 @@ export function priceInspection(
       ? chaosConversion(data, now)
       : null;
   value.next = {
-    routePin: tracking ? (session?.routePin ?? null) : null,
+    routePin: sameBase ? (saved.routePin ?? null) : null,
     comparison,
     saleUncertain: sell?.conversion
       ? !sell.conversion.trusted
@@ -491,6 +496,7 @@ export function priceInspection(
         : null,
     signals: rollView.input && !rollView.preview ? (request.signals ?? []) : [],
     block:
+      blockedRoute ||
       rollView.goals.reason ||
       (modifierConflict
         ? "Conflicting modifier evidence."

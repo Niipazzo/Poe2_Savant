@@ -1,0 +1,461 @@
+// Run from the isolated Windows build directory after npm run build.
+const fs = require("node:fs"),
+  path = require("node:path"),
+  hash = require("node:crypto").createHash,
+  assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { _electron } = require("playwright");
+const { buildSync } = require("esbuild");
+const { join, resolve } = path;
+const digest = (value) => hash("sha256").update(value).digest("hex");
+const root = fs.mkdtempSync(
+  join(require("node:os").tmpdir(), "savant-replay-"),
+);
+console.log(root);
+const home = join(root, "PoE2Savant"),
+  steam = join(root, "Steam", "steamapps"),
+  game = join(steam, "common", "Path of Exile 2");
+for (const dir of [home, game]) fs.mkdirSync(dir, { recursive: true });
+const env = { ...process.env, LOCALAPPDATA: root };
+const exe = resolve("release/win-unpacked/PoE2 Savant.exe"),
+  resources = join(path.dirname(exe), "resources");
+const probe = join(root, "client.mjs"),
+  kit = join(root, "kit.cjs");
+buildSync({
+  entryPoints: ["test/replayClient.ts"],
+  platform: "node",
+  bundle: true,
+  format: "esm",
+  outfile: probe,
+});
+buildSync({
+  stdin: {
+    contents:
+      'export {baseline,installRelease} from "./src/release";export {route} from "./test/item-samples";export {buildSamples} from "./test/buildSamples";export {rankNext} from "./src/nextCraft";',
+    resolveDir: process.cwd(),
+  },
+  platform: "node",
+  bundle: true,
+  format: "cjs",
+  outfile: kit,
+});
+const { baseline, route, buildSamples, rankNext } = require(kit);
+const identities = () =>
+  Object.fromEntries(
+    [
+      exe,
+      join(resources, "app.asar"),
+      join(resources, "app.asar.unpacked/dist/storage-worker.js"),
+      probe,
+      process.execPath,
+    ].map((file) => [path.basename(file), digest(fs.readFileSync(file))]),
+  );
+const before = identities();
+const write = (name, body) => fs.writeFileSync(join(home, name), body);
+const read = (name) =>
+  JSON.parse(
+    fs.readFileSync(join(home, "knowledge-" + name + ".json"), "utf8"),
+  );
+write("knowledge-export-request.json", "");
+fs.writeFileSync(join(game, "PathOfExileSteam.exe"), "");
+const source = {
+  source: "https://example.org/fixture",
+  verified: true,
+  permission: "private-local",
+  checked: "2026-12-17",
+};
+function select(sequence) {
+  const build = String(27491293 + sequence),
+    league = "Replay " + sequence;
+  const body = JSON.stringify({
+    ...baseline.game,
+    build,
+    league,
+    sequence,
+    knowledge: baseline.knowledge,
+    capabilities: baseline.capabilities,
+    ...source,
+  });
+  write("release.json", body);
+  write("release-approval.sha256", digest(body));
+  fs.writeFileSync(
+    join(steam, "appmanifest_2694490.acf"),
+    '"appid" "2694490" "StateFlags" "4" "buildid" "' + build + '"',
+  );
+}
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+async function desktop(fn) {
+  const app = await _electron.launch({
+    executablePath: exe,
+    args: ["--offline-replay", "--disable-gpu"],
+    env,
+    timeout: 20000,
+  });
+  try {
+    const view = await app.firstWindow({ timeout: 15000 });
+    const next = app.waitForEvent("window", { timeout: 12000 });
+    await view
+      .getByRole("button", { name: "Workbench" })
+      .click({ timeout: 10000 });
+    const panel = await next;
+    await panel.waitForFunction(() => !!window.savant);
+    const bench = () => panel.evaluate(() => window.savant.bench());
+    const change = async (cmd) =>
+      panel.evaluate(
+        async (c) => window.savant.change(await window.savant.bench(), c),
+        cmd,
+      );
+    const wait = async (check) => {
+      for (let i = 0; i < 100; i++) {
+        const state = await bench();
+        if (check(state)) return state;
+        await delay(60);
+      }
+      throw Error("No matching scan or session");
+    };
+    const scan = async (text) => {
+      const token = (await bench()).token;
+      await change({ op: "paste", text });
+      return wait((s) => s.token > token && s.latest?.item.itemText === text);
+    };
+    const market = (cmd) => panel.evaluate((c) => window.savant.market(c), cmd);
+    return await fn({ panel, bench, wait, change, market, scan });
+  } finally {
+    await app.close();
+  }
+}
+const matrix = [];
+function review(status, change) {
+  const { build, league, manifest, patch, parent } = status;
+  const body = JSON.stringify({
+    ...source,
+    build,
+    league,
+    manifest,
+    patch,
+    parent,
+    remove: [],
+    ...change,
+  });
+  write("knowledge-review.json", body);
+  write("knowledge-approval.json", digest(body));
+}
+function install(status, rows, remove = []) {
+  const payload = JSON.stringify(rows);
+  write("knowledge-replacement.json", payload);
+  review(status, { replacement: digest(payload), remove });
+}
+function records(status) {
+  const rows = read("export");
+  const base = rows.find(
+    (r) => r.kind === "base" && r.name === "Rough Greaves",
+  );
+  for (const r of rows)
+    if (r.definition?.classes.includes("Boots"))
+      r.definition.classes.push("class:mantle");
+  const starter = rows.find((r) => r.kind === "strategy");
+  const common = { requires: [] };
+  const strategy = {
+    ...starter,
+    category: "class:mantle",
+    rules: [
+      {
+        rarity: "Magic",
+        met: [],
+        missing: [],
+        outcome: "progress",
+        action: "action:dawn",
+        reason: "Keep the existing rolls.",
+      },
+    ],
+  };
+  const builds = buildSamples().map((r) => ({
+    ...r,
+    league: status.league,
+    patch: status.patch,
+    gameBuild: status.build,
+  }));
+  const slot = builds.find((r) => r.kind === "archetype").slots[0];
+  slot.category = "class:mantle";
+  slot.preferences = [{ all: [{ group: "IncreasedLife" }], weight: 4 }];
+  rows.push(
+    {
+      ...common,
+      id: "class:mantle",
+      kind: "class",
+      name: "Mantles",
+      grammar: "equipment",
+      rareSlots: 2,
+    },
+    {
+      ...base,
+      id: "base:mantle",
+      name: "Frost Mantle",
+      category: "class:mantle",
+    },
+    ...["dust", "moon"].map((id) => ({
+      ...common,
+      id,
+      kind: "currency",
+      name: id === "dust" ? "Dawn Dust" : "Moon Coin",
+    })),
+    {
+      ...common,
+      kind: "action",
+      id: "action:dawn",
+      name: "Dawn Rite",
+      from: "Magic",
+      costs: ["dust", "dust"],
+      conditions: { level: 1, categories: ["class:mantle"], tags: ["boots"] },
+      effects: [
+        { op: "rarity", value: "Rare" },
+        { op: "side", value: "Prefix" },
+        { op: "force", value: "IncreasedLife" },
+      ],
+    },
+    {
+      ...common,
+      id: "recipe:mantle",
+      kind: "recipe",
+      revision: 1,
+      category: "class:mantle",
+      priority: -5,
+      title: "Mantle",
+      goal: "Life",
+      minimum: 1,
+      stopAt: ["Rare"],
+      stop: "Inspect",
+      recovery: { onUnavailable: "stop", reason: "Recheck inputs" },
+      steps: [
+        {
+          rarity: "Magic",
+          instruction: "Use Dawn Rite",
+          alternatives: [{ action: "action:dawn", inputs: [] }],
+        },
+      ],
+    },
+    { ...strategy, id: "strategy:one", priority: -1 },
+    {
+      ...strategy,
+      id: "strategy:two",
+      priority: 1,
+      rules: [{ ...strategy.rules[0], action: "action:regal" }],
+    },
+    ...builds,
+  );
+  return rows;
+}
+const text = route.pair
+  .replace("Class: Boots", "Class: Mantles")
+  .replace("Rough Greaves", "Frost Mantle");
+function projection(state, rankNext) {
+  const row = state.advice?.rows.find((r) => r.actionId === "action:dawn");
+  const info =
+    state.valuation ?? JSON.parse(state.report.split("\n").at(-2)).valuation;
+  const ranked =
+    state.ranked ??
+    (state.next && state.advice
+      ? rankNext(state.rollView, state.advice, state.next).options.map(
+          (o) => o.key,
+        )
+      : []);
+  return {
+    firstRecipe: ranked.length ? JSON.parse(ranked[0])[0] : null,
+    scope: state.latest.context.key,
+    options: state.advice?.rows.map((r) => [r.actionId ?? r.name, r.cost]),
+    ranked,
+    targets: state.rollView.goals.targets,
+    reason: state.latest.decision.reason,
+    confidence: info.confidence,
+    decision: state.latest.decision.verdict,
+    cost: row?.cost ?? null,
+    unit: info.currencyId,
+    strategy: state.latest.guide.strategy?.id ?? null,
+    fit: state.rollView.fit.matches.length,
+    spent: state.session?.events[0]?.cost ?? null,
+  };
+}
+async function compare(name, item, account, expected, setup) {
+  const actual = await desktop(async (api) => {
+    if (setup) await setup(api);
+    delete require.cache[kit];
+    const client = require(kit);
+    client.installRelease(
+      await api.panel.evaluate(() => window.savant.release),
+    );
+    return projection(await api.scan(item), client.rankNext);
+  });
+  const head = JSON.parse(
+    execFileSync(process.execPath, [probe], {
+      env: { ...env, ACCOUNT: account },
+      input: item,
+      encoding: "utf8",
+      maxBuffer: 16777216,
+      timeout: 20000,
+    }),
+  );
+  const other = projection(head);
+  assert.deepEqual(actual, other);
+  for (const [key, value] of Object.entries(expected))
+    assert.deepEqual(
+      actual[key],
+      value,
+      name + " " + key + " " + JSON.stringify(actual[key]),
+    );
+  const status = read("status");
+  matrix.push({
+    name,
+    expected,
+    actual,
+    revision: status.revision,
+    snapshot: status.snapshot,
+    manifest: status.manifest,
+    knowledge: digest(JSON.stringify(read("export"))),
+  });
+  console.log(name, actual.decision, actual.strategy, actual.cost, actual.fit);
+}
+
+async function run() {
+  select(1);
+  const manual = {
+    reason: "Add a sell-now estimate in Crafting → Item prices.",
+    decision: "Manual Review",
+    confidence: "Low",
+    cost: null,
+  };
+  await compare("baseline", route.pair, "", {
+    ...manual,
+    fit: 0,
+    firstRecipe: "S-BOOTS-LIFE",
+  });
+  const first = read("status");
+  await desktop(async ({ scan, change, wait, market, panel }) => {
+    const old = await scan(route.start);
+    await change({ op: "start" });
+    await wait((s) => s.session && s.latest);
+    await assert.rejects(
+      panel.evaluate((s) => window.savant.change(s, { op: "reset" }), old),
+    );
+    await scan(route.fast);
+    await change({
+      op: "confirm",
+      currency: "Orb of Transmutation",
+      quantity: 1,
+      cost: 7,
+      explicit: true,
+    });
+    await wait((s) => s.session?.events.length === 1 && s.latest);
+    await market({ op: "pin" });
+    await market({
+      op: "save",
+      entry: { kind: "rates", raw: "Regal Orb,4,Ex", source: "manual" },
+    });
+  });
+  const stored = join(home, "evidence", first.revision, "knowledge.sqlite");
+  assert.ok(fs.existsSync(stored));
+  select(2);
+  await desktop(async () => {});
+  const seed = read("status"),
+    rows = records(seed);
+  install(seed, rows);
+  await desktop(async () => {});
+  const next = read("status");
+  assert.equal(next.status, "Activated");
+  const scope = {
+    league: next.league,
+    patch: next.patch,
+    unit: "Ex",
+    accounting: "moon",
+  };
+  const ex = "Metadata/Items/Currency/CurrencyAddModToRare";
+  const pairs = [
+    ["dust", "moon", 100, 200],
+    [ex, "moon", 1000, 500],
+  ];
+  const at = Date.now();
+  function observations(s, alternate = false) {
+    const body = {
+      league: s.league,
+      patch: s.patch,
+      manifest: s.manifest,
+      revision: s.revision,
+      at,
+      ...(alternate
+        ? {
+            trades: pairs.map(([base, quote, sold, received]) => ({
+              base,
+              quote,
+              sold,
+              received,
+            })),
+          }
+        : { pairs }),
+    };
+    fs.writeFileSync(join(root, "observations.json"), JSON.stringify(body));
+  }
+  observations(next);
+  const expected = {
+    ...manual,
+    firstRecipe: "mantle",
+    unit: "moon",
+    strategy: "strategy:one",
+    cost: 4,
+    spent: 7,
+    fit: 2,
+    targets: [{ group: "IncreasedLife", weight: 5 }],
+  };
+  await compare("expanded", text, "moon", expected, async ({ market }) => {
+    await market({ op: "scope", scope });
+  });
+  observations(next, true);
+  await compare("second provider", text, "moon", expected);
+  assert.deepEqual(matrix.at(-2).actual, matrix.at(-1).actual);
+  const tier = rows.find((r) => r.tier?.group === "IncreasedLife");
+  tier.tier.weight = { kind: "confirmed", value: 0 };
+  rows.find((r) => r.kind === "interaction").valid = false;
+  install(next, rows, [{ id: "action:dawn", reason: "removed" }]);
+  await desktop(async () => {});
+  const update = read("status");
+  assert.equal(update.status, "Activated");
+  observations(update, true);
+  const retired = {
+    ...expected,
+    firstRecipe: "R-OPEN-TRANS-AUG-REGAL",
+    cost: null,
+    strategy: "strategy:two",
+    fit: 1,
+    targets: [{ group: "IncreasedLife", weight: 1 }],
+  };
+  await compare("retired", text, "moon", retired);
+  review(update, { rollback: first.snapshot });
+  await compare("incompatible rollback", text, "moon", retired);
+  assert.match(read("status").status, /Quarantined/);
+  review(update, { replacement: "0".repeat(64) });
+  await compare("failed activation", text, "moon", retired);
+  assert.match(read("status").status, /Quarantined/);
+  const db = new (require("node:sqlite").DatabaseSync)(stored, {
+    readOnly: true,
+  });
+  try {
+    assert.ok(
+      db
+        .prepare(
+          "SELECT count(*) AS n FROM records WHERE kind='currency' AND data->>'rate'=4",
+        )
+        .get().n > 0,
+    );
+  } finally {
+    db.close();
+  }
+  const after = identities();
+  assert.deepEqual(before, after);
+  fs.writeFileSync(
+    join(root, "matrix.json"),
+    JSON.stringify({ before, after, matrix }, null, 2),
+  );
+  console.log("PASS", digest(JSON.stringify(matrix)));
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

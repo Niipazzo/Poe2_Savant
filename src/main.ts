@@ -1,4 +1,5 @@
 import "./startupRelease";
+import { offlineProvider, replayRoot } from "./replay";
 import { selection } from "./release";
 import { evidenceDirectory } from "./releaseStore";
 import {
@@ -89,7 +90,9 @@ async function start() {
   const defaults = selection.sequence
     ? [bundledPool]
     : await loadPools(home, storage);
-  let game = await detectGame();
+  const replay = replayRoot(root);
+  const detect = () => detectGame(replay && join(replay, "Steam"));
+  let game = await detect();
   let active = loadKnowledge(home, bootstrap, defaults[0]!, game);
   let pools = [active.pool];
   const evidenceHome = !active.bundledEvidence
@@ -483,7 +486,7 @@ async function start() {
     /* Optional personal aliases. The built-in catalogue remains available. */
   }
   const sourceContext: ContextSource = {
-    detect: detectGame,
+    detect,
     select(scope) {
       const pool = selectPool(pools, scope);
       return pool
@@ -497,7 +500,17 @@ async function start() {
     },
   };
 
-  let market = marketBook(evidence, game, active);
+  const createMarket = () =>
+    marketBook(
+      evidence,
+      game,
+      active,
+      offlineProvider(replay, {
+        revision: active.pool.revision,
+        manifest: selection.id,
+      }),
+    );
+  let market = createMarket();
   let leagues = marketAvailable(game)
     ? ((await savedPrices(evidence))?.leagues ?? [])
     : [];
@@ -685,7 +698,8 @@ async function start() {
     )
       throw Error("Invalid market request");
     if (input.op === "exchange") {
-      if (!marketAvailable(game)) return market.read(currentMarket(), pinned);
+      if (replay || !marketAvailable(game))
+        return market.read(currentMarket(), pinned);
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (!feed.failed && (feed.prices.length || feed.leagues?.length)) {
@@ -815,7 +829,7 @@ async function start() {
   }
   let inspectionId = 0;
   lifecycle.knowledgeChanged = () => {
-    market = marketBook(evidence, game, active);
+    market = createMarket();
     if (inspectionScope().key !== evaluations.current.key) refreshEstimate();
   };
   let detecting: Promise<void> | undefined;
@@ -833,7 +847,7 @@ async function start() {
       game?.patch !== detected?.patch
     ) {
       game = detected;
-      market = marketBook(evidence, game, active);
+      market = createMarket();
       refreshEstimate();
     }
   }
@@ -949,15 +963,23 @@ async function start() {
     else if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
-  const keys = shortcuts(
-    overlay,
-    (result) => {
-      void inspect(result);
-    },
-    toggle,
-    openBench,
-    () => active.acquisition,
-  );
+  const keys = replay
+    ? {
+        bind: () => true,
+        capture: () => false,
+        active: () => "Offline replay",
+        toggleAvailable: false,
+        close: () => undefined,
+      }
+    : shortcuts(
+        overlay,
+        (result) => {
+          void inspect(result);
+        },
+        toggle,
+        openBench,
+        () => active.acquisition,
+      );
   let cue = prefs.captureSound();
   const captures = captureService(
     evidenceHome,
