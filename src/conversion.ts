@@ -35,30 +35,24 @@ export function exchangeAmount(
 export function fresh(at: number, now: number) {
   return Number.isFinite(at) && at >= 0 && now >= at && now - at < hour;
 }
-function route(
-  first: Pair,
-  second?: Pair,
-  manual?: ReadonlySet<Pair>,
-): Route | null {
-  const ratio = first[3] / first[2];
-  const depth = (p: Pair) => (manual?.has(p) ? Infinity : p[2]);
-  const capacity = second
-    ? Math.min(depth(first), depth(second) / ratio)
-    : depth(first);
-  const price = ratio * (second ? second[3] / second[2] : 1);
-  if (!(capacity > 0) || !positive(price)) return null;
-  const legs: Pair[] = second ? [[...first], [...second]] : [[...first]];
+function route(path: Pair[], manual: ReadonlySet<Pair>): Route | null {
+  let price = 1,
+    capacity = Infinity;
+  for (const p of path) {
+    if (!manual.has(p)) capacity = Math.min(capacity, p[2] / price);
+    price *= p[3] / p[2];
+    if (!(capacity > 0) || !positive(price)) return null;
+  }
+  const legs = path.map((p): Pair => [...p]);
   return {
     legs,
     price,
     weight: Number.isFinite(capacity) ? Math.sqrt(capacity) : 1,
     capacity,
-    thin: [first, second].some(
-      (p) => p && !manual?.has(p) && Math.min(p[2], p[3]) <= 1,
-    ),
+    thin: path.some((p) => p && !manual?.has(p) && Math.min(p[2], p[3]) <= 1),
   };
 }
-// One graph per league and observed instant. Only direct or single-intermediate paths.
+// One graph per league and observed instant. Prefer established direct and single-bridge evidence.
 export function currencyBook(
   { league, at }: Snapshot,
   rows: Iterable<Observation & { manual?: boolean }>,
@@ -113,7 +107,10 @@ export function currencyBook(
     to: string,
     now: number,
     allowed = bridges,
+    maxHops = 2,
   ) {
+    if (!Number.isSafeInteger(maxHops) || maxHops < 1 || maxHops > 8)
+      return null;
     const targets = edges.get(from);
     if (!targets || !edges.has(to)) return null;
     const routes: Route[] = [];
@@ -122,7 +119,7 @@ export function currencyBook(
     let rank = Infinity;
     if (from !== to) {
       if (direct) {
-        const r = route(direct, undefined, manual);
+        const r = route([direct], manual);
         if (r) {
           routes.push(r);
           if (manual.has(direct)) {
@@ -131,25 +128,66 @@ export function currencyBook(
           }
         }
       }
-      for (const via of allowed ?? targets.keys()) {
-        if (via === from || via === to) continue;
-        const first = targets.get(via),
-          second = edges.get(via)?.get(to);
-        if (first && second) {
-          const r = route(first, second, manual);
-          if (r) {
-            routes.push(r);
-            if (
-              manual.has(first) &&
-              manual.has(second) &&
-              priority.get(first)! < rank
-            ) {
-              preferred = r;
-              rank = priority.get(first)!;
+      if (maxHops >= 2)
+        for (const via of allowed ?? targets.keys()) {
+          if (via === from || via === to) continue;
+          const first = targets.get(via),
+            second = edges.get(via)?.get(to);
+          if (first && second) {
+            const r = route([first, second], manual);
+            if (r) {
+              routes.push(r);
+              if (
+                manual.has(first) &&
+                manual.has(second) &&
+                priority.get(first)! < rank
+              ) {
+                preferred = r;
+                rank = priority.get(first)!;
+              }
             }
           }
         }
+    }
+
+    // When the ordinary market has no route, compare every equally short
+    // path. Exhaustion is unknown, never a quote from a truncated sample.
+    if (!routes.length && from !== to && maxHops > 2) {
+      const distance = new Map([[to, 0]]),
+        queue = [to];
+      for (const id of queue) {
+        const d = distance.get(id)! + 1;
+        if (d > maxHops || d > (distance.get(from) ?? maxHops)) break;
+        for (const [next, pair] of edges.get(id) ?? []) {
+          if (
+            !pair ||
+            distance.has(next) ||
+            (allowed && next !== from && !allowed.has(next))
+          )
+            continue;
+          distance.set(next, d);
+          queue.push(next);
+        }
       }
+      let budget = 10000;
+      function visit(id: string, path: Pair[]): boolean {
+        if (--budget < 0) return false;
+        if (id === to) {
+          const candidate = route(path, manual);
+          if (candidate) routes.push(candidate);
+          return true;
+        }
+        for (const [next, pair] of edges.get(id) ?? []) {
+          if (
+            pair &&
+            distance.get(next) === distance.get(id)! - 1 &&
+            !visit(next, [...path, pair])
+          )
+            return false;
+        }
+        return true;
+      }
+      if (distance.has(from) && !visit(from, [])) return null;
     }
     const ordered = routes.slice().sort((a, b) => a.price - b.price);
     const low = ordered[0],

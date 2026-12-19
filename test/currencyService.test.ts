@@ -95,3 +95,48 @@ it("retains both manual pairs sharing a source and never masks a conflicting dir
     reason: "Conflict",
   });
 });
+
+it("bounds multi-hop routes and propagates translated bottlenecks and oldest evidence", () => {
+  const l: Ledger = {
+    ...ledger,
+    names: { ...ledger.names, Crown: "crown" },
+    provider: {
+      ...ledger.provider!,
+      pairs: [...ledger.provider!.pairs, ["dust", "crown", 12, 48]],
+    },
+  };
+  const fx = currencyService(l);
+  expect(fx.quote(2, "orb", "crown", 100)).toMatchObject({
+    amount: 48,
+    route: ["orb", "coin", "dust", "crown"],
+    trusted: true,
+    liquidity: 2,
+  });
+  expect(fx.quote(3, "orb", "crown", 100).trusted).toBe(false);
+  expect(
+    currencyService({ ...l, maxHops: 2 }).quote(2, "orb", "crown", 100).amount,
+  ).toBeNull();
+  const stale = currencyService({
+    ...l,
+    manual: [{ from: "dust", to: "crown", price: 4, at: 0 }],
+  });
+  expect(stale.quote(1, "orb", "crown", 3600000)).toMatchObject({
+    reason: "Stale",
+    trusted: false,
+    at: 0,
+  });
+  const conflict = currencyService({
+    ...l,
+    provider: {
+      ...l.provider!,
+      pairs: [
+        ...l.provider!.pairs,
+        ["orb", "x", 20, 20],
+        ["x", "y", 20, 20],
+        ["y", "crown", 20, 20],
+      ],
+    },
+    names: { ...l.names, x: "x", y: "y" },
+  });
+  expect(conflict.quote(1, "orb", "crown", 100).reason).toBe("Conflict");
+});

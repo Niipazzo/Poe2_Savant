@@ -23,3 +23,5 @@ Use scope.accounting for the registered accounting ID and scope.display for an o
 Use currencyService(ledger).quote(amount, source, target, now) for direct, inverse and single-intermediate conversions. The result carries the destination ID, route, oldest observation, confidence, liquidity and any refusal reason. Manual observations have no measured volume. A newer observation of the same pair supersedes the older one. Conflicting routes, failed or stale sources, insufficient volume and absent paths cannot support spending. Indicative amounts remain available for review. Captures retain the scoped observations and evaluate at capture time. The legacy reader handles older capture records.
 
 Run the currencyService, activeKnowledge and sessions tests and the reviewed-build Electron test. The tests use fictional records and local fixtures only.
+
+For a scoped ledger, maxHops defaults to four and accepts one through eight. Direct and single-bridge evidence retain their existing priority. When neither exists, compare all shortest permitted paths with per-leg freshness, conflict and capacity checks. Exceeding the traversal budget withholds the quote.

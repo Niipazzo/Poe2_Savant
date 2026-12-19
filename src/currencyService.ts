@@ -13,6 +13,7 @@ export type CurrencyProvider = (scope: {
   patch: string;
 }) => Promise<ProviderSnapshot | null>;
 export type Ledger = {
+  maxHops?: number;
   league: string;
   patch: string;
   account: string;
@@ -101,7 +102,7 @@ export function currencyService(l: Ledger) {
         trusted: true,
         reason: "",
       };
-    const q = book.convert(amount, from, to, 0);
+    const q = book.convert(amount, from, to, 0, undefined, l.maxHops ?? 4);
     if (!q) return unavailable;
     let at = Infinity,
       reason = q.trusted ? "" : String(q.confidence);
