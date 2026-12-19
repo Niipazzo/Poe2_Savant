@@ -210,7 +210,15 @@ export type KnowledgeStatus = {
   blocked: boolean;
   detail: string;
 };
+import { balance, estimatedSpend } from "../../src/sessions";
 export type Receipt = {
+  id: string;
+  league: string;
+  patch: string;
+  spent: number;
+  estimated: number | null;
+  remaining: number | null;
+  includesEstimate: boolean;
   name: string;
   target: string | null;
   pin: string | null;
@@ -218,6 +226,8 @@ export type Receipt = {
   started: number;
   currency: string;
   events: {
+    quantity: number | null;
+    estimated: boolean;
     step: number;
     cost: number | null;
     corrects: number | null;
@@ -314,6 +324,13 @@ export type Client = {
 };
 export function receipt(s: Session): Receipt {
   return {
+    id: s.id,
+    league: s.initial.scope.league,
+    patch: s.initial.scope.patch,
+    spent: balance(s).spent,
+    estimated: estimatedSpend(s, s.current.costs),
+    remaining: balance(s).remaining,
+    includesEstimate: !!balance(s).estimated,
     name: s.current.item.name,
     target: s.target?.group ?? null,
     pin: s.routePin ?? null,
@@ -323,14 +340,18 @@ export function receipt(s: Session): Receipt {
       s.initial.scope.accounting ??
       s.events.find((e) => e.payment)?.payment?.currencyId ??
       "Ex",
-    events: s.events.map(({ step, cost, corrects, kind, currency, at }) => ({
-      step,
-      cost,
-      corrects,
-      kind,
-      currency,
-      at,
-    })),
+    events: s.events.map(
+      ({ step, cost, corrects, kind, currency, at, quantity, estimated }) => ({
+        quantity,
+        estimated: !!estimated,
+        step,
+        cost,
+        corrects,
+        kind,
+        currency,
+        at,
+      }),
+    ),
   };
 }
 export function sessionInfo(
