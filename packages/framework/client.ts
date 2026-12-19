@@ -82,6 +82,18 @@ const command = z.discriminatedUnion("op", [
     command: step,
   }),
   z.strictObject({ ...scoped, op: z.literal("history"), offset: token }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("settings"),
+    size: z.enum(["Small", "Medium", "Large"]),
+    corner: z.enum(["Top left", "Top right", "Bottom left", "Bottom right"]),
+    shortcut: z.enum(["", "2", "E", "Q"]),
+  }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("approve"),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
   z.strictObject({ ...envelope, op: z.literal("read") }),
   z.strictObject({
     ...envelope,
@@ -214,6 +226,22 @@ export type Receipt = {
   }[];
 };
 export type ClientState = {
+  review: null | {
+    digest: string;
+    kind: string;
+    source: string;
+    checked: string;
+    removed: string[];
+    target: string;
+    approved: boolean;
+  };
+  builds: { id: string; name: string; factor: number }[];
+  settings: {
+    size: "Small" | "Medium" | "Large";
+    corner: "Top left" | "Top right" | "Bottom left" | "Bottom right";
+    shortcut: string;
+  };
+
   history: Receipt[];
   historyOffset: number;
   version: 1;

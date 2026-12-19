@@ -19,7 +19,11 @@ import {
   saveEvaluation,
   type PricedInspection,
 } from "../../src/framework";
-import { loadKnowledge } from "../../src/knowledgeStore";
+import {
+  approveReview,
+  reviewInfo,
+  loadKnowledge,
+} from "../../src/knowledgeStore";
 import { openStorage } from "../../src/storage";
 import { marketBook, pinItem } from "../../src/market";
 import { askSignals, localAsks } from "../../src/askSignals";
@@ -276,6 +280,13 @@ export async function createRuntime(
     return {
       version: 1,
       scope: ctx.key,
+      review: reviewInfo(home),
+      builds: active.builds.map((x) => ({
+        id: x.build.id,
+        name: x.build.name,
+        factor: x.factor,
+      })),
+      settings: { ...prefs.read(), shortcut: prefs.shortcut() },
       observations,
       asks,
       leagues,
@@ -333,7 +344,14 @@ export async function createRuntime(
         code: "stale",
         message: "This evaluation has changed.",
       };
-    if (cmd.op === "quote") {
+    if (cmd.op === "approve") {
+      approveReview(home, cmd.digest);
+      refreshEstimate();
+    } else if (cmd.op === "settings") {
+      prefs.save({ ...prefs.read(), size: cmd.size, corner: cmd.corner });
+      prefs.setShortcut(cmd.shortcut);
+      refreshEstimate();
+    } else if (cmd.op === "quote") {
       const data = await market.read(currentMarket(), null);
       if (!data.ledger || !live() || cmd.token !== evaluations.current.token)
         throw Error("Unavailable");
