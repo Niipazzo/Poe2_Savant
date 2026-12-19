@@ -89,17 +89,25 @@ export function rankNext(
               ? "Replaces other quality."
               : row.caution;
         const hybrid = alternativeReason(row.inputs, advice.alternatives);
-        const reason = hybrid
-          ? hybrid
-          : blocked
-            ? "Protected rolls at risk"
-            : row.cost === null
-              ? price(row)
-              : c.budget === null
-                ? "Unknown remaining budget"
-                : row.cost > c.budget
-                  ? "Over budget"
-                  : "";
+        const preference = view.goals?.preferred.find((p) =>
+          p.id
+            ? p.id === row.actionId
+            : row.inputs.length === 1 && row.inputs[0]?.name === p.inputs[0],
+        );
+        const reason =
+          view.goals?.personal && !preference
+            ? "Outside personal target"
+            : hybrid
+              ? hybrid
+              : blocked
+                ? "Protected rolls at risk"
+                : row.cost === null
+                  ? price(row)
+                  : c.budget === null
+                    ? "Unknown remaining budget"
+                    : row.cost > c.budget
+                      ? "Over budget"
+                      : "";
         const priority = hybrid
           ? 10
           : permanent
@@ -121,7 +129,15 @@ export function rankNext(
           row.actionId,
           ...row.inputs.map((i) => i.id),
         ]);
-        return { key, recipe, row, warning, reason, priority };
+        return {
+          key,
+          recipe,
+          row,
+          warning,
+          reason,
+          priority,
+          preference: preference?.weight ?? 0,
+        };
       });
     })
     .filter((o) => !c.routePin || o.key === c.routePin)
@@ -130,6 +146,7 @@ export function rankNext(
         Number(!!a.reason) - Number(!!b.reason) ||
         Number(a.row.stale || !!a.row.warning) -
           Number(b.row.stale || !!b.row.warning) ||
+        b.preference - a.preference ||
         a.priority - b.priority ||
         (a.row.cost ?? Infinity) - (b.row.cost ?? Infinity),
     )
@@ -144,6 +161,7 @@ export function rankNext(
     );
   const money = new PriceDisplay(advice.rows[0]?.display);
   const stop =
+    view.goals?.reason ||
     c.block ||
     (c.routePin && view.preview
       ? "Confirm the league and patch before using this route."

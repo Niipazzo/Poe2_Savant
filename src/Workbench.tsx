@@ -816,6 +816,14 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       {s && totals && s.closed !== resetReason && (
         <>
           {!s.closed && summary}
+          {!s.closed && !s.pending && s.target && (
+            <p>
+              Personal target · {s.target.label} {data.rollView?.goals?.reason}{" "}
+              <button onClick={() => send({ op: "target", target: null })}>
+                Release target
+              </button>
+            </p>
+          )}
           {!s.closed && !s.pending && s.routePin && (
             <button onClick={() => send({ op: "route", pin: null })}>
               Unpin route
@@ -1022,6 +1030,12 @@ export function Workbench({
                       </p>
                     )}
                   </details>
+                )}
+                {data.rollView?.goals?.personal && (
+                  <p>
+                    Personal target · {data.rollView.goals.personal.label}{" "}
+                    {data.rollView.goals.reason}
+                  </p>
                 )}
                 {detail && snap.source === "paste" && (
                   <small>Pasted test item</small>

@@ -62,15 +62,21 @@ export function Simulation({
       : null;
   const [goal, target] = useState(
     () =>
+      view.goals?.personal?.group ??
       prior?.goal ??
       (session && same(session.current, data.latest!)
         ? session.target?.group
         : undefined) ??
-      preferredGoal(groups, view.blocked, view.fit?.targets),
+      preferredGoal(
+        groups,
+        view.blocked,
+        view.goals?.targets ?? view.fit?.targets,
+      ),
   );
   const [floor, minimum] = useState(prior?.floor ?? 0);
   const missing = !!goal && !groups.includes(goal);
   const unavailable =
+    !!view.goals?.reason ||
     missing ||
     (!!floor &&
       !input?.tiers.some(
@@ -197,6 +203,7 @@ export function Simulation({
         <label>
           Target modifier
           <select
+            disabled={!!view.goals?.personal}
             value={goal}
             onChange={(e) => {
               remember({

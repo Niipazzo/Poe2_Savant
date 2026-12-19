@@ -1,3 +1,4 @@
+import { resolveGoals, type Personal } from "./goals";
 import { buildFit } from "./buildKnowledge";
 import { guidanceActions } from "./actionPools";
 import { resolveContext, type GameVersion } from "./gameContext";
@@ -11,6 +12,7 @@ import type { Equipment } from "./crafting";
 import type { Scope } from "./prices";
 
 export type Environment = {
+  personal?: Personal | null;
   active: ActiveKnowledge;
   game: GameVersion | undefined;
   scope: Scope;
@@ -55,7 +57,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     scope,
     modifierConflict,
   );
-  const rollView = {
+  const baseView = {
     fit: buildFit(active.builds, pool, scope),
     recipes: active.recipes,
     actions: active.actions,
@@ -67,22 +69,28 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     reason: scope.error ?? pool.reason,
   };
 
-  const candidates = active.strategies.map((strategy) =>
-    guide(
-      result,
-      summary,
-      scope.error
-        ? scope
-        : { ...scope, legalActions: guidanceActions(rollView) },
-      modifierConflict,
-      strategy,
-    ),
-  );
+  const goals = resolveGoals(baseView, env.personal);
+  const rollView = { ...baseView, goals };
+  const mechanics = scope.error
+    ? scope
+    : { ...scope, legalActions: guidanceActions(rollView) };
+  const score = (s: (typeof active.strategies)[number]) =>
+    goals.targets.reduce(
+      (n, t) =>
+        n + (s.goals.some((g) => g.groups.includes(t.group)) ? t.weight : 0),
+      0,
+    );
+  const candidates = active.strategies
+    .slice()
+    .sort((a, b) => score(b) - score(a))
+    .map((strategy) =>
+      guide(result, summary, mechanics, modifierConflict, strategy),
+    );
   const guidance =
     candidates.find((g) => g.strategy && g.outcome !== "unknown") ??
     candidates.find((g) => g.strategy) ??
     candidates[0] ??
-    guide(result, summary, scope, modifierConflict, null);
+    guide(result, summary, mechanics, modifierConflict, null);
   const item = {
     ...result,
     pool: rollView,
@@ -111,6 +119,11 @@ export function inspectEquipment(result: Equipment, env: Environment) {
         l.group,
         l.conflict,
       ]),
+      goals: {
+        source: goals.source,
+        targets: goals.targets,
+        reason: goals.reason,
+      },
       strategies: candidates.map((g) => [g.strategy?.id, g.outcome, g.reason]),
       route: item.guidance?.outcome,
       reason: item.guidance?.reason,

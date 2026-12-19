@@ -113,7 +113,7 @@ export function ReturnPanel({
           groups,
           snap.item.category,
           pinned ? { ...blank, ...pinned } : null,
-          view?.fit?.targets,
+          view?.goals?.targets ?? view?.fit?.targets,
         );
   function change(i: number, update: Partial<Picked>) {
     setDraft({

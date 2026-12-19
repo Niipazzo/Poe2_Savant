@@ -129,3 +129,32 @@ it("excludes confirmed zero weights from inherited targets and rejects invalid w
     expect(facts.safeParse([r]).success).toBe(false);
   }
 });
+
+import { inspectText } from "../src/framework";
+it("holds an explicit goal through changes to inherited fit and explains a blocked pin", () => {
+  const read = (rows: typeof initial, group?: string) => {
+    const active = resolveKnowledge(
+      [...initial, ...rows],
+      new Set(),
+      reference,
+      "fixture",
+    );
+    const result = inspectText(route.pair, {
+      active,
+      game: release,
+      scope: { ...release, unit: "Ex" },
+      ...(group ? { personal: { group, label: group } } : {}),
+    });
+    if (result.status !== "Item") throw Error();
+    return result.inspection.item.pool.goals;
+  };
+  expect(read(sample()).targets[0]?.group).toBe("IncreasedLife");
+  for (const data of [sample(), []]) {
+    const selected = read(data, "ColdResistance");
+    expect(selected.personal?.group).toBe("ColdResistance");
+    expect(selected.targets[0]?.group).toBe("ColdResistance");
+    expect(selected.reason).toBe("");
+  }
+  expect(read(sample(), "Gone").reason).toMatch(/unreachable/);
+  expect(read(sample(), "Gone").targets).toEqual([]);
+});

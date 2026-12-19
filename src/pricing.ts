@@ -1,3 +1,4 @@
+import { inspectEquipment } from "./equipmentInspection";
 import {
   compareEvidence,
   type OutcomeEvidence,
@@ -162,6 +163,21 @@ export function priceInspection(
   inspection: InspectionResult,
   request: PricingRequest,
 ) {
+  const saved = request.session;
+  const personal =
+    saved &&
+    !saved.closed &&
+    saved.initial.item.category === inspection.scan.category &&
+    saved.initial.item.base === inspection.scan.base
+      ? saved.target
+      : null;
+  if (personal)
+    inspection = inspectEquipment(inspection.scan, {
+      active: inspection.active,
+      game: inspection.game,
+      scope: inspection.scope,
+      personal,
+    });
   const {
     active,
     scan,
@@ -375,6 +391,18 @@ export function priceInspection(
       value.staleAt = valuation.at + 3600000;
     }
   }
+  if (
+    rollView.goals.reason ||
+    (rollView.goals.personal &&
+      value.decision.verdict === "Craft" &&
+      !rollView.goals.preferred.some((r) => r.id === value.decision.action))
+  )
+    value.decision = {
+      verdict: "Manual Review",
+      reason:
+        rollView.goals.reason ||
+        "Verified path does not support the personal target.",
+    };
   let candidate = current();
   session = reconcile(session, candidate, context, newScan);
   const tracking =
@@ -462,16 +490,18 @@ export function priceInspection(
         ? sell.converted
         : null,
     signals: rollView.input && !rollView.preview ? (request.signals ?? []) : [],
-    block: modifierConflict
-      ? "Conflicting modifier evidence."
-      : tracking && session?.pending
-        ? "Reconcile the change in Workbench first."
-        : conflict
-          ? "Recheck conflicting sale estimates."
-          : value.decision.verdict === "Sell" ||
-              value.decision.verdict === "Vendor"
-            ? "Stop · " + value.decision.verdict
-            : "",
+    block:
+      rollView.goals.reason ||
+      (modifierConflict
+        ? "Conflicting modifier evidence."
+        : tracking && session?.pending
+          ? "Reconcile the change in Workbench first."
+          : conflict
+            ? "Recheck conflicting sale estimates."
+            : value.decision.verdict === "Sell" ||
+                value.decision.verdict === "Vendor"
+              ? "Stop · " + value.decision.verdict
+              : ""),
   };
   report +=
     "\n" +
