@@ -10,7 +10,7 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 
 ## Current priority · 2026-12-19
 
-The combined framework-v4 branch includes #112–#121 on top of e99432b. Read the [Windows results and limits](framework-v4-transition.md), [backlog order](framework-v4.md#backlog), [ADR 0009](adr/0009-framework-v4.md) and [client contracts](framework-api.md). Check Git history before starting an open issue. UI replacement is a separate task. PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Framework work stays off master until explicitly promoted.
+Start [#122](https://github.com/Niipazzo/Poe2_Savant/issues/122) on application-v1 from ba379fd, including #112–#121. Read the [roadmap and backlog](application-v1.md), [ADR 0010](adr/0010-application-v1.md), [v4 evidence](framework-v4-transition.md) and [exit checks](quality.md#application-v1). Keep the reference client runnable through #130. PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Application and framework work stay off master until explicitly promoted.
 
 ## Historical checkpoint · 2026-12-18
 

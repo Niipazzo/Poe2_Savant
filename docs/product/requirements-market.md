@@ -37,7 +37,7 @@ R40–R70 · [Milestones and all requirements](requirements.md)
 
 ## Provisional financial presets
 
-R58 starts in Balanced with Exalted Orbs (Ex) as the display currency. Validate these starting values against representative league economies.
+R58 starts in Balanced. The table assumes Exalted Orbs (Ex) are supported. For [Application v1](../application-v1.md), use a verified active default or ask for a currency choice when Ex is absent. Convert monetary thresholds only with trusted scoped evidence or require explicit replacements. Preserve original units on historical records and respect explicit preferences. Validate these starting values against representative league economies.
 
 | Threshold | Conservative | Balanced | Aggressive |
 |---|---:|---:|---:|

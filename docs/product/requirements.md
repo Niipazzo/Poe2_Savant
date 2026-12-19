@@ -2,7 +2,11 @@
 
 ## Milestones
 
-### Framework v4 — Current priority
+### Application v1 — Current priority
+
+[Ten phases](../application-v1.md) establish the replacement Windows client. Apply [ADR 0010](../adr/0010-application-v1.md) and the [parity checks](../quality.md#application-v1). Preserve product IDs and M1–M5 acceptance criteria.
+
+### Framework v4 — Baseline
 
 [Ten phases](../framework-v4.md) consolidate the framework before product expansion and UI replacement. Apply [ADR 0009](../adr/0009-framework-v4.md) and the [graduation checks](../quality.md#framework-v4). Existing requirement IDs and product milestones remain stable.
 

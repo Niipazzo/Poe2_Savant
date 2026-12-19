@@ -1,5 +1,7 @@
 # Framework v4
 
+[Application v1](application-v1.md) now governs desktop work and backlog order. Preserve this framework baseline for comparison.
+
 [Milestone 5](https://github.com/Niipazzo/Poe2_Savant/milestone/5) · [ADR 0009](adr/0009-framework-v4.md) · [Exit checks](quality.md#framework-v4)
 
 Branch `framework-v4` starts at [e99432b](https://github.com/Niipazzo/Poe2_Savant/commit/e99432bd94f1e603df59d1a190711994e352baff), including all nine [v3 phases](framework-v3.md). The [v3 replay](framework-v3-transition.md) is the baseline. See the [Windows results and implementation limits](framework-v4-transition.md).

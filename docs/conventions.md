@@ -41,8 +41,9 @@ For unresolved decisions, stop the affected work and report the options. Do the 
 - Apply [ADR 0007](adr/0007-framework-v2.md) to framework and client changes. Verify headless behavior, one source of decisions, stable identities and scope. Check the [v2 exit criteria](quality.md#framework-v2).
 - Apply [ADR 0008](adr/0008-framework-v3.md). Require data-only content tests, one interpretation of item changes, scoped financial evidence and decisions returned by the framework. Check [v3 exit criteria](quality.md#framework-v3).
 - Apply [ADR 0009](adr/0009-framework-v4.md). Review capability compatibility, shared transitions, evidence quality and client independence against the [v4 checks](quality.md#framework-v4).
-- Integrate each verified [Framework v4](framework-v4.md) phase on the latest combined framework-v4 branch. Keep delivery to master separate.
+- Apply [ADR 0010](adr/0010-application-v1.md) to desktop replacement work. Require public contracts, validated IPC, manual acquisition and preserved user data. Check [Application v1 criteria](quality.md#application-v1).
+- Target application-v1 for [Application v1](application-v1.md) phases. Preserve framework-v4 as the reference. Keep master promotion separate.
 
 - For routine choices above 90% confidence, take the recommended option and mark it Self-approved with a reason. Surface lower-confidence questions for a decision. Explicit approval gates remain in force.
 - Work test-first to make valuation and risk rules independently checkable.
-- Use GitHub Issues. Outside the framework milestones, target master. Automated delivery may merge eligible changes subject to approvals and required checks.
+- Use GitHub Issues. Outside Application v1 and the framework milestones, target master. Automated delivery may merge eligible changes subject to approvals and required checks.

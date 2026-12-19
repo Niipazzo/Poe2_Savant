@@ -1,5 +1,7 @@
 # Desktop overlay
 
+For [Application v1](application-v1.md), preserve this visual direction and review the inspection, dismissal and recovery flows before building full screens. Treat existing layouts as references. Show preliminary results distinctly. A Craft verdict must explain the next action and rescan condition even without a recipe. Follow [ADR 0010](adr/0010-application-v1.md).
+
 ## Look and feel
 
 A compact, dark desktop overlay with strong typography, restrained game-inspired styling and clearly distinguishable verdicts.
