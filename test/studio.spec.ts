@@ -6,9 +6,11 @@ import { tmpdir } from "node:os";
 test("workspace activation and isolation @e2e", async () => {
   const dir = await mkdtemp(join(tmpdir(), "savant-replay-studio-"));
   const app = await _electron.launch({
+    ...(process.env.SAVANT_TEST_EXE
+      ? { executablePath: process.env.SAVANT_TEST_EXE }
+      : {}),
     args: [
-      ".",
-      "--studio",
+      ...(process.env.SAVANT_TEST_EXE ? [] : ["."]),
       "--offline-replay",
       "--force-device-scale-factor=1.5",
     ],
@@ -56,12 +58,12 @@ test("workspace activation and isolation @e2e", async () => {
     await inspect.click();
     await expect(page.getByText(/Paste a supported/)).toBeVisible();
     await expect(page.locator("[data-verdict]")).toHaveCount(0);
+    expect(app.windows()).toHaveLength(1);
+    expect(await page.evaluate(() => "savant" in window)).toBe(false);
     await page.close();
-    await app
-      .windows()
-      .find((w) => w.url().endsWith("index.html"))!
-      .getByText("Open Savant")
-      .click();
+    await app.evaluate(({ app }) => {
+      app.emit("second-instance", {}, [], "", {});
+    });
     await expect.poll(() => !!find(), { timeout: 30000 }).toBe(true);
   } finally {
     await app.close();

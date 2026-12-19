@@ -473,7 +473,7 @@ export function priceInspection(
   )
     value.decision = {
       verdict: "Manual Review",
-      reason: "Reconcile the latest change in Workbench before spending.",
+      reason: "Review the latest session change before spending.",
     };
 
   const seen = new Set<string>();
@@ -546,7 +546,7 @@ export function priceInspection(
       (modifierConflict
         ? "Conflicting modifier evidence."
         : tracking && session?.pending
-          ? "Reconcile the change in Workbench first."
+          ? "Reconcile the pending session change first."
           : conflict
             ? "Recheck conflicting sale estimates."
             : value.decision.verdict === "Sell" ||

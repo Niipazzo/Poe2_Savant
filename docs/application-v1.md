@@ -2,11 +2,11 @@
 
 [Milestone 6](https://github.com/Niipazzo/Poe2_Savant/milestone/6) · [ADR 0010](adr/0010-application-v1.md) · [Exit checks](quality.md#application-v1)
 
-The application-v1 branch starts at [ba379fd](https://github.com/Niipazzo/Poe2_Savant/commit/ba379fd8dde8eda201c77d061616a429efdfee02), including all ten [Framework v4](framework-v4.md) phases. The Windows workspace now runs on those engines. See [migration inventory and verification](application-v1-transition.md) for what moved, what remains in the specialist windows and how to repeat the checks.
+The application-v1 branch starts at [ba379fd](https://github.com/Niipazzo/Poe2_Savant/commit/ba379fd8dde8eda201c77d061616a429efdfee02), including all ten [Framework v4](framework-v4.md) phases. The Windows workspace now runs on those engines. See [migration inventory and verification](application-v1-transition.md) for the current workspace and the retired features.
 
 ## Delivery order
 
-The phases below were developed directly on application-v1. Keep framework-v4 as the reference. The desktop entry point is apps/desktop, with host integration in src/main.ts. Use Open Savant in the tray or on the compact overlay.
+The phases below were developed directly on application-v1. Keep framework-v4 as the reference. The desktop entry point is apps/desktop, with host integration in src/main.ts. Launch Savant directly or reopen it from the tray. The overlay and specialist windows were removed after #131.
 
 | Phase | Supports | Required outcome |
 |---|---|---|

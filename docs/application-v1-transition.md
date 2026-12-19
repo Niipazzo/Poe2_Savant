@@ -1,8 +1,14 @@
 # Application v1 transition
 
-Use Open Savant on the compact overlay or tray. The --studio flag also opens the workspace. Escape returns to Inspect and then closes the workspace. Open Tools from the navigation rail for specialist tasks. Close Savant from the tray.
+## Current desktop
 
-## Behaviour inventory
+After #131 the project owner chose immediate retirement of the original application. Studio is the only window. Launch normally, close to the tray, reopen with Open Savant or quit from the tray. Inspect accepts manual paste. Limits and Knowledge remain available. Existing local records stay in place.
+
+The compact overlay, game shortcuts, advanced settings, currency editing, price entry, capture review, recipe browsing, simulations and advanced session controls are unavailable. Rebuild needed capabilities through the public contracts. Keep user-owned documents, storage keys, framework modules and adapters independent of the UI.
+
+Run npm run test:e2e for workspace isolation and upgrade checks. The archived replay driver and specialist-window tests depended on the removed bridge. Use [285470c](https://github.com/Niipazzo/Poe2_Savant/tree/285470c) for historical reproduction only. The matrices below describe the pre-retirement application. New replay coverage must use independent fixture setup and the Studio bridge.
+
+## Historical behaviour inventory at #131
 
 | Existing entry | Destination and owner | Regression check |
 |---|---|---|

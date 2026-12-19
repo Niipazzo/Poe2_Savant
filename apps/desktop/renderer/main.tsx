@@ -84,16 +84,6 @@ function Workspace() {
             {p}
           </button>
         ))}
-        <h3>Tools</h3>
-        {(["workbench", "currencies", "settings"] as const).map((p, i) => (
-          <button
-            key={p}
-            onClick={() => void send({ version: 1, op: "open", page: p })}
-          >
-            <Icon name={i === 0 ? "Tools" : i === 1 ? "Coins" : "Settings"} />
-            {p}
-          </button>
-        ))}
       </nav>
       <main className="stack" onChange={() => notice(false)}>
         <header className="row between">

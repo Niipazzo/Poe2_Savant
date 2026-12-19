@@ -15,11 +15,7 @@ const command = z.discriminatedUnion("op", [
     op: z.literal("inspect"),
     text: z.string().trim().min(1).max(64000),
   }),
-  z.strictObject({
-    ...envelope,
-    op: z.literal("open"),
-    page: z.enum(["workbench", "settings", "currencies"]),
-  }),
+
   z.strictObject({
     ...envelope,
     op: z.literal("profile"),
@@ -41,7 +37,7 @@ const command = z.discriminatedUnion("op", [
     token,
     id: text.nullable(),
     revision: token,
-    action: z.enum(["start", "stop"]),
+    action: z.enum(["start", "stop", "ignore"]),
   }),
   z.strictObject({ ...envelope, op: z.literal("cancel"), token }),
 ]);

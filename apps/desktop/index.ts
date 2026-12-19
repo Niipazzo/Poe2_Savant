@@ -13,7 +13,6 @@ export function studioHost(
   dir: string,
   icon: string,
   read: () => ClientState,
-  editor: () => BrowserWindow | undefined | null,
   dispatch: (req: Request, live: () => boolean) => Promise<Reply>,
 ) {
   const page = join(dir, "studio.html"),
@@ -30,24 +29,15 @@ export function studioHost(
     "studio:request",
     async (e, value: unknown): Promise<Reply> => {
       const cmd = decodeRequest(value);
-      const secondary = editor();
-      const inline =
-        !!secondary &&
-        !secondary.isDestroyed() &&
-        secondary.webContents === e.sender &&
-        cmd?.op === "inspect";
-      const owner = inline ? secondary : win,
+      const owner = win,
         frame = e.senderFrame;
       const live = () =>
         !!owner &&
-        owner === (inline ? editor() : win) &&
+        owner === win &&
         !owner.isDestroyed() &&
         owner.webContents === e.sender &&
         frame === e.sender.mainFrame &&
-        (inline
-          ? frame.url.split("#")[0] ===
-            pathToFileURL(join(dir, "index.html")).href
-          : frame.url === url);
+        frame.url === url;
       if (!live())
         return { ok: false, code: "invalid", message: "Unknown window." };
 

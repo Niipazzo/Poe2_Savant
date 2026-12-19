@@ -30,9 +30,12 @@ it("keeps provider payloads out of domain contracts", () => {
 it("prevents presentation from selecting game rules", () => {
   expect(selectsRules.test('if (row.name === "Regal Orb")')).toBe(true);
   expect(selectsRules.test('if (item.patch === "1.0")')).toBe(true);
-  for (const file of readdirSync("src").filter((f) => f.endsWith(".tsx"))) {
-    expect(readFileSync("src/" + file, "utf8"), file).not.toMatch(selectsRules);
-  }
+  for (const dir of ["apps/desktop/renderer", "packages/ui"])
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsx"))) {
+      expect(readFileSync(dir + "/" + file, "utf8"), file).not.toMatch(
+        selectsRules,
+      );
+    }
 });
 it("accepts replacement sources and withholds actions when their scope changes", async () => {
   const item = parseItem(route.pair);

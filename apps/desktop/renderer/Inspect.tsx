@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ScreenProps } from "./main";
-import { EquipmentInput, Panel, Icon, Verdict } from "../../../packages/ui";
+import { EquipmentInput, Panel, Verdict } from "../../../packages/ui";
 export function Inspect({ state: s, send }: ScreenProps) {
   const [text, edit] = useState("");
   const r = s.result,
@@ -105,31 +105,32 @@ export function Inspect({ state: s, send }: ScreenProps) {
         <div className="row">
           <button
             onClick={() =>
-              void send({ version: 1, op: "open", page: "workbench" })
-            }
-          >
-            Open workbench
-            <Icon name="Arrow" />
-          </button>
-          <button
-            disabled={!!session?.pending}
-            onClick={() =>
               void send({
                 version: 1,
                 op: "session",
                 id: session?.id ?? null,
                 revision: session?.revision ?? 0,
                 token: s.token,
-                action: session ? "stop" : "start",
+                action: session?.pending
+                  ? "ignore"
+                  : session
+                    ? "stop"
+                    : "start",
               })
             }
           >
-            {session ? "Stop session" : "Start session"}
+            {session?.pending
+              ? "Ignore pending scan"
+              : session
+                ? "Stop session"
+                : "Start session"}
           </button>
           {session && (
             <small>
               {session.steps} recorded steps{" "}
-              {session.pending ? "· Review pending step in workbench" : ""}
+              {session.pending
+                ? "· Pending scan remains saved until dismissed"
+                : ""}
             </small>
           )}
         </div>
@@ -162,7 +163,7 @@ export function Inspect({ state: s, send }: ScreenProps) {
                 Clear inspection
               </button>
             ) : (
-              <small>Configure a game shortcut in Settings</small>
+              <small>Paste a copied item to inspect it</small>
             )}
           </EquipmentInput>
         </div>

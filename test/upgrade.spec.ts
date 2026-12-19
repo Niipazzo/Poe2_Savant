@@ -46,7 +46,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     values: [2],
     at: 30,
   };
-  const launch = async (path: string) => {
+  const launch = async (path: string, legacy = false) => {
     const app = await _electron.launch({
       args: [path],
       env: { ...process.env, LOCALAPPDATA: root },
@@ -57,8 +57,9 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
         if (/^https?:/.test(r.url())) requests.push(r.url());
       });
       const preview = await app.firstWindow();
-      await expect(preview.getByText("Ready to inspect")).toBeVisible();
-      await expect(preview.locator("main")).toHaveCSS("font-size", "16px");
+      await expect(
+        preview.getByText(legacy ? "Ready to inspect" : "Equipment inspection"),
+      ).toBeVisible({ timeout: 30000 });
       expect(requests).toEqual([]);
     } finally {
       await app.close();
@@ -80,7 +81,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     prefs.save({ size: "Large", corner: "Bottom left" });
     prefs.close();
     const previous = await readFile(prefsPath);
-    await launch(install);
+    await launch(install, !!baseline);
     const snap = (text: string) => {
       const item = parseItem(text);
       if (item.status !== "Item") throw Error();

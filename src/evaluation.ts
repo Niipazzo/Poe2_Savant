@@ -74,7 +74,7 @@ export function evaluate(
   display = new PriceDisplay(),
 ): Decision {
   if (!valid(trade))
-    return review("Add a sell-now estimate in Crafting → Item prices.");
+    return review("A sell-now estimate is required before advising.");
   if (!paths) return review("No validated outcome distribution for this step.");
   let best: { name: string; stats: Limits } | undefined;
   for (const path of paths) {

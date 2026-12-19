@@ -35,10 +35,9 @@ export const baseline: Selection = Object.freeze({
   capabilities: Object.freeze(capabilities),
 });
 
-// Preload and worker names carry only the main process's verified projection.
+// Worker names carry only the main process's verified projection.
 const prefix = "savant-release:";
 function inherited(): Selection | undefined {
-  if (typeof window !== "undefined") return window.savant?.release;
   if (typeof self !== "undefined" && self.name?.startsWith(prefix))
     return JSON.parse(self.name.slice(prefix.length)) as Selection;
 }

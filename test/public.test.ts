@@ -7,6 +7,9 @@ it("parses copied equipment through the offline package", () => {
 
 import { decodeRequest } from "../packages/framework";
 it("accepts only versioned bounded desktop commands", () => {
+  expect(
+    decodeRequest({ version: 1, op: "open", page: "workbench" }),
+  ).toBeNull();
   const input = { version: 1, op: "inspect", text: route.pair };
   expect(decodeRequest(input)?.op).toBe("inspect");
   for (const bad of [
