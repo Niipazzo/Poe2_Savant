@@ -9,7 +9,21 @@ At 59d7137 a 10% fee created a false disagreement and the retirement preview mis
 - test/auditDecisions.test.ts compares the public and local decisions for a sale and estimate of 40. Deducting 4 once yields 36. A gross estimate of 36 still conflicts with a sale of 40. Corrections, listings and exchange evidence exercise the boundaries.
 - The same suite compares release review with resolved builds. Removing all nine IncreasedLife facts disables Echo runner and Plain runner. Partial loss or an IncreasedMana alternative retains eligibility. Unconfirmed omission stays unresolved.
 - test/activeKnowledge.test.ts checks the named preview, approval and rollback with both retained and physically removed records. Confirmed withdrawals survive rollback. Retired group names permit validation of historical references only.
-- The independent client and Windows replay use matching evidence in the currency replacement case. Broader adverse evidence comparisons remain under #174.
+- The independent client and Windows replay use matching evidence in the currency replacement case. See the adverse cases below.
+
+## Crafting and evidence
+
+The #172–177 checks on dev use synthetic equipment and offline evidence. No live market or player session was exercised.
+
+| Issues | Checks |
+| --- | --- |
+| #172 | The detailed API, preview and expansion agree on eligible loss, replacement IDs, state and stop reason. Two inputs priced at 3 cost 6. Recovery search preserves unknown mass and risk. Changing the scan invalidates the proposed step. The full Rare example reveals a hidden tier after losing a tag and rejects an orphaned container. |
+| #173 | Reprice both actions, change their IDs, reuse each old label on an unrelated action and withdraw the new records. Verify four additions versus a single replacement, variant availability, broken follow-ups and the absence of identity dispatch. |
+| #174 | Missing or contradictory sales require Manual Review. Correction restores a 40 gross sale, 4 fee and 36 net. Stale, wrong-league and absent quotes disable cost-based advice. Deliberately changing confidence alone or dropping one affected build fails the comparison. |
+| #175 and #177 | A local source and a substitute produce the same review. Check deduplication, corrections, scope, dates, permission, unsupported effects, cancellation and late completion. See [offline patch review](runtime.md#offline-patch-review). |
+| #176 | Preserve the historical receipt while two current currencies share its label. Require explicit budget and payment IDs. Removing the conversion edge leaves the quote unavailable. |
+
+The independent client and unsigned Windows package each replay the 15 regular and 15 extension cases plus the catalogue without Ex. The original semantic digest is `04d97591df0aa79868a103f51c47ea2f4f4d777cad64bc1dc2d4def22eed6109`. The replay now chooses the fixture budget currency explicitly. The bundled action records changed the seed digest in the [manifest example](release-manifest.md). An old pinned seed still requires review before using the changed inventory.
 
 ## Observations
 

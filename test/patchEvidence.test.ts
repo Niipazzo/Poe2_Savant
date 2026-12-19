@@ -92,10 +92,9 @@ it("checks the candidate as a complete package without borrowing bundled classes
     ...request,
     activeExport: JSON.stringify(rows.filter((x) => x.kind !== "class")),
   });
-  expect(result).toMatchObject({
-    status: "quarantined",
-    reason: expect.stringMatching(/class/i),
-  });
+  if (result.status !== "quarantined")
+    throw Error("Incomplete package accepted");
+  expect(result.reason).toMatch(/class/i);
   session.close();
 });
 it.each([

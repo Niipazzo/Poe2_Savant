@@ -6,6 +6,26 @@ For valueMarket, supply gross amounts. When units differ, pass the optional sixt
 
 Read compareRelease().impact for the dependency path, status and surviving alternatives. The affected list remains available for clients that need only IDs. Investigate unresolved omissions before approval. A disabled build has lost a required option. An affected build can still qualify.
 
+## Offline patch review
+
+Read the [source fixture](../test/patchEvidence.test.ts) for the full input shapes. Supply the complete active export including class records, prior manifest identity, expected HTTPS source, earliest acceptable UTC date, capabilities and target game scope. Each source record names an existing modifier, action or build by kind and stable ID. A higher revision replaces all earlier edits to that record against the same baseline.
+
+```ts
+const session = patchSession(localPatchSource(sourceJson))
+try {
+  const candidate = await session.refresh(request)
+  if (candidate.status === "review") {
+    inspect(candidate.review, candidate.coverageGaps, candidate.revisions)
+  }
+} finally {
+  session.close()
+}
+```
+
+The source URL records provenance. No network request, polling or account access occurs. A maintainer checks reuse rights and accuracy before marking evidence verified. The reader requires private-local permission, exact source and scope, and a checked date between the requested lower bound and today. Identical repetitions collapse. Conflicting revisions, reassigned identities, missing classes and unsupported operations quarantine the input. Coverage gaps identify missing record kinds. They cannot establish completeness within a kind.
+
+Refresh cancels the previous read. Cancel or close discards pending replies even if a substitute reader ignores its abort signal. Close releases the reader once. No reply activates content. Review the returned manifest, body, indirect effects and gaps against the original evidence before following [local approval](release-manifest.md#review-and-approval). Keep the exact returned bytes.
+
 ## Running the client
 
 Run npm run verify:client -- ABSOLUTE_TEMP_DIRECTORY to compile a TypeScript consumer outside the source tree, run two independent starts, replay 15 ordinary and 15 extended cases and exercise a catalogue without Ex. Run npm run sdk -- ABSOLUTE_OUTPUT_DIRECTORY to emit the private ESM package. Use Node 24. See tools/example.mjs for the minimal consumer.
@@ -24,7 +44,7 @@ Use capture with a null command to load local asks. Edit and remove use the retu
 
 Review metadata covers a staged knowledge-review.json with the current parent and release binding. Supply the matching knowledge-delta.json or knowledge-replacement.json for a data change. A rollback names a stored snapshot. Recheck, inspect the changes, approve the digest and choose Activate approved changes or restart. An ignored build drops out of fit. A nerfed build carries its reviewed factor. The data author supplies viability and source evidence externally.
 
-## Framework v5 capabilities
+## Standalone capabilities
 
 The ESM package exports standalone functions. They do not open a profile or require a current inspection. Use the generated declarations for the full input shapes and [the executable examples](../tools/capabilities.mjs) for typical calls.
 
@@ -34,6 +54,8 @@ The ESM package exports standalone functions. They do not open a profile or requ
 | compareRelease | Compare a current export with an incoming catalogue and manifest using the prior release identity. Return added, changed, missing, explicitly removed and affected IDs. This read-only preview grants no approval. |
 | bindProvider | Bind an owned exchange to a host. Call refresh with the original client token. The host checks scope, ordering and capabilities again. Close the bridge to cancel provider reads. |
 | exchange | Bind an owned provider to league, patch, manifest and revision. Only refresh calls the provider. Reads use the latest accepted snapshot. Close aborts the provider signal and releases it once. |
+| simulateDetailed | Resolve an action against an exported inventory and equipment scan. Return legal removals, next tier choices, retained indices, price, probability mass and stop reason. |
+| localPatchSource and patchSession | Read permitted local JSON on explicit refresh. Return a candidate for [offline patch review](#offline-patch-review), a quarantine reason or cancellation. |
 | simulate | Supply an item, reviewed operation, input prices and group weights. Project one container addition, protected removal or roll example. Missing weights and uncertain floors keep probabilities unknown. |
 | valueMarket | Supply observations for one item and scope. Gross, net or a trusted host callback can price supported sales. An abstention, missing data or conflict yields no price. Asks remain separate. |
 | evaluateBuilds | Supply stage, budget, installed groups, targets and dated demand signals. Alternative groups satisfy the same goal. Viability scales fit. Demand is returned separately. |
@@ -42,7 +64,9 @@ Pure calls are synchronous. Invalid inputs throw. Hosts must bind supplied data 
 
 For build gating, a reviewed build can declare a profile with stage, budget and unit. Send buildProfile with the current token and a matching profile, or null to clear it. A budget must cover the threshold in the stated unit. Profile selection lasts until activation or restart. The independent evaluateBuilds call takes the budget unit as its final argument. Use fitDetails for scores and missing alternatives. Popularity cannot change a confirmed sale.
 
-A protect effect names a group to keep and precedes remove or reroll. Supply installed groups, container prerequisites, tier levels and sides where relevant. Roll examples require a current value and range for each installed group. Low and high examples are bounds with unknown mass. Complex replacements and tag-dependent changes still use detailed inspection. After a manual action, scan again before planning the next step.
+A protect effect names a group to keep and precedes remove or reroll. Supply installed groups, container prerequisites, tier levels and sides where relevant. Roll examples require a current value and range for each installed group. Low and high examples are bounds with unknown mass. For tag-dependent replacements use simulateDetailed with the current export, fresh scan text, action ID, selection, prices by currency ID and any confirmed retirement IDs. Start with an empty selection. Use a zero-based removal index from removals and append tier IDs from choices to selection.ids. An incomplete selection returns the original state without charging. A complete action charges all its inputs once. Unknown mass stays null. Keep unknown spending separate from zero.
+
+Reviewed actions can specify sequence.count, sequence.follow and sequence.contract. The follow-up supplies the addition pool in the destination rarity. Each variant has its own record. Withdrawing the referenced action removes dependent sequences. Update any recipe references when changing an action ID. Search marks destructive recovery as risky and stops for a rescan. After a manual action, scan again before planning the next step.
 
 The version 1 client remains available. Read capabilities, manifest and knowledge.revision before requesting work. The Node host can call client.supply(token, snapshot) with validated pairs from an authorised source. Pass null to restore the configured source. A provider for another revision is rejected. No callback crosses IPC. Studio uses its installed adapters. The valuation request accepts gross or net and an explicit fractional fee. Original sale receipts remain unchanged. The setting lasts for this run.
 

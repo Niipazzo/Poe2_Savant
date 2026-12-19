@@ -1,30 +1,30 @@
 # Current work on dev
 
-Use the [audit follow-ups](#audit-follow-ups) for immediate work and the [product queue](#existing-product-work) for ongoing capabilities.
+Use the [product priorities](#product-priorities) and [existing product queue](#existing-product-work) for ongoing work.
 
 The [verified baseline](framework-v5-transition.md) at 8c1445d includes #145–156. Preserve its controls and open player checks. Historical ticket status alone does not establish coverage. Apply [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks).
 
 ## Audit follow-ups
 
-The [P0 regressions](decision-verification.md#valuation-and-retirement) now pass on dev. Start with #172. Work on #174 and #175 can proceed independently. Pick up P2 work when changing its integration. No milestone gate applies.
+The [P0 regressions](decision-verification.md#valuation-and-retirement) and [remaining audit checks](decision-verification.md#crafting-and-evidence) are implemented on dev. Keep these cases when extending the product. GitHub review status is separate.
 
-| Priority | Task | When to work on it | Existing issues |
+| Priority | Task | Implementation | Existing issues |
 | --- | --- | --- | --- |
 | P0 | [#170](https://github.com/Niipazzo/Poe2_Savant/issues/170) Prevent fees from creating false valuation conflicts | Fixed on dev, awaiting review | [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162), [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168), [#10](https://github.com/Niipazzo/Poe2_Savant/issues/10), [#44](https://github.com/Niipazzo/Poe2_Savant/issues/44) |
 | P0 | [#171](https://github.com/Niipazzo/Poe2_Savant/issues/171) Show builds and other indirect dependants before retiring knowledge | Fixed on dev, awaiting review | [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166), [#160](https://github.com/Niipazzo/Poe2_Savant/issues/160), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37) |
-| P1 | [#172](https://github.com/Niipazzo/Poe2_Savant/issues/172) Use one transition result for detailed crafting and recovery | Ready | [#164](https://github.com/Niipazzo/Poe2_Savant/issues/164), [#165](https://github.com/Niipazzo/Poe2_Savant/issues/165), [#41](https://github.com/Niipazzo/Poe2_Savant/issues/41), [#43](https://github.com/Niipazzo/Poe2_Savant/issues/43) |
-| P1 | [#173](https://github.com/Niipazzo/Poe2_Savant/issues/173) Remove Alchemy and Chaos identity checks from generic crafting | Use shared transitions for sequential effects | [#163](https://github.com/Niipazzo/Poe2_Savant/issues/163), [#39](https://github.com/Niipazzo/Poe2_Savant/issues/39), [#40](https://github.com/Niipazzo/Poe2_Savant/issues/40) |
-| P1 | [#174](https://github.com/Niipazzo/Poe2_Savant/issues/174) Compare refusal reasons and confidence under adverse evidence | Start with both defect reproductions. Verify fixes before acceptance | [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168), [#169](https://github.com/Niipazzo/Poe2_Savant/issues/169), [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162) |
-| P1 | [#175](https://github.com/Niipazzo/Poe2_Savant/issues/175) Prepare a reviewable patch update from permitted source evidence | Prepare fixtures now. Verify impact before publishing | [#4](https://github.com/Niipazzo/Poe2_Savant/issues/4), [#33](https://github.com/Niipazzo/Poe2_Savant/issues/33), [#35](https://github.com/Niipazzo/Poe2_Savant/issues/35), [#36](https://github.com/Niipazzo/Poe2_Savant/issues/36), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166) |
-| P2 | [#176](https://github.com/Niipazzo/Poe2_Savant/issues/176) Confine historical currency aliases to import and presentation | Ready when touching currency compatibility | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159), [#24](https://github.com/Niipazzo/Poe2_Savant/issues/24), [#31](https://github.com/Niipazzo/Poe2_Savant/issues/31) |
-| P2 | [#177](https://github.com/Niipazzo/Poe2_Savant/issues/177) Verify source contracts when integrating the next evidence provider | Apply with the next permitted source | [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161), [#52](https://github.com/Niipazzo/Poe2_Savant/issues/52), [#62](https://github.com/Niipazzo/Poe2_Savant/issues/62), [#65](https://github.com/Niipazzo/Poe2_Savant/issues/65) |
+| P1 | [#172](https://github.com/Niipazzo/Poe2_Savant/issues/172) Use one transition result for detailed crafting and recovery | Implemented on dev | [#164](https://github.com/Niipazzo/Poe2_Savant/issues/164), [#165](https://github.com/Niipazzo/Poe2_Savant/issues/165), [#41](https://github.com/Niipazzo/Poe2_Savant/issues/41), [#43](https://github.com/Niipazzo/Poe2_Savant/issues/43) |
+| P1 | [#173](https://github.com/Niipazzo/Poe2_Savant/issues/173) Remove Alchemy and Chaos identity checks from generic crafting | Implemented on dev | [#163](https://github.com/Niipazzo/Poe2_Savant/issues/163), [#39](https://github.com/Niipazzo/Poe2_Savant/issues/39), [#40](https://github.com/Niipazzo/Poe2_Savant/issues/40) |
+| P1 | [#174](https://github.com/Niipazzo/Poe2_Savant/issues/174) Compare refusal reasons and confidence under adverse evidence | Implemented on dev | [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168), [#169](https://github.com/Niipazzo/Poe2_Savant/issues/169), [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162) |
+| P1 | [#175](https://github.com/Niipazzo/Poe2_Savant/issues/175) Prepare a reviewable patch update from permitted source evidence | Implemented on dev | [#4](https://github.com/Niipazzo/Poe2_Savant/issues/4), [#33](https://github.com/Niipazzo/Poe2_Savant/issues/33), [#35](https://github.com/Niipazzo/Poe2_Savant/issues/35), [#36](https://github.com/Niipazzo/Poe2_Savant/issues/36), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166) |
+| P2 | [#176](https://github.com/Niipazzo/Poe2_Savant/issues/176) Confine historical currency aliases to import and presentation | Implemented on dev | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159), [#24](https://github.com/Niipazzo/Poe2_Savant/issues/24), [#31](https://github.com/Niipazzo/Poe2_Savant/issues/31) |
+| P2 | [#177](https://github.com/Niipazzo/Poe2_Savant/issues/177) Verify source contracts when integrating the next evidence provider | Implemented on dev | [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161), [#52](https://github.com/Niipazzo/Poe2_Savant/issues/52), [#62](https://github.com/Niipazzo/Poe2_Savant/issues/62), [#65](https://github.com/Niipazzo/Poe2_Savant/issues/65) |
 
 Follow [ADR 0014](adr/0014-evidence-and-impact.md) and [the acceptance cases](quality.md#audit-regression-cases). Keep the [previous verification](decision-verification.md) as a baseline. The new cases cover combinations that those controls missed.
 
 ### Product priorities
 
-1. **Knowledge coverage.** Continue #4, #5, #33 and #35–37. Use the patch preparation task to connect permitted evidence to reviewed changes. Keep #34 as the completed import baseline. Require accurate impact reporting before accepting withdrawal previews.
-2. **Pricing evidence.** Continue #7–9, #30–32, #52, #62 and #63. Gathering observations can proceed independently. Resolve the fee discrepancy before trusting net comparisons in #10, #44, #45 and #66.
+1. **Knowledge coverage.** Continue #4, #5, #33 and #35–37. Use [patch preparation](runtime.md#offline-patch-review) to connect permitted evidence to reviewed changes. Keep #34 as the completed import baseline. Require accurate impact reporting before accepting withdrawal previews.
+2. **Pricing evidence.** Continue #7–9, #30–32, #52, #62 and #63. Gathering observations can proceed independently. Preserve the gross and net evidence checks in #10, #44, #45 and #66.
 3. **Crafting accuracy.** Use #38–43, #58, #61 and #72 for pools, recipes, recovery and observed hit rates. Compare detailed transitions before extending advice to new mechanics.
 4. **Build demand and calibration.** Keep #20, #29 and #65 separate from confirmed sales. Retain the calibration and privacy conditions for #64, #66 and #67 below.
 
