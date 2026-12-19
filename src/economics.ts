@@ -76,7 +76,7 @@ export function equipmentValue(data: MarketEvidence, now: number) {
           (r) =>
             ["Sale", "As-is", "Checked"].includes(r.type) &&
             !rows.includes(r) &&
-            (!source || r.at >= source.at),
+            (r.type !== "Checked" || !source || r.at >= source.at),
         )
       ? "Unreliable sale conversion"
       : !source || amount == null || !Number.isFinite(amount) || amount < 0
@@ -95,7 +95,11 @@ export function equipmentValue(data: MarketEvidence, now: number) {
             ? "Unconfirmed player estimate"
             : "";
   return {
-    amount: amount ?? null,
+    amount:
+      reason === "Conflicting sale evidence" ||
+      reason === "Unreliable sale conversion"
+        ? null
+        : (amount ?? null),
     currencyId,
     at: source?.at ?? null,
     source: source?.type ?? null,

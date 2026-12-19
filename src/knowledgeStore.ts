@@ -9,6 +9,7 @@ import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
   impactReview,
+  modifierGroups,
   withActions,
   withClasses,
   facts,
@@ -77,6 +78,7 @@ const snapshot = z.strictObject({
   reuse: z.string().min(1),
   rules: digest.optional(),
   origin: z.string().min(1),
+  retiredGroups: z.array(z.string().min(1)).optional(),
   exclusions: z
     .array(
       z.strictObject({
@@ -356,6 +358,15 @@ export function loadKnowledge(
                     label: old.label,
                     ...(old.kind === "base" ? { category: old.category } : {}),
                   });
+              // A physically removed tier may still be named by a surviving build.
+              // Retain its group for validation only, never for rolling or scoring.
+              const retiredGroups = new Set(current.retiredGroups);
+              for (const old of rows)
+                if (removed.has(old.id))
+                  for (const group of modifierGroups(old))
+                    retiredGroups.add(group);
+              if (retiredGroups.size)
+                proposed.retiredGroups = [...retiredGroups].sort();
               if (excluded.size) proposed.exclusions = [...excluded.values()];
             }
             diagnostic = unsupportedEffect(proposed.rows);
@@ -364,10 +375,19 @@ export function loadKnowledge(
               removed,
               pool,
               "validation",
+              undefined,
+              proposed.retiredGroups,
             );
             diagnostic = "";
             if (change.rollback) {
-              const prior = resolveKnowledge(rows, removed, pool, "prior");
+              const prior = resolveKnowledge(
+                rows,
+                removed,
+                pool,
+                "prior",
+                undefined,
+                current.retiredGroups,
+              );
               for (const excluded of prior.retired)
                 if (!next.retired.has(excluded)) throw Error("Unsafe rollback");
             }
@@ -400,6 +420,8 @@ export function loadKnowledge(
       removed,
       { ...pool, source, reuse, checked },
       key(current.rules ?? id),
+      undefined,
+      current.retiredGroups,
     );
     for (const x of current.exclusions ?? []) {
       if (x.category) selection.blockedBases.add(x.category + ":" + x.name);
@@ -563,6 +585,9 @@ export function reviewInfo(home: string) {
         ? [...previous.values(), ...proposal]
         : proposal;
     const excluded = new Set([...base.removed, ...row.remove.map((x) => x.id)]);
+    const buildNames = new Map(
+      after.filter((x) => x.kind === "build").map((x) => [x.id, x.name]),
+    );
     for (const result of impactReview(
       base.rows,
       after,
@@ -570,7 +595,8 @@ export function reviewInfo(home: string) {
       excluded,
       missing,
     )) {
-      changes.push("Affected · " + result.id);
+      const name = buildNames.get(result.id);
+      changes.push("Affected · " + result.id + (name ? " · " + name : ""));
       changes.push(
         result.status +
           " · " +

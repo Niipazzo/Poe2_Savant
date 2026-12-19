@@ -147,6 +147,12 @@ export function checkStrategy(
       throw Error("Invalid strategy action");
   }
 }
+export function usableRecipeAction(
+  program: Program | undefined,
+  rarity: string,
+) {
+  return !!program && !program.rescan && program.from === rarity;
+}
 export function compileRecipe(
   record: RecipeRecord,
   knownActions: Set<string>,
@@ -194,8 +200,7 @@ export function compileRecipe(
       )
         throw Error("Unknown recipe dependency");
       const program = alt.action ? programs.get(alt.action) : undefined;
-      if (alt.action && (!program || program.rescan || program.from !== rarity))
-        continue;
+      if (alt.action && !usableRecipeAction(program, rarity)) continue;
       const keys = [...(program?.inputs.map((i) => i.id) ?? []), ...alt.inputs];
       if (keys.some((id) => !currencies.has(id))) continue;
       ids.push(keys);

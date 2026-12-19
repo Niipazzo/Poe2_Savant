@@ -16,6 +16,7 @@ import {
   routeSeed,
   checkStrategy,
   compileRecipe,
+  usableRecipeAction,
 } from "./routeData";
 import { resourceNames } from "./resources";
 import {
@@ -305,7 +306,7 @@ function semanticGoals(row: Entity) {
   if (row.kind === "strategy") return row.goals.map((g) => g.groups);
   return [];
 }
-function modifierGroups(row: Entity) {
+export function modifierGroups(row: Entity) {
   return row.kind === "modifier"
     ? [row.definition?.group, row.tier?.group].filter((g): g is string => !!g)
     : [];
@@ -408,6 +409,19 @@ export function impactReview(
     unresolved = paths(missing);
   const index = new Map(after.map((row) => [row.id, row]));
   const unavailable = new Set(removed);
+  const programs = new Map<string, Program>();
+  for (const row of after)
+    if (row.kind === "action" && !removed.has(row.id)) {
+      try {
+        programs.set(
+          row.id,
+          compileAction(row, (id) => id),
+        );
+      } catch {
+        // Unsupported programs remain reviewable. Activation enforces the registry.
+        unavailable.add(row.id);
+      }
+    }
   const hard = new Map<string, string[]>();
   for (const row of after) {
     for (const ref of requiredFacts(row, (x) => classes.get(x) ?? x)) {
@@ -435,10 +449,13 @@ export function impactReview(
     if (
       row.kind === "recipe" &&
       row.steps.some((step) => {
-        const lost = step.alternatives.map((a) =>
-          [...a.inputs, ...(a.action ? [a.action] : [])].some((id) =>
-            unavailable.has(id),
-          ),
+        const lost = step.alternatives.map(
+          (a) =>
+            (!!a.action &&
+              !usableRecipeAction(programs.get(a.action), step.rarity)) ||
+            [...a.inputs, ...(a.action ? [a.action] : [])].some((id) =>
+              unavailable.has(id),
+            ),
         );
         return row.recovery.onUnavailable === "stop"
           ? lost.some(Boolean)
@@ -487,6 +504,7 @@ export function resolveKnowledge(
   pool: Pool,
   revision: string,
   registry: OperationRegistry = operations,
+  retiredGroups: readonly string[] = [],
 ) {
   if (!selection.format) rows = withClasses(rows);
   const acquisition: Acquisition = {
@@ -788,13 +806,7 @@ export function resolveKnowledge(
   const programs = new Map(actions.map((a) => [a.id, a]));
   const strategies = rows.filter((r) => r.kind === "strategy");
 
-  const groups = new Set(
-    rows.flatMap((r) =>
-      r.kind === "modifier"
-        ? [r.tier?.group, r.definition?.group].filter((g): g is string => !!g)
-        : [],
-    ),
-  );
+  const groups = new Set([...retiredGroups, ...rows.flatMap(modifierGroups)]);
   const liveGroups = new Set(
     [...active.mods, ...book.mods].map((m) => m.group),
   );

@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import {
+  compareRelease,
   valueMarket,
   type Observation,
 } from "../packages/adapters/capabilities";
@@ -14,6 +15,8 @@ import {
 import { catalogue } from "../src/definitions";
 import { names } from "../src/exchangeCatalogue";
 import { reference } from "../src/pools";
+import { hash } from "../src/knowledgeStore";
+import { release } from "../src/gameContext";
 import { buildSamples } from "./buildSamples";
 const now = 4000000;
 const scope = { league: "L", patch: "P", unit: "coin" };
@@ -81,6 +84,10 @@ it.each(["gross", "net"] as const)(
         if (value === 40) expect(x.amount).toBe(policy === "gross" ? 40 : 36);
         expect(x.asks).toEqual([500]);
       }
+      expect(studio.amount).toBe(sdk.amount);
+      expect(
+        projectSales(projectSales(items, policy, 0.1), policy, 0.1),
+      ).toEqual(projectSales(items, policy, 0.1));
       expect(items[0]!.converted).toBe(40);
     }
   },
@@ -138,6 +145,35 @@ it("previews the seeded group loss before both builds disappear", () => {
       .map((r) => r.id),
   );
   expect(removed.size).toBe(9);
+  const preview = (confirmed: string[]) => {
+    const body = JSON.stringify(rows.filter((x) => !removed.has(x.id)));
+    const manifest = JSON.stringify({
+      ...release,
+      sequence: 1,
+      capabilities: ["builds"],
+      knowledge: hash(body),
+      format: "catalogue-v1",
+      source: "https://example.org/audit",
+      permission: "private-local",
+      verified: true,
+      checked: "2026-01-01",
+    });
+    return compareRelease(
+      JSON.stringify(rows),
+      manifest,
+      body,
+      { sequence: 0, id: "bundled" },
+      confirmed,
+    ).impact.filter((x) => x.id.startsWith("build:"));
+  };
+  expect(preview([]).map((x) => x.status)).toEqual([
+    "unresolved",
+    "unresolved",
+  ]);
+  expect(preview([...removed]).map((x) => x.status)).toEqual([
+    "disabled",
+    "disabled",
+  ]);
   const resolve = (ids: Set<string>) =>
     resolveKnowledge(rows, ids, reference, "fixture").builds.map(
       (x) => x.build.id,
@@ -177,6 +213,10 @@ it("previews the seeded group loss before both builds disappear", () => {
     .find((x) => x.group === "IncreasedLife")!;
   life.alternatives = ["IncreasedMana"];
   expect(resolve(removed)).toEqual(before);
+  expect(preview([...removed]).map((x) => x.substitutes)).toEqual([
+    ["IncreasedMana"],
+    ["IncreasedMana"],
+  ]);
   expect(predict(removed).map((x) => x.substitutes)).toEqual([
     ["IncreasedMana"],
     ["IncreasedMana"],

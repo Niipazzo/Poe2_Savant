@@ -134,37 +134,58 @@ it("distinguishes unconfirmed omissions, changed facts and additions before appr
     f.close();
   }
 });
-it("shows indirect losses before approval and preserves confirmed withdrawals through rollback @smoke", () => {
-  const f = fixture();
-  try {
-    const rows = [...f.rows(), ...buildSamples()];
-    expect(f.apply({}, rows).builds).toHaveLength(2);
-    const snapshot = f.snapshot().snapshot;
-    const remove = rows
-      .filter(
-        (r) =>
-          r.kind === "modifier" &&
-          [r.tier?.group, r.definition?.group].includes("IncreasedLife"),
-      )
-      .map((x) => ({ id: x.id, reason: "removed" }));
-    expect(remove).toHaveLength(9);
-    f.apply({ remove }, undefined, false);
-    const review = reviewInfo(f.home)!;
-    for (const id of ["build:echo", "build:plain"])
-      expect(
-        review.changes.some(
-          (x) =>
-            x.startsWith("disabled · ") &&
-            x.endsWith("archetype:runner → " + id),
-        ),
-      ).toBe(true);
-    approveReview(f.home, review.digest);
-    expect(f.open().builds).toHaveLength(0);
-    expect(f.apply({ rollback: snapshot }).builds).toHaveLength(0);
-  } finally {
-    f.close();
-  }
-});
+it.each([true, false])(
+  "shows indirect losses before approval and preserves confirmed withdrawals through rollback (omit %s) @smoke",
+  (omit) => {
+    const f = fixture();
+    try {
+      const rows = [...f.rows(), ...buildSamples()];
+      expect(f.apply({}, rows).builds).toHaveLength(2);
+      const snapshot = f.snapshot().snapshot;
+      const remove = rows
+        .filter(
+          (r) =>
+            r.kind === "modifier" &&
+            [r.tier?.group, r.definition?.group].includes("IncreasedLife"),
+        )
+        .map((x) => ({ id: x.id, reason: "removed" }));
+      expect(remove).toHaveLength(9);
+      f.apply(
+        { remove },
+        omit
+          ? rows.filter((x) => !remove.some((r) => r.id === x.id))
+          : undefined,
+        false,
+      );
+      const review = reviewInfo(f.home)!;
+      expect(review.changes).toEqual(
+        expect.arrayContaining([
+          "Affected · build:echo · Echo runner",
+          "Affected · build:plain · Plain runner",
+        ]),
+      );
+      for (const id of ["build:echo", "build:plain"])
+        expect(
+          review.changes.some(
+            (x) =>
+              x.startsWith("disabled · ") &&
+              x.endsWith("archetype:runner → " + id),
+          ),
+        ).toBe(true);
+      approveReview(f.home, review.digest);
+      const activated = f.open();
+      expect(activated.status).toBe(
+        omit ? "Activated" : "Confirmed exclusions",
+      );
+      expect(activated.builds).toHaveLength(0);
+      const rollback = f.apply({ rollback: snapshot });
+      expect(rollback.status).toBe("Rolled back");
+      expect(rollback.builds).toHaveLength(0);
+    } finally {
+      f.close();
+    }
+  },
+);
 function fixture() {
   const home = mkdtempSync(join(tmpdir(), "active-"));
   const file = (id: string) => join(home, "knowledge-" + id + ".json");
