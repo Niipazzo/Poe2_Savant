@@ -13,7 +13,7 @@ import {
 } from "./actionPrograms";
 export { rolls };
 import { scopeError } from "./gameContext";
-import { zeroWeight, type PoolView, type Tier } from "./pools";
+import { allowed, zeroWeight, type PoolView, type Tier } from "./pools";
 
 export type Action = (typeof rolls)[number]["id"];
 export type RollModel = {
@@ -110,7 +110,7 @@ export function changeTargets(
             t.bounds[0]![0] !== t.bounds[0]![1],
         );
   if (mode === "replace" && !change.sequential && rarity !== "Rare") return [];
-  if (installed.length < 2 || installed.some((t) => t.adds.length)) return [];
+  if (installed.length < 2) return [];
   return installed.filter(
     (t) => canChange(t.group, protectedGroups) && (!side || t.side === side),
   );
@@ -438,6 +438,35 @@ export function initialAction(rarity: string, occupied: number): Action {
         : "regal";
 }
 
+export function remainingPool(
+  input: NonNullable<View["input"]>,
+  installed: Tier[],
+) {
+  if (
+    !layout(
+      input,
+      input.rarity,
+      installed.map((t) => t.group),
+    )
+  )
+    return { reason: "Removal breaks container requirement." } as const;
+  for (const t of installed) {
+    const otherTags = new Set([
+      ...input.baseTags,
+      ...installed.filter((x) => x !== t).flatMap((x) => x.adds),
+    ]);
+    if (!allowed(t, otherTags))
+      return { reason: "Removal breaks a required spawn tag." } as const;
+  }
+  const tags = new Set([
+    ...input.baseTags,
+    ...installed.flatMap((t) => t.adds),
+  ]);
+  const tiers = [...input.tiers, ...input.removalExtras].filter((t) =>
+    allowed(t, tags),
+  );
+  return { reason: "", tags: [...tags], tiers } as const;
+}
 export function replacementChoices(
   view: View,
   program: Program,
@@ -456,14 +485,8 @@ export function replacementChoices(
   )
     return [];
   const installed = input.installed.filter((t) => t !== removed);
-  if (
-    !layout(
-      input,
-      input.rarity,
-      installed.map((t) => t.group),
-    )
-  )
-    return [];
+  const remaining = remainingPool(input, installed);
+  if (remaining.reason) return [];
   const occupied = { ...input.occupied };
   if (!container(input, input.rarity, removed.group)) occupied[removed.side]--;
   const addition = { ...program };
@@ -471,7 +494,13 @@ export function replacementChoices(
   const next = programPool(
     {
       ...view,
-      input: { ...input, installed, occupied },
+      input: {
+        ...input,
+        installed,
+        occupied,
+        tags: [...remaining.tags],
+        tiers: remaining.tiers,
+      },
       blocked: installed.map((t) => t.group),
     },
     addition,
@@ -480,5 +509,7 @@ export function replacementChoices(
   );
   return next.reason
     ? []
-    : next.rows.filter((t) => t.adds.every((tag) => input.tags.includes(tag)));
+    : next.rows.filter((t) =>
+        t.adds.every((tag) => remaining.tags.includes(tag)),
+      );
 }

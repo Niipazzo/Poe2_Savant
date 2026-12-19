@@ -1,7 +1,9 @@
-import { container, layout } from "./identities";
+import { container } from "./identities";
 import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import {
+  remainingPool,
+  chance,
   changeTargets,
   replacementChoices,
   selectedProgram,
@@ -11,7 +13,7 @@ import {
   rolls,
   type View,
 } from "./actionPools";
-import { type Tier, allowed } from "./pools";
+import { type Tier } from "./pools";
 import { type Variant } from "./crafting";
 
 import { rollExample, canChange } from "./actionPrograms";
@@ -74,6 +76,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   const originalIndices: (number | null)[] = before.map((_, i) => i);
   const rarity = !rule || rule.to === "Same" ? input?.rarity : rule.to;
   const values: number[] = [];
+  let mass: number | null = null;
   const result = (reason = "", choices: Tier[] = []) => ({
     currency,
     reason,
@@ -84,6 +87,13 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     values,
     rarity,
     used: reason ? 0 : 1,
+    stop:
+      reason ||
+      (mode ? "Verify " + mode + " in game and rescan before continuing." : ""),
+    mass: reason ? null : mass,
+    inputIds: custom?.inputs.map((i) => i.id) ?? [
+      view.resources?.find((r) => r.name === currency)?.id ?? currency,
+    ],
     inputs: custom?.inputs.map((i) => i.name) ?? [currency],
     selectRange: mode === "reroll",
     selectRemoval: mode === "replace" || mode === "remove",
@@ -168,34 +178,12 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       return result();
     }
     after.splice(remove, 1);
-    if (
-      !layout(
-        input,
-        input.rarity,
-        after.map((t) => t.group),
-      )
-    )
-      return result("Removal breaks container requirement.");
+    const remaining = remainingPool(input, after);
+    if (remaining.reason) return result(remaining.reason);
     originalIndices.splice(remove, 1);
-    const tags = new Set([...input.baseTags, ...after.flatMap((t) => t.adds)]);
-    if (
-      after.some(
-        (t) =>
-          !allowed(
-            t,
-            new Set([
-              ...input.baseTags,
-              ...after.filter((x) => x !== t).flatMap((x) => x.adds),
-            ]),
-          ),
-      )
-    )
-      return result("Removal breaks a required spawn tag.");
     if (mode === "remove") return result();
-    activeTags = [...tags];
-    tiers = [...input.tiers, ...input.removalExtras].filter((t) =>
-      allowed(t, tags),
-    );
+    activeTags = [...remaining.tags];
+    tiers = remaining.tiers;
   }
   const count = step === "alchemy" ? 4 : 1;
   if (ids.length > count) return result("Too many additions.");
@@ -245,6 +233,14 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       );
     const chosen = choices.find((t) => t.id === ids[i]);
     if (!chosen) return result("Ineligible modifier.");
+    if (count === 1 && !mode)
+      mass = chance(
+        pool,
+        chosen.group,
+        input.model,
+        undefined,
+        chosen.id,
+      ).value;
     after.push(chosen);
     originalIndices.push(null);
   }

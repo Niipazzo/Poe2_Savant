@@ -1,3 +1,4 @@
+import { simulateDetailed } from "../packages/adapters/capabilities";
 import { guidanceActions } from "../src/actionPools";
 import { guide } from "../src/strategies";
 import { analyse } from "../src/catalogue";
@@ -330,6 +331,35 @@ it("resolves a constrained replacement on the intermediate item and spends once"
   expect(preview(view, row.id, { remove: 1 - remove }).used).toBe(0);
   const page = expand(config, startTree(config), row.id);
   expect(page.branches.length).toBe(p.choices.length);
+  const simulateScan = (scan: string, ids: string[] = []) =>
+    simulateDetailed(
+      JSON.stringify([...base, token, row]),
+      scan,
+      row.id,
+      { remove, ids },
+      { [token.id]: 3 },
+    );
+  const options = simulateScan(route.pair);
+  expect(options.choices).toEqual(p.choices.map((t) => t.id));
+  const projected = simulateScan(route.pair, [options.choices[0]!]);
+  expect(projected.after).toEqual(
+    page.branches[0]!.state.installed.map((t) => t.id),
+  );
+  expect(projected.stop).toBe(page.branches[0]!.state.stop);
+  expect(projected.cost).toBe(6);
+  expect(projected.mass).toBeNull();
+  expect(simulateScan(route.hit).eligible).toBe(false);
+  const search = discover(
+    { ...config, goal: "IncreasedLife" },
+    startTree(config),
+    20,
+  );
+  expect(search.paths.find((x) => x.first === row.id)).toMatchObject({
+    cost: 6,
+    risk: true,
+    uncertain: true,
+    stop: projected.stop,
+  });
   for (const b of page.branches) {
     expect(b.state.spent).toBe(6);
     expect(b.state.installed.at(-1)?.group).toBe("IncreasedLife");

@@ -1,6 +1,8 @@
 import { coversInputs } from "./currencyService";
 import { choices, expand, type Config, type State } from "./simulation";
 type Path = {
+  stop?: string;
+  mass?: number | null;
   first: string;
   steps: string[];
   cost: number | null;
@@ -91,8 +93,11 @@ export function discover(
             steps: route,
             cost: next.spent,
             inputs: next.used,
-            risk,
-            uncertain,
+            risk: risk || action.search === "recovery",
+            ...(action.program?.change?.sequential
+              ? { stop: next.stop, mass: next.mass }
+              : {}),
+            uncertain: uncertain || !!action.program?.change?.sequential,
           });
           found.add(id);
           break;

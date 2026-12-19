@@ -304,6 +304,82 @@ export type Projection = {
   cost: number | null;
   outcomes: { group: string; mass: number | null; item: ItemState }[];
 };
+import { resolveKnowledge } from "../../src/knowledge";
+import { reference, resolvePool } from "../../src/pools";
+import { parseItem } from "../../src/parser";
+import { release } from "../../src/gameContext";
+import { preview } from "../../src/preview";
+export function simulateDetailed(
+  activeExport: string,
+  scan: string,
+  action: string,
+  selection: {
+    remove?: number;
+    ids?: string[];
+    variant?: "Base" | "Greater" | "Perfect";
+    edge?: "low" | "high";
+  },
+  prices: Record<string, number>,
+  retired?: string[],
+): {
+  eligible: boolean;
+  reason: string;
+  stop: string;
+  choices: string[];
+  after: string[];
+  rarity: string;
+  inputs: string[];
+  cost: number | null;
+  mass: number | null;
+  values: number[];
+  originalIndices: (number | null)[];
+} {
+  const active = resolveKnowledge(
+    facts.nonempty().parse(JSON.parse(activeExport)),
+    new Set(z.array(id).parse(retired ?? [])),
+    reference,
+    "projection",
+  );
+  const item = parseItem(z.string().parse(scan), active.acquisition);
+  if (item.status !== "Item")
+    throw Error("A supported equipment scan is required");
+  const view = {
+    ...resolvePool([active.pool], item, release),
+    actions: active.actions,
+    retired: [...active.retired],
+    resources: [...active.resources.values()],
+    techniques: active.acquisition.classes.get(item.category)?.techniques ?? [],
+    unavailable: [...active.blocked],
+  };
+  const pick = z
+    .strictObject({
+      remove: z.int().nonnegative().optional(),
+      ids: z.array(id).max(32).optional(),
+      variant: z.enum(["Base", "Greater", "Perfect"]).optional(),
+      edge: z.enum(["low", "high"]).optional(),
+    })
+    .parse(selection);
+  const p = preview(view, id.parse(action), {
+    remove: pick.remove,
+    ...(pick.ids ? { ids: pick.ids } : {}),
+    ...(pick.variant ? { variant: pick.variant } : {}),
+    ...(pick.edge ? { edge: pick.edge } : {}),
+  });
+  const inputs = p.inputIds;
+  return {
+    eligible: !!p.used,
+    reason: p.reason,
+    stop: p.stop,
+    choices: p.choices.map((t) => t.id),
+    after: (p.used ? p.after : p.before).map((t) => t.id),
+    rarity: p.used ? (p.rarity ?? item.rarity) : item.rarity,
+    inputs,
+    cost: p.used ? cost(inputs, z.record(id, pos).parse(prices)) : null,
+    mass: p.mass,
+    values: p.used ? p.values : [],
+    originalIndices: p.used ? p.originalIndices : p.before.map((_, i) => i),
+  };
+}
 export function simulate(
   item: ItemState,
   action: Action,

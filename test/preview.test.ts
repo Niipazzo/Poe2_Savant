@@ -194,6 +194,53 @@ it("recomputes spawn eligibility and both slot counts after removal on a full Ra
   const next = preview(view, "chaos", { remove: 2 });
   expect(next.choices.every((t) => t.side === "Prefix")).toBe(true);
   expect(next.choices).toContainEqual(hidden);
+  const sequence = compileAction(
+    {
+      id: "action:swap",
+      name: "Swap",
+      costs: ["charge"],
+      from: "Rare",
+      conditions: { level: 1, categories: [], tags: [] },
+      effects: [
+        { op: "side", value: "Prefix" },
+        { op: "remove", value: "any" },
+        { op: "add", value: 0 },
+      ],
+    },
+    (x) => x,
+  );
+  const scoped = { ...view, actions: [sequence] };
+  expect(preview(scoped, sequence.id, { remove: 2 }).choices).toContainEqual(
+    hidden,
+  );
+  expect(
+    preview(scoped, sequence.id, { remove: 2, ids: [hidden.id] }).after.at(-1),
+  ).toEqual(hidden);
+  const input = structuredClone(view.input!);
+  input.states = [
+    {
+      rarity: "Rare",
+      named: true,
+      Prefix: 3,
+      Suffix: 3,
+      transitions: [],
+      containers: [
+        { id: "parent", groups: [robust.group], limit: 1 },
+        {
+          id: "child",
+          groups: [input.installed[1]!.group],
+          requires: "parent",
+          limit: 1,
+        },
+      ],
+    },
+  ];
+  expect(preview({ ...scoped, input }, sequence.id, { remove: 2 }).used).toBe(
+    0,
+  );
+  expect(
+    replacementChoices({ ...scoped, input }, sequence, input.installed[2]!),
+  ).toEqual([]);
   expect(
     preview(view, "chaos", { remove: 2, variant: "Perfect" }).choices,
   ).not.toContainEqual(hidden);

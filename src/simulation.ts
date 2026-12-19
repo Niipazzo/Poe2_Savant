@@ -181,7 +181,9 @@ export function choices(c: Config, s: State) {
           program,
           ...(!program.rescan && !program.change
             ? { search: "roll" as const }
-            : {}),
+            : program.change?.sequential && !s.hidden
+              ? { search: "recovery" as const }
+              : {}),
         },
       );
     }
@@ -476,19 +478,25 @@ export function expand(
               remove,
               ids: [choice.id],
             });
+            if (cancelled() || out.branches.length >= Math.min(160, c.limit)) {
+              out.reason = cancelled() ? "Cancelled" : "Branch limit";
+              out.unexplored = null;
+              return;
+            }
             if (result.used)
               push(
                 "Replace " + t.name + " with " + choice.name,
-                choice.group === c.goal ? "Hit" : "Recovery",
+                choice.group === c.goal && choice.level >= c.floor
+                  ? "Hit"
+                  : "Recovery",
                 {
-                  stop,
+                  stop: result.stop,
                   installed: result.after,
-                  original: [
-                    ...s.original.filter((_, k) => k !== remove),
-                    null,
-                  ],
+                  original: result.originalIndices.map((k) =>
+                    k === null ? null : (s.original[k] ?? null),
+                  ),
                 },
-                null,
+                result.mass,
               );
           }
           return;
@@ -570,7 +578,7 @@ export function expand(
           : priority(t) === 1
             ? "Partial"
             : "Miss";
-      const p = odds?.value ?? null;
+      const p = known ? transition.mass : null;
       shown += p ?? 0;
       push(
         t.name + " · " + t.lines.join(" / "),
