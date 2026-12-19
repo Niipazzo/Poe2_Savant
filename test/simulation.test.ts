@@ -2,7 +2,8 @@ import { it, expect } from "vitest";
 import { parseItem } from "../src/parser";
 import { resolvePool, reference, type Tier } from "../src/pools";
 import { exchangeLeague } from "../src/prices";
-import { startTree, expand, type Config } from "../src/simulation";
+import { preview } from "../src/preview";
+import { choices, startTree, expand, type Config } from "../src/simulation";
 import { route } from "./item-samples";
 function config(text = route.start): Config {
   const item = parseItem(text);
@@ -261,4 +262,17 @@ it("does not offer another life essence on a Magic item with life", () => {
       a.name.includes("Essence of the Body"),
     ),
   ).toBe(false);
+});
+
+it("excludes retired inputs from previews, branches and omens", () => {
+  const c = config(route.hit);
+  const state = { ...startTree(c), hidden: "Suffix" as const };
+  expect(choices(c, state).some((a) => a.id === "echo")).toBe(true);
+  c.view = {
+    ...c.view,
+    unavailable: ["Omen of Abyssal Echoes", "Divine Orb", "Orb of Annulment"],
+  };
+  expect(choices(c, state).some((a) => a.id === "echo")).toBe(false);
+  for (const step of ["annul", "divine"] as const)
+    expect(preview(c.view, step).reason).toMatch(/unavailable/);
 });

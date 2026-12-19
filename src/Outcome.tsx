@@ -7,7 +7,8 @@ import { initialAction, type View } from "./actionPools";
 export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const display = usePriceDisplay();
   const input = view.input;
-  const [step, choose] = useState<Step>(
+  const available = actions.filter((a) => !view.unavailable?.includes(a.name));
+  const [selected, choose] = useState<Step>(
     initialAction(snap.item.rarity, input?.installed.length ?? 0),
   );
   const [sel, set] = useState<Selection>({});
@@ -16,6 +17,8 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
     set(next);
     search("");
   };
+  const step = available.find((a) => a.id === selected)?.id ?? available[0]?.id;
+  if (!step) return null;
   const p = preview(view, step, sel);
   const price = snap.costs[p.currency];
   const ids = sel.ids ?? [];
@@ -42,7 +45,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
             reset({});
           }}
         >
-          {actions.map((a) => (
+          {available.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
             </option>

@@ -253,7 +253,9 @@ export function choices(c: Config, s: State) {
           ) ?? list.at(-1)));
     if (best) list.unshift(...list.splice(list.indexOf(best), 1));
   }
-  return list;
+  return list.filter((choice) =>
+    choice.inputs.every((name) => !view.unavailable?.includes(name)),
+  );
 }
 function guidance(c: Config, s: State) {
   if (s.stop) return s.stop;

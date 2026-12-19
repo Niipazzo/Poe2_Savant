@@ -467,6 +467,22 @@ export const library = [
   league: exchangeLeague,
 }));
 export type Entry = (typeof library)[number];
+export function availableRecipes(unavailable: readonly string[] = []) {
+  if (!unavailable.length) return library;
+  return library.flatMap((recipe) => {
+    const steps = recipe.steps.map((step) => ({
+      ...step,
+      choices: step.choices.filter((choice) =>
+        choice.every((name) => !unavailable.includes(name)),
+      ),
+    }));
+    return steps.some(
+      (s, i) => !s.choices.length && recipe.steps[i]!.choices.length,
+    )
+      ? []
+      : [{ ...recipe, steps }];
+  });
+}
 export type Match = { id: string; step: number; options: Advice["rows"] };
 export function requirements(r: Entry) {
   return [
@@ -498,7 +514,7 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
     ),
   );
   const out: Match[] = [];
-  for (const recipe of library) {
+  for (const recipe of availableRecipes(view?.unavailable)) {
     if (
       (recipe.id === "R-DESECRATE-LAST-SLOT" &&
         input.occupied.Prefix + input.occupied.Suffix >= 6) ||

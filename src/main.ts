@@ -1,3 +1,5 @@
+import { release } from "./gameContext";
+import { loadKnowledge } from "./knowledgeStore";
 import { captureRates } from "./captureRates";
 import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
@@ -60,7 +62,7 @@ import { overlaySize, position, trayMenu } from "./desktop";
 import { openStorage } from "./storage";
 
 import { analyse } from "./catalogue";
-import { loadCatalogue, revision as catalogueRevision } from "./definitions";
+import { loadCatalogue } from "./definitions";
 import { shortcuts } from "./windows";
 
 async function start() {
@@ -82,9 +84,11 @@ async function start() {
     join(home, "knowledge.sqlite"),
     join(workerRoot, "storage-worker.js"),
   );
-  const book = await loadCatalogue(storage);
+  const bootstrap = await loadCatalogue(storage);
   const lifecycle: { knowledgeChanged?: () => void } = {};
-  let pools = await loadPools(home, storage);
+  const defaults = await loadPools(home, storage);
+  let active = loadKnowledge(home, bootstrap, defaults[0]!);
+  let pools = [active.pool];
   if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
     let view: BuilderView = {
       status: "Starting local builder",
@@ -100,13 +104,31 @@ async function start() {
         "developer",
         "builder.cjs",
       ),
-      { workerData: { home, defaults: pools } },
+      { workerData: { home, defaults } },
     );
     builder.on(
       "message",
       (message: { pools: typeof pools; view: BuilderView }) => {
-        pools = message.pools;
         view = message.view;
+        if (active.locked) {
+          view = {
+            ...view,
+            busy: false,
+            unavailable: true,
+            canUndo: false,
+            status: active.status,
+          };
+          return;
+        }
+        const next = selectPool(message.pools, release);
+        if (!next) return;
+        try {
+          active = loadKnowledge(home, bootstrap, next);
+          pools = [active.pool];
+        } catch {
+          view = { ...view, status: "Quarantined incompatible knowledge" };
+          return;
+        }
         lifecycle.knowledgeChanged?.();
       },
     );
@@ -374,6 +396,7 @@ async function start() {
   }
   function state(): BenchState {
     return {
+      unavailable: [...active.blocked],
       session,
       latest: candidate,
       next: candidate ? nextPlan : undefined,
@@ -445,7 +468,7 @@ async function start() {
     },
   };
   let game = await sourceContext.detect();
-  let market = marketBook(storage, game);
+  let market = marketBook(storage, game, active);
   let leagues = (await savedPrices(storage))?.leagues ?? [];
   function chooseLeague(selected: string) {
     return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
@@ -566,7 +589,7 @@ async function start() {
             if (!scan) return;
             const currentGuide = guide(
               scan,
-              analyse(scan, book),
+              analyse(scan, active.book),
               context,
               modifierConflict,
             );
@@ -647,6 +670,14 @@ async function start() {
                     staleCosts,
                   })
                 : undefined;
+            if (advice)
+              advice.rows = advice.rows.filter((row) =>
+                row.inputs.every(
+                  (input) =>
+                    !active.retired.has(input.id) &&
+                    !active.blocked.has(input.name),
+                ),
+              );
             candidate = current();
             if (
               session &&
@@ -981,10 +1012,17 @@ async function start() {
   app.on("before-quit", journal.reset);
   function inspectionScope() {
     const scope = currentMarket();
-    return gameContext(sourceContext, game, scope, scan ?? {});
+    const context = gameContext(sourceContext, game, scope, scan ?? {});
+    const blocked =
+      scan && active.blockedBases.has(scan.category + ":" + scan.base);
+    return {
+      ...context,
+      unavailable: [...active.blocked],
+      error: blocked ? "Retired equipment base. Manual Review." : context.error,
+    };
   }
   function prepareInspection(result: Equipment) {
-    const summary = analyse(result, book);
+    const summary = analyse(result, active.book);
     const scope = inspectionScope(); // Includes scan identity checks.
     const evidenceReport = evaluateEvidence(
       result,
@@ -1001,7 +1039,12 @@ async function start() {
       scope,
       modifierConflict,
     );
-    rollView = { ...pool, preview, reason: scope.error ?? pool.reason };
+    rollView = {
+      ...pool,
+      unavailable: [...active.blocked],
+      preview,
+      reason: scope.error ?? pool.reason,
+    };
     const item = {
       ...result,
       pool: rollView,
@@ -1014,7 +1057,7 @@ async function start() {
     scanDetails =
       result.itemText +
       "\n\nSavant · " +
-      catalogueRevision +
+      active.pool.revision +
       "\n" +
       JSON.stringify({
         pool: {
@@ -1041,6 +1084,7 @@ async function start() {
   }
   let inspectionId = 0;
   lifecycle.knowledgeChanged = () => {
+    market = marketBook(storage, game, active);
     if (inspectionScope().key !== activeKeyForScan) refreshEstimate();
   };
   let detecting: Promise<void> | undefined;
@@ -1058,7 +1102,7 @@ async function start() {
       game?.patch !== detected?.patch
     ) {
       game = detected;
-      market = marketBook(storage, game);
+      market = marketBook(storage, game, active);
       refreshEstimate();
     }
   }
@@ -1255,6 +1299,13 @@ async function start() {
       )
         throw Error("Stale workbench");
       const cmd = input as unknown as Operation;
+      if (
+        cmd.op === "confirm" &&
+        [cmd.currency, ...(cmd.additional ?? [])].some((n) =>
+          active.blocked.has(n),
+        )
+      )
+        throw Error("Retired currency");
       if (cmd.op === "start") {
         if (!candidate || (session && !session.closed))
           throw Error("Cannot start");

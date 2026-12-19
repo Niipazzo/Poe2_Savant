@@ -151,9 +151,17 @@ export function guide(
     !context.error
       ? describeBoots(item, summary)
       : null;
-  const decision: Decision = mismatch
+  const proposal: Decision = mismatch
     ? { outcome: "unknown", reason: description?.reason ?? mismatch }
     : evaluate(item, summary);
+  const unavailable =
+    proposal.action && !actions.some((a) => a.id === proposal.action);
+  const decision: Decision = unavailable
+    ? {
+        outcome: "unknown",
+        reason: "Required currency unavailable. Manual Review.",
+      }
+    : proposal;
   const next =
     actions.find((a) => !a.reason && a.id === decision.action) ?? null;
   // A legal upgrade is independent of the starter route and its profitability.
@@ -173,7 +181,7 @@ export function guide(
     context,
     actions,
     issue,
-    strategy: mismatch ? null : boots,
+    strategy: mismatch || unavailable ? null : boots,
     next,
     outcome: decision.outcome,
     reason: description?.reason ?? decision.reason,

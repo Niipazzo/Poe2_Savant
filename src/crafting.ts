@@ -68,27 +68,29 @@ export function mechanics(
   const issue =
     context.error ??
     (conflict ? "Conflicting modifier evidence." : uncertainty(item, summary));
-  const actions = currencies.map((currency) => {
-    let reason = issue;
-    if (!reason) {
-      if (item.rarity !== currency.from)
-        reason = "Requires " + currency.from + " equipment.";
-      else if (
-        currency.id === "augment" &&
-        !summary.open?.Prefix &&
-        !summary.open?.Suffix
-      )
-        reason = "Both magic slots are filled.";
-      else if (currency.id === "augment" && !summary.eligible?.length)
-        reason = "No eligible modifier confirmed for this slot.";
-    }
-    const blocked =
-      !issue &&
-      (item.rarity !== currency.from ||
-        (currency.id === "augment" &&
+  const actions = currencies
+    .filter((c) => !scope?.unavailable?.includes(c.name))
+    .map((currency) => {
+      let reason = issue;
+      if (!reason) {
+        if (item.rarity !== currency.from)
+          reason = "Requires " + currency.from + " equipment.";
+        else if (
+          currency.id === "augment" &&
           !summary.open?.Prefix &&
-          !summary.open?.Suffix));
-    return { ...currency, reason, blocked };
-  });
+          !summary.open?.Suffix
+        )
+          reason = "Both magic slots are filled.";
+        else if (currency.id === "augment" && !summary.eligible?.length)
+          reason = "No eligible modifier confirmed for this slot.";
+      }
+      const blocked =
+        !issue &&
+        (item.rarity !== currency.from ||
+          (currency.id === "augment" &&
+            !summary.open?.Prefix &&
+            !summary.open?.Suffix));
+      return { ...currency, reason, blocked };
+    });
   return { actions, issue, context };
 }

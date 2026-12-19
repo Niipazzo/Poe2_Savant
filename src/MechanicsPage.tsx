@@ -32,6 +32,7 @@ export function MechanicsPage() {
   const snap = data?.latest;
   const ctx = snap?.guide.context;
   const rows = rules
+    .filter((rule) => !data?.unavailable?.includes(rule.name))
     .map((rule) => {
       const matched = data?.advice?.rows.find(
         (r) => r.kind !== "Check" && r.inputs.some((i) => i.name === rule.name),

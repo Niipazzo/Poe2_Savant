@@ -15,7 +15,6 @@ import { divineName, currencyPrice, convert, exchangeLeague } from "./prices";
 import { useEffect, useRef, useState } from "react";
 import type { MarketData } from "./market";
 import {
-  materials,
   parsePrices,
   activeTypes as types,
   isUnit,
@@ -68,7 +67,10 @@ function PriceEditor({
 }) {
   const [manual, edit] = useState(false);
   const [bulk, setBulk] = useState(false);
-  const [name, setName] = useState("Divine Orb");
+  const materials = data.supported;
+  const [name, setName] = useState(
+    materials.includes(divineName) ? divineName : (materials[0] ?? ""),
+  );
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Unit>("Ex");
   const [paste, setPaste] = useState("");
@@ -80,7 +82,7 @@ function PriceEditor({
     count = 0;
   if (bulk ? paste : amount) {
     try {
-      count = parsePrices(raw).length;
+      count = parsePrices(raw, materials).length;
     } catch (error) {
       warning = error instanceof Error ? error.message : "Invalid prices";
     }

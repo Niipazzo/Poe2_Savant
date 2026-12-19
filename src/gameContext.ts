@@ -36,7 +36,12 @@ export type GameVersion = Readonly<{
 export type ScopeIdentity = Readonly<{ patch: string; league: string }>;
 export type GameContext = GameVersion &
   ScopeIdentity &
-  Readonly<{ revision: string; key: string; error: string | null }>;
+  Readonly<{
+    unavailable?: readonly string[];
+    revision: string;
+    key: string;
+    error: string | null;
+  }>;
 export type EvaluationId = Readonly<{ key: string; token: number }>;
 export type Scoped<T> = { id: EvaluationId; payload: T };
 export function accepts(active: EvaluationId, reply: EvaluationId) {

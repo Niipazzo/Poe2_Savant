@@ -1,0 +1,221 @@
+import { z } from "zod";
+import type { catalogue } from "./definitions";
+import { release } from "./gameContext";
+import type { Pool } from "./pools";
+
+const text = z.string().trim().min(1).max(1024);
+const strings = z.array(text);
+const ranges = z.array(
+  z.tuple([z.number(), z.number()]).refine(([lo, hi]) => lo <= hi),
+);
+const common = { id: text, requires: strings };
+const modifier = {
+  name: text,
+  group: text,
+  side: z.enum(["Prefix", "Suffix"]),
+  level: z.int().positive(),
+  tags: strings,
+};
+const definition = z
+  .strictObject({
+    ...modifier,
+    classes: strings.min(1),
+    pattern: text,
+    ranges,
+    requiresArmour: z.boolean().optional(),
+  })
+  .refine((m) => m.pattern.split("#").length === m.ranges.length + 1);
+const tier = z.strictObject({
+  ...modifier,
+  id: text,
+  adds: strings,
+  rules: z.array(z.tuple([text, z.boolean()])).min(1),
+  lines: strings.min(1),
+  bounds: ranges,
+  weight: z.strictObject({ kind: z.literal("unknown") }),
+});
+const entity = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("base"),
+    name: text,
+    category: text,
+    defence: text.optional(),
+    tags: strings,
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("modifier"),
+    definition: definition.optional(),
+    tier: tier.optional(),
+  }),
+  z.strictObject({ ...common, kind: z.literal("currency"), name: text }),
+  z.strictObject({ ...common, kind: z.literal("tag"), name: text }),
+]);
+export type Entity = z.infer<typeof entity>;
+export const facts = z.array(entity);
+export const tagId = (tag: string) => "tag:" + tag;
+export function seed(
+  book: typeof catalogue,
+  pool: Pool,
+  currencies: Map<string, string>,
+): Entity[] {
+  const rows = new Map<string, Entity>();
+  function add(row: Entity) {
+    if (rows.has(row.id)) throw Error("Duplicate seed ID " + row.id);
+    rows.set(row.id, row);
+  }
+  const key = (b: { category: string; name: string }) =>
+    "base:" + b.category + ":" + b.name;
+  for (const b of book.bases)
+    add({
+      kind: "base",
+      id: key(b),
+      requires: [],
+      name: b.name,
+      category: b.category,
+      defence: b.defence,
+      tags: [],
+    });
+  // Legacy exports lack IDs for colliding display names. Preserve their existing unavailable state.
+  const counts = new Map<string, number>();
+  for (const b of pool.bases) counts.set(key(b), (counts.get(key(b)) ?? 0) + 1);
+  for (const b of pool.bases) {
+    const id = key(b);
+    if (counts.get(id) !== 1) continue;
+    const existing = rows.get(id);
+    if (existing?.kind === "base") existing.tags = b.tags;
+    else
+      add({
+        kind: "base",
+        id,
+        requires: [],
+        name: b.name,
+        category: b.category,
+        tags: b.tags,
+      });
+  }
+  const modKey = (m: { group: string; name: string }) =>
+    "mod:" + m.group + ":" + m.name;
+  for (const d of book.mods)
+    add({ kind: "modifier", id: modKey(d), requires: [], definition: d });
+  for (const input of pool.mods) {
+    const t = tier.parse(input);
+    const row = rows.get(modKey(t));
+    if (row?.kind === "modifier" && !row.tier) row.tier = t;
+    else add({ kind: "modifier", id: "tier:" + t.id, requires: [], tier: t });
+  }
+  for (const [id, name] of currencies)
+    add({ kind: "currency", id, name, requires: [] });
+  for (const row of rows.values())
+    for (const name of tags(row))
+      if (!rows.has(tagId(name)))
+        add({ kind: "tag", name, id: tagId(name), requires: [] });
+  return facts.parse([...rows.values()]);
+}
+function tags(row: Entity) {
+  if (row.kind === "base") return row.tags;
+  if (row.kind !== "modifier") return [];
+  const t = row.tier;
+  return [
+    ...(row.definition?.tags ?? []),
+    ...(t?.tags ?? []),
+    ...(t?.adds ?? []),
+    ...(t?.rules.map(([tag]) => tag) ?? []),
+  ];
+}
+export function resolveKnowledge(
+  rows: Entity[],
+  removed: ReadonlySet<string>,
+  pool: Pool,
+  revision: string,
+) {
+  const index = new Map<string, Entity>(),
+    unique = new Set<string>();
+  function claim(key: string) {
+    if (unique.has(key)) throw Error("Conflicting identity " + key);
+    unique.add(key);
+  }
+  for (const row of rows) {
+    claim("id:" + row.id);
+    index.set(row.id, row);
+    if (row.kind === "tag" && row.id !== tagId(row.name))
+      throw Error("Invalid tag identity");
+    if (row.kind === "base") {
+      if (!row.defence && !row.tags.length) throw Error("Empty base");
+      claim("base:" + row.category + ":" + row.name);
+    }
+    if (row.kind === "currency") claim("currency:" + row.name);
+    if (row.kind === "modifier") {
+      const { tier: t, definition: d } = row;
+      if (!t && !d) throw Error("Empty modifier");
+      if (t) claim("tier:" + t.id);
+      if (d) claim("mod:" + d.group + ":" + d.name);
+      if (
+        t &&
+        d &&
+        (t.side !== d.side ||
+          t.name !== d.name ||
+          t.group !== d.group ||
+          t.level !== d.level)
+      )
+        throw Error("Conflicting modifier");
+    }
+  }
+  const retired = new Set(removed),
+    done = new Set<string>(),
+    path = new Set<string>();
+  function visit(id: string) {
+    if (done.has(id)) return;
+    const row = index.get(id);
+    if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
+    path.add(id);
+    for (const tag of tags(row))
+      if (index.get(tagId(tag))?.kind !== "tag")
+        throw Error("Missing tag " + tag);
+    for (const ref of [...row.requires, ...tags(row).map(tagId)]) {
+      visit(ref);
+      if (retired.has(ref)) retired.add(id);
+    }
+    path.delete(id);
+    done.add(id);
+  }
+  for (const id of index.keys()) visit(id);
+  const book: typeof catalogue = { bases: [], mods: [] };
+  const active: Pool = {
+    ...pool,
+    revision,
+    patch: release.patch,
+    bases: [],
+    mods: [],
+  };
+  const currencies = new Map<string, string>(),
+    blocked = new Set<string>(),
+    blockedBases = new Set<string>();
+  for (const row of rows) {
+    if (retired.has(row.id)) {
+      if (row.kind === "currency") blocked.add(row.name);
+      if (row.kind === "base") blockedBases.add(row.category + ":" + row.name);
+      continue;
+    }
+    if (row.kind === "currency") currencies.set(row.id, row.name);
+    if (row.kind === "base") {
+      const { name, category, defence, tags } = row;
+      if (defence) book.bases.push({ name, category, defence });
+      if (tags.length) active.bases.push({ name, category, tags });
+    }
+    if (row.kind === "modifier") {
+      if (row.definition) {
+        const { requiresArmour, ...definition } = row.definition;
+        book.mods.push(
+          requiresArmour === undefined
+            ? definition
+            : { ...definition, requiresArmour },
+        );
+      }
+      if (row.tier) active.mods.push(row.tier);
+    }
+  }
+  return { book, pool: active, currencies, blocked, blockedBases, retired };
+}
+export type ActiveKnowledge = ReturnType<typeof resolveKnowledge>;

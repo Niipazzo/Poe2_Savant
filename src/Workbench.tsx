@@ -69,9 +69,11 @@ function cost(text: string) {
   }
 }
 function CurrencyField({
+  unavailable,
   onChange,
   full,
 }: {
+  unavailable: readonly string[];
   onChange: (name: string) => void;
   full: boolean;
 }) {
@@ -79,12 +81,14 @@ function CurrencyField({
   const [open, show] = useState(false);
   const [active, focus] = useState(0);
 
-  const filtered = currencies.filter((n) =>
-    value
-      .toLowerCase()
-      .trim()
-      .split(/\s+/)
-      .every((w) => n.toLowerCase().includes(w)),
+  const filtered = currencies.filter(
+    (n) =>
+      !unavailable.includes(n) &&
+      value
+        .toLowerCase()
+        .trim()
+        .split(/\s+/)
+        .every((w) => n.toLowerCase().includes(w)),
   );
   function select(n: string) {
     onChange(n);
@@ -340,6 +344,7 @@ function Pending({
               ) : (
                 <div className="action-inputs">
                   <CurrencyField
+                    unavailable={data.unavailable ?? []}
                     full={tags.length >= 9}
                     onChange={(name) =>
                       change(

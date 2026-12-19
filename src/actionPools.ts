@@ -28,7 +28,10 @@ export type RollModel = {
   prefix?: number;
 };
 type RuleOut = { tier: Tier; reason: string };
-export type View = PoolView & { preview?: boolean };
+export type View = PoolView & {
+  preview?: boolean;
+  unavailable?: readonly string[];
+};
 export function scopeBlock(pool: View) {
   const { input } = pool;
   if (!input) return pool.reason;
@@ -64,6 +67,12 @@ export function actionPool(
     floor,
   });
   if (!input) return result(pool.reason);
+  if (
+    pool.unavailable?.includes(
+      (variant === "Base" ? "" : variant + " ") + rule.name,
+    )
+  )
+    return result("Currency unavailable in active knowledge.");
   const block = scopeBlock(pool);
   if (block) return result(block);
   if (input.rarity !== rule.from)

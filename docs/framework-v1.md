@@ -1,6 +1,6 @@
 # Framework v1
 
-[Milestone](https://github.com/Niipazzo/Poe2_Savant/milestone/2) · [Binding decision](adr/0006-framework-v1.md) · [Exit checks](quality.md#framework-v1)
+[Milestone](https://github.com/Niipazzo/Poe2_Savant/milestone/2) · [Binding decision](adr/0006-framework-v1.md) · [Exit checks](quality.md#framework-v1) · [Local knowledge review](active-knowledge.md)
 
 This migration takes priority over new feature work. The phases describe planned capabilities. Track completion on GitHub. Start issue branches from `framework-v1` and explicitly target it in phase PRs. Keep master delivery separate.
 

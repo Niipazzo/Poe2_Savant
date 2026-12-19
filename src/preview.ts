@@ -45,6 +45,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     selectRange: step === "divine",
     selectRemoval: step === "chaos" || step === "annul",
   });
+  if (view.unavailable?.includes(currency))
+    return result("Currency unavailable in active knowledge.");
   if (!input) return result(view.reason);
   const block = scopeBlock(view);
   if (block) return result(block);
