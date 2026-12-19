@@ -1146,7 +1146,7 @@ async function fixtureClient(root: string) {
           }));
           b.onLoad({ filter: /gameVersion\.ts$/ }, () => ({
             contents:
-              'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27464856"}:undefined}',
+              'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27491293"}:undefined}',
           }));
           b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
             loader: "ts",

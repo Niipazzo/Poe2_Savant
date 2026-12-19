@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { release, type GameVersion } from "./gameContext";
 export type { GameVersion } from "./gameContext";
 // Steam build -> client display version and independently supported reference family.
-// https://maxdps.com/poe2/patch-notes/1-0-0c-hotfix-3
+// https://maxdps.com/poe2/patch-notes/1-0-0c-hotfix-4
 export function identify(manifest: string): GameVersion | undefined {
   if (
     !/"appid"\s+"2694490"/i.test(manifest) ||
@@ -14,6 +14,8 @@ export function identify(manifest: string): GameVersion | undefined {
   )
     return;
   const build = manifest.match(/"buildid"\s+"(\d+)"/i)?.[1];
+  const target = manifest.match(/"TargetBuildID"\s+"(\d+)"/i)?.[1];
+  if (target && target !== "0" && target !== build) return;
   if (build === release.build)
     return { build, version: release.version, patch: release.patch };
 }
