@@ -1,7 +1,7 @@
 import { container } from "./identities";
 import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
-import { slots, capacity } from "./identities";
+import { capacity } from "./identities";
 import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { cost, type Program } from "./actionPrograms";
@@ -221,7 +221,9 @@ export function choices(c: Config, s: State) {
       }
     }
     const bone = bones.find((b) => b.classes.split("|").includes(i.category));
-    const open = sides.filter((side) => i.occupied[side] < slots(i));
+    const open = sides.filter(
+      (side) => i.occupied[side] < capacity(i, i.rarity)[side],
+    );
     if (rare && !s.hidden && bone && open.length) {
       add({ kind: "reserve" }, "reserve", "Reserve with " + bone.name, [
         bone.name,
@@ -403,7 +405,9 @@ export function expand(
     );
   else if (op.kind === "reserve") {
     const open = sides.filter(
-      (side) => i.occupied[side] < slots(i) && (!op.side || side === op.side),
+      (side) =>
+        i.occupied[side] < capacity(i, i.rarity)[side] &&
+        (!op.side || side === op.side),
     );
     for (const side of open)
       push(
@@ -501,7 +505,6 @@ export function expand(
       null,
     );
   } else if (action.program) {
-    const program = action.program;
     const pool = legalPrograms(view).find(
       (entry) => entry.id === action.id,
     )!.pool;
@@ -536,6 +539,13 @@ export function expand(
         break;
       }
       if (t.adds.some((tag) => !i.tags.includes(tag))) continue;
+      // Commit only a choice the interactive transition accepts.
+      const transition = preview(view, action.id, { ids: [t.id] });
+      if (!transition.used) {
+        out.reason = transition.reason;
+        out.unknown = s.mass;
+        continue;
+      }
       const odds = known
         ? chance(pool, t.group, i.model, undefined, t.id)
         : undefined;
@@ -553,9 +563,9 @@ export function expand(
         t.name + " · " + t.lines.join(" / "),
         result,
         {
-          installed: [...s.installed, t],
+          installed: transition.after,
           original: [...s.original, null],
-          rarity: program.to,
+          rarity: transition.rarity ?? action.program.to,
           estimated: s.estimated || odds?.kind === "Estimated",
           stop: result === "Hit" ? "Stop · target reached" : "",
         },

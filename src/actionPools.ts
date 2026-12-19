@@ -410,6 +410,14 @@ export function replacementChoices(
   )
     return [];
   const installed = input.installed.filter((t) => t !== removed);
+  if (
+    !layout(
+      input,
+      input.rarity,
+      installed.map((t) => t.group),
+    )
+  )
+    return [];
   const occupied = { ...input.occupied };
   if (!container(input, input.rarity, removed.group)) occupied[removed.side]--;
   const addition = { ...program };

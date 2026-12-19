@@ -416,9 +416,15 @@ it("carries a custom rarity and asymmetric capacity through the scan and simulat
     p.choices[0]!.group,
   ]);
   const config = { ...setup().c, view: v };
-  expect(expand(config, startTree(config), action.id).branches.length).toBe(
-    available.length,
-  );
+  const branches = expand(config, startTree(config), action.id).branches;
+  for (const branch of branches) {
+    const chosen = branch.state.installed.at(-1)!;
+    const transition = preview(v, action.id, { ids: [chosen.id] });
+    expect(branch.state.installed).toEqual(transition.after);
+    expect(branch.state.used).toEqual(transition.inputs);
+    expect(branch.state.spent).toBe(6);
+  }
+  expect(branches.length).toBe(available.length);
   const c = { ...setup().c, view };
   const page = expand(c, startTree(c), action.id);
   expect(page.branches.length).toBeGreaterThan(0);
