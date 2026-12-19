@@ -16,7 +16,7 @@ Write release.json as UTF-8 without a BOM. This synthetic example exercises the 
   "patch": "1.0",
   "league": "Fixture A",
   "capabilities": ["inspection", "market", "crafting", "builds"],
-  "knowledge": "9260fa2c1399ca0f93a692deeacaccf72c5c0f0e32f5cd9e4da8960e8863dbb4",
+  "knowledge": "3a66998cdd053323faead359a8c637b6897a5c15b11b24acd42ef282e73f1a31",
   "source": "https://example.org/review",
   "checked": "2026-12-17",
   "permission": "private-local",

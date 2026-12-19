@@ -31,7 +31,7 @@ export const baseline: Selection = Object.freeze({
   id: "bundled",
   sequence: 0,
   blocked: false,
-  knowledge: "9260fa2c1399ca0f93a692deeacaccf72c5c0f0e32f5cd9e4da8960e8863dbb4",
+  knowledge: "3a66998cdd053323faead359a8c637b6897a5c15b11b24acd42ef282e73f1a31",
   capabilities: Object.freeze(capabilities),
 });
 
