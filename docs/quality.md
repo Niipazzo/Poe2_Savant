@@ -139,3 +139,12 @@ Apply [ADR 0012](adr/0012-framework-v5.md) and [standard checks](#checks). Recor
 - [ ] [#156](https://github.com/Niipazzo/Poe2_Savant/issues/156) · Replay both Application v2 matrices, then switch league and patch, all currencies, reference unit, equipment categories, actions and builds. Swap already available providers and strategies independently. Verify unchanged binary hashes. Compare rendered decisions and API results against independent expectations. Exercise delayed work, unsupported effects, removal, rollback and restart. Publish synthetic evidence including preserved receipts, limitations and live checks.
 
 For the [replacement proof](framework-v5.md#exit-decision), run both existing 15-case matrices and the no-Ex fixture before the new disjoint release scenario. Record client, worker and package hashes before and after each unchanged-build run. Compare the public consumer with packaged Studio and independently calculated outcomes. Report real provider and gameplay checks separately.
+
+## Decision checks
+
+Apply the relevant checks to each [task](backlog.md). Keep [baseline controls](#framework-v5) reproducible. These are acceptance criteria for future implementation.
+
+- Identify the [decision owner](adr/0013-decision-ownership.md#decision). Exercise equivalent SDK and hosted inputs. Compare intermediate values, scope, refusal reasons and final output against an independent expectation. For client boundaries, include a negative example that detects duplicated logic.
+- Change a reviewed record without changing executable code. Withdraw it while a session is pending. Check dependants, delayed results, history and rollback. For new semantics, include an unsupported version.
+- For activation, terminate a disposable process on each side of commit. Reopen twice and verify evidence, revision, exclusions, stale tokens and receipts. Keep user profiles untouched.
+- For replacement proof, record binary hashes, fixture revisions and expected versus observed outcomes. Exercise a deliberate mismatch and a missing-evidence case. Document live player checks separately.

@@ -1,6 +1,6 @@
 # Savant session handoff
 
-Work on dev. [Framework v5](framework-v5.md) #145–156 extends 35218ae. Read [verification and limitations](framework-v5-transition.md) before resuming the product backlog. Follow [ADR 0012](adr/0012-framework-v5.md) and [phase checks](quality.md#framework-v5). Application v2 #132–144 is integrated after master and application-v2. See [verification and open checks](application-v2-transition.md), [public runtime](runtime.md) and [ADR 0011](adr/0011-application-v2.md). Keep live player verification separate.
+Work on dev from the [current task queue](backlog.md). Start with #157 unless directed otherwise. Follow [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks). The [baseline evidence](framework-v5-transition.md) covers #145–156 through 8c1445d. Keep live player verification separate. Preserve the detached research checkout for #62.
 
 Application v1 work through #131 lives on application-v1. See [transition evidence](application-v1-transition.md) before changing the workspace. The legacy desktop was removed after #131 by explicit request. Build missing workflows directly on the public workspace API. Preserve the separate #62 worktree and framework-v4 reference.
 

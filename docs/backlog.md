@@ -1,0 +1,56 @@
+# Current work on dev
+
+Start with [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157). Take the highest priority ready task that fits the work at hand. Independent tasks may proceed together. A product change can deliver its related architectural check in the same change. There is no milestone gate.
+
+The [verified baseline](framework-v5-transition.md) at 8c1445d includes #145–156. Preserve its controls and open player checks. Historical ticket status alone does not establish coverage. Apply [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks).
+
+## Ready work and dependencies
+
+P0 protects advice and saved state. P1 removes divergent decisions and improves release review. P2 combines those results into broader regression exercises. “Ready” means no additional audit prerequisite. Related issues retain their original acceptance criteria.
+
+| Priority | Task | Needs | Related work |
+| --- | --- | --- | --- |
+| P0 | [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157) Prevent retired resources from resurfacing in advice | Ready | [#153](https://github.com/Niipazzo/Poe2_Savant/issues/153), [#104](https://github.com/Niipazzo/Poe2_Savant/issues/104), [#11](https://github.com/Niipazzo/Poe2_Savant/issues/11) |
+| P0 | [#158](https://github.com/Niipazzo/Poe2_Savant/issues/158) Recover interrupted knowledge activation safely | Ready | [#154](https://github.com/Niipazzo/Poe2_Savant/issues/154), [#2](https://github.com/Niipazzo/Poe2_Savant/issues/2), [#11](https://github.com/Niipazzo/Poe2_Savant/issues/11) |
+| P0 | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159) Remove implicit currency units from downstream decisions | Ready | [#147](https://github.com/Niipazzo/Poe2_Savant/issues/147), [#7](https://github.com/Niipazzo/Poe2_Savant/issues/7), [#9](https://github.com/Niipazzo/Poe2_Savant/issues/9), [#24](https://github.com/Niipazzo/Poe2_Savant/issues/24), [#31](https://github.com/Niipazzo/Poe2_Savant/issues/31) |
+| P1 | [#160](https://github.com/Niipazzo/Poe2_Savant/issues/160) Use the same build scoring rules in Studio and the SDK | Ready | [#152](https://github.com/Niipazzo/Poe2_Savant/issues/152), [#29](https://github.com/Niipazzo/Poe2_Savant/issues/29), [#65](https://github.com/Niipazzo/Poe2_Savant/issues/65) |
+| P1 | [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161) Share provider selection and failure behavior across consumers | Ready | [#146](https://github.com/Niipazzo/Poe2_Savant/issues/146), [#8](https://github.com/Niipazzo/Poe2_Savant/issues/8), [#30](https://github.com/Niipazzo/Poe2_Savant/issues/30), [#52](https://github.com/Niipazzo/Poe2_Savant/issues/52) |
+| P1 | [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162) Apply one valuation policy to inspection and craft returns | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159) | [#151](https://github.com/Niipazzo/Poe2_Savant/issues/151), [#10](https://github.com/Niipazzo/Poe2_Savant/issues/10), [#44](https://github.com/Niipazzo/Poe2_Savant/issues/44), [#66](https://github.com/Niipazzo/Poe2_Savant/issues/66) |
+| P1 | [#163](https://github.com/Niipazzo/Poe2_Savant/issues/163) Compose specialized orb behavior from reviewed records | Ready | [#149](https://github.com/Niipazzo/Poe2_Savant/issues/149), [#39](https://github.com/Niipazzo/Poe2_Savant/issues/39), [#40](https://github.com/Niipazzo/Poe2_Savant/issues/40) |
+| P1 | [#164](https://github.com/Niipazzo/Poe2_Savant/issues/164) Model protected changes and tier constraints in public simulation | Ready | [#150](https://github.com/Niipazzo/Poe2_Savant/issues/150), [#38](https://github.com/Niipazzo/Poe2_Savant/issues/38), [#41](https://github.com/Niipazzo/Poe2_Savant/issues/41) |
+| P1 | [#165](https://github.com/Niipazzo/Poe2_Savant/issues/165) Share crafting outcomes across preview, simulation and recovery | [#163](https://github.com/Niipazzo/Poe2_Savant/issues/163), [#164](https://github.com/Niipazzo/Poe2_Savant/issues/164) | [#117](https://github.com/Niipazzo/Poe2_Savant/issues/117), [#135](https://github.com/Niipazzo/Poe2_Savant/issues/135), [#43](https://github.com/Niipazzo/Poe2_Savant/issues/43), [#58](https://github.com/Niipazzo/Poe2_Savant/issues/58) |
+| P1 | [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166) Review release differences before publishing current knowledge | Ready | [#148](https://github.com/Niipazzo/Poe2_Savant/issues/148), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37), [#35](https://github.com/Niipazzo/Poe2_Savant/issues/35) |
+| P1 | [#167](https://github.com/Niipazzo/Poe2_Savant/issues/167) Catch duplicate decision logic at consumer boundaries | Ready | [#112](https://github.com/Niipazzo/Poe2_Savant/issues/112), [#145](https://github.com/Niipazzo/Poe2_Savant/issues/145), [#120](https://github.com/Niipazzo/Poe2_Savant/issues/120) |
+| P2 | [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168) Prove equivalent decisions through independent and packaged clients | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159), [#160](https://github.com/Niipazzo/Poe2_Savant/issues/160), [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161), [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162), [#165](https://github.com/Niipazzo/Poe2_Savant/issues/165), [#167](https://github.com/Niipazzo/Poe2_Savant/issues/167) | [#156](https://github.com/Niipazzo/Poe2_Savant/issues/156), [#138](https://github.com/Niipazzo/Poe2_Savant/issues/138), [#144](https://github.com/Niipazzo/Poe2_Savant/issues/144) |
+| P2 | [#169](https://github.com/Niipazzo/Poe2_Savant/issues/169) Rehearse a destructive league change on unchanged binaries | [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157), [#158](https://github.com/Niipazzo/Poe2_Savant/issues/158), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166), [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168) | [#156](https://github.com/Niipazzo/Poe2_Savant/issues/156), [#121](https://github.com/Niipazzo/Poe2_Savant/issues/121), [#12](https://github.com/Niipazzo/Poe2_Savant/issues/12) |
+
+## Existing product work
+
+Use the existing tickets for these outcomes. Apply a dependency only to the affected decision. Evidence gathering, UI inspection and manual validation can proceed independently.
+
+| Work | What changes |
+| --- | --- |
+| #4, #5, #33, #35–37 | Keep discovery and verification here. Use #166 to review differences before publishing and #157 to propagate confirmed removals. |
+| #7–9, #24, #30–32, #48, #52 | Use #159 for all money and #161 for source selection. Keep optional capture local. Additional providers need their own access review. |
+| #6, #38–43, #61, #72 | Feed verified pools and recipes into #163–165. Compare predicted odds with confirmed attempts separately. |
+| #20, #29, #65 | Apply #160 to personal targets. Keep trade search, adoption and demand collection independent of pricing. |
+| #10, #44, #45, #58 | Use #162 and #165 for returns and recommendations. Review #52 before #58. Model-backed comparisons in #45 require #66. |
+| #2, #11, #46, #62, #63 | Apply #157–159 to pending sessions, upgrades and receipts. Preserve the independent #62 checkout. Review #46 and #62 before #63. |
+| #64, #66, #67, #69 | Review #62, #63 and #69 before #64. Require calibration before #66. Sharing stays optional. |
+| #1, #3, #12, #18, #27, #52 | Keep installation, hotkeys, live focus, recognition and [player checks](application-v2-transition.md#player-checks) separate from synthetic proof in #168–169. |
+
+## Baseline traceability
+
+| Original issue | Remaining verification or integration |
+| --- | --- |
+| #145, #155 | #167, #168 |
+| #146 | #161 |
+| #147 | #159 |
+| #148 | #166 |
+| #149 | #163 |
+| #150 | #164, #165 |
+| #151 | #162 |
+| #152 | #160 |
+| #153 | #157 |
+| #154 | #158 |
+| #156 | #168, #169 |

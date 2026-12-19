@@ -1,8 +1,12 @@
 # Requirements
 
+## Current work
+
+Use the [prioritized issue queue](../backlog.md) and [decision ownership rules](../adr/0013-decision-ownership.md) on dev. Existing requirement IDs and product acceptance criteria remain binding.
+
 ## Milestones
 
-### Framework v5 — Current priority
+### Framework v5 — Baseline
 
 [Twelve phases](../framework-v5.md) extend the verified Application v2 baseline on dev. Apply [ADR 0012](../adr/0012-framework-v5.md) and [replacement checks](../quality.md#framework-v5). Preserve all product IDs and acceptance criteria.
 
