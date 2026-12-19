@@ -14,7 +14,12 @@ import {
   type InspectionResult,
 } from "./framework";
 import { release } from "./gameContext";
-import { loadKnowledge } from "./knowledgeStore";
+import {
+  loadKnowledge,
+  openStorage,
+  pinItem,
+  marketBook,
+} from "../packages/adapters";
 import { captureRates } from "./captureRates";
 import { captureService } from "./captureService";
 import { askSignals, localAsks } from "./askSignals";
@@ -40,7 +45,7 @@ import {
 } from "./sessions";
 import { loadPrices, savedPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
-import { marketAvailable, marketBook, pinItem, readScope } from "./market";
+import { marketAvailable, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
 import { discoveries, tracker } from "./discovery";
@@ -60,8 +65,6 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { normalize, openPreferences } from "./preferences";
 import { overlaySize, position, trayMenu } from "./desktop";
-
-import { openStorage } from "./storage";
 
 import { loadCatalogue } from "./definitions";
 import { shortcuts } from "./windows";

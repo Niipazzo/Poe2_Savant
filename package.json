@@ -10,9 +10,9 @@
     "node": "24.15.0"
   },
   "scripts": {
-    "format:check": "prettier --check src test *.ts *.js index.html package.json tsconfig.json",
-    "boundaries": "node tools/boundaries.test.cjs && node tools/boundaries.cjs",
-    "lint": "npm run boundaries && eslint src test vite.config.ts",
+    "format:check": "prettier --check apps packages src test *.ts *.js index.html package.json tsconfig.json",
+    "boundaries": "node tools/boundaries.test.cjs && node tools/boundaries.cjs && node tools/package-check.cjs",
+    "lint": "npm run boundaries && eslint apps packages src test vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run -t \"^(?!.*@smoke)\"",
     "test:smoke": "npm run compile && vitest run -t @smoke",
