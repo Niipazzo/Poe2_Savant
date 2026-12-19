@@ -88,6 +88,22 @@ it.each([
     ).toBe(true);
     expect(run([], "Perfect").eligible).toBe(false);
     expect(run([old.id]).eligible).toBe(false);
+    expect(run([old.sequence!.follow]).eligible).toBe(false);
+    const invalid = structuredClone(old);
+    invalid.sequence!.follow = "action:other";
+    expect(() =>
+      resolveKnowledge(
+        facts.parse([
+          ...rows.filter((r) => r.id !== old.id),
+          invalid,
+          token,
+          other,
+        ]),
+        new Set(),
+        reference,
+        "invalid",
+      ),
+    ).toThrow(/follow-up/);
     expect(simulateDetailed(body, scan, key, {}, {}).choices).toEqual([]);
     expect(
       simulateDetailed(body, route.start, other.id, {}, {}).choices.length,
@@ -417,6 +433,7 @@ it("resolves a constrained replacement on the intermediate item and spends once"
       { [token.id]: 3 },
     );
   const options = simulateScan(route.pair);
+  expect(options.removals).toEqual([remove]);
   expect(options.choices).toEqual(p.choices.map((t) => t.id));
   const projected = simulateScan(route.pair, [options.choices[0]!]);
   expect(projected.after).toEqual(
@@ -425,7 +442,18 @@ it("resolves a constrained replacement on the intermediate item and spends once"
   expect(projected.stop).toBe(page.branches[0]!.state.stop);
   expect(projected.cost).toBe(6);
   expect(projected.mass).toBeNull();
-  expect(simulateScan(route.hit).eligible).toBe(false);
+  const rescan = simulateScan(route.hit);
+  expect(rescan).toMatchObject({ eligible: false, removals: [], cost: null });
+  const rare = parseItem(route.hit);
+  if (rare.status !== "Item") throw Error();
+  const updated = {
+    ...config,
+    view: { ...view, ...resolvePool([reference], rare, release) },
+  };
+  expect(expand(updated, startTree(updated), row.id).reason).toBe(
+    rescan.reason,
+  );
+  expect(rescan.after).toEqual(startTree(updated).installed.map((t) => t.id));
   const search = discover(
     { ...config, goal: "IncreasedLife" },
     startTree(config),

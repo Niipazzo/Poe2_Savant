@@ -308,7 +308,7 @@ import { resolveKnowledge } from "../../src/knowledge";
 import { reference, resolvePool } from "../../src/pools";
 import { parseItem } from "../../src/parser";
 import { release } from "../../src/gameContext";
-import { preview } from "../../src/preview";
+import { preview, removalOptions } from "../../src/preview";
 export function simulateDetailed(
   activeExport: string,
   scan: string,
@@ -326,6 +326,7 @@ export function simulateDetailed(
   reason: string;
   stop: string;
   choices: string[];
+  removals: number[];
   after: string[];
   rarity: string;
   inputs: string[];
@@ -366,15 +367,17 @@ export function simulateDetailed(
     ...(pick.edge ? { edge: pick.edge } : {}),
   });
   const inputs = p.inputIds;
+  const paid = z.record(id, pos).parse(prices);
   return {
     eligible: !!p.used,
     reason: p.reason,
     stop: p.stop,
     choices: p.choices.map((t) => t.id),
+    removals: p.selectRemoval ? removalOptions(view, action, pick.variant) : [],
     after: (p.used ? p.after : p.before).map((t) => t.id),
     rarity: p.used ? (p.rarity ?? item.rarity) : item.rarity,
     inputs,
-    cost: p.used ? cost(inputs, z.record(id, pos).parse(prices)) : null,
+    cost: p.used ? cost(inputs, paid) : null,
     mass: p.mass,
     values: p.used ? p.values : [],
     originalIndices: p.used ? p.originalIndices : p.before.map((_, i) => i),
@@ -487,6 +490,10 @@ export function simulate(
   const available = s.containers.flatMap((x) => x.installed);
   if (plan.change) {
     const mode = plan.change.mode;
+    if (plan.change.sequential)
+      return blocked(
+        "Detailed tier evidence required. Supply a scan and active export to simulateDetailed for spawn tags and container eligibility.",
+      );
     if (mode !== "remove" && mode !== "reroll")
       return blocked("Detailed tier evidence required");
     if (mode === "remove" && available.length < 2)

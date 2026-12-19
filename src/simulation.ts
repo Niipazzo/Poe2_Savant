@@ -11,7 +11,7 @@ import {
   type Program,
 } from "./actionPrograms";
 export { cost };
-import { specialized, preview } from "./preview";
+import { specialized, preview, removalOptions } from "./preview";
 import type { Tier } from "./pools";
 
 import { bones, marks, direction, sides, bloodvials } from "./resources";
@@ -388,6 +388,11 @@ export function expand(
     reason: s.stop,
   };
   if (!action || !c.view.input) {
+    if (selection && c.view.input && !s.stop) {
+      const rejected = preview(rebuild(c, s), selection);
+      if (!rejected.used && !rejected.choices.length)
+        out.reason = rejected.reason;
+    }
     out.reason ||= "No longer eligible";
     return out;
   }
@@ -492,7 +497,10 @@ export function expand(
           null,
         );
     });
-  } else if (action.program?.sequence) {
+  } else if (
+    action.program?.sequence ||
+    action.program?.change?.mode === "replace"
+  ) {
     const limit = Math.min(160, c.limit);
     let work = 0;
     const walk = (ids: string[], remove?: number): boolean => {
@@ -509,10 +517,15 @@ export function expand(
       if (p.used) {
         const added = p.after.filter((_, k) => p.originalIndices[k] === null);
         push(
-          added.map((t) => t.name).join(" + "),
+          (remove === undefined
+            ? ""
+            : "Replace " + s.installed[remove]!.name + " with ") +
+            added.map((t) => t.name).join(" + "),
           added.some((t) => t.group === c.goal && t.level >= c.floor)
             ? "Hit"
-            : "Unknown",
+            : remove === undefined
+              ? "Unknown"
+              : "Recovery",
           {
             installed: p.after,
             rarity: p.rarity ?? s.rarity,
@@ -529,59 +542,26 @@ export function expand(
       return true;
     };
     if (action.program.change) {
-      for (const index of s.installed.keys()) if (!walk([], index)) break;
+      for (const index of removalOptions(view, action.id))
+        if (!walk([], index)) break;
     } else walk([]);
   } else if (action.program?.change) {
     const { mode } = action.program.change;
     const stop = "Verify " + mode + " in game and rescan before continuing.";
-    if (mode === "remove" || mode === "replace") {
-      s.installed.forEach((t, remove) => {
+    if (mode === "remove") {
+      for (const remove of removalOptions(view, action.id)) {
         const p = preview(view, action.id, { remove });
-        if (action.program?.change?.sequential) {
-          for (const choice of p.choices) {
-            const result = preview(view, action.id, {
-              remove,
-              ids: [choice.id],
-            });
-            if (cancelled() || out.branches.length >= Math.min(160, c.limit)) {
-              out.reason = cancelled() ? "Cancelled" : "Branch limit";
-              out.unexplored = null;
-              return;
-            }
-            if (result.used)
-              push(
-                "Replace " + t.name + " with " + choice.name,
-                choice.group === c.goal && choice.level >= c.floor
-                  ? "Hit"
-                  : "Recovery",
-                {
-                  stop: result.stop,
-                  installed: result.after,
-                  original: result.originalIndices.map((k) =>
-                    k === null ? null : (s.original[k] ?? null),
-                  ),
-                },
-                result.mass,
-              );
-          }
-          return;
-        }
-        if (mode === "remove" ? p.used : p.choices.length)
-          push(
-            "Lose " + t.name,
-            "Unknown",
-            {
-              stop,
-              ...(mode === "remove"
-                ? {
-                    installed: p.after,
-                    original: s.original.filter((_, k) => k !== remove),
-                  }
-                : {}),
-            },
-            null,
-          );
-      });
+        push(
+          "Lose " + s.installed[remove]!.name,
+          "Unknown",
+          {
+            stop: p.stop,
+            installed: p.after,
+            original: s.original.filter((_, k) => k !== remove),
+          },
+          p.mass,
+        );
+      }
     } else push(stop, "Unknown", { stop }, null);
   } else if (action.program?.rescan) {
     push(

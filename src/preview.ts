@@ -35,7 +35,9 @@ export const actions = [...rolls, ...specialized];
 export type Step = string;
 export function previewActions(view: View) {
   return [
-    ...rollOptions(view),
+    ...rollOptions(view).filter(
+      (p) => !p.sequence || supportsTechniques(view, p.sequence.contract),
+    ),
     ...specialized.filter(
       (a) =>
         supportsTechniques(view, a.contract) &&
@@ -53,6 +55,17 @@ export type Selection = {
   edge?: "low" | "high";
 };
 
+// Resolve each candidate against the same constraints as a completed selection.
+export function removalOptions(
+  view: View,
+  step: Step,
+  variant: Variant = "Base",
+) {
+  return (view.input?.installed ?? []).flatMap((_, remove) => {
+    const p = preview(view, step, { remove, variant });
+    return p.selectRemoval && (p.used || p.choices.length) ? [remove] : [];
+  });
+}
 // A selection describes a possible result, never a request to modify the live item.
 export function preview(view: View, step: Step, selection: Selection = {}) {
   const { input } = view;
@@ -131,8 +144,10 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       return result("Action unavailable in active knowledge.");
     if (!permits(input, input.rarity, custom.to))
       return result("Unsupported rarity transition.");
-    const check = actionPool(view, step, variant);
-    if (check.reason) return result(check.reason);
+    if (!custom.change) {
+      const check = actionPool(view, step, variant);
+      if (check.reason) return result(check.reason);
+    }
   }
 
   if (custom?.change) {
@@ -199,7 +214,14 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   for (let i = 0; i < count; i++) {
     const occupied = { Prefix: 0, Suffix: 0 };
     for (const t of after)
-      if (!container(input, input.rarity, t.group)) occupied[t.side]++;
+      if (
+        !container(
+          input,
+          sequence && custom ? custom.to : input.rarity,
+          t.group,
+        )
+      )
+        occupied[t.side]++;
     const add = sequence?.follow ?? step;
     const replacement =
       !sequence && custom?.change?.mode === "replace"

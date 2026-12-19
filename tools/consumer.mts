@@ -12,6 +12,9 @@ export async function inspect(root: string, text: string): Promise<Reply> {
 import {
   convert,
   simulate,
+  simulateDetailed,
+  patchSession,
+  localPatchSource,
   evaluateBuilds,
   valueMarket,
   exchange,
@@ -21,6 +24,9 @@ import {
 export const publicOperations = {
   convert,
   simulate,
+  simulateDetailed,
+  patchSession,
+  localPatchSource,
   evaluateBuilds,
   valueMarket,
   exchange,
