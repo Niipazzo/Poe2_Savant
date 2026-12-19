@@ -39,16 +39,18 @@ export function boneOptions(
   installed: Tier[],
   estimate: Estimate,
   format: (q: ReturnType<typeof quote>) => string,
+  echoAvailable = true,
 ): Offer[] {
   const bone = bones.find((b) => b.classes.split("|").includes(category));
   if (!bone) return [];
   const available = sides.filter((side) => open[side] > 0);
   const full = !available.length;
-  const echo = estimate(["Omen of Abyssal Echoes"]);
-  const reveal =
-    "At the Well of Souls choose one of three. Optional Abyssal Echoes before revealing allows one reroll (extra " +
-    format(echo) +
-    "). Rescan after choosing.";
+  const echo = echoAvailable && estimate(["Omen of Abyssal Echoes"]);
+  const reveal = !echo
+    ? "Choose at the Well of Souls and rescan."
+    : "At the Well of Souls choose one of three. Optional Abyssal Echoes before revealing allows one reroll (extra " +
+      format(echo) +
+      "). Rescan after choosing.";
   const options: string[][] = [[bone.name]];
   if (available.length === 2)
     for (const side of available)

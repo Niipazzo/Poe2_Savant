@@ -237,9 +237,13 @@ export function techniques(
         );
         const loss = marked.map((m) => m.text);
         if (new Set(marked.map((m) => m.instance)).size === 1) {
-          const bone = bones.find((b) =>
-            b.classes.split("|").includes(input.category),
-          );
+          const bone =
+            supportsTechniques(view, "reveal@1") &&
+            bones.find(
+              (b) =>
+                !excluded(view, b.name) &&
+                b.classes.split("|").includes(input.category),
+            );
           rows.push({
             ...quote(["Orb of Annulment", "Omen of Light"], prices),
             kind: "Removal",
@@ -258,7 +262,7 @@ export function techniques(
                   price(
                     estimate(["Orb of Annulment", "Omen of Light", bone.name]),
                   ) +
-                  " before optional Echoes."
+                  "."
                 : ""),
           });
         }
@@ -296,7 +300,16 @@ export function techniques(
       Suffix: max.Suffix - input.occupied.Suffix,
     };
     if (supportsTechniques(view, "reveal@1") && rarity === "Rare")
-      rows.push(...boneOptions(category, open, installed, estimate, price));
+      rows.push(
+        ...boneOptions(
+          category,
+          open,
+          installed,
+          estimate,
+          price,
+          !excluded(view, "Omen of Abyssal Echoes"),
+        ),
+      );
     const statsOf = (tiers: Tier[]) =>
       [...new Set(tiers.map((t) => t.group))]
         .slice(0, 4)
