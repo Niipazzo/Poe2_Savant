@@ -176,8 +176,16 @@ function programPool(
   if (!permits(input, input.rarity, program.to))
     return result("Unsupported rarity transition.");
   const max = capacity(input, program.to);
-  open.Prefix = max.Prefix - input.occupied.Prefix;
-  open.Suffix = max.Suffix - input.occupied.Suffix;
+  // Reassign known rolls to their destination containers, retaining hidden occupancy.
+  const occupied = { ...input.occupied };
+  for (const t of input.installed) {
+    if (!container(input, input.rarity, t.group)) occupied[t.side]--;
+    if (!container(input, program.to, t.group)) occupied[t.side]++;
+  }
+  if (occupied.Prefix < 0 || occupied.Suffix < 0)
+    return result("Conflicting occupied slots.");
+  open.Prefix = max.Prefix - occupied.Prefix;
+  open.Suffix = max.Suffix - occupied.Suffix;
   if (open.Prefix < 0 || open.Suffix < 0)
     return result("Existing affixes exceed capacity.");
   if (

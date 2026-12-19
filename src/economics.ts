@@ -154,7 +154,9 @@ export function compareEvidence(
       !coversInputs(market.conversions, inputs)
     )
       return fail("Unverified cost");
-    const branches: { p: number; next: Tree }[] = [];
+    const branches: { p: number; next: Tree }[] = [],
+      stopBranches: typeof branches = [];
+    let recovery: string | undefined;
     for (const t of entry.pool.rows) {
       const odds = rules.probability(
         entry.pool,
@@ -182,6 +184,7 @@ export function compareEvidence(
       if (!q?.trusted || q.amount === null)
         return fail("Missing outcome value");
       let next: Tree = { value: q.amount, success: q.amount > sale + spend };
+      stopBranches.push({ p: odds.value, next });
       if (entry.program.coverage?.follow?.tier === t.id) {
         const child = continuation(view, entry.program, t),
           follow = proof.recovery;
@@ -211,14 +214,31 @@ export function compareEvidence(
         ];
         if (!row?.stats || !row.tree || !coversInputs(market.conversions, all))
           return fail("Incomplete recovery evidence");
-        if (row.stats.end - row.stats.spend > q.amount) next = row.tree;
+        if (row.stats.end - row.stats.spend > q.amount) {
+          next = row.tree;
+          recovery = row.id;
+        }
       }
       branches.push({ p: odds.value, next });
     }
-    const tree = { cost: spend, branches },
+    const stop = { cost: spend, branches: stopBranches },
+      continued = { cost: spend, branches };
+    const useRecovery =
+      recovery &&
+      rules.risk(
+        sale,
+        [
+          { id: "stop", tree: stop },
+          { id: "continue", tree: continued },
+        ],
+        limits,
+        budget,
+        "",
+      ).best === "continue";
+    const tree = useRecovery ? continued : stop,
       stats = rules.economics(sale, tree);
     return stats
-      ? { id, stats, tree, reason: "" }
+      ? { id, stats, tree, reason: "", ...(useRecovery ? { recovery } : {}) }
       : fail("Incomplete distribution");
   });
   let decision: Decision = {

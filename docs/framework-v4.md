@@ -56,3 +56,9 @@ This order supersedes older dependency notes. Preserve product milestones, accep
 | #18, #27, #67 | Preserve preferences and Quick Scan as client concerns. Keep dataset sharing separate and opt-in. |
 
 Self-approved scheduling choice — retain existing product milestones and add dependencies in place so the new milestone measures only the ten consolidation phases.
+
+## Predeclared replay expectations
+
+Keep the original baseline, league, strategy, retirement and rollback checks. On the Relic fixture the primary container holds Spark or Shade. Only an occupied primary opens the Glow container. Sell now for 40 Moon Coin. Light costs 10 and Heavy costs 20. Both roll Spark at 75% (sale 130) or Shade at 25% (sale 10). Only Light declares the recovery option. After Shade pay another 10 for Glow and sell for 90. Missing recovery evidence requires Manual Review.
+
+Expect Light to earn 120 − 40 − 12.5 = 67.5 with maximum cost 20 and zero loss risk. Heavy earns 40 with 25% loss risk. Repeat through the alternate adapter. The finished Glow item should return Sell. The extension adds a level 2 distractor and a level 1 ceiling to each operation. Reject it before installing the handler. After rebuilding, the distractor must stay excluded and the numerical results must agree.

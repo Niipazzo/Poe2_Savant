@@ -269,6 +269,7 @@ function projection(state) {
   const ranked = rankings.map((o) => o.key);
   return {
     rankings,
+    recoveries: state.workflow.recoveries,
     stop,
     economics,
     action: decision.action ?? null,
@@ -425,6 +426,36 @@ async function crossPatch() {
     action("light", 1),
     action("heavy", 2),
   ].map((r) => ({ ...r, requires: [] }));
+  // A second independent roll container opens recovery only after a primary roll.
+  const state = inventory[0].states[0];
+  state.Prefix = 0;
+  state.Suffix = 1;
+  state.containers = [
+    { id: "primary", groups: ["Spark", "Shade"], limit: 1 },
+    { id: "recovery", groups: ["Glow"], limit: 1, requires: "primary" },
+  ];
+  const light = inventory.find((r) => r.id === "action:light");
+  light.coverage.follow = { tier: "Shade", action: "action:recover" };
+  inventory.push(
+    { ...modifier("Glow", "Suffix", 4, 1), requires: [] },
+    {
+      ...action("recover", 1),
+      requires: [],
+      coverage: { ids: ["Glow"], source: "Reviewed fixture" },
+      effects: [
+        { op: "side", value: "Suffix" },
+        { op: "add", value: 0 },
+      ],
+    },
+  );
+  if (process.env.CEILING) {
+    for (const a of inventory.filter((r) => r.kind === "action"))
+      a.effects.unshift({ op: "ceiling", version: 1, value: 1 });
+    const decoy = modifier("Glare", "Prefix", 6, 1);
+    decoy.tier.level = decoy.definition.level = 2;
+    inventory.push({ ...decoy, requires: [] });
+    state.containers[0].groups.push("Glare");
+  }
   const payload = JSON.stringify(inventory);
   write("knowledge-package.json", payload);
   select(4, {
@@ -458,6 +489,11 @@ async function crossPatch() {
   });
   const status = read("status");
   assert.equal(status.patch, "2.0");
+  if (process.env.CEILING === "reject") {
+    assert.equal(read("export").length, 0);
+    console.log("Unsupported ceiling rejected");
+    return;
+  }
   assert.equal(read("export").length, inventory.length);
   const pairs = [
     ["solar", "moon", 100, 1000],
@@ -526,16 +562,25 @@ async function crossPatch() {
       await record(api, hit, 130);
     },
   );
+  const restored = miss + '\n{ Suffix Modifier "Glow" (Tier: 1) }\n+4 to Glow';
+  await compare(
+    "missing recovery",
+    input,
+    "moon",
+    { decision: "Manual Review", reason: "Incomplete recovery evidence" },
+    (api) => record(api, miss, 10),
+  );
   const profitable = {
     conversion: [["Solar Flake", ["solar", "moon"], 10, true]],
     decision: "Craft",
     action: "action:light",
+    recoveries: [{ first: "action:light", follow: "action:recover" }],
     amount: 40,
     confidence: "Supported",
     unit: "moon",
   };
   await compare("profitable", input, "moon", profitable, (api) =>
-    record(api, miss, 10),
+    record(api, restored, 90),
   );
   const result = matrix.at(-1).actual;
   assert.deepEqual(
@@ -547,16 +592,16 @@ async function crossPatch() {
       e.stats.loss,
     ]),
     [
-      ["action:light", 100, 50, 10, 25],
+      ["action:light", 120, 67.5, 12.5, 0],
       ["action:heavy", 100, 40, 20, 25],
     ],
   );
   observe(true);
   await compare("profitable alternate provider", input, "moon", profitable);
   assert.deepEqual(matrix.at(-1).actual, result);
-  await compare("sell", hit, "moon", {
+  await compare("sell", restored, "moon", {
     decision: "Sell",
-    amount: 130,
+    amount: 90,
     confidence: "Supported",
     unit: "moon",
   });

@@ -335,6 +335,18 @@ it("prices without a strategy and compares two verified paths against sale inclu
     priceInspection(inspection, { ...request, market: { ...market, sales } })
       .value.decision.verdict,
   ).toBe("Manual Review");
+  const restricted = priceInspection(inspection, {
+    ...request,
+    profiles: { ...initial, Balanced: { investment: 10 } },
+    market: withRecovery,
+  });
+  expect(
+    restricted.economics.find((x) => x.id === regal.id)?.stats?.profit,
+  ).toBe(50);
+  expect(restricted.workflow.recoveries).toEqual([]);
+  expect(planned.workflow.recoveries).toEqual([
+    { first: regal.id, follow: recovery.id },
+  ]);
   active.actions.pop();
   delete first.coverage!.follow;
   input.tiers[1]!.group = original;

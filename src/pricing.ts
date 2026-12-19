@@ -640,6 +640,11 @@ export function priceInspection(
     simulation: projected(),
     decision: value.decision,
     valuation,
+    recoveries: economics.flatMap((e) =>
+      "recovery" in e && e.recovery
+        ? [{ first: e.id, follow: e.recovery }]
+        : [],
+    ),
     intervals: outcomes.flatMap((p) =>
       Object.entries(p.intervals ?? {}).map(([tier, range]) => ({
         action: p.actionId,
