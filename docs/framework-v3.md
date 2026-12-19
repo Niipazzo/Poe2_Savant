@@ -4,11 +4,11 @@
 
 ## Starting point
 
-Branch `framework-v3` starts at [a58bca2](https://github.com/Niipazzo/Poe2_Savant/commit/a58bca27f3b5173c7e48212ae4103cfcdc673c61), including all seven v1 and nine [v2 phases](framework-v2.md). The [v2 replay](framework-v2-transition.md) is the baseline. This roadmap describes planned work.
+Branch `framework-v3` starts at [a58bca2](https://github.com/Niipazzo/Poe2_Savant/commit/a58bca27f3b5173c7e48212ae4103cfcdc673c61), including all seven v1 and nine [v2 phases](framework-v2.md). The [v2 replay](framework-v2-transition.md) is the baseline. See the [Windows transition evidence](framework-v3-transition.md) for the implementation and its limits.
 
 ## Delivery order
 
-Start with #103. Each phase builds on its predecessor on the combined framework-v3 branch. Integrate verified work directly into this branch. Keep master promotion separate. Preserve the desktop for regression testing, reusable styles and domain tests. Defer replacement UI until the client contracts pass #111.
+Phases #103–#111 build on their predecessors on the combined framework-v3 branch. Integrate verified work directly into this branch. Keep master promotion separate. Preserve the desktop for regression testing, reusable styles and domain tests. Defer replacement UI until the client contracts pass #111.
 
 | Phase | Feature | Supports | Required change |
 |---|---|---|---|

@@ -287,7 +287,9 @@ function projection(state) {
     strategy: state.latest.guide.strategy?.id ?? null,
     fit: state.rollView.fit.matches.length,
     conversion: Object.entries(state.conversions)
-      .filter(([id]) => ["dust", "Dawn Dust"].includes(id))
+      .filter(([id]) =>
+        ["dust", "Dawn Dust", "solar", "Solar Flake"].includes(id),
+      )
       .map(([id, q]) => [id, q.route, q.amount, q.trusted]),
     savedTarget: state.session?.target?.group ?? null,
     savedRoute: !!state.session?.routePin,
@@ -525,6 +527,7 @@ async function crossPatch() {
     },
   );
   const profitable = {
+    conversion: [["Solar Flake", ["solar", "moon"], 10, true]],
     decision: "Craft",
     action: "action:light",
     amount: 40,

@@ -23,7 +23,7 @@ Load the [approved release](release-manifest.md) before importing catalogues. Pa
 
 Compose actions from supported conditions, costs and effects. A forced group does not certify tier odds. Destructive changes require inspection. Recipes can introduce new IDs and rank alternatives by priority. A new effect outside the vocabulary still requires an implementation.
 
-Use priceInspection with scoped market evidence for equipment valuation even without a strategy. For economic comparisons supply outcomes keyed to the exact scan, context and action, including a complete probability model and currency values for each reachable tier. Missing or conflicting evidence blocks spending advice. A listing is an ask. The offline example supplies synthetic outcomes explicitly.
+Use priceInspection with scoped market evidence for equipment valuation even without a strategy. Use ordinary scoped sales and reviewed coverage for production economic comparisons. The explicit outcomes option remains available to trusted callers with a complete probability model and values for each reachable tier. Missing or conflicting evidence blocks spending advice. A listing is an ask. The packaged replay records synthetic sales through the regular market commands.
 
 Use sessionCommand with target or route to persist a choice and null to release it. Goals apply on matching source, class, base and level. A changed context can block a pin until reviewed. See the [Windows transition check](framework-v2-transition.md).
 
