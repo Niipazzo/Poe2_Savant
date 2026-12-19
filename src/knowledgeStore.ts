@@ -51,6 +51,9 @@ const snapshot = z.strictObject({
 type Snapshot = z.infer<typeof snapshot>;
 function identity(row: Entity) {
   switch (row.kind) {
+    case "interaction":
+    case "archetype":
+    case "build":
     case "strategy":
     case "recipe":
     case "action":

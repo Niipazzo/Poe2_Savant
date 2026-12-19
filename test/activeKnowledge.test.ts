@@ -260,3 +260,39 @@ it("restores approved strategy thresholds and withdrawn actions on restart @smok
     f.close();
   }
 });
+
+import { buildSamples } from "./buildSamples";
+import { buildFit } from "../src/buildKnowledge";
+import { resolvePool } from "../src/pools";
+it("recomputes build targets after approved refresh, nerf, exclusion and restart @smoke", () => {
+  const f = fixture();
+  try {
+    const item = parseItem(route.pair);
+    if (item.status !== "Item") throw Error();
+    const weights = () => {
+      const active = f.open();
+      return buildFit(
+        active.builds,
+        resolvePool([active.pool], item, release),
+        resolveContext(release, release, active.pool.revision, item),
+      ).targets.map((t) => t.weight);
+    };
+    expect(weights()).toEqual([]);
+    const rows: Entity[] = [...f.rows(), ...buildSamples()];
+    expect(f.apply({}, rows).status).toBe("Activated");
+    expect(weights()).toEqual([5]);
+    const build = rows.find((r) => r.kind === "build")!;
+    build.viability = { state: "nerfed", factor: 0.5 };
+    expect(f.apply({}, rows).status).toBe("Activated");
+    expect(weights()).toEqual([3]);
+    f.apply({ remove: [{ id: "interaction:echo", reason: "deprecated" }] });
+    expect(weights()).toEqual([1]);
+    const other = rows.find((r) => r.id === "build:plain");
+    if (other?.kind !== "build") throw Error();
+    other.viability = { state: "ignored" };
+    expect(f.apply({}, rows).status).toBe("Activated");
+    expect(weights()).toEqual([]);
+  } finally {
+    f.close();
+  }
+});

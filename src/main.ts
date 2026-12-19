@@ -1,3 +1,4 @@
+import { buildFit } from "./buildKnowledge";
 import { rankNext } from "./nextCraft";
 import { guidanceActions } from "./actionPools";
 import { release } from "./gameContext";
@@ -1052,6 +1053,7 @@ async function start() {
       modifierConflict,
     );
     rollView = {
+      fit: buildFit(active.builds, pool, scope),
       recipes: active.recipes,
       actions: active.actions,
       ...pool,

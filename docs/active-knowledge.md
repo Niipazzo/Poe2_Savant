@@ -89,3 +89,16 @@ Each reviewed recipe has item level and optional movement speed thresholds. The 
 - Pin a route in the Workbench session to keep one recipe revision, step and input choice. After a rescan or knowledge change, an unavailable pin stops suggestions until the player unpins it. Protected rolls, an unknown cost or an exhausted budget can still block spending. A match does not establish odds or profit.
 
 New specialized mechanics and recipe families need reviewed code and tests. The editor and additional recipe collections remain outside this phase.
+
+## League builds
+
+Use the local review workflow above. No player builds are bundled. The [schemas](../src/buildKnowledge.ts) and [fictional test records](../test/buildSamples.ts) show how to author a replacement. Never approve fixture data as real game evidence.
+
+1. Give each record a stable ID, name, dependency list, exact gameBuild, patch and league. Supply evidence with an HTTPS source, checked date and verified flag. The source must support the claims, including any optional popularity fraction. Verify the source and local use rights before approving.
+2. Describe shared mechanics as interaction records. Set valid to false when an interaction stops working. Affected archetypes and builds drop out together. Use confirmed exclusion for permanent removal.
+3. Set up an archetype with its interaction IDs and slots. Each slot specifies a category, required tags, minimum item level and weighted combinations of modifier groups. Optional minimums check the first numeric value. Use distinct groups within each combination. All applicable slot rules contribute.
+4. Reference one archetype from each build and list additional interaction IDs. Set viability to active, nerfed or ignored. A nerf requires a factor strictly between zero and one. For example, a factor of 0.25 reduces an eight-point preference to two points. Reapprove and restart to apply changes.
+
+Workbench shows points for complete combinations on the inspected item. A combination missing just one group contributes its weight to that group's target priority if an eligible tier can meet the minimum. Weights add across matching builds. The simulator and Returns use these priorities to order eligible defaults. A group suggestion does not guarantee a particular roll. The usual action and price checks still apply.
+
+An explicit goal takes precedence. The simulator keeps manual choices for the open session and recomputes inherited defaults when knowledge changes. Saved session targets remain independent of build records. The existing generic comparison defaults still apply without build evidence. Popularity is displayed separately. Fit and popularity supply no price, probability, asking-price observation or realised sale.

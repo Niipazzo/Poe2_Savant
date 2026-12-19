@@ -1,0 +1,216 @@
+import { z } from "zod";
+import { release, type GameContext } from "./gameContext";
+import type { PoolView } from "./pools";
+import type { Entity } from "./knowledge";
+
+const text = z.string().trim().min(1).max(256);
+const refs = z.array(text).max(64);
+const common = {
+  id: text,
+  name: text,
+  requires: refs,
+  league: text,
+  patch: text,
+  gameBuild: text,
+  evidence: z.strictObject({
+    source: z.url({ protocol: /^https$/ }),
+    checked: z.iso.date(),
+    verified: z.boolean(),
+  }),
+};
+export const interactionSchema = z.strictObject({
+  ...common,
+  kind: z.literal("interaction"),
+  valid: z.boolean(),
+});
+const stat = z.strictObject({ group: text, minimum: z.number().optional() });
+const preference = z.strictObject({
+  all: z
+    .array(stat)
+    .min(1)
+    .max(8)
+    .refine((a) => new Set(a.map((s) => s.group)).size === a.length),
+  weight: z.number().positive().max(1000),
+});
+export const archetypeSchema = z.strictObject({
+  ...common,
+  kind: z.literal("archetype"),
+  interactions: refs,
+  slots: z
+    .array(
+      z.strictObject({
+        category: text,
+        tags: refs,
+        minimumLevel: z.int().positive(),
+        preferences: z.array(preference).min(1).max(64),
+      }),
+    )
+    .min(1)
+    .max(32),
+});
+export const buildSchema = z.strictObject({
+  ...common,
+  kind: z.literal("build"),
+  archetype: text,
+  interactions: refs,
+  popularity: z.number().min(0).max(1).optional(),
+  viability: z.discriminatedUnion("state", [
+    z.strictObject({ state: z.literal("active") }),
+    z.strictObject({
+      state: z.literal("nerfed"),
+      factor: z.number().positive().lt(1),
+    }),
+    z.strictObject({ state: z.literal("ignored") }),
+  ]),
+});
+export function dependencies(row: Entity) {
+  if (row.kind === "build") return [row.archetype, ...row.interactions];
+  return row.kind === "archetype" ? row.interactions : [];
+}
+export function isBuildFact(
+  row: Entity,
+): row is Extract<Entity, { kind: "build" | "interaction" | "archetype" }> {
+  return (
+    row.kind === "interaction" ||
+    row.kind === "archetype" ||
+    row.kind === "build"
+  );
+}
+export function supported(row: Entity) {
+  if (!isBuildFact(row)) return true;
+  return (
+    (row.kind !== "interaction" || row.valid) &&
+    (row.kind !== "build" || row.viability.state !== "ignored") &&
+    row.evidence.verified &&
+    row.gameBuild === release.build &&
+    row.patch === release.patch &&
+    row.league === release.league
+  );
+}
+export function resolveBuilds(
+  index: Map<string, Entity>,
+  disabled: Set<string>,
+  known: Set<string>,
+  live: Set<string>,
+) {
+  const usable = new Set<string>();
+  for (const row of index.values()) {
+    if (row.kind !== "archetype" && row.kind !== "build") continue;
+    for (const id of row.interactions) {
+      const ref = index.get(id);
+      if (ref?.kind !== "interaction")
+        throw Error("Invalid interaction reference");
+    }
+    if (row.kind === "archetype") {
+      for (const slot of row.slots)
+        for (const p of slot.preferences)
+          for (const s of p.all)
+            if (!known.has(s.group))
+              throw Error("Unknown build modifier group");
+      if (
+        row.slots.some((slot) =>
+          slot.preferences.some((p) => p.all.some((s) => !live.has(s.group))),
+        )
+      )
+        continue;
+    }
+    if (!disabled.has(row.id)) usable.add(row.id);
+  }
+  return [...index.values()].flatMap((row) => {
+    if (row.kind !== "build") return [];
+    const archetype = index.get(row.archetype);
+    if (archetype?.kind !== "archetype")
+      throw Error("Invalid archetype reference");
+    if (
+      !usable.has(row.id) ||
+      !usable.has(archetype.id) ||
+      row.viability.state === "ignored"
+    )
+      return [];
+    return [
+      {
+        build: row,
+        archetype,
+        factor: row.viability.state === "nerfed" ? row.viability.factor : 1,
+      },
+    ];
+  });
+}
+
+export function buildFit(
+  builds: ReturnType<typeof resolveBuilds>,
+  pool: PoolView,
+  scope: GameContext,
+) {
+  const input = pool.input;
+  const targets = new Map<string, number>();
+  const matches = builds
+    .flatMap(({ build, archetype, factor }) => {
+      if (
+        !input ||
+        scope.error ||
+        pool.revision !== scope.revision ||
+        input.league !== scope.league ||
+        input.patch !== scope.patch ||
+        scope.build !== build.gameBuild ||
+        scope.league !== build.league ||
+        scope.patch !== build.patch
+      )
+        return [];
+      const slots = archetype.slots.filter(
+        (s) =>
+          s.category === input.category &&
+          input.level >= s.minimumLevel &&
+          s.tags.every((t) => input.tags.includes(t)),
+      );
+      if (!slots.length) return [];
+      let score = 0;
+      for (const slot of slots)
+        for (const p of slot.preferences) {
+          const missing = p.all.filter(
+            (s) =>
+              !input.installed.some(
+                (t, i) =>
+                  t.group === s.group &&
+                  (s.minimum === undefined ||
+                    (input.rolled[i]?.[0] ?? -Infinity) >= s.minimum),
+              ),
+          );
+          const weight = p.weight * factor;
+          if (!missing.length) score += weight;
+          else if (missing.length === 1) {
+            const group = missing[0]!.group;
+            if (
+              !pool.blocked.includes(group) &&
+              input.tiers.some(
+                (t) =>
+                  t.group === group &&
+                  t.level <= input.level &&
+                  (missing[0]!.minimum === undefined ||
+                    Math.max(...(t.bounds[0] ?? [])) >= missing[0]!.minimum),
+              )
+            )
+              targets.set(group, (targets.get(group) ?? 0) + weight);
+          }
+        }
+      return [
+        {
+          id: build.id,
+          name: build.name,
+          archetype: archetype.name,
+          score,
+          state: build.viability.state,
+          evidence: build.evidence,
+          popularity: build.popularity,
+        },
+      ];
+    })
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return {
+    matches,
+    targets: [...targets]
+      .map(([group, weight]) => ({ group, weight }))
+      .sort((a, b) => b.weight - a.weight || a.group.localeCompare(b.group)),
+  };
+}
+export type BuildFit = ReturnType<typeof buildFit>;

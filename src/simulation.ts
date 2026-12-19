@@ -506,11 +506,18 @@ export function expand(
   return out;
 }
 
-export function preferredGoal(groups: string[], blocked: string[]) {
+export function preferredGoal(
+  groups: string[],
+  blocked: string[],
+  targets: import("./buildKnowledge").BuildFit["targets"] = [],
+) {
   return (
-    ["MovementVelocity", "LocalEnergyShieldPercent", "IncreasedLife"].find(
-      (g) => groups.includes(g) && !blocked.includes(g),
-    ) ??
+    [
+      ...targets.map((t) => t.group),
+      "MovementVelocity",
+      "LocalEnergyShieldPercent",
+      "IncreasedLife",
+    ].find((g) => groups.includes(g) && !blocked.includes(g)) ??
     groups[0] ??
     ""
   );

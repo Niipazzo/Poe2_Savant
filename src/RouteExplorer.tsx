@@ -1,6 +1,6 @@
 import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
-import { balance } from "./sessions";
+import { balance, same } from "./sessions";
 import type { Search } from "./routes";
 export type Target = {
   session?: string | undefined;
@@ -57,7 +57,12 @@ export function Simulation({
       ? saved
       : null;
   const [goal, target] = useState(
-    () => prior?.goal ?? preferredGoal(groups, view.blocked),
+    () =>
+      prior?.goal ??
+      (session && same(session.current, data.latest!)
+        ? session.target?.group
+        : undefined) ??
+      preferredGoal(groups, view.blocked, view.fit?.targets),
   );
   const [floor, minimum] = useState(prior?.floor ?? 0);
   const missing = !!goal && !groups.includes(goal);
@@ -67,10 +72,7 @@ export function Simulation({
       !input?.tiers.some(
         (t) => t.group === goal && t.level === floor && t.level <= input.level,
       ));
-  useEffect(() => {
-    if (session && !prior && goal)
-      remember({ id, session: session?.id, goal, floor });
-  }, [session, prior, goal, floor, remember, id]);
+
   const [history, travel] = useState<{ state: State; name: string }[]>([]);
   const [action, choose] = useState<string>();
   const [retry, again] = useState(0);

@@ -6,6 +6,7 @@ import { usePriceDisplay } from "./PriceContext";
 import { NextCraft } from "./NextStep";
 import { Methods } from "./Advice";
 import { Outcome } from "./Outcome";
+import { modifierLabel } from "./modifierLabel";
 import { PoolDetails } from "./PoolDetails";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -918,7 +919,11 @@ export function Workbench({
       {section === "Simulation" &&
         (data?.rollView && snap ? (
           <Simulation
-            key={data.token + "-" + data.session?.revision}
+            key={JSON.stringify([
+              data.contextKey,
+              data.token,
+              data.session?.revision,
+            ])}
             data={data}
             saved={saved}
             remember={remember}
@@ -936,6 +941,48 @@ export function Workbench({
             {snap ? (
               <>
                 <Item snap={snap} compact={!detail} />
+                {!!data?.rollView?.fit?.matches.length && (
+                  <details>
+                    <summary>
+                      Build fit · {data.rollView.fit.matches.length} eligible
+                    </summary>
+                    <small>
+                      Preference points only. Popularity and fit do not
+                      establish a selling price.
+                    </small>
+                    {data.rollView.fit.matches.map((m) => (
+                      <p key={m.id}>
+                        <strong>{m.name}</strong> · {m.archetype} · {m.state} ·{" "}
+                        {Number(m.score.toFixed(2))} points
+                        {m.popularity !== undefined && (
+                          <>
+                            {" "}
+                            · {Number((100 * m.popularity).toFixed(2))}%
+                            popularity
+                          </>
+                        )}
+                        <br />
+                        <small>
+                          {m.evidence.source} · reviewed {m.evidence.checked}
+                        </small>
+                      </p>
+                    ))}
+                    {!!data.rollView.fit.targets.length && (
+                      <p>
+                        Suggested modifier groups ·{" "}
+                        {data.rollView.fit.targets
+                          .map(
+                            (t) =>
+                              modifierLabel(t.group) +
+                              " (" +
+                              Number(t.weight.toFixed(2)) +
+                              ")",
+                          )
+                          .join(", ")}
+                      </p>
+                    )}
+                  </details>
+                )}
                 {detail && snap.source === "paste" && (
                   <small>Pasted test item</small>
                 )}

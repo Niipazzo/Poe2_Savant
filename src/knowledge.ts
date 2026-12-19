@@ -1,4 +1,13 @@
 import {
+  interactionSchema,
+  archetypeSchema,
+  buildSchema,
+  dependencies,
+  supported,
+  isBuildFact,
+  resolveBuilds,
+} from "./buildKnowledge";
+import {
   recipeSchema,
   strategySchema,
   routeSeed,
@@ -49,7 +58,11 @@ const tier = z.strictObject({
   bounds: ranges,
   weight: z.strictObject({ kind: z.literal("unknown") }),
 });
+
 const entity = z.discriminatedUnion("kind", [
+  interactionSchema,
+  archetypeSchema,
+  buildSchema,
   recipeSchema,
   strategySchema,
   z.strictObject({
@@ -168,6 +181,7 @@ export function withActions(rows: Entity[]): Entity[] {
   ];
 }
 function tags(row: Entity) {
+  if (row.kind === "archetype") return row.slots.flatMap((s) => s.tags);
   if (row.kind === "action") return row.conditions.tags;
   if (row.kind === "base") return row.tags;
   if (row.kind !== "modifier") return [];
@@ -219,6 +233,7 @@ export function resolveKnowledge(
         throw Error("Conflicting modifier");
     }
   }
+  const disabled = new Set(removed);
   const retired = new Set(removed),
     done = new Set<string>(),
     path = new Set<string>();
@@ -227,15 +242,20 @@ export function resolveKnowledge(
     const row = index.get(id);
     if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
     path.add(id);
+    if (!supported(row)) disabled.add(id);
     for (const tag of tags(row))
       if (index.get(tagId(tag))?.kind !== "tag")
         throw Error("Missing tag " + tag);
     for (const ref of [
       ...row.requires,
+      ...dependencies(row),
       ...(row.kind === "action" ? row.costs : []),
       ...tags(row).map(tagId),
     ]) {
       visit(ref);
+      if (isBuildFact(index.get(ref)!) && !isBuildFact(row))
+        throw Error("Mechanics cannot require build evidence");
+      if (disabled.has(ref)) disabled.add(id);
       if (retired.has(ref)) retired.add(id);
     }
     path.delete(id);
@@ -331,6 +351,7 @@ export function resolveKnowledge(
       return retired.has(r.id) ? [] : [compiled];
     });
   return {
+    builds: resolveBuilds(index, disabled, groups, liveGroups),
     strategy,
     recipes,
     actions,

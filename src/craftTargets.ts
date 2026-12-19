@@ -41,13 +41,18 @@ export function targetDefaults(
   groups: string[],
   category: string,
   pinned: typeof blank | null,
+  targets: import("./buildKnowledge").BuildFit["targets"] = [],
 ) {
   const helmet = category === "Helmets";
   const chosen = helmet
     ? ["LocalEnergyShieldPercent", "IncreasedLife", "IncreasedMana"]
     : ["MovementVelocity", "IncreasedLife", "IncreasedMana"];
   const usable = [
-    ...new Set([...chosen.filter((g) => groups.includes(g)), ...groups]),
+    ...new Set(
+      [...targets.map((t) => t.group), ...chosen, ...groups].filter((g) =>
+        groups.includes(g),
+      ),
+    ),
   ].slice(0, 3);
   const rows = usable.map((group) => ({
     ...blank,
