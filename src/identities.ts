@@ -88,8 +88,19 @@ export function permits(item: CapacityInput, from: string, to: string) {
 }
 
 // Unscoped views are the original in-memory fixtures. Production supplies a reviewed list.
-export function supportsTechniques(view: Eligibility) {
-  return view.techniques?.includes("equipment@1") ?? !view.resources;
+export const techniqueContracts = [
+  "essence@1",
+  "omen@1",
+  "mark@1",
+  "reveal@1",
+  "quality@1",
+  "removal@1",
+] as const;
+export type Technique = (typeof techniqueContracts)[number];
+export function supportsTechniques(view: Eligibility, contract?: Technique) {
+  const list: readonly string[] =
+    view.techniques ?? (view.resources ? [] : techniqueContracts);
+  return contract ? list.includes(contract) : list.length > 0;
 }
 
 type Layout = { states?: ItemState[] };

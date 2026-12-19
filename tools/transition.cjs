@@ -201,6 +201,12 @@ function records(status) {
       name: "Frost Mantle",
       category: "class:mantle",
     },
+    ...["obsolete-a", "obsolete-b"].map((id) => ({
+      ...common,
+      id,
+      kind: "currency",
+      name: "Old " + id,
+    })),
     ...["dust", "moon"].map((id) => ({
       ...common,
       id,
@@ -353,7 +359,7 @@ async function compare(name, item, account, expected, setup) {
   console.log(name, actual.decision, actual.strategy, actual.cost, actual.fit);
 }
 
-async function crossPatch() {
+async function crossPatch(risk = false) {
   const currency = (id, name) => ({ kind: "currency", id, name });
   const modifier = (name, side, value, weight) => {
     const common = { name, group: name, side, level: 1, tags: [] };
@@ -421,7 +427,7 @@ async function crossPatch() {
     currency("coin", "Exalted Orb"),
     currency("moon", "Moon Coin"),
     modifier("Ward", "Suffix", 5, 1),
-    modifier("Spark", "Prefix", 8, 3),
+    modifier("Spark", "Prefix", 8, risk ? 1 : 3),
     modifier("Shade", "Prefix", 1, 1),
     action("light", 1),
     action("heavy", 2),
@@ -458,7 +464,7 @@ async function crossPatch() {
   }
   const payload = JSON.stringify(inventory);
   write("knowledge-package.json", payload);
-  select(4, {
+  select(risk ? 5 : 4, {
     patch: "2.0",
     version: "2.0.0",
     format: "catalogue-v1",
@@ -479,6 +485,7 @@ async function crossPatch() {
   const miss = input + '\n{ Prefix Modifier "Shade" (Tier: 1) }\n+1 to Shade';
   await desktop(async ({ change, bench, wait }) => {
     const s = await bench();
+    if (risk) return;
     assert.equal(s.session.events[0].cost, 7);
     assert.equal(s.session.events[1].cost, 8);
     assert.equal(s.session.events[1].corrects, 1);
@@ -538,6 +545,40 @@ async function crossPatch() {
       },
     });
   }
+  const restored = miss + '\n{ Suffix Modifier "Glow" (Tier: 1) }\n+4 to Glow';
+  if (risk) {
+    await compare(
+      "risk veto",
+      input,
+      "moon",
+      { decision: "Sell", amount: 40 },
+      async (api) => {
+        await api.market({
+          op: "scope",
+          scope: {
+            league: status.league,
+            patch: status.patch,
+            unit: "Ex",
+            accounting: "moon",
+          },
+        });
+        await record(api, input, 40);
+        await record(api, hit, 200);
+        await record(api, miss, 10);
+        await record(api, restored, 25);
+      },
+    );
+    assert.deepEqual(
+      matrix
+        .at(-1)
+        .actual.economics.map((r) => [r.stats.profit, r.stats.loss, r.reason]),
+      [
+        [55, 50, "Loss risk"],
+        [45, 50, "Loss risk"],
+      ],
+    );
+    return;
+  }
   await compare(
     "partial evidence",
     input,
@@ -562,7 +603,7 @@ async function crossPatch() {
       await record(api, hit, 130);
     },
   );
-  const restored = miss + '\n{ Suffix Modifier "Glow" (Tier: 1) }\n+4 to Glow';
+
   await compare(
     "missing recovery",
     input,
@@ -671,6 +712,12 @@ async function run() {
   await desktop(async () => {});
   const seed = read("status"),
     rows = records(seed);
+  rows.push({
+    ...rows.find((r) => r.id === "build:plain"),
+    id: "build:competition",
+    name: "Challenger",
+    viability: { state: "ignored" },
+  });
   install(seed, rows);
   await desktop(async () => {});
   const next = read("status");
@@ -730,6 +777,13 @@ async function run() {
   assert.deepEqual(matrix.at(-2).actual, matrix.at(-1).actual);
   const altered = structuredClone(rows);
   altered.find((r) => r.id === "strategy:one").priority = 10;
+  const builds = altered.filter((r) => r.kind === "build");
+  builds[0].viability = { state: "ignored" };
+  builds[1].viability = { state: "nerfed", factor: 0.5 };
+  builds.find((r) => r.id === "build:competition").viability = {
+    state: "active",
+  };
+  altered.find((r) => r.id === "dust").label = "Dawn Powder";
   install(next, altered);
   await desktop(async () => {});
   const revised = read("status");
@@ -737,6 +791,7 @@ async function run() {
   observations(revised, true);
   await compare("priority", text, "moon", {
     ...expected,
+    targets: [{ group: "IncreasedLife", weight: 6 }],
     strategy: "strategy:two",
   });
   observations(next, true);
@@ -746,7 +801,14 @@ async function run() {
   const tier = rows.find((r) => r.tier?.group === "IncreasedLife");
   tier.tier.weight = { kind: "confirmed", value: 0 };
   rows.find((r) => r.kind === "interaction").valid = false;
-  install(next, rows, [{ id: "action:dawn", reason: "removed" }]);
+  install(
+    next,
+    rows,
+    ["action:dawn", "obsolete-a", "obsolete-b"].map((id) => ({
+      id,
+      reason: "removed",
+    })),
+  );
   await desktop(async () => {});
   const update = read("status");
   assert.equal(update.status, "Activated");
@@ -781,6 +843,7 @@ async function run() {
     db.close();
   }
   await crossPatch();
+  if (process.env.CEILING !== "reject") await crossPatch(true);
   const after = identities();
   assert.deepEqual(before, after);
   fs.writeFileSync(

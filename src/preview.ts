@@ -27,7 +27,7 @@ export function previewActions(view: View) {
     ...rollOptions(view),
     ...actions.filter(
       (a) =>
-        supportsTechniques(view) &&
+        supportsTechniques(view, a.id === "alchemy" ? "omen@1" : "removal@1") &&
         !rolls.some((r) => r.id === a.id) &&
         !excluded(view, a.name),
     ),
@@ -83,7 +83,11 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     selectRange: mode === "reroll",
     selectRemoval: mode === "replace" || mode === "remove",
   });
-  if (!rule || (!supportsTechniques(view) && !custom))
+  if (
+    !rule ||
+    (!supportsTechniques(view, step === "alchemy" ? "omen@1" : "removal@1") &&
+      !custom)
+  )
     return result("Action unavailable in active knowledge.");
   if (custom?.rescan) return result(custom.rescan);
   if (

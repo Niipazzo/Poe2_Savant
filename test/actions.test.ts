@@ -425,6 +425,34 @@ it("carries a custom rarity and asymmetric capacity through the scan and simulat
     expect(branch.state.spent).toBe(6);
   }
   expect(branches.length).toBe(available.length);
+  const source = v.input!;
+  const destination = {
+    rarity: "Sealed",
+    Prefix: 1,
+    Suffix: 1,
+    named: false,
+    transitions: [],
+  };
+  const installedPrefix = source.installed.find((t) => t.side === "Prefix")!;
+  const moved = {
+    ...source,
+    occupied: { Prefix: 0, Suffix: 1 },
+    states: [
+      {
+        ...destination,
+        rarity: source.rarity,
+        transitions: ["Sealed"],
+        containers: [{ id: "old", groups: [installedPrefix.group], limit: 1 }],
+      },
+      destination,
+    ],
+  };
+  const transfer = {
+    ...v,
+    input: moved,
+    actions: v.actions.map((p) => ({ ...p, to: "Sealed" })),
+  };
+  expect(preview(transfer, action.id).choices).toHaveLength(0);
   const c = { ...setup().c, view };
   const page = expand(c, startTree(c), action.id);
   expect(page.branches.length).toBeGreaterThan(0);
@@ -475,16 +503,14 @@ it("validates the requested handler version before returning any catalogue", () 
 });
 
 it("uses the reviewed class technique contract regardless of catalogue origin", () => {
-  const cls = [
-    {
-      kind: "class",
-      name: "Boots",
-      id: "class:Boots",
-      grammar: "equipment",
-      rareSlots: 3,
-      requires: [],
-    },
-  ].find((r) => r.kind === "class" && r.name === "Boots")!;
+  const cls = {
+    kind: "class",
+    id: "class:Boots",
+    name: "Boots",
+    grammar: "equipment",
+    rareSlots: 3,
+    requires: [],
+  };
   const resolve = (techniques: string[]) =>
     resolveKnowledge(
       facts.parse([...base, { ...cls, techniques }]),
@@ -493,8 +519,19 @@ it("uses the reviewed class technique contract regardless of catalogue origin", 
       "tech",
     ).acquisition.classes.get("Boots")?.techniques;
   expect(resolve([])).toEqual([]);
-  expect(resolve(["equipment@1"])).toEqual(["equipment@1"]);
-  expect(() => resolve(["equipment@2"])).toThrow();
+  expect(resolve(["essence@1"])).toEqual(["essence@1"]);
+  expect(() => resolve(["essence@2"])).toThrow();
+  expect(() => resolve(["mark@1", "mark@1"])).toThrow();
+  const { c } = setup();
+  const view = { ...c.view, techniques: resolve(["essence@1"])! };
+  expect(preview(view, "alchemy").reason).toMatch(/unavailable/);
+  expect(
+    preview({ ...view, techniques: resolve(["omen@1"])! }, "alchemy").choices
+      .length,
+  ).toBeGreaterThan(0);
+  expect(preview(view, action.id).choices).toEqual(
+    preview(c.view, action.id).choices,
+  );
 });
 
 it("validates conditional containers independently of roll order", async () => {

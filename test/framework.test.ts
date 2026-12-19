@@ -350,6 +350,41 @@ it("prices without a strategy and compares two verified paths against sale inclu
   active.actions.pop();
   delete first.coverage!.follow;
   input.tiers[1]!.group = original;
+  const variable = input.tiers[0]!,
+    before = variable.bounds;
+  variable.bounds = [[1, 10]];
+  const rangeKey = stateKey(
+    inspection.scan,
+    view,
+    { tier: variable, rarity: "Rare" },
+    true,
+  )!;
+  const bounded = priceInspection(inspection, {
+    ...request,
+    market: {
+      ...market,
+      sales,
+      bounds: [
+        {
+          context: inspection.context.key,
+          state: rangeKey,
+          currencyId: "ex",
+          source: "review",
+          at: 100,
+          confirmed: true,
+          kind: "range",
+          low: 60,
+          high: 130,
+        },
+      ],
+    },
+  });
+  expect(bounded.workflow.intervals[0]?.range).toMatchObject({
+    low: 60,
+    high: 130,
+  });
+  expect(bounded.value.decision.verdict).toBe("Manual Review");
+  variable.bounds = before;
   const expiring = {
     ...market,
     sales,

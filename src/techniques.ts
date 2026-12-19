@@ -1,5 +1,5 @@
 import { supportsTechniques } from "./identities";
-import { slots, excluded, displayCurrency } from "./identities";
+import { capacity, excluded, displayCurrency } from "./identities";
 import { modifierLabel } from "./modifierLabel";
 import { alternativesFor, alternativeReason } from "./craftTargets";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
@@ -150,6 +150,7 @@ export function techniques(
   if (supportsTechniques(view)) {
     const estimate = (names: string[]) => quote(names, prices);
     if (
+      supportsTechniques(view, "mark@1") &&
       input?.rarity === "Rare" &&
       (!block ||
         (input.restriction === "Desecrated" &&
@@ -226,6 +227,7 @@ export function techniques(
     }
     if (block || !input) {
       if (
+        supportsTechniques(view, "removal@1") &&
         input?.restriction === "Desecrated" &&
         !scopeBlock({ ...view, input: { ...input, restriction: "" } }) &&
         input.installed.length > 1
@@ -288,12 +290,12 @@ export function techniques(
         effect,
         detail,
       });
-    const max = slots(input);
+    const max = capacity(input, "Rare");
     const open = {
-      Prefix: max - input.occupied.Prefix,
-      Suffix: max - input.occupied.Suffix,
+      Prefix: max.Prefix - input.occupied.Prefix,
+      Suffix: max.Suffix - input.occupied.Suffix,
     };
-    if (rarity === "Rare")
+    if (supportsTechniques(view, "reveal@1") && rarity === "Rare")
       rows.push(...boneOptions(category, open, installed, estimate, price));
     const statsOf = (tiers: Tier[]) =>
       [...new Set(tiers.map((t) => t.group))]
@@ -336,80 +338,81 @@ export function techniques(
         e.classes.includes(category) &&
         (e.rare ? rarity === "Rare" : rarity === "Magic"),
     );
-    for (const e of eligible) {
-      const family = e.family;
-      const target = groups[family];
-      if (e.rare) {
-        // Perfect essence groups are distinct from the ordinary essence of the same family.
-        const loss = installed.filter(
-          (t) => open[e.side] > 0 || t.side === e.side,
-        );
-        if (!loss.length) continue;
+    if (supportsTechniques(view, "essence@1"))
+      for (const e of eligible) {
+        const family = e.family;
+        const target = groups[family];
+        if (e.rare) {
+          // Perfect essence groups are distinct from the ordinary essence of the same family.
+          const loss = installed.filter(
+            (t) => open[e.side] > 0 || t.side === e.side,
+          );
+          if (!loss.length) continue;
+          add(
+            "Check",
+            [e.name],
+            e.effect,
+            "Rare · removes one random affix before adding a " +
+              e.side.toLowerCase() +
+              ". Check conflicts and removal rules in game. " +
+              risk(loss),
+          );
+          for (const side of sides) {
+            const candidates = loss.filter((t) => t.side === side);
+            if (candidates.length)
+              add(
+                "Check",
+                [e.name, "Omen of " + direction(side) + " Crystallisation"],
+                e.effect,
+                "Restricts the loss to a " +
+                  side.toLowerCase() +
+                  ". Confirm compatibility before spending. " +
+                  risk(candidates),
+              );
+          }
+          continue;
+        }
+        if (
+          view.resources &&
+          target &&
+          !uncertainEssence(family) &&
+          !guaranteed.has(e.name) &&
+          !target.some((g) => view.blocked.includes(g)) &&
+          open[e.side]
+        )
+          continue;
+        if (!target || target.some((g) => view.blocked.includes(g))) {
+          limits.push(
+            e.name +
+              " · " +
+              (target ? "conflicting affix group" : "group unverified"),
+          );
+          continue;
+        }
+        if (!open[e.side]) {
+          limits.push(e.name + " · " + e.side + " slots full");
+          continue;
+        }
+        const uncertain = uncertainEssence(family);
         add(
-          "Check",
+          uncertain ? "Check" : "Guaranteed",
           [e.name],
           e.effect,
-          "Rare · removes one random affix before adding a " +
+          "Magic → Rare · keeps existing rolls · adds " +
             e.side.toLowerCase() +
-            ". Check conflicts and removal rules in game. " +
-            risk(loss),
-        );
-        for (const side of sides) {
-          const candidates = loss.filter((t) => t.side === side);
-          if (candidates.length)
-            add(
-              "Check",
-              [e.name, "Omen of " + direction(side) + " Crystallisation"],
-              e.effect,
-              "Restricts the loss to a " +
-                side.toLowerCase() +
-                ". Confirm compatibility before spending. " +
-                risk(candidates),
-            );
-        }
-        continue;
-      }
-      if (
-        view.resources &&
-        target &&
-        !uncertainEssence(family) &&
-        !guaranteed.has(e.name) &&
-        !target.some((g) => view.blocked.includes(g)) &&
-        open[e.side]
-      )
-        continue;
-      if (!target || target.some((g) => view.blocked.includes(g))) {
-        limits.push(
-          e.name +
             " · " +
-            (target ? "conflicting affix group" : "group unverified"),
+            remain(e.side) +
+            (uncertain
+              ? ". Check base and attribute restrictions."
+              : " · " +
+                remainingGroups(e.side, target) +
+                " known follow-up groups"),
         );
-        continue;
       }
-      if (!open[e.side]) {
-        limits.push(e.name + " · " + e.side + " slots full");
-        continue;
-      }
-      const uncertain = uncertainEssence(family);
-      add(
-        uncertain ? "Check" : "Guaranteed",
-        [e.name],
-        e.effect,
-        "Magic → Rare · keeps existing rolls · adds " +
-          e.side.toLowerCase() +
-          " · " +
-          remain(e.side) +
-          (uncertain
-            ? ". Check base and attribute restrictions."
-            : " · " +
-              remainingGroups(e.side, target) +
-              " known follow-up groups"),
-      );
-    }
     const jewellery = ["Rings", "Amulets", "Jewels"].includes(category);
     const quality = item.properties.find((x) => /^Quality/i.test(x));
     const pct = Number(quality?.match(/([0-9]+)%/)?.[1] ?? 0);
-    if (jewellery)
+    if (supportsTechniques(view, "quality@1") && jewellery)
       for (const c of catalysts) {
         if (c.refined !== (category === "Jewels")) continue;
         const hits = changeTargets(
@@ -433,13 +436,14 @@ export function techniques(
             "Switching types replaces quality. Normal cap 20%. Check rounding.",
         );
       }
-    if (rarity === "Normal") {
+    if (supportsTechniques(view, "omen@1") && rarity === "Normal") {
       const alchemy = preview(view, "alchemy").choices;
       const unique = (side: Tier["side"]) =>
         new Set(alchemy.filter((t) => t.side === side).map((t) => t.group))
           .size;
       if (
-        Math.min(max, unique("Prefix")) + Math.min(max, unique("Suffix")) >=
+        Math.min(max.Prefix, unique("Prefix")) +
+          Math.min(max.Suffix, unique("Suffix")) >=
         4
       )
         add(
@@ -448,7 +452,7 @@ export function techniques(
           "Rare · four random affixes",
           "Split unverified. Check base value before committing.",
         );
-      if (max === 3) {
+      if (max.Prefix === 3 && max.Suffix === 3) {
         for (const side of sides) {
           const choices = preview(view, "alchemy").choices;
           if (
@@ -473,7 +477,7 @@ export function techniques(
       const choices = pool.rows.filter((t) =>
         t.adds.every((tag) => input.tags.includes(tag)),
       );
-      if (choices.length) {
+      if (supportsTechniques(view, "omen@1") && choices.length) {
         const forced = !magic && (!open.Prefix || !open.Suffix);
         if (!magic && open.Prefix + open.Suffix >= 2) {
           for (const grade of ["Base", "Greater", "Perfect"] as const) {
@@ -553,7 +557,7 @@ export function techniques(
             "Confirm the quality type. Biases the addition without guaranteeing a match.",
           );
       } else limits.push(pool.reason || "No verified additions in the pool.");
-      if (installed.length > 1) {
+      if (supportsTechniques(view, "removal@1") && installed.length > 1) {
         const loss = installed.filter(
           (_, remove) => preview(view, "annul", { remove }).used,
         );

@@ -209,7 +209,14 @@ export function marketBook(
   ) {
     check(scope);
     const { book } = await snapshot(scope.league, scope.at);
-    return book.convert(amount, from, to, asOf);
+    return book.convert(
+      amount,
+      from,
+      to,
+      asOf,
+      policy.bridges ? new Set(policy.bridges) : undefined,
+      policy.maxHops ?? 4,
+    );
   }
   async function save(scope: Scope, pin: Pin | null, input: unknown) {
     check(scope);

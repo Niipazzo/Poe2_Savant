@@ -298,9 +298,19 @@ export function choices(c: Config, s: State) {
   }
   return list.filter(
     (choice) =>
-      (supportsTechniques(view) ||
-        choice.operation.kind === "program" ||
-        choice.operation.kind === "stop") &&
+      (choice.operation.kind === "program" ||
+        choice.operation.kind === "stop" ||
+        supportsTechniques(
+          view,
+          choice.operation.kind === "mark" ||
+            choice.operation.kind === "reforge"
+            ? "mark@1"
+            : choice.operation.kind === "guarantee"
+              ? "essence@1"
+              : choice.operation.kind === "remove"
+                ? "removal@1"
+                : "reveal@1",
+        )) &&
       (choice.operation.kind !== "mark" ||
         !excluded(view, choice.operation.mark.name)) &&
       choice.inputs.every((name) => !excluded(view, name)),

@@ -34,6 +34,7 @@ const ranges = z.array(
   z.tuple([z.number(), z.number()]).refine(([lo, hi]) => lo <= hi),
 );
 import {
+  techniqueContracts,
   validateContainers,
   supportedClasses,
   baseKey,
@@ -80,7 +81,10 @@ const entity = z.discriminatedUnion("kind", [
     name: text,
     label: text.optional(),
     grammar: z.literal("equipment"),
-    techniques: z.array(z.literal("equipment@1")).max(1).optional(),
+    techniques: z
+      .array(z.enum(techniqueContracts))
+      .refine((v) => new Set(v).size === v.length)
+      .optional(),
     states: z
       .array(
         z.strictObject({
@@ -272,7 +276,7 @@ export function withClasses(rows: Entity[]): Entity[] {
         id: "class:" + name,
         name,
         grammar: "equipment",
-        techniques: ["equipment@1"],
+        techniques: [...techniqueContracts],
         rareSlots: name === "Jewels" ? 2 : 3,
         requires: [],
       })),
@@ -585,6 +589,12 @@ export function resolveKnowledge(
   const liveGroups = new Set(
     [...active.mods, ...book.mods].map((m) => m.group),
   );
+  for (const row of rows)
+    if (row.kind === "class" && !retired.has(row.id))
+      for (const state of row.states ?? [])
+        for (const rule of state.containers ?? [])
+          if (rule.groups.some((group) => !groups.has(group)))
+            throw Error("Unknown container group");
   for (const a of actions)
     if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
   for (const s of strategies) checkStrategy(s, groups, knownActions);

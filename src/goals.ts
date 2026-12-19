@@ -25,7 +25,7 @@ export function resolveGoals(view: View, personal?: Personal | null) {
         });
     }
     if (
-      supportsTechniques(view) &&
+      supportsTechniques(view, "essence@1") &&
       view.input.rarity === "Magic" &&
       !view.input.restriction
     )
