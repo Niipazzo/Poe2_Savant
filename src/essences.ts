@@ -1,3 +1,4 @@
+import { zeroWeight } from "./pools";
 import { slots } from "./identities";
 // Patch 1.0. Class-specific facts reviewed against https://poe2db.tw/us/Essence.
 // Required character level is not an item-level cutoff.
@@ -411,7 +412,7 @@ export function upgrades(
     )
       return [];
     const live = targets.filter((g) =>
-      tiers.some((t) => t.group === g && t.side === e.side),
+      tiers.some((t) => t.group === g && t.side === e.side && !zeroWeight(t)),
     );
     return live.length ? [{ ...e, targets: live }] : [];
   });

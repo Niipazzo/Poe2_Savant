@@ -27,7 +27,7 @@ export function plans(view: View) {
         verified: !view.preview,
       });
     }
-  for (const { program, pool, id } of legalPrograms(view)) {
+  for (const { program, pool } of legalPrograms(view)) {
     const name = program.name;
     for (const group of new Set(
       pool.rows
@@ -42,13 +42,15 @@ export function plans(view: View) {
         inputs: program.inputs.map((i) => i.name),
         group,
         p,
-        effect: "Any eligible tier",
+        effect: program.force
+          ? "Guaranteed " + program.force
+          : "Any eligible tier",
         verified: odds.kind === "Verified" || odds.kind === "Guaranteed",
       };
       list.push(option);
       // Transmutation leaves one Magic roll. An Essence may recover every miss
       // only when none of those rolls conflicts with its target or changes tags.
-      if (id === "transmute" && p !== 1) {
+      if (program.to === "Magic" && program.from === "Normal" && p !== 1) {
         for (const e of upgrades(input, view.blocked)) {
           if (
             !e.targets.includes(group) ||

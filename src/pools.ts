@@ -160,6 +160,7 @@ export function fits(t: Tier, lines: Equipment["mods"]) {
   );
 }
 type RollInput = Scope & {
+  quality?: number;
   rareSlots?: number;
   base: string;
   category: string;
@@ -318,6 +319,11 @@ export function resolvePool(
   return {
     ...details,
     input: {
+      quality: Number(
+        item.properties
+          .find((p) => /^Quality/i.test(p))
+          ?.match(/(\d+)%/)?.[1] ?? 0,
+      ),
       base: matches[0]!.name,
       category: item.category,
       ...(item.rareSlots ? { rareSlots: item.rareSlots } : {}),

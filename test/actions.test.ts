@@ -234,3 +234,75 @@ it("uses a reviewed replacement even when it changes the original rarity and cos
   });
   expect(expand(c, startTree(c), "regal").action?.cost).toBe(6);
 });
+
+it("shares force, side and protected changes across previews, advice, search and returns", () => {
+  const forced = {
+    ...action,
+    effects: [
+      action.effects[0]!,
+      { op: "side", value: "Prefix" },
+      { op: "force", value: "MovementVelocity" },
+    ],
+  };
+  const { c, s, advice } = setup([], forced);
+  expect(
+    preview(c.view, action.id).choices.every((t) => t.group === c.goal),
+  ).toBe(true);
+  expect(plans(c.view).find((p) => p.name === action.name)).toMatchObject({
+    p: 1,
+    inputs: ["Dawn Dust", "Dawn Dust"],
+  });
+  expect(advice.rows.find((a) => a.actionId === action.id)?.kind).toBe(
+    "Guaranteed",
+  );
+  expect(
+    expand(c, s, action.id).branches.every((b) => b.result === "Hit"),
+  ).toBe(true);
+  expect(discover(c, s, 10).paths.some((p) => p.first === action.id)).toBe(
+    true,
+  );
+  expect(() =>
+    setup([], { ...forced, effects: [{ op: "remove", value: "any" }] }),
+  ).toThrow();
+  expect(() =>
+    setup([], {
+      ...forced,
+      effects: [...forced.effects, { op: "add", value: 0 }],
+    }),
+  ).toThrow();
+});
+it.each(["remove", "replace", "reroll", "catalyst"])(
+  "requires an explicit stop before spending on %s",
+  (op) => {
+    const magic = parseItem(route.pair);
+    if (magic.status !== "Item") throw Error();
+    const input = resolvePool([reference], magic, release);
+    const row = {
+      ...action,
+      from: "Magic",
+      effects: [{ op, value: op === "catalyst" ? "speed" : "any" }],
+    };
+    const { c } = setup([], row);
+    const view = { ...c.view, ...input };
+    const config = { ...c, view };
+    const state = startTree(config);
+    const available = choices(config, state).some((a) => a.id === row.id);
+    expect(available).toBe(op !== "catalyst" && op !== "replace");
+    if (available) {
+      expect(
+        techniques(magic, view, {
+          costs: c.prices,
+          quotes: [],
+          staleCosts: [],
+          stale: false,
+        }).rows.find((r) => r.actionId === row.id)?.cost,
+      ).toBe(6);
+      expect(
+        expand(config, state, row.id).branches.every(
+          (b) => b.state.stop && b.state.mass === null,
+        ),
+      ).toBe(true);
+      expect(plans(view).some((p) => p.name === row.name)).toBe(false);
+    }
+  },
+);

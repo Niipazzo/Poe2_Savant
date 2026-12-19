@@ -11,6 +11,7 @@ import {
 import type { MarketQuote } from "./consensus";
 import type { Equipment } from "./crafting";
 import {
+  changeTargets,
   legalPrograms,
   actionPool,
   scopeBlock,
@@ -112,7 +113,7 @@ export type Advice = {
   limits: string[];
   preview: boolean;
 };
-import { groups, uncertainEssence } from "./essences";
+import { groups, uncertainEssence, upgrades } from "./essences";
 export function techniques(
   item: Equipment,
   view: View,
@@ -317,6 +318,7 @@ export function techniques(
     );
     return new Set(next.rows.map((t) => t.group)).size;
   }
+  const guaranteed = new Set(upgrades(input, view.blocked).map((e) => e.name));
   const eligible = essences.filter(
     (e) =>
       !excluded(view, e.name) &&
@@ -360,9 +362,9 @@ export function techniques(
       view.resources &&
       target &&
       !uncertainEssence(family) &&
-      !target.some((g) =>
-        input.tiers.some((t) => t.group === g && t.side === e.side),
-      )
+      !guaranteed.has(e.name) &&
+      !target.some((g) => view.blocked.includes(g)) &&
+      open[e.side]
     )
       continue;
     if (!target || target.some((g) => view.blocked.includes(g))) {
@@ -399,7 +401,10 @@ export function techniques(
   if (jewellery)
     for (const c of catalysts) {
       if (c.refined !== (category === "Jewels")) continue;
-      const hits = installed.filter((t) => t.tags.includes(c.tag));
+      const hits = changeTargets(
+        { ...input, quality: 0, category },
+        { mode: "catalyst", target: c.tag },
+      );
       if (!hits.length) continue;
       if (pct >= 20) {
         limits.push(
@@ -602,12 +607,19 @@ export function techniques(
     const only =
       program.side ??
       (!pool.open.Prefix ? "Suffix" : !pool.open.Suffix ? "Prefix" : undefined);
-    const effect =
-      program.rescan ??
-      (only
-        ? "Only a " + only.toLowerCase() + " can roll · no side omen needed"
-        : program.to + " · one random affix") +
-        (program.floor ? " · modifier level " + program.floor + " floor" : "");
+    const changed =
+      program.change && changeTargets(input, program.change, program.side);
+    const effect = program.change
+      ? "Check " + program.change.mode + " · " + program.change.target
+      : program.force
+        ? "Guaranteed " + program.force
+        : (program.rescan ??
+          (only
+            ? "Only a " + only.toLowerCase() + " can roll · no side omen needed"
+            : program.to + " · one random affix") +
+            (program.floor
+              ? " · modifier level " + program.floor + " floor"
+              : ""));
     rows.push({
       ...quote(
         program.inputs.map((i) => i.name),
@@ -616,15 +628,35 @@ export function techniques(
       ),
       actionId: program.id,
       upgrade: !program.rescan && program.from !== program.to,
-      basicAddition: !program.rescan && !program.floor && !program.side,
-      kind: program.rescan ? "Check" : "Random",
+      ...(changed
+        ? {
+            risk: changed.map((t) => installed.indexOf(t)),
+            caution: "Stop and verify affected rolls before committing.",
+          }
+        : {}),
+      basicAddition:
+        !program.change &&
+        !program.force &&
+        !program.rescan &&
+        !program.floor &&
+        !program.side,
+      kind: program.change
+        ? program.change.mode === "catalyst"
+          ? "Quality"
+          : "Removal"
+        : program.force
+          ? "Guaranteed"
+          : program.rescan
+            ? "Check"
+            : "Random",
       name: program.name,
       effect,
-      detail:
-        program.rescan ??
-        (program.floor
-          ? "Whole-type exceptions can roll below the floor. Check the result before continuing."
-          : "Keep existing rolls. Stop and rescan before adding another."),
+      detail: program.change
+        ? "Confirm the highlighted targets. Stop and rescan after use."
+        : (program.rescan ??
+          (program.floor
+            ? "Whole-type exceptions can roll below the floor. Check the result before continuing."
+            : "Keep existing rolls. Stop and rescan before adding another.")),
     });
   }
   if (!rows.length && !limits.length)

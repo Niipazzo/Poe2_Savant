@@ -68,7 +68,7 @@ export function rollOptions(view: View) {
 }
 export function guidanceActions(view: View) {
   return legalPrograms(view)
-    .filter((a) => !a.program.rescan)
+    .filter((a) => !a.program.rescan && !a.program.change)
     .map(({ id, program: { name, from, to } }) => ({
       id,
       name,
@@ -76,6 +76,29 @@ export function guidanceActions(view: View) {
       to,
       revision: 1,
     }));
+}
+export function changeTargets(
+  input: NonNullable<View["input"]>,
+  change: NonNullable<Program["change"]>,
+  side?: Program["side"],
+) {
+  const { installed, category, rarity } = input;
+  const { mode, target } = change;
+  if (mode === "catalyst") {
+    if (
+      !["Rings", "Amulets", "Jewels"].includes(category) ||
+      (input.quality ?? 0) >= 20
+    )
+      return [];
+    return installed.filter((t) => t.tags.includes(target));
+  }
+  if (mode === "reroll")
+    return installed.some((t) => t.bounds.length !== 1 || t.lines.length !== 1)
+      ? []
+      : installed.filter((t) => t.bounds[0]![0] !== t.bounds[0]![1]);
+  if (mode === "replace" && rarity !== "Rare") return [];
+  if (installed.length < 2 || installed.some((t) => t.adds.length)) return [];
+  return installed.filter((t) => !side || t.side === side);
 }
 export function actionPool(
   pool: View,
@@ -130,6 +153,12 @@ function programPool(
     return result("Requires " + program.from + " equipment.");
   if (input.level < floor)
     return result("Requires item level " + floor + " or higher.");
+  if (program.change)
+    return result(
+      changeTargets(input, program.change, program.side).length
+        ? ""
+        : "No verified targets for " + program.change.mode,
+    );
   if (program.rescan) return result();
   const max = program.to === "Magic" ? 1 : slots(input);
   open.Prefix = max - input.occupied.Prefix;
@@ -139,17 +168,19 @@ function programPool(
   if (!open.Prefix && !open.Suffix) return result("Both affix sides are full.");
   for (const tier of input.tiers) {
     const reason =
-      program.side && program.side !== tier.side
-        ? "Restricted affix side"
-        : pool.blocked.includes(tier.group)
-          ? "Occupied modifier group"
-          : !open[tier.side]
-            ? tier.side + " slots full"
-            : tier.level > input.level
-              ? "Requires item level " + tier.level
-              : zeroWeight(tier)
-                ? "Confirmed zero weight"
-                : "";
+      program.force && tier.group !== program.force
+        ? "Outside forced group"
+        : program.side && program.side !== tier.side
+          ? "Restricted affix side"
+          : pool.blocked.includes(tier.group)
+            ? "Occupied modifier group"
+            : !open[tier.side]
+              ? tier.side + " slots full"
+              : tier.level > input.level
+                ? "Requires item level " + tier.level
+                : zeroWeight(tier)
+                  ? "Confirmed zero weight"
+                  : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
     else if (tier.level < floor) uncertain.push(tier);
@@ -181,6 +212,7 @@ export function legalPrograms(view: View) {
     if (
       pool.reason ||
       (!program.rescan &&
+        !program.change &&
         !pool.rows.some((t) => t.adds.every((tag) => input.tags.includes(tag))))
     )
       return [];
@@ -221,6 +253,12 @@ export function chance(
   const { input, rows } = roll;
   if (roll.reason || !input) return unknown(roll.reason || "No matching pool.");
   if (roll.preview) return unknown("Unconfirmed patch or league.");
+  if (roll.program?.force && rows.length && !id && minimum === undefined)
+    return {
+      kind: "Guaranteed",
+      value: group === roll.program.force ? 1 : 0,
+      reason: "Reviewed forced group",
+    };
   if (roll.uncertain.length)
     return unknown("Minimum-level exceptions unresolved.");
   if (!model?.complete || !model.source.trim())

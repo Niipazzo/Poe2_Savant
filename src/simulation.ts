@@ -170,8 +170,15 @@ export function choices(c: Config, s: State) {
         id,
         program.name,
         program.inputs.map((i) => i.name),
-        program.rescan ?? "",
-        { program, ...(!program.rescan ? { search: "roll" as const } : {}) },
+        program.change
+          ? "Protected rolls · verify and rescan"
+          : (program.rescan ?? ""),
+        {
+          program,
+          ...(!program.rescan && !program.change
+            ? { search: "roll" as const }
+            : {}),
+        },
       );
     }
     if (
@@ -433,6 +440,29 @@ export function expand(
           null,
         );
     });
+  } else if (action.program?.change) {
+    const { mode } = action.program.change;
+    const stop = "Verify " + mode + " in game and rescan before continuing.";
+    if (mode === "remove" || mode === "replace") {
+      s.installed.forEach((t, remove) => {
+        const p = preview(view, action.id, { remove });
+        if (mode === "remove" ? p.used : p.choices.length)
+          push(
+            "Lose " + t.name,
+            "Unknown",
+            {
+              stop,
+              ...(mode === "remove"
+                ? {
+                    installed: p.after,
+                    original: s.original.filter((_, k) => k !== remove),
+                  }
+                : {}),
+            },
+            null,
+          );
+      });
+    } else push(stop, "Unknown", { stop }, null);
   } else if (action.program?.rescan) {
     push(
       action.program.rescan,

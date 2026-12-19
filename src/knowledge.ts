@@ -474,6 +474,8 @@ export function resolveKnowledge(
   const liveGroups = new Set(
     [...active.mods, ...book.mods].map((m) => m.group),
   );
+  for (const a of actions)
+    if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
   for (const s of strategies) checkStrategy(s, groups, knownActions);
   const strategy =
     strategies.find(

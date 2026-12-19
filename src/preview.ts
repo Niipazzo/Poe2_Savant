@@ -1,5 +1,6 @@
 import { excluded } from "./identities";
 import {
+  changeTargets,
   selectedProgram,
   rollOptions,
   actionPool,
@@ -46,6 +47,15 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   const currency =
     custom?.name ??
     (variant === "Base" ? "" : variant + " ") + (rule?.name ?? "");
+  const mode =
+    custom?.change?.mode ??
+    (step === "annul"
+      ? "remove"
+      : step === "chaos"
+        ? "replace"
+        : step === "divine"
+          ? "reroll"
+          : undefined);
   const before = input?.installed ?? [];
   const after = [...before];
   let tiers = input?.tiers ?? [];
@@ -63,8 +73,9 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     values,
     rarity,
     used: reason ? 0 : 1,
-    selectRange: step === "divine",
-    selectRemoval: step === "chaos" || step === "annul",
+    inputs: custom?.inputs.map((i) => i.name) ?? [currency],
+    selectRange: mode === "reroll",
+    selectRemoval: mode === "replace" || mode === "remove",
   });
   if (!rule) return result("Action unavailable in active knowledge.");
   if (custom?.rescan) return result(custom.rescan);
@@ -85,7 +96,19 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     );
   if (!tiered(step) && variant !== "Base") return result("No tier variant.");
 
-  if (step === "divine") {
+  if (custom?.change) {
+    const p = actionPool(view, step, variant);
+    if (p.reason) return result(p.reason);
+    if (mode === "catalyst") return result();
+    if (
+      remove !== undefined &&
+      !changeTargets(input, custom.change, custom.side).includes(
+        before[remove]!,
+      )
+    )
+      return result("Protected or ineligible loss.");
+  }
+  if (mode === "reroll") {
     if (before.some((t) => t.bounds.length !== 1 || t.lines.length !== 1))
       return result("Linked or missing ranges · Divine preview unavailable.");
     if (!before.some((t) => t.bounds[0]![0] !== t.bounds[0]![1]))
@@ -95,7 +118,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
     return result();
   }
-  if (step === "annul" || step === "chaos") {
+  if (mode === "remove" || mode === "replace") {
     if (before.length < 2) return result("Last-affix removal unverified.");
     if (
       remove === undefined ||
@@ -120,7 +143,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       )
     )
       return result("Removal breaks a required spawn tag.");
-    if (step === "annul") return result();
+    if (mode === "remove") return result();
     activeTags = [...tags];
     tiers = [...input.tiers, ...input.removalExtras].filter((t) =>
       allowed(t, tags),
@@ -132,9 +155,16 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     const occupied = { Prefix: 0, Suffix: 0 };
     for (const t of after) occupied[t.side]++;
     const add = step === "alchemy" || step === "chaos" ? "exalt" : step;
+    const replacement =
+      custom?.change?.mode === "replace" ? { ...custom } : undefined;
+    if (replacement) {
+      delete replacement.change;
+      delete replacement.side;
+    }
     const pool = actionPool(
       {
         ...view,
+        ...(replacement ? { actions: [replacement] } : {}),
         blocked: after.map((t) => t.group),
         input: {
           ...input,

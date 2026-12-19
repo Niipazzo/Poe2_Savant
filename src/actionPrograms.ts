@@ -13,7 +13,10 @@ export type Definition = {
   conditions: { level: number; categories: string[]; tags: string[] };
   effects: Effect[];
 };
+export type Change = "remove" | "replace" | "reroll" | "catalyst";
 export type Instruction =
+  | { kind: "force"; group: string }
+  | { kind: "change"; mode: Change; target: string }
   | { kind: "rarity"; to: "Magic" | "Rare" }
   | { kind: "side"; side: "Prefix" | "Suffix" }
   | { kind: "add"; floor: number }
@@ -22,6 +25,28 @@ export type Instruction =
 type Operation = (value: Effect["value"]) => Instruction;
 export type OperationRegistry = ReadonlyMap<string, Operation>;
 export const operations: OperationRegistry = new Map<string, Operation>([
+  [
+    "force",
+    (v) => {
+      if (typeof v !== "string" || !v.trim())
+        throw Error("Missing forced group");
+      return { kind: "force", group: v };
+    },
+  ],
+  ...(["remove", "replace", "reroll", "catalyst"] as const).map(
+    (mode): [string, Operation] => [
+      mode,
+      (v) => {
+        if (
+          typeof v !== "string" ||
+          !v.trim() ||
+          (mode !== "catalyst" && v !== "any")
+        )
+          throw Error("Invalid operation target");
+        return { kind: "change", mode, target: v };
+      },
+    ],
+  ),
   [
     "rarity",
     (value) => {
@@ -65,6 +90,8 @@ export type Program = Pick<
   to: Rarity;
   floor: number;
   side?: "Prefix" | "Suffix";
+  force?: string;
+  change?: { mode: Change; target: string };
   rescan?: string;
 };
 export function compileAction(
@@ -98,6 +125,21 @@ export function compileAction(
       case "side":
         if (plan.side) throw Error("Duplicate side restriction");
         plan.side = instruction.side;
+        break;
+      case "force":
+        if (plan.to === "Normal") throw Error("Cannot force a Normal roll");
+        plan.force = instruction.group;
+        terminal = true;
+        break;
+      case "change":
+        if (
+          plan.to !== from ||
+          from === "Normal" ||
+          (plan.side && ["reroll", "catalyst"].includes(instruction.mode))
+        )
+          throw Error("Invalid destructive combination");
+        plan.change = { mode: instruction.mode, target: instruction.target };
+        terminal = true;
         break;
       case "add":
         if (plan.to === "Normal")
