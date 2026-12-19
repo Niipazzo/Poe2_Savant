@@ -1053,6 +1053,8 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
           await expect(panel.locator(".currency-tags")).toContainText(
             "Regal Orb",
           );
+          // Closing must work while the previous command is still repricing.
+          await app.evaluate(() => Reflect.set(globalThis, "hold", true));
           await click("Confirm craft");
           await expect(panel.locator(".event").first()).toContainText(
             "success",
@@ -1063,6 +1065,9 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
             .fill("Goal reached");
           await click("Close session");
           await expect(panel.getByText("Closed · Goal reached")).toBeVisible();
+          await app.evaluate(() =>
+            (Reflect.get(globalThis, "fail") as () => void)(),
+          );
           await expect(panel.locator(".event-change").last()).toContainText(
             "Movement Speed",
           );

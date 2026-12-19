@@ -535,7 +535,8 @@ async function start() {
           ctx.error ?? "Game context changed. Rescan to refresh the price.",
       });
     }
-    if (switched || newScan) publish();
+    // Publish the new token before a slow market read can leave session controls stale.
+    if (latest) publish();
     if (!latest) {
       sessionRates = {};
       indicative = {};
@@ -1303,7 +1304,6 @@ async function start() {
           await persist(stage(session, candidate));
         } else await persist(apply(session, cmd, activeKeyForScan));
       }
-      publish();
       refreshEstimate();
     });
   });
