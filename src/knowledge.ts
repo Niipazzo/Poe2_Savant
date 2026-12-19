@@ -123,7 +123,13 @@ const entity = z.discriminatedUnion("kind", [
       tags: strings,
     }),
     costs: strings.min(1).max(32),
-    coverage: z.strictObject({ source: text, ids: strings.min(1) }).optional(),
+    coverage: z
+      .strictObject({
+        source: text,
+        ids: strings.min(1),
+        follow: z.strictObject({ tier: text, action: text }).optional(),
+      })
+      .optional(),
     effects: z
       .array(
         z.strictObject({
@@ -442,6 +448,9 @@ export function resolveKnowledge(
         throw Error("Missing tag " + tag);
     for (const ref of [
       ...row.requires,
+      ...(row.kind === "action" && row.coverage?.follow
+        ? [row.coverage.follow.action]
+        : []),
       ...(row.kind === "base" || row.kind === "strategy"
         ? [classId(row.category)]
         : []),
@@ -468,6 +477,17 @@ export function resolveKnowledge(
         row.costs.some((id) => !index.has(id) && removed.has(id))
       )
         continue;
+      const follow = row.coverage?.follow;
+      if (follow && !retired.has(row.id)) {
+        const child = index.get(follow.action);
+        if (
+          !row.coverage?.ids.includes(follow.tier) ||
+          child?.kind !== "action" ||
+          !child.coverage ||
+          child.coverage.follow
+        )
+          throw Error("Unsupported recovery chain");
+      }
       const program = compileAction(
         row,
         (id) => {

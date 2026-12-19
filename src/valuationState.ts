@@ -78,13 +78,63 @@ export function reviewedPaths(view: View) {
       : [],
   );
 }
-export function comparableKeys(item: Equipment, view: View) {
+import { preview } from "./preview";
+import { selectionId, type Program } from "./actionPrograms";
+export function continuation(
+  view: View,
+  program: Program,
+  tier: Tier,
+): View | undefined {
+  const follow = program.coverage?.follow,
+    i = view.input;
+  if (
+    !i ||
+    !follow ||
+    follow.tier !== tier.id ||
+    tier.adds.length ||
+    !tier.bounds.length ||
+    tier.bounds.some(([a, b]) => a !== b)
+  )
+    return;
+  const next = preview(view, selectionId(program), { ids: [tier.id] });
+  if (!next.used || !next.rarity) return;
+  const actions = view.actions?.filter(
+    (p) =>
+      p.id === follow.action &&
+      p.coverage &&
+      !p.coverage.follow &&
+      !p.change &&
+      !p.rescan,
+  );
+  if (actions?.length !== 1) return;
+  const occupied = { Prefix: 0, Suffix: 0 };
+  for (const t of next.after)
+    if (!container(i, next.rarity, t.group)) occupied[t.side]++;
+  return {
+    ...view,
+    actions,
+    blocked: next.after.map((t) => t.group),
+    input: {
+      ...i,
+      occupied,
+      installed: next.after,
+      rarity: next.rarity,
+      rolled: [...i.rolled, tier.bounds.map(([n]) => n)],
+    },
+  };
+}
+export function comparableKeys(item: Equipment, view: View): string[] {
   return [
     ...new Set(
       reviewedPaths(view).flatMap(({ program, pool }) =>
-        pool.rows.flatMap(
-          (tier) => stateKey(item, view, { tier, rarity: program.to }) ?? [],
-        ),
+        pool.rows.flatMap((tier) => {
+          const key = stateKey(item, view, { tier, rarity: program.to });
+          const child = continuation(view, program, tier);
+          return [
+            ...(key ? [key] : []),
+            ...(child ? comparableKeys(item, child) : []),
+          ];
+        }),
       ),
     ),
   ];

@@ -9,7 +9,11 @@ type Effect = {
   version?: number | undefined;
   value: string | number;
 };
-type Coverage = { source: string; ids: string[] };
+type Coverage = {
+  follow?: { tier: string; action: string } | undefined;
+  source: string;
+  ids: string[];
+};
 export type Definition = {
   coverage?: Coverage | undefined;
   id: string;

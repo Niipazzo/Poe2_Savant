@@ -298,6 +298,46 @@ it("prices without a strategy and compares two verified paths against sale inclu
     market: { ...market, sales },
   });
   expect(auto.value.decision.verdict).toBe("Craft");
+  const first = active.actions.find((p) => p.id === regal.id)!;
+  const recovery = {
+    ...first,
+    id: "action:recover",
+    from: "Rare",
+    to: "Rare",
+    coverage: { ids: [input.tiers[0]!.id], source: "review" },
+  };
+  const original = input.tiers[1]!.group;
+  input.tiers[1]!.group = "recovery-test";
+  active.actions.push(recovery);
+  first.coverage!.follow = { tier: input.tiers[1]!.id, action: recovery.id };
+  const { continuation } = await import("../src/valuationState");
+  const child = continuation(view, first, input.tiers[1]!)!;
+  const recovered = stateKey(inspection.scan, child, {
+    tier: input.tiers[0]!,
+    rarity: "Rare",
+  })!;
+  const withRecovery = {
+    ...market,
+    sales: [
+      ...sales,
+      { ...sales[0]!, state: recovered, converted: 90, original: 90 },
+    ],
+  };
+  const planned = priceInspection(inspection, {
+    ...request,
+    market: withRecovery,
+  });
+  // 75% * 130 + 25% * 90 = 120. Spend 10 + 25% * 10.
+  expect(planned.economics.find((x) => x.id === regal.id)?.stats).toMatchObject(
+    { end: 120, spend: 12.5, max: 20, profit: 67.5, loss: 0 },
+  );
+  expect(
+    priceInspection(inspection, { ...request, market: { ...market, sales } })
+      .value.decision.verdict,
+  ).toBe("Manual Review");
+  active.actions.pop();
+  delete first.coverage!.follow;
+  input.tiers[1]!.group = original;
   const expiring = {
     ...market,
     sales,

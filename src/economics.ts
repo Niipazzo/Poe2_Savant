@@ -10,7 +10,7 @@ import type { MarketEvidence } from "./marketEvidence";
 import type { Limits } from "./financial";
 import { returns, rank, type Tree } from "./returns";
 import type { Decision } from "./evaluation";
-import { stateKey, reviewedPaths } from "./valuationState";
+import { continuation, stateKey, reviewedPaths } from "./valuationState";
 import type { Equipment } from "./crafting";
 import { resolveValue } from "./valueEvidence";
 import { cost } from "./actionPrograms";
@@ -21,6 +21,7 @@ export type OutcomeEvidence = {
   item: string;
   at: number;
   model: RollModel;
+  recovery?: { tier: string; proof: OutcomeEvidence };
   values: Record<string, Money>;
   intervals?: Record<string, NonNullable<ReturnType<typeof resolveValue>>>;
 };
@@ -180,10 +181,39 @@ export function compareEvidence(
         );
       if (!q?.trusted || q.amount === null)
         return fail("Missing outcome value");
-      branches.push({
-        p: odds.value,
-        next: { value: q.amount, success: q.amount > sale + spend },
-      });
+      let next: Tree = { value: q.amount, success: q.amount > sale + spend };
+      if (entry.program.coverage?.follow?.tier === t.id) {
+        const child = continuation(view, entry.program, t),
+          follow = proof.recovery;
+        if (
+          !child ||
+          !follow ||
+          follow.tier !== t.id ||
+          follow.proof.recovery ||
+          Object.keys(follow.proof.intervals ?? {}).length
+        )
+          return fail("Incomplete recovery evidence");
+        const row = compareEvidence(
+          child,
+          market,
+          context,
+          item,
+          now,
+          prices,
+          limits,
+          budget,
+          [follow.proof],
+          rules,
+        ).economics[0];
+        const all = [
+          ...inputs,
+          ...child.actions![0]!.inputs.map((i) => i.name),
+        ];
+        if (!row?.stats || !row.tree || !coversInputs(market.conversions, all))
+          return fail("Incomplete recovery evidence");
+        if (row.stats.end - row.stats.spend > q.amount) next = row.tree;
+      }
+      branches.push({ p: odds.value, next });
     }
     const tree = { cost: spend, branches },
       stats = rules.economics(sale, tree);
@@ -258,6 +288,7 @@ export function observedOutcomes(
       Money
     >;
     const intervals: NonNullable<OutcomeEvidence["intervals"]> = {};
+    let recovery: OutcomeEvidence["recovery"];
     let at = now;
     for (const tier of pool.rows) {
       const key = stateKey(item, view, { tier, rarity: program.to });
@@ -286,6 +317,21 @@ export function observedOutcomes(
       );
       if (observed.reason || observed.amount === null || observed.at === null)
         continue;
+      const child = continuation(view, program, tier);
+      if (child) {
+        const proof = observedOutcomes(
+          item,
+          child,
+          market,
+          context,
+          now,
+          valuation,
+        )[0];
+        if (proof) {
+          recovery = { tier: tier.id, proof };
+          at = Math.min(at, proof.at);
+        }
+      }
       at = Math.min(at, observed.at);
       values[tier.id] = { currencyId, amount: observed.amount };
     }
@@ -296,6 +342,7 @@ export function observedOutcomes(
       at,
       values,
       intervals,
+      ...(recovery ? { recovery } : {}),
       model: {
         base: i.base,
         category: i.category,
