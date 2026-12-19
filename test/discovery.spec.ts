@@ -1,4 +1,5 @@
 import { test, expect, _electron } from "@playwright/test";
+import { z } from "zod";
 import { buildSamples } from "./buildSamples";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -1148,10 +1149,12 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     } finally {
       await first.close();
     }
-    const { build, patch, parent } = JSON.parse(
-      await readFile(file("status"), "utf8"),
-    );
-    const rows = JSON.parse(await readFile(file("export"), "utf8"));
+    const { build, patch, parent } = z
+      .object({ build: z.string(), patch: z.string(), parent: z.string() })
+      .parse(JSON.parse(await readFile(file("status"), "utf8")));
+    const rows = z
+      .array(z.unknown())
+      .parse(JSON.parse(await readFile(file("export"), "utf8")));
     const examples = buildSamples();
     const archetype = examples.find((r) => r.kind === "archetype")!;
     archetype.slots[0]!.preferences[1] = {
