@@ -213,7 +213,7 @@ export function Sessions({ state: s, send }: ScreenProps) {
               </>
             )}
           </div>
-        ) : r ? (
+        ) : r && s.capabilities.includes("crafting") ? (
           <button onClick={() => action("start")}>Start session</button>
         ) : (
           <p>Inspect equipment to begin.</p>

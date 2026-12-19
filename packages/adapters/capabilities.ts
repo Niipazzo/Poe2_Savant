@@ -121,17 +121,13 @@ export function exchange(
       busy = true;
       next = Date.now() + interval;
       try {
-        const p = snapshot.parse(
+        const p = validatedSnapshot(
+          binding,
           await provider.read({ ...binding }, controller.signal),
+          Date.now(),
         );
         controller.signal.throwIfAborted();
-        if (
-          !matches(binding, p) ||
-          p.source !== name ||
-          p.at > Date.now() ||
-          p.expiresAt <= p.at ||
-          (current && current.at > p.at)
-        )
+        if (p.source !== name || (current && current.at > p.at))
           throw Error("Incompatible provider");
         current = p;
       } finally {
@@ -296,7 +292,7 @@ export type Observation = {
   value: number;
   source: string;
   at: number;
-  corrects?: string;
+  corrects?: string | undefined;
 };
 export type Valuation = {
   amount: number | null;
@@ -307,11 +303,15 @@ export type Valuation = {
   asks: number[];
 };
 export type ValuationPolicy = "gross" | "net";
+export type SalePolicy = (
+  confirmed: ReadonlyArray<Readonly<Observation>>,
+  unit: string,
+) => number | null;
 export function valueMarket(
   input: Observation[],
   unit: string,
   now: number,
-  policy: ValuationPolicy,
+  policy: ValuationPolicy | SalePolicy,
   fee: number,
 ): Valuation {
   const rows = z
@@ -329,7 +329,7 @@ export function valueMarket(
     .parse(input);
   id.parse(unit);
   time.parse(now);
-  z.enum(["gross", "net"]).parse(policy);
+  if (typeof policy !== "function") z.enum(["gross", "net"]).parse(policy);
   const byId = new Map(rows.map((x) => [x.id, x]));
   if (byId.size !== rows.length) throw Error("Duplicate observation");
   const replaced = new Set<string>();
@@ -360,11 +360,17 @@ export function valueMarket(
     : sales.some((x) => x.value !== first.value)
       ? "Conflicting sales"
       : "";
+  const amount =
+    first && !reason
+      ? typeof policy === "function"
+        ? pos.nullable().parse(policy(structuredClone(sales), unit))
+        : proceeds(first.value, policy, fee)
+      : null;
   return {
-    amount: first && !reason ? proceeds(first.value, policy, fee) : null,
-    reason,
+    amount,
+    reason: reason || (amount === null ? "Policy abstained" : ""),
     currencyId: unit,
-    confidence: reason ? "Low" : "Supported",
+    confidence: amount === null ? "Low" : "Supported",
     sources: sales.map((x) => x.source),
     asks: current.filter((x) => x.kind === "ask").map((x) => x.value),
   };

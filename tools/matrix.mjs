@@ -620,6 +620,25 @@ async function patch(risk = false, clean = false) {
       await scan(input);
       assert.equal(s.result.amount, 40);
     }
+    const stable = s.knowledge.revision;
+    review(read("status"), { rollback: "f".repeat(64) });
+    await command("read");
+    assert.equal(
+      (
+        await client.request({
+          version: 1,
+          op: "activate",
+          token: s.token,
+          digest: s.review.digest,
+        })
+      ).ok,
+      false,
+    );
+    await command("read");
+    assert.equal(s.knowledge.revision, stable);
+    await command("quote", { from: "solar", to: "moon", amount: 2 });
+    assert.equal(s.quote.amount, 20);
+    if (!page) assert.equal(s.quote.source, "Alternate");
     if (page) {
       const nav = page.getByRole("navigation");
       await nav.getByText("Market").click();
@@ -709,6 +728,36 @@ async function patch(risk = false, clean = false) {
           .getByText("Inspect", { exact: true })
           .isDisabled(),
       );
+    const inspectOnly = JSON.stringify(
+      inventory.filter((x) => x.kind !== "action"),
+    );
+    write("knowledge-package.json", inspectOnly);
+    select(9, {
+      patch: "2.0",
+      version: "2.0.0",
+      format: "catalogue-v1",
+      knowledge: digest(inspectOnly),
+      capabilities: ["inspection"],
+    });
+    await restart();
+    await scan(input);
+    assert.equal(s.result.verdict, "Manual Review");
+    assert.equal(s.result.amount, null);
+    assert.equal(s.asks, null);
+    assert.equal(s.result.options.length, 0);
+    assert.equal(
+      (
+        await client.request({
+          version: 1,
+          op: "quote",
+          token: s.token,
+          from: "solar",
+          to: "solar",
+          amount: 1,
+        })
+      ).code,
+      "unsupported",
+    );
     return;
   }
   if (risk) {

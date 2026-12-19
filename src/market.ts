@@ -117,7 +117,9 @@ export function marketAvailable(
   game: import("./gameContext").GameVersion | undefined,
 ) {
   return (
-    !selection.blocked && (game ? matchesBuild(game) : !selection.sequence)
+    selection.capabilities.includes("market") &&
+    !selection.blocked &&
+    (game ? matchesBuild(game) : !selection.sequence)
   );
 }
 export function marketBook(
@@ -152,9 +154,11 @@ export function marketBook(
   const lookup = (token: string) =>
     Object.hasOwn(units, token)
       ? token
-      : resourceIds[
-          Object.hasOwn(abbreviations, token) ? abbreviations[token]! : token
-        ];
+      : Object.hasOwn(resourceIds, token)
+        ? resourceIds[token]
+        : !selection.format && Object.hasOwn(abbreviations, token)
+          ? resourceIds[abbreviations[token]!]
+          : undefined;
   const removed = (id: string) => knowledge?.retired.has(id);
   const blocked = (name: string) => knowledge?.blocked.has(name);
   function eligible(name: string) {

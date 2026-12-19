@@ -332,7 +332,7 @@ export function apply(
   resources?: ReadonlyMap<string, import("./identities").CurrencyRef>,
 ): Session {
   const known = (name: string) =>
-    currencies.includes(name) || !!resources?.has(name);
+    resources ? resources.has(name) : currencies.includes(name);
   if (cmd.op === "route") {
     if (
       s.closed ||

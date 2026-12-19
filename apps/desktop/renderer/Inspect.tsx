@@ -101,7 +101,7 @@ export function Inspect({ state: s, send }: ScreenProps) {
           )}
         </section>
       )}
-      {(r || session) && (
+      {s.capabilities.includes("crafting") && (r || session) && (
         <div className="row">
           <button
             onClick={() =>

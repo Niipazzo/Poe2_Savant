@@ -12,14 +12,7 @@
         {
           "rarity": "Magic",
           "instruction": "Choose Body for 80–99 Life or Greater Body for 100–119. Both keep your current rolls.",
-          "choices": [
-            [
-              "Essence of the Body"
-            ],
-            [
-              "Greater Essence of the Body"
-            ]
-          ]
+          "choices": [["Essence of the Body"], ["Greater Essence of the Body"]]
         }
       ],
       "stop": "Stop at Rare. Check the actual Life roll and remaining slots before spending again."
@@ -38,15 +31,9 @@
           "rarity": "Magic",
           "instruction": "Pick one missing element. Use its Greater essence to upgrade without losing speed.",
           "choices": [
-            [
-              "Greater Essence of Insulation"
-            ],
-            [
-              "Greater Essence of Thawing"
-            ],
-            [
-              "Greater Essence of Grounding"
-            ]
+            ["Greater Essence of Insulation"],
+            ["Greater Essence of Thawing"],
+            ["Greater Essence of Grounding"]
           ]
         }
       ],
@@ -64,11 +51,7 @@
         {
           "rarity": "Magic",
           "instruction": "Use regular Body. Greater Body does not apply to rings.",
-          "choices": [
-            [
-              "Essence of the Body"
-            ]
-          ]
+          "choices": [["Essence of the Body"]]
         }
       ],
       "stop": "Stop at Rare. Verify Life and the preserved resistance before considering catalyst quality."
@@ -83,14 +66,7 @@
         {
           "rarity": "Magic",
           "instruction": "Compare the supported Sorcery tiers. Pick one only if the shown damage range is useful.",
-          "choices": [
-            [
-              "Essence of Sorcery"
-            ],
-            [
-              "Greater Essence of Sorcery"
-            ]
-          ]
+          "choices": [["Essence of Sorcery"], ["Greater Essence of Sorcery"]]
         }
       ],
       "stop": "Stop after one upgrade. Check the spell damage roll and retained cast speed."
@@ -106,18 +82,10 @@
           "rarity": "Magic",
           "instruction": "Pick one Lesser essence that matches the damage your skill uses.",
           "choices": [
-            [
-              "Lesser Essence of Abrasion"
-            ],
-            [
-              "Lesser Essence of Flames"
-            ],
-            [
-              "Lesser Essence of Ice"
-            ],
-            [
-              "Lesser Essence of Electricity"
-            ]
+            ["Lesser Essence of Abrasion"],
+            ["Lesser Essence of Flames"],
+            ["Lesser Essence of Ice"],
+            ["Lesser Essence of Electricity"]
           ]
         }
       ],
@@ -134,11 +102,7 @@
         {
           "rarity": "Magic",
           "instruction": "Use Greater Opulence if the current rolls suit your build.",
-          "choices": [
-            [
-              "Greater Essence of Opulence"
-            ]
-          ]
+          "choices": [["Greater Essence of Opulence"]]
         }
       ],
       "stop": "Stop after the upgrade. Check the actual rarity. This makes no prediction about resale."
@@ -153,30 +117,18 @@
         {
           "rarity": "Normal",
           "instruction": "Use Transmutation once. Keep the base only if you want the first roll.",
-          "choices": [
-            [
-              "Orb of Transmutation"
-            ]
-          ]
+          "choices": [["Orb of Transmutation"]]
         },
         {
           "rarity": "Magic",
           "count": 1,
           "instruction": "If the first roll is worth keeping, fill the other side with Augmentation.",
-          "choices": [
-            [
-              "Orb of Augmentation"
-            ]
-          ]
+          "choices": [["Orb of Augmentation"]]
         },
         {
           "rarity": "Magic",
           "instruction": "Only if you want both rolls, use Regal for one random extra affix.",
-          "choices": [
-            [
-              "Regal Orb"
-            ]
-          ],
+          "choices": [["Regal Orb"]],
           "count": 2
         }
       ],
@@ -192,21 +144,13 @@
         {
           "rarity": "Normal",
           "instruction": "Use Perfect Transmutation only if the base justifies the cost.",
-          "choices": [
-            [
-              "Perfect Orb of Transmutation"
-            ]
-          ]
+          "choices": [["Perfect Orb of Transmutation"]]
         },
         {
           "rarity": "Magic",
           "count": 1,
           "instruction": "If the first roll is useful, add the second with Perfect Augmentation.",
-          "choices": [
-            [
-              "Perfect Orb of Augmentation"
-            ]
-          ]
+          "choices": [["Perfect Orb of Augmentation"]]
         }
       ],
       "stop": "Stop after two rolls or immediately on a miss. Compare an essence with Regal separately."
@@ -221,11 +165,7 @@
         {
           "rarity": "Normal",
           "instruction": "Use one Alchemy only if a random result is acceptable. No specific prefix split is assumed.",
-          "choices": [
-            [
-              "Orb of Alchemy"
-            ]
-          ]
+          "choices": [["Orb of Alchemy"]]
         }
       ],
       "stop": "Reassess all four rolls. Magic replacement behaviour is outside this recipe."
@@ -242,177 +182,63 @@
           "rarity": "Magic",
           "instruction": "Compare the guaranteed ranges below. Use only one essence. Check crafted modifier restrictions first.",
           "choices": [
-            [
-              "Lesser Essence of the Body"
-            ],
-            [
-              "Essence of the Body"
-            ],
-            [
-              "Greater Essence of the Body"
-            ],
-            [
-              "Lesser Essence of the Mind"
-            ],
-            [
-              "Essence of the Mind"
-            ],
-            [
-              "Greater Essence of the Mind"
-            ],
-            [
-              "Lesser Essence of Enhancement"
-            ],
-            [
-              "Essence of Enhancement"
-            ],
-            [
-              "Greater Essence of Enhancement"
-            ],
-            [
-              "Lesser Essence of Abrasion"
-            ],
-            [
-              "Essence of Abrasion"
-            ],
-            [
-              "Greater Essence of Abrasion"
-            ],
-            [
-              "Lesser Essence of Flames"
-            ],
-            [
-              "Essence of Flames"
-            ],
-            [
-              "Greater Essence of Flames"
-            ],
-            [
-              "Lesser Essence of Ice"
-            ],
-            [
-              "Essence of Ice"
-            ],
-            [
-              "Greater Essence of Ice"
-            ],
-            [
-              "Lesser Essence of Electricity"
-            ],
-            [
-              "Essence of Electricity"
-            ],
-            [
-              "Greater Essence of Electricity"
-            ],
-            [
-              "Lesser Essence of Insulation"
-            ],
-            [
-              "Essence of Insulation"
-            ],
-            [
-              "Greater Essence of Insulation"
-            ],
-            [
-              "Lesser Essence of Thawing"
-            ],
-            [
-              "Essence of Thawing"
-            ],
-            [
-              "Greater Essence of Thawing"
-            ],
-            [
-              "Lesser Essence of Grounding"
-            ],
-            [
-              "Essence of Grounding"
-            ],
-            [
-              "Greater Essence of Grounding"
-            ],
-            [
-              "Lesser Essence of Ruin"
-            ],
-            [
-              "Essence of Ruin"
-            ],
-            [
-              "Greater Essence of Ruin"
-            ],
-            [
-              "Lesser Essence of Battle"
-            ],
-            [
-              "Essence of Battle"
-            ],
-            [
-              "Greater Essence of Battle"
-            ],
-            [
-              "Lesser Essence of Sorcery"
-            ],
-            [
-              "Essence of Sorcery"
-            ],
-            [
-              "Greater Essence of Sorcery"
-            ],
-            [
-              "Lesser Essence of Haste"
-            ],
-            [
-              "Essence of Haste"
-            ],
-            [
-              "Greater Essence of Haste"
-            ],
-            [
-              "Lesser Essence of Seeking"
-            ],
-            [
-              "Essence of Seeking"
-            ],
-            [
-              "Greater Essence of Seeking"
-            ],
-            [
-              "Lesser Essence of Alacrity"
-            ],
-            [
-              "Essence of Alacrity"
-            ],
-            [
-              "Greater Essence of Alacrity"
-            ],
-            [
-              "Lesser Essence of Opulence"
-            ],
-            [
-              "Essence of Opulence"
-            ],
-            [
-              "Greater Essence of Opulence"
-            ],
-            [
-              "Lesser Essence of Command"
-            ],
-            [
-              "Essence of Command"
-            ],
-            [
-              "Greater Essence of Command"
-            ],
-            [
-              "Lesser Essence of the Infinite"
-            ],
-            [
-              "Essence of the Infinite"
-            ],
-            [
-              "Greater Essence of the Infinite"
-            ]
+            ["Lesser Essence of the Body"],
+            ["Essence of the Body"],
+            ["Greater Essence of the Body"],
+            ["Lesser Essence of the Mind"],
+            ["Essence of the Mind"],
+            ["Greater Essence of the Mind"],
+            ["Lesser Essence of Enhancement"],
+            ["Essence of Enhancement"],
+            ["Greater Essence of Enhancement"],
+            ["Lesser Essence of Abrasion"],
+            ["Essence of Abrasion"],
+            ["Greater Essence of Abrasion"],
+            ["Lesser Essence of Flames"],
+            ["Essence of Flames"],
+            ["Greater Essence of Flames"],
+            ["Lesser Essence of Ice"],
+            ["Essence of Ice"],
+            ["Greater Essence of Ice"],
+            ["Lesser Essence of Electricity"],
+            ["Essence of Electricity"],
+            ["Greater Essence of Electricity"],
+            ["Lesser Essence of Insulation"],
+            ["Essence of Insulation"],
+            ["Greater Essence of Insulation"],
+            ["Lesser Essence of Thawing"],
+            ["Essence of Thawing"],
+            ["Greater Essence of Thawing"],
+            ["Lesser Essence of Grounding"],
+            ["Essence of Grounding"],
+            ["Greater Essence of Grounding"],
+            ["Lesser Essence of Ruin"],
+            ["Essence of Ruin"],
+            ["Greater Essence of Ruin"],
+            ["Lesser Essence of Battle"],
+            ["Essence of Battle"],
+            ["Greater Essence of Battle"],
+            ["Lesser Essence of Sorcery"],
+            ["Essence of Sorcery"],
+            ["Greater Essence of Sorcery"],
+            ["Lesser Essence of Haste"],
+            ["Essence of Haste"],
+            ["Greater Essence of Haste"],
+            ["Lesser Essence of Seeking"],
+            ["Essence of Seeking"],
+            ["Greater Essence of Seeking"],
+            ["Lesser Essence of Alacrity"],
+            ["Essence of Alacrity"],
+            ["Greater Essence of Alacrity"],
+            ["Lesser Essence of Opulence"],
+            ["Essence of Opulence"],
+            ["Greater Essence of Opulence"],
+            ["Lesser Essence of Command"],
+            ["Essence of Command"],
+            ["Greater Essence of Command"],
+            ["Lesser Essence of the Infinite"],
+            ["Essence of the Infinite"],
+            ["Greater Essence of the Infinite"]
           ]
         }
       ],
@@ -428,14 +254,8 @@
           "rarity": "Magic",
           "instruction": "Activate the chosen Coronation omen before using Regal. The specific modifier is random.",
           "choices": [
-            [
-              "Regal Orb",
-              "Omen of Sinistral Coronation"
-            ],
-            [
-              "Regal Orb",
-              "Omen of Dextral Coronation"
-            ]
+            ["Regal Orb", "Omen of Sinistral Coronation"],
+            ["Regal Orb", "Omen of Dextral Coronation"]
           ],
           "count": 2
         }
@@ -453,17 +273,9 @@
           "rarity": "Rare",
           "instruction": "Use one Exalted Orb. Activate a side omen only when both sides have space and you want to force one.",
           "choices": [
-            [
-              "Exalted Orb"
-            ],
-            [
-              "Exalted Orb",
-              "Omen of Sinistral Exaltation"
-            ],
-            [
-              "Exalted Orb",
-              "Omen of Dextral Exaltation"
-            ]
+            ["Exalted Orb"],
+            ["Exalted Orb", "Omen of Sinistral Exaltation"],
+            ["Exalted Orb", "Omen of Dextral Exaltation"]
           ]
         }
       ],
@@ -482,10 +294,7 @@
           "rarity": "Rare",
           "instruction": "Activate Greater Exaltation and, only if both sides are open, the chosen side omen, then use one Perfect Exalted Orb.",
           "choices": [
-            [
-              "Perfect Exalted Orb",
-              "Omen of Greater Exaltation"
-            ],
+            ["Perfect Exalted Orb", "Omen of Greater Exaltation"],
             [
               "Perfect Exalted Orb",
               "Omen of Sinistral Exaltation",
@@ -512,168 +321,64 @@
           "rarity": "Magic",
           "instruction": "Check the current quality first. Use one matching catalyst only if replacing the old quality is acceptable.",
           "choices": [
-            [
-              "Flesh Catalyst"
-            ],
-            [
-              "Refined Flesh Catalyst"
-            ],
-            [
-              "Neural Catalyst"
-            ],
-            [
-              "Refined Neural Catalyst"
-            ],
-            [
-              "Carapace Catalyst"
-            ],
-            [
-              "Refined Carapace Catalyst"
-            ],
-            [
-              "Uul-Netol's Catalyst"
-            ],
-            [
-              "Refined Uul-Netol's Catalyst"
-            ],
-            [
-              "Xoph's Catalyst"
-            ],
-            [
-              "Refined Xoph's Catalyst"
-            ],
-            [
-              "Tul's Catalyst"
-            ],
-            [
-              "Refined Tul's Catalyst"
-            ],
-            [
-              "Esh's Catalyst"
-            ],
-            [
-              "Refined Esh's Catalyst"
-            ],
-            [
-              "Chayula's Catalyst"
-            ],
-            [
-              "Refined Chayula's Catalyst"
-            ],
-            [
-              "Reaver Catalyst"
-            ],
-            [
-              "Refined Reaver Catalyst"
-            ],
-            [
-              "Sibilant Catalyst"
-            ],
-            [
-              "Refined Sibilant Catalyst"
-            ],
-            [
-              "Skittering Catalyst"
-            ],
-            [
-              "Refined Skittering Catalyst"
-            ],
-            [
-              "Adaptive Catalyst"
-            ],
-            [
-              "Refined Adaptive Catalyst"
-            ],
-            [
-              "Necrotic Catalyst"
-            ],
-            [
-              "Refined Necrotic Catalyst"
-            ]
+            ["Flesh Catalyst"],
+            ["Refined Flesh Catalyst"],
+            ["Neural Catalyst"],
+            ["Refined Neural Catalyst"],
+            ["Carapace Catalyst"],
+            ["Refined Carapace Catalyst"],
+            ["Uul-Netol's Catalyst"],
+            ["Refined Uul-Netol's Catalyst"],
+            ["Xoph's Catalyst"],
+            ["Refined Xoph's Catalyst"],
+            ["Tul's Catalyst"],
+            ["Refined Tul's Catalyst"],
+            ["Esh's Catalyst"],
+            ["Refined Esh's Catalyst"],
+            ["Chayula's Catalyst"],
+            ["Refined Chayula's Catalyst"],
+            ["Reaver Catalyst"],
+            ["Refined Reaver Catalyst"],
+            ["Sibilant Catalyst"],
+            ["Refined Sibilant Catalyst"],
+            ["Skittering Catalyst"],
+            ["Refined Skittering Catalyst"],
+            ["Adaptive Catalyst"],
+            ["Refined Adaptive Catalyst"],
+            ["Necrotic Catalyst"],
+            ["Refined Necrotic Catalyst"]
           ]
         },
         {
           "rarity": "Rare",
           "instruction": "Check the current quality first. Use one matching catalyst only if replacing the old quality is acceptable.",
           "choices": [
-            [
-              "Flesh Catalyst"
-            ],
-            [
-              "Refined Flesh Catalyst"
-            ],
-            [
-              "Neural Catalyst"
-            ],
-            [
-              "Refined Neural Catalyst"
-            ],
-            [
-              "Carapace Catalyst"
-            ],
-            [
-              "Refined Carapace Catalyst"
-            ],
-            [
-              "Uul-Netol's Catalyst"
-            ],
-            [
-              "Refined Uul-Netol's Catalyst"
-            ],
-            [
-              "Xoph's Catalyst"
-            ],
-            [
-              "Refined Xoph's Catalyst"
-            ],
-            [
-              "Tul's Catalyst"
-            ],
-            [
-              "Refined Tul's Catalyst"
-            ],
-            [
-              "Esh's Catalyst"
-            ],
-            [
-              "Refined Esh's Catalyst"
-            ],
-            [
-              "Chayula's Catalyst"
-            ],
-            [
-              "Refined Chayula's Catalyst"
-            ],
-            [
-              "Reaver Catalyst"
-            ],
-            [
-              "Refined Reaver Catalyst"
-            ],
-            [
-              "Sibilant Catalyst"
-            ],
-            [
-              "Refined Sibilant Catalyst"
-            ],
-            [
-              "Skittering Catalyst"
-            ],
-            [
-              "Refined Skittering Catalyst"
-            ],
-            [
-              "Adaptive Catalyst"
-            ],
-            [
-              "Refined Adaptive Catalyst"
-            ],
-            [
-              "Necrotic Catalyst"
-            ],
-            [
-              "Refined Necrotic Catalyst"
-            ]
+            ["Flesh Catalyst"],
+            ["Refined Flesh Catalyst"],
+            ["Neural Catalyst"],
+            ["Refined Neural Catalyst"],
+            ["Carapace Catalyst"],
+            ["Refined Carapace Catalyst"],
+            ["Uul-Netol's Catalyst"],
+            ["Refined Uul-Netol's Catalyst"],
+            ["Xoph's Catalyst"],
+            ["Refined Xoph's Catalyst"],
+            ["Tul's Catalyst"],
+            ["Refined Tul's Catalyst"],
+            ["Esh's Catalyst"],
+            ["Refined Esh's Catalyst"],
+            ["Chayula's Catalyst"],
+            ["Refined Chayula's Catalyst"],
+            ["Reaver Catalyst"],
+            ["Refined Reaver Catalyst"],
+            ["Sibilant Catalyst"],
+            ["Refined Sibilant Catalyst"],
+            ["Skittering Catalyst"],
+            ["Refined Skittering Catalyst"],
+            ["Adaptive Catalyst"],
+            ["Refined Adaptive Catalyst"],
+            ["Necrotic Catalyst"],
+            ["Refined Necrotic Catalyst"]
           ]
         }
       ],
@@ -689,12 +394,7 @@
         {
           "rarity": "Rare",
           "instruction": "Confirm that the listed roll is expendable. Activate Light before Annulment.",
-          "choices": [
-            [
-              "Orb of Annulment",
-              "Omen of Light"
-            ]
-          ]
+          "choices": [["Orb of Annulment", "Omen of Light"]]
         }
       ],
       "stop": "Stop after removal and check the freed slot."
@@ -710,33 +410,15 @@
           "rarity": "Rare",
           "instruction": "Check the selected affix in game. Each price covers one mark. Reforge only if you accept losing the original roll.",
           "choices": [
-            [
-              "Scarlet Hide"
-            ],
-            [
-              "Incurable Hide"
-            ],
-            [
-              "Undying Hide"
-            ],
-            [
-              "Crimson Iron"
-            ],
-            [
-              "Sanguine Iron"
-            ],
-            [
-              "Sovereign Iron"
-            ],
-            [
-              "Vermilion Gold"
-            ],
-            [
-              "Auric Gold"
-            ],
-            [
-              "Eternal Gold"
-            ]
+            ["Scarlet Hide"],
+            ["Incurable Hide"],
+            ["Undying Hide"],
+            ["Crimson Iron"],
+            ["Sanguine Iron"],
+            ["Sovereign Iron"],
+            ["Vermilion Gold"],
+            ["Auric Gold"],
+            ["Eternal Gold"]
           ]
         }
       ],
@@ -753,17 +435,7 @@
         {
           "rarity": "Rare",
           "instruction": "Choose an eligible ordinary modifier and confirm the upgrade at the bench.",
-          "choices": [
-            [
-              "Sanguar Thread"
-            ],
-            [
-              "Sanguar Resin"
-            ],
-            [
-              "Sanguar Oil"
-            ]
-          ]
+          "choices": [["Sanguar Thread"], ["Sanguar Resin"], ["Sanguar Oil"]]
         }
       ],
       "stop": "Rescan the fractured item."
@@ -781,18 +453,10 @@
           "rarity": "Rare",
           "instruction": "Confirm that the bench accepts the chosen suffix before committing. Apply one compatible vial only.",
           "choices": [
-            [
-              "Bloodvial of Komaki"
-            ],
-            [
-              "Bloodvial of Eldra"
-            ],
-            [
-              "Bloodvial of Rithva"
-            ],
-            [
-              "Bloodvial of Sevira"
-            ]
+            ["Bloodvial of Komaki"],
+            ["Bloodvial of Eldra"],
+            ["Bloodvial of Rithva"],
+            ["Bloodvial of Sevira"]
           ]
         }
       ],
@@ -809,39 +473,15 @@
           "rarity": "Rare",
           "instruction": "Use one compatible bone. Activate Necromancy first only when both sides are open and you need a specific side.",
           "choices": [
-            [
-              "Preserved Rib"
-            ],
-            [
-              "Preserved Rib",
-              "Omen of Sinistral Necromancy"
-            ],
-            [
-              "Preserved Rib",
-              "Omen of Dextral Necromancy"
-            ],
-            [
-              "Preserved Collarbone"
-            ],
-            [
-              "Preserved Collarbone",
-              "Omen of Sinistral Necromancy"
-            ],
-            [
-              "Preserved Collarbone",
-              "Omen of Dextral Necromancy"
-            ],
-            [
-              "Preserved Jawbone"
-            ],
-            [
-              "Preserved Jawbone",
-              "Omen of Sinistral Necromancy"
-            ],
-            [
-              "Preserved Jawbone",
-              "Omen of Dextral Necromancy"
-            ]
+            ["Preserved Rib"],
+            ["Preserved Rib", "Omen of Sinistral Necromancy"],
+            ["Preserved Rib", "Omen of Dextral Necromancy"],
+            ["Preserved Collarbone"],
+            ["Preserved Collarbone", "Omen of Sinistral Necromancy"],
+            ["Preserved Collarbone", "Omen of Dextral Necromancy"],
+            ["Preserved Jawbone"],
+            ["Preserved Jawbone", "Omen of Sinistral Necromancy"],
+            ["Preserved Jawbone", "Omen of Dextral Necromancy"]
           ]
         }
       ],
@@ -858,15 +498,9 @@
           "rarity": "Rare",
           "instruction": "Use a bone only if losing any one existing roll is acceptable.",
           "choices": [
-            [
-              "Preserved Rib"
-            ],
-            [
-              "Preserved Collarbone"
-            ],
-            [
-              "Preserved Jawbone"
-            ]
+            ["Preserved Rib"],
+            ["Preserved Collarbone"],
+            ["Preserved Jawbone"]
           ]
         }
       ],
@@ -883,16 +517,8 @@
           "rarity": "Rare",
           "instruction": "Activate the listed side omen and Whittling. Hover Chaos before use.",
           "choices": [
-            [
-              "Chaos Orb",
-              "Omen of Sinistral Erasure",
-              "Omen of Whittling"
-            ],
-            [
-              "Chaos Orb",
-              "Omen of Dextral Erasure",
-              "Omen of Whittling"
-            ]
+            ["Chaos Orb", "Omen of Sinistral Erasure", "Omen of Whittling"],
+            ["Chaos Orb", "Omen of Dextral Erasure", "Omen of Whittling"]
           ]
         }
       ],
@@ -908,18 +534,9 @@
           "rarity": "Rare",
           "instruction": "For a bundle activate Greater Exaltation before the orb. For separate rolls leave it off and reassess after the first.",
           "choices": [
-            [
-              "Exalted Orb",
-              "Omen of Greater Exaltation"
-            ],
-            [
-              "Greater Exalted Orb",
-              "Omen of Greater Exaltation"
-            ],
-            [
-              "Perfect Exalted Orb",
-              "Omen of Greater Exaltation"
-            ]
+            ["Exalted Orb", "Omen of Greater Exaltation"],
+            ["Greater Exalted Orb", "Omen of Greater Exaltation"],
+            ["Perfect Exalted Orb", "Omen of Greater Exaltation"]
           ]
         }
       ],
@@ -936,14 +553,8 @@
           "rarity": "Rare",
           "instruction": "Only if the named affix is unwanted, activate the matching Annulment omen before using Annulment.",
           "choices": [
-            [
-              "Orb of Annulment",
-              "Omen of Sinistral Annulment"
-            ],
-            [
-              "Orb of Annulment",
-              "Omen of Dextral Annulment"
-            ]
+            ["Orb of Annulment", "Omen of Sinistral Annulment"],
+            ["Orb of Annulment", "Omen of Dextral Annulment"]
           ]
         }
       ],
@@ -960,14 +571,8 @@
           "rarity": "Rare",
           "instruction": "Only if the named roll is disposable, activate the matching Erasure omen before using Chaos.",
           "choices": [
-            [
-              "Chaos Orb",
-              "Omen of Sinistral Erasure"
-            ],
-            [
-              "Chaos Orb",
-              "Omen of Dextral Erasure"
-            ]
+            ["Chaos Orb", "Omen of Sinistral Erasure"],
+            ["Chaos Orb", "Omen of Dextral Erasure"]
           ]
         }
       ],
@@ -983,12 +588,7 @@
         {
           "rarity": "Rare",
           "instruction": "Confirm the named affix is worth losing. Activate Whittling before using Chaos.",
-          "choices": [
-            [
-              "Chaos Orb",
-              "Omen of Whittling"
-            ]
-          ]
+          "choices": [["Chaos Orb", "Omen of Whittling"]]
         }
       ],
       "stop": "Stop if the lowest roll is valuable or tied. Check the replacement before considering any further spend."
@@ -1325,29 +925,21 @@
     "goals": [
       {
         "id": "speed",
-        "groups": [
-          "MovementVelocity"
-        ],
+        "groups": ["MovementVelocity"],
         "minimum": 30,
         "label": "movement speed",
         "unit": "%"
       },
       {
         "id": "resist",
-        "groups": [
-          "FireResistance",
-          "ColdResistance",
-          "LightningResistance"
-        ],
+        "groups": ["FireResistance", "ColdResistance", "LightningResistance"],
         "minimum": 30,
         "label": "in one elemental resistance",
         "unit": "%"
       },
       {
         "id": "life",
-        "groups": [
-          "IncreasedLife"
-        ],
+        "groups": ["IncreasedLife"],
         "minimum": 80,
         "label": "life",
         "unit": ""
@@ -1356,24 +948,15 @@
     "rules": [
       {
         "rarity": "Rare",
-        "met": [
-          "speed",
-          "resist",
-          "life"
-        ],
+        "met": ["speed", "resist", "life"],
         "missing": [],
         "outcome": "success",
         "reason": "All three targets met. This route is complete."
       },
       {
         "rarity": "Rare",
-        "met": [
-          "speed",
-          "resist"
-        ],
-        "missing": [
-          "life"
-        ],
+        "met": ["speed", "resist"],
+        "missing": ["life"],
         "outcome": "partial",
         "reason": "Speed and resistance met. Life is below target. This route ends at Rare."
       },
@@ -1394,10 +977,7 @@
       },
       {
         "rarity": "Magic",
-        "met": [
-          "speed",
-          "resist"
-        ],
+        "met": ["speed", "resist"],
         "missing": [],
         "outcome": "progress",
         "action": "action:regal",
@@ -1405,12 +985,8 @@
       },
       {
         "rarity": "Magic",
-        "met": [
-          "speed"
-        ],
-        "missing": [
-          "resist"
-        ],
+        "met": ["speed"],
+        "missing": ["resist"],
         "open": "Suffix",
         "outcome": "progress",
         "action": "action:augment",
@@ -1418,12 +994,8 @@
       },
       {
         "rarity": "Magic",
-        "met": [
-          "resist"
-        ],
-        "missing": [
-          "speed"
-        ],
+        "met": ["resist"],
+        "missing": ["speed"],
         "open": "Prefix",
         "outcome": "progress",
         "action": "action:augment",
@@ -1432,9 +1004,7 @@
       {
         "rarity": "Magic",
         "met": [],
-        "missing": [
-          "speed"
-        ],
+        "missing": ["speed"],
         "outcome": "failure",
         "reason": "The prefix missed {speed}% movement speed. This route ends here."
       },
@@ -1452,9 +1022,7 @@
       "id": "action:transmute",
       "name": "Orb of Transmutation",
       "from": "Normal",
-      "costs": [
-        "Orb of Transmutation"
-      ],
+      "costs": ["Orb of Transmutation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1475,9 +1043,7 @@
       "id": "action:augment",
       "name": "Orb of Augmentation",
       "from": "Magic",
-      "costs": [
-        "Orb of Augmentation"
-      ],
+      "costs": ["Orb of Augmentation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1494,9 +1060,7 @@
       "id": "action:regal",
       "name": "Regal Orb",
       "from": "Magic",
-      "costs": [
-        "Regal Orb"
-      ],
+      "costs": ["Regal Orb"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1517,9 +1081,7 @@
       "id": "action:exalt",
       "name": "Exalted Orb",
       "from": "Rare",
-      "costs": [
-        "Exalted Orb"
-      ],
+      "costs": ["Exalted Orb"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1536,9 +1098,7 @@
       "id": "action:transmute:Greater",
       "name": "Greater Orb of Transmutation",
       "from": "Normal",
-      "costs": [
-        "Greater Orb of Transmutation"
-      ],
+      "costs": ["Greater Orb of Transmutation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1559,9 +1119,7 @@
       "id": "action:augment:Greater",
       "name": "Greater Orb of Augmentation",
       "from": "Magic",
-      "costs": [
-        "Greater Orb of Augmentation"
-      ],
+      "costs": ["Greater Orb of Augmentation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1578,9 +1136,7 @@
       "id": "action:regal:Greater",
       "name": "Greater Regal Orb",
       "from": "Magic",
-      "costs": [
-        "Greater Regal Orb"
-      ],
+      "costs": ["Greater Regal Orb"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1601,9 +1157,7 @@
       "id": "action:exalt:Greater",
       "name": "Greater Exalted Orb",
       "from": "Rare",
-      "costs": [
-        "Greater Exalted Orb"
-      ],
+      "costs": ["Greater Exalted Orb"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1620,9 +1174,7 @@
       "id": "action:transmute:Perfect",
       "name": "Perfect Orb of Transmutation",
       "from": "Normal",
-      "costs": [
-        "Perfect Orb of Transmutation"
-      ],
+      "costs": ["Perfect Orb of Transmutation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1643,9 +1195,7 @@
       "id": "action:augment:Perfect",
       "name": "Perfect Orb of Augmentation",
       "from": "Magic",
-      "costs": [
-        "Perfect Orb of Augmentation"
-      ],
+      "costs": ["Perfect Orb of Augmentation"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1662,9 +1212,7 @@
       "id": "action:regal:Perfect",
       "name": "Perfect Regal Orb",
       "from": "Magic",
-      "costs": [
-        "Perfect Regal Orb"
-      ],
+      "costs": ["Perfect Regal Orb"],
       "conditions": {
         "level": 1,
         "categories": [],
@@ -1685,9 +1233,7 @@
       "id": "action:exalt:Perfect",
       "name": "Perfect Exalted Orb",
       "from": "Rare",
-      "costs": [
-        "Perfect Exalted Orb"
-      ],
+      "costs": ["Perfect Exalted Orb"],
       "conditions": {
         "level": 1,
         "categories": [],

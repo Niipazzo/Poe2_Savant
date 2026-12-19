@@ -108,6 +108,12 @@ async function start() {
         const reply = await runtime.dispatch(cmd, live);
         return reply.ok ? { ok: true, state: read() } : reply;
       }
+      if (cmd.shortcut && !runtime.permits("inspect"))
+        return {
+          ok: false,
+          code: "unsupported",
+          message: "Inspection is unavailable.",
+        };
       const old = keys?.active() ?? "";
       if (
         (!keys && cmd.shortcut) ||

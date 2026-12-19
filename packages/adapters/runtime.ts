@@ -1,11 +1,6 @@
 import { validatedSnapshot, type Snapshot } from "./capabilities";
 import { changePolicy, policyState } from "../framework";
-import {
-  inspectionCard,
-  receipt,
-  sessionInfo,
-  type ClientState,
-} from "../framework";
+import { inspectionCard, sessionInfo, type ClientState } from "../framework";
 import { limits } from "../../src/financial";
 import { offlineProvider } from "../../src/replay";
 import { selection } from "../../src/release";
@@ -35,7 +30,8 @@ import { currencyService } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
 import { openCaptures } from "../../src/captureStore";
-import { reviewState, type CaptureView } from "../../src/capture";
+import { captureProjection, completedReceipts } from "./records";
+import { type CaptureView } from "../../src/capture";
 import { captureRates } from "../../src/captureRates";
 import { marketAvailable } from "../../src/market";
 import { legacyUnits, historicalAccount } from "../../src/currencyDefaults";
@@ -84,76 +80,11 @@ export async function createRuntime(
   let priced: PricedInspection | undefined;
   let capture: ClientState["capture"];
   function acceptCaptures(result: CaptureView) {
-    capture = {
-      ...result,
-      rows: result.rows.map((row) => {
-        const {
-          id,
-          name,
-          base,
-          level,
-          amount,
-          unit,
-          mods,
-          seen,
-          context: { at, league, patch },
-        } = row;
-        const { grade, pending, reasons } = reviewState(row);
-        return {
-          id,
-          name,
-          base,
-          level,
-          amount,
-          unit,
-          mods,
-          seen,
-          at,
-          league,
-          patch,
-          grade,
-          pending,
-          reasons,
-        };
-      }),
-    };
+    capture = captureProjection(result);
   }
   let historyOffset = 0;
-  async function completed(offset: number) {
-    const rows = (await storage.completed(offset)).flatMap((x) =>
-      x.kind === "craft" ? [x.state] : [],
-    );
-    return Promise.all(
-      rows.map(async (x) => {
-        const view = receipt(x);
-        const matches = await evidence.find(
-          "market",
-          pinItem(x.current.item).id,
-        );
-        const replaced = new Set(
-          matches.flatMap((m) =>
-            m.kind === "market" && m.corrects ? [m.corrects] : [],
-          ),
-        );
-        view.sales = matches.flatMap((m) =>
-          m.kind === "market" &&
-          m.purpose === "Sale" &&
-          !replaced.has(m.id) &&
-          m.league === view.league &&
-          (m.patch ?? "") === view.patch
-            ? [
-                {
-                  at: m.at,
-                  amount: m.price,
-                  currency: m.currencyId ?? m.currency,
-                },
-              ]
-            : [],
-        );
-        return view;
-      }),
-    );
-  }
+  const completed = (offset: number) =>
+    completedReceipts(storage, evidence, offset);
   let history = await completed(0);
   const stored = await storage.get("craft", activeKey);
   let session = stored?.kind === "craft" ? stored.state : null;
@@ -279,12 +210,14 @@ export async function createRuntime(
       .read(accountingScope(), latest)
       .then((data) =>
         serial(async () => {
-          if (current() && scan) {
+          if (current() && scan && !activating) {
             const now = Date.now(),
               scope = currentMarket();
             const file = join(evidenceHome, "captures.sqlite");
             const rollView = prepared.item.pool;
-            const comparison = localAsks(file, scan, scope, now);
+            const comparison = marketAvailable(game)
+              ? localAsks(file, scan, scope, now)
+              : undefined;
             const result = finishInspection(
               { ...prepared, scope },
               {
@@ -297,7 +230,7 @@ export async function createRuntime(
                         sales: data.sales.map(net),
                       },
                 source,
-                session,
+                session: permits("step") ? session : null,
                 profiles: prefs.profiles(),
                 small: prefs.read().small,
                 now,
@@ -456,6 +389,8 @@ export async function createRuntime(
       fee = cmd.policy === "net" ? cmd.fee : 0;
       refreshEstimate();
     } else if (cmd.op === "activate") {
+      await recheckBuild();
+      let rejected = false;
       await serial(async () => {
         const review = reviewInfo(home);
         if (
@@ -467,6 +402,7 @@ export async function createRuntime(
         )
           throw Error("Stale approval");
         const item = scan?.itemText;
+        const original = scan;
         activating = true;
         clearInspection();
         try {
@@ -477,6 +413,11 @@ export async function createRuntime(
             game,
             cmd.digest,
           );
+          if (!next.accepted) {
+            scan = original;
+            rejected = true;
+            return;
+          }
           const nextHome = next.bundledEvidence
             ? home
             : evidenceDirectory(home, next.pool.revision);
@@ -511,6 +452,12 @@ export async function createRuntime(
           refreshEstimate();
         }
       });
+      if (rejected)
+        return {
+          ok: false,
+          code: "unsupported",
+          message: "Knowledge quarantined. Previous data remains active.",
+        };
     } else if (cmd.op === "capture") {
       if (cmd.command && "enable" in cmd.command)
         return {
@@ -540,7 +487,7 @@ export async function createRuntime(
       refreshEstimate();
     } else if (cmd.op === "quote") {
       const data = await market.read(currentMarket(), null);
-      if (!data.ledger || !live() || cmd.token !== publicToken())
+      if (quitting || !data.ledger || !live() || cmd.token !== publicToken())
         throw Error("Unavailable");
       const q = currencyService(data.ledger).quote(
         cmd.amount,
@@ -703,6 +650,20 @@ export async function createRuntime(
           cmd.revision !== (session && !session.closed ? session.revision : 0)
         )
           throw Error("Stale");
+        if (cmd.op === "step" && cmd.command.op === "confirm") {
+          const currency = cmd.command.currency;
+          if (
+            !active.currencies.has(active.resources.get(currency)?.id ?? "") ||
+            (session?.pending?.context &&
+              session.pending.context.key !== inspectionScope().key) ||
+            inspectionScope().error ||
+            (session?.routePin &&
+              !clientState().result?.routes.some(
+                (r) => r.key === session?.routePin,
+              ))
+          )
+            throw Error("Review scope, pin and currency");
+        }
         await persist(
           sessionCommand(
             cmd.op === "step"

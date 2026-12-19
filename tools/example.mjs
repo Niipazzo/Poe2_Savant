@@ -46,3 +46,32 @@ for (let i = 0; i < 2; i++) {
     await client.close();
   }
 }
+
+const first = await openClient({
+  root: mkdtempSync(join(tmpdir(), "savant-replay-parallel-")),
+  replay: true,
+});
+const other = await openClient({ root, replay: true });
+try {
+  const read = { op: "read", version: 1 };
+  const a = await first.request(read),
+    b = await other.request(read);
+  assert.ok(a.ok && b.ok);
+  assert.notEqual(a.state.token, b.state.token);
+  assert.equal(
+    (await other.request({ version: 1, op: "cancel", token: a.state.token }))
+      .code,
+    "stale",
+  );
+  const work = first.request({
+    version: 1,
+    op: "inspect",
+    text: "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nItem Level: 70",
+  });
+  await Promise.all([first.close(), first.close(), work]);
+  assert.equal((await first.request(read)).code, "unavailable");
+  assert.equal((await other.request(read)).state.token, b.state.token);
+  console.log("PASS isolated lifecycle");
+} finally {
+  await Promise.all([first.close(), other.close()]);
+}

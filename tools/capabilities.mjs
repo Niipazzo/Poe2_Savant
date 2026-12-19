@@ -154,3 +154,8 @@ assert.equal(fit(1, "early").length, 0);
 assert.equal(fit(1, "end", 9).length, 0);
 assert.equal(estimate([sale]).amount, 50);
 console.log("PASS independent capabilities");
+
+assert.equal(estimate([sale], () => null).amount, null);
+assert.equal(estimate([sale, ask], (sales) => sales[0].value - 3).amount, 47);
+assert.throws(() => estimate([sale], () => NaN));
+assert.equal(estimate([ask], () => 99).amount, null);

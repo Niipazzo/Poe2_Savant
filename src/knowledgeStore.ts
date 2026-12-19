@@ -222,14 +222,16 @@ export function loadKnowledge(
     let initial: Entity[] = [];
     {
       try {
-        const input = manifest.format
-          ? packageBody(home, manifest)
+        const bundled = manifest.format
+          ? undefined
           : seed(book, pool, registry);
-        const candidate = facts.nonempty().parse(input);
+        const candidate = facts
+          .nonempty()
+          .parse(bundled ?? packageBody(home, manifest));
         diagnostic = unsupportedEffect(candidate);
         resolveKnowledge(candidate, removed, pool, "validation");
         // Historical seed pins hash the original object order before schema normalization.
-        initial = manifest.format ? candidate : (input as Entity[]);
+        initial = bundled ?? candidate;
         diagnostic = "";
       } catch {
         if (!manifest.format) throw Error("Invalid bundled catalogue");
@@ -438,6 +440,7 @@ export function loadKnowledge(
     return {
       ...selection,
       diagnostic,
+      accepted,
       bundledEvidence:
         !manifest.sequence &&
         !manifest.blocked &&

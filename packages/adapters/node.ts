@@ -55,7 +55,8 @@ export async function openClient(options: {
           return;
         }
         if (msg.state) {
-          for (const fn of listeners) fn(structuredClone(msg.state));
+          if (!closing && !stopped)
+            for (const fn of listeners) fn(structuredClone(msg.state));
           return;
         }
         pending.get(msg.id)?.(msg.reply ?? unavailable);
@@ -80,7 +81,7 @@ export async function openClient(options: {
     supply: (token, snapshot) => send({ supply: { token, snapshot } }),
     request: (input) => send({ input }),
     subscribe: (fn) => {
-      listeners.add(fn);
+      if (!closing && !stopped) listeners.add(fn);
       return () => {
         listeners.delete(fn);
       };
