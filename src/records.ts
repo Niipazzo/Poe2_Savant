@@ -104,7 +104,7 @@ export type EvidencePage = {
   counts: Record<string, number>;
   items: Knowledge[];
 };
-export type Request =
+export type Request = | {op:"completed";offset:number}
   | { op: "recheck"; patch: string; revision: string }
   | { op: "page"; mode: string; offset: number }
   | { op: "sales"; keys: string[] }

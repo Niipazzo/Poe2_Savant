@@ -148,7 +148,8 @@ function storage(path: string) {
     request: Request,
   ): Knowledge[] | import("./records").EvidencePage | { stats: Stat[] } => {
     switch (request.op) {
-      case "ready":
+case "completed":return db.prepare("SELECT data FROM records WHERE kind='craft' AND id != 'workbench:1' AND json_extract(data,'$.state.closed') IS NOT NULL ORDER BY rowid DESC LIMIT 25 OFFSET ?").all(request.offset).map(decode)
+case "ready":
         return [];
       case "sales":
         return db

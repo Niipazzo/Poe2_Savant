@@ -1,5 +1,10 @@
 import { changePolicy, policyState } from "../framework";
-import { inspectionCard, sessionInfo, type ClientState } from "../framework";
+import {
+  inspectionCard,
+  receipt,
+  sessionInfo,
+  type ClientState,
+} from "../framework";
 import { limits } from "../../src/financial";
 import { offlineProvider } from "../../src/replay";
 import { selection } from "../../src/release";
@@ -72,6 +77,13 @@ export async function createRuntime(
   let quitting = false;
   let queue = Promise.resolve();
   let priced: PricedInspection | undefined;
+  let historyOffset = 0;
+  async function completed(offset: number) {
+    return (await storage.completed(offset)).flatMap((x) =>
+      x.kind === "craft" ? [receipt(x.state)] : [],
+    );
+  }
+  let history = await completed(0);
   const stored = await storage.get("craft", activeKey);
   let session = stored?.kind === "craft" ? stored.state : null;
   let scan: Equipment | undefined;
@@ -83,6 +95,10 @@ export async function createRuntime(
   async function persist(next: Session) {
     await storage.save(sessionRows(next));
     session = next;
+    if (next.closed) {
+      historyOffset = 0;
+      history = await completed(0);
+    }
   }
   const sourceContext: ContextSource = {
     detect,
@@ -295,6 +311,8 @@ export async function createRuntime(
         scope.accounting,
         scope.display,
       ),
+      history,
+      historyOffset,
       session: sessionInfo(session),
     };
   }
@@ -464,7 +482,13 @@ export async function createRuntime(
       publish();
     } else if (cmd.op === "cancel") {
       clearInspection();
-    } else if (cmd.op === "session") {
+    } else if (cmd.op === "history") {
+      const rows = await completed(cmd.offset);
+      if (!live() || cmd.token !== evaluations.current.token)
+        throw Error("Stale");
+      history = rows;
+      historyOffset = cmd.offset;
+    } else if (cmd.op === "session" || cmd.op === "step") {
       await serial(async () => {
         if (
           !live() ||
@@ -475,11 +499,13 @@ export async function createRuntime(
           throw Error("Stale");
         await persist(
           sessionCommand(
-            cmd.action === "ignore"
-              ? { op: "ignore" }
-              : cmd.action === "start"
-                ? { op: "start" }
-                : { op: "stop", reason: "Stopped by player" },
+            cmd.op === "step"
+              ? cmd.command
+              : cmd.action === "ignore"
+                ? { op: "ignore" }
+                : cmd.action === "start"
+                  ? { op: "start" }
+                  : { op: "stop", reason: "Stopped by player" },
             active,
             session,
             priced,

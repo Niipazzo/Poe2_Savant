@@ -8,6 +8,34 @@ const token = z.int().nonnegative();
 const text = z.string().trim().min(1).max(512);
 const envelope = { version: z.literal(1) };
 const scoped = { ...envelope, token };
+const step = z.discriminatedUnion("op", [
+  z.strictObject({
+    op: z.literal("route"),
+    pin: z.string().min(1).max(8192).nullable(),
+  }),
+  z.strictObject({
+    op: z.literal("target"),
+    target: z.strictObject({ group: text, label: text }).nullable(),
+  }),
+  z.strictObject({ op: z.literal("review") }),
+  z.strictObject({
+    op: z.literal("correct"),
+    step: z.int().positive(),
+    cost: z.number().nonnegative(),
+  }),
+  z.strictObject({
+    op: z.literal("gap"),
+    reason: text,
+    cost: z.number().nonnegative().nullable(),
+  }),
+  z.strictObject({
+    op: z.literal("confirm"),
+    currency: text,
+    quantity: z.int().positive(),
+    cost: z.number().nonnegative().nullable(),
+    explicit: z.literal(true),
+  }),
+]);
 const command = z.discriminatedUnion("op", [
   z.strictObject({
     ...scoped,
@@ -46,6 +74,14 @@ const command = z.discriminatedUnion("op", [
     note: z.string().trim().min(1).max(240),
     corrects: text.optional(),
   }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("step"),
+    id: text,
+    revision: token,
+    command: step,
+  }),
+  z.strictObject({ ...scoped, op: z.literal("history"), offset: token }),
   z.strictObject({ ...envelope, op: z.literal("read") }),
   z.strictObject({
     ...envelope,
@@ -161,7 +197,25 @@ export type KnowledgeStatus = {
   blocked: boolean;
   detail: string;
 };
+export type Receipt = {
+  name: string;
+  target: string | null;
+  pin: string | null;
+  closed: string | null;
+  started: number;
+  currency: string;
+  events: {
+    step: number;
+    cost: number | null;
+    corrects: number | null;
+    kind: string;
+    currency: string | null;
+    at: number;
+  }[];
+};
 export type ClientState = {
+  history: Receipt[];
+  historyOffset: number;
   version: 1;
   token: number;
   scope: string;
@@ -207,12 +261,14 @@ export type ClientState = {
     values: Limits;
     sources: Record<"trade" | "profit" | "investment", string>;
   }[];
-  session: {
-    id: string;
-    revision: number;
-    pending: boolean;
-    steps: number;
-  } | null;
+  session:
+    | (Receipt & {
+        id: string;
+        revision: number;
+        pending: boolean;
+        steps: number;
+      })
+    | null;
 };
 export type Reply =
   | { ok: true; state: ClientState }
@@ -225,11 +281,33 @@ export type Client = {
   request: (input: Request) => Promise<Reply>;
   subscribe: (listener: (s: ClientState) => void) => () => void;
 };
+export function receipt(s: Session): Receipt {
+  return {
+    name: s.current.item.name,
+    target: s.target?.group ?? null,
+    pin: s.routePin ?? null,
+    closed: s.closed,
+    started: s.started,
+    currency:
+      s.initial.scope.accounting ??
+      s.events.find((e) => e.payment)?.payment?.currencyId ??
+      "Ex",
+    events: s.events.map(({ step, cost, corrects, kind, currency, at }) => ({
+      step,
+      cost,
+      corrects,
+      kind,
+      currency,
+      at,
+    })),
+  };
+}
 export function sessionInfo(
   s: Session | null | undefined,
 ): ClientState["session"] {
   return s && !s.closed
     ? {
+        ...receipt(s),
         id: s.id,
         revision: s.revision,
         pending: !!s.pending,
