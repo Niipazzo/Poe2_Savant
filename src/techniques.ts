@@ -1,5 +1,5 @@
 import { modifierLabel } from "./modifierLabel";
-import { alternativesFor } from "./craftTargets";
+import { alternativesFor, alternativeReason } from "./craftTargets";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import {
   bloodOptions,
@@ -594,4 +594,30 @@ export function techniques(
   if (!rows.length && !limits.length)
     limits.push("No verified technique for this scan.");
   return report;
+}
+
+export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
+  if (rules) rows = rows.filter((x) => !alternativeReason(x.name, rules));
+  const picks: Option[] = [];
+  function pick(test: (x: Option) => boolean) {
+    const entry = rows.find((x) => test(x) && !picks.includes(x));
+    if (entry) picks.push(entry);
+  }
+  pick((x) => x.kind === "Guaranteed" && x.name.startsWith("Greater "));
+  pick((x) => x.name === "Essence of the Body" || x.kind === "Quality");
+  pick(
+    (x) =>
+      x.name === "Regal Orb" ||
+      x.name === "Exalted Orb" ||
+      x.name === "Orb of Transmutation",
+  );
+  pick((x) => x.name === "Orb of Annulment + Omen of Light");
+  for (const row of rows)
+    if (picks.length < 3 && !picks.includes(row) && row.kind !== "Check")
+      picks.push(row);
+  return picks;
+}
+
+export function randomUpgrade(picks: Option[]) {
+  return picks.find((x) => x.name === "Regal Orb");
 }

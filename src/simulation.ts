@@ -470,3 +470,22 @@ export function expand(
   }
   return out;
 }
+
+export function preferredGoal(groups: string[], blocked: string[]) {
+  return (
+    ["MovementVelocity", "LocalEnergyShieldPercent", "IncreasedLife"].find(
+      (g) => groups.includes(g) && !blocked.includes(g),
+    ) ??
+    groups[0] ??
+    ""
+  );
+}
+export function openSlots(state: State, category: string, side: string) {
+  const cap = state.rarity === "Magic" ? 1 : category === "Jewels" ? 2 : 3;
+  return (
+    cap -
+    state.installed.filter((t) => t.side === side).length -
+    Number(state.hidden === side) -
+    Number(state.forced?.side === side)
+  );
+}

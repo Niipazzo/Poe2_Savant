@@ -220,3 +220,13 @@ export function chance(
     reason: model.source,
   };
 }
+
+export function initialAction(rarity: string, occupied: number): Action {
+  return rarity === "Normal"
+    ? "transmute"
+    : rarity === "Rare"
+      ? "exalt"
+      : occupied < 2
+        ? "augment"
+        : "regal";
+}

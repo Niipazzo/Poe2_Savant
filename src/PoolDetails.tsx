@@ -2,6 +2,7 @@ import { useState } from "react";
 import { weight, type Tier } from "./pools";
 import {
   actionPool,
+  initialAction,
   chance,
   rolls,
   type Action,
@@ -38,13 +39,7 @@ function percent(o: Odds) {
 function Inspector({ pool, bench }: { pool: View; bench: boolean }) {
   const input = pool.input!;
   const [action, choose] = useState<Action>(
-    input.rarity === "Magic"
-      ? input.occupied.Prefix + input.occupied.Suffix === 2
-        ? "regal"
-        : "augment"
-      : input.rarity === "Normal"
-        ? "transmute"
-        : "exalt",
+    initialAction(input.rarity, input.occupied.Prefix + input.occupied.Suffix),
   );
   const [variant, setVariant] = useState<Variant>("Base");
   const [search, filter] = useState("");

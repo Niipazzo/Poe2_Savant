@@ -1,3 +1,4 @@
+import { blank, targetDefaults } from "./craftTargets";
 import { accepts, type Scoped } from "./gameContext";
 import { useEffect, useState } from "react";
 import { type BenchState, type Operation, same, balance } from "./sessions";
@@ -19,43 +20,7 @@ type Picked = {
   miss: string;
   recovered: string;
 };
-const blank = {
-  group: "",
-  label: "",
-  method: "",
-  hit: "",
-  miss: "",
-  recovered: "",
-};
 const method = (p: Plan) => p.name + (p.recovery ? " → " + p.recovery : "");
-function defaults(
-  groups: string[],
-  helmet: boolean,
-  pinned: typeof blank | null,
-) {
-  const chosen = helmet
-    ? ["LocalEnergyShieldPercent", "IncreasedLife", "IncreasedMana"]
-    : ["MovementVelocity", "IncreasedLife", "IncreasedMana"];
-  const usable = [
-    ...new Set([...chosen.filter((g) => groups.includes(g)), ...groups]),
-  ].slice(0, 3);
-  const rows = usable.map((group) => ({
-    ...blank,
-    group,
-    label:
-      helmet && group === "LocalEnergyShieldPercent"
-        ? "Pure ES"
-        : helmet && group === "IncreasedLife"
-          ? "Hybrid Life / ES"
-          : label(group),
-  }));
-  if (pinned)
-    return [pinned, ...rows.filter((r) => r.group !== pinned.group)].slice(
-      0,
-      3,
-    );
-  return rows;
-}
 export type Draft = { key: string; rows: Picked[]; pin: string };
 export function ReturnPanel({
   draft,
@@ -135,9 +100,9 @@ export function ReturnPanel({
   const rows =
     draft.key === key
       ? draft.rows
-      : defaults(
+      : targetDefaults(
           groups,
-          snap.item.category === "Helmets",
+          snap.item.category,
           pinned ? { ...blank, ...pinned } : null,
         );
   function change(i: number, update: Partial<Picked>) {

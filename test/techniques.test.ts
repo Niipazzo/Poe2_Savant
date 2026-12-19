@@ -1,4 +1,4 @@
-import { highlights } from "../src/Advice";
+import { highlights } from "../src/techniques";
 import { it, expect } from "vitest";
 import { techniques, quote, type Prices } from "../src/techniques";
 import { essences, catalysts, resourceId } from "../src/resources";

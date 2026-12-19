@@ -2,19 +2,13 @@ import { usePriceDisplay } from "./PriceContext";
 import { useState } from "react";
 import { actions, preview, tiered, type Step, type Selection } from "./preview";
 import type { Snapshot } from "./sessions";
-import type { View } from "./actionPools";
+import { initialAction, type View } from "./actionPools";
 
 export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const display = usePriceDisplay();
   const input = view.input;
   const [step, choose] = useState<Step>(
-    snap.item.rarity === "Normal"
-      ? "transmute"
-      : snap.item.rarity === "Rare"
-        ? "exalt"
-        : input?.installed.length === 1
-          ? "augment"
-          : "regal",
+    initialAction(snap.item.rarity, input?.installed.length ?? 0),
   );
   const [sel, set] = useState<Selection>({});
   const [filter, search] = useState("");
@@ -69,32 +63,30 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
           ))}
         </div>
       )}
-      {input &&
-        (step === "chaos" || step === "annul") &&
-        p.before.length > 1 && (
-          <label>
-            Removed affix
-            <select
-              value={sel.remove ?? ""}
-              onChange={(e) =>
-                reset({
-                  ...sel,
-                  ids: [],
-                  remove:
-                    e.target.value === "" ? undefined : Number(e.target.value),
-                })
-              }
-            >
-              <option value="">Select a possible loss</option>
-              {p.before.map((t, i) => (
-                <option key={t.id} value={i}>
-                  {t.name} · {input.original[i]}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      {step === "divine" && (
+      {input && p.selectRemoval && p.before.length > 1 && (
+        <label>
+          Removed affix
+          <select
+            value={sel.remove ?? ""}
+            onChange={(e) =>
+              reset({
+                ...sel,
+                ids: [],
+                remove:
+                  e.target.value === "" ? undefined : Number(e.target.value),
+              })
+            }
+          >
+            <option value="">Select a possible loss</option>
+            {p.before.map((t, i) => (
+              <option key={t.id} value={i}>
+                {t.name} · {input.original[i]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {p.selectRange && (
         <div className="roll-picks">
           {(["low", "high"] as const).map((edge) => (
             <button
@@ -184,7 +176,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
             })}
             <small>
               Other properties preserved.{" "}
-              {step === "divine"
+              {p.selectRange
                 ? "Example values only."
                 : "New stats show tier ranges."}{" "}
               Odds unknown.

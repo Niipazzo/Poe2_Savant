@@ -1,5 +1,6 @@
+export const divineName = "Divine Orb";
 export const ids: Record<string, string> = {
-  ModValues: "Divine Orb",
+  ModValues: divineName,
   RerollRare: "Chaos Orb",
   EssenceLife: "Essence of the Body",
   GreaterEssenceLife: "Greater Essence of the Body",

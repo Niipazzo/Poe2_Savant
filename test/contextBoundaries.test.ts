@@ -12,7 +12,7 @@ import { presets } from "../src/financial";
 const rawProvider =
   /\b(?:market_pair|volume_traded|next_change_id|StateFlags|appid|buildid|TradePair|DatabaseSync)\b|from ["'](?:node:|\.\/(?:gameVersion|exchange|storage|market)["'])/i;
 const selectsRules =
-  /\.(?:patch|league|build|revision)\s*[!=]==|\b(?:scopeError|resolveContext|gameContext|ruleScope|selectPool|detectGame|assessMarket)\s*\(|Patch [0-9]+\.[0-9]+/;
+  /\.(?:patch|league|build|revision)\s*[!=]==|\b(?:scopeError|resolveContext|gameContext|ruleScope|selectPool|detectGame|assessMarket)\s*\(|\.(?:name|group|id|category)\s*===\s*["'][A-Z]|\bstep\s*===\s*["']|Patch [0-9]+\.[0-9]+/;
 it("keeps provider payloads out of domain contracts", () => {
   expect(rawProvider.test("type Payload = {market_pair:string[]}")).toBe(true);
   for (const file of [
@@ -28,6 +28,7 @@ it("keeps provider payloads out of domain contracts", () => {
   }
 });
 it("prevents presentation from selecting game rules", () => {
+  expect(selectsRules.test('if (row.name === "Regal Orb")')).toBe(true);
   expect(selectsRules.test('if (item.patch === "1.0")')).toBe(true);
   for (const file of readdirSync("src").filter((f) => f.endsWith(".tsx"))) {
     expect(readFileSync("src/" + file, "utf8"), file).not.toMatch(selectsRules);
