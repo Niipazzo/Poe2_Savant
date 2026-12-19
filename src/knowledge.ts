@@ -513,8 +513,9 @@ export function resolveKnowledge(
   revision: string,
   registry: OperationRegistry = operations,
   retiredGroups: readonly string[] = [],
+  inventory: "legacy" | "catalogue-v1" = selection.format ?? "legacy",
 ) {
-  if (!selection.format) rows = withClasses(rows);
+  if (inventory === "legacy") rows = withClasses(rows);
   const acquisition: Acquisition = {
     modifiers: new Map(),
     classes: new Map(),
@@ -890,3 +891,32 @@ export function resolveKnowledge(
   };
 }
 export type ActiveKnowledge = ReturnType<typeof resolveKnowledge>;
+
+export function identity(row: Entity) {
+  switch (row.kind) {
+    case "interaction":
+    case "archetype":
+    case "build":
+    case "strategy":
+    case "recipe":
+    case "action":
+      return [row.kind, row.id];
+    case "modifier":
+      return [
+        row.kind,
+        row.tier?.id,
+        row.tier?.group,
+        row.tier?.side,
+        row.tier?.name,
+        row.definition?.side,
+        row.definition?.group,
+        row.definition?.name,
+      ];
+    case "class":
+      return [row.kind, row.name, row.grammar, row.rareSlots];
+    case "base":
+      return [row.kind, row.category, row.name];
+    default:
+      return [row.kind, row.name];
+  }
+}

@@ -838,3 +838,85 @@ export function validatedSnapshot(
     throw Error("Invalid scope or expired provider");
   return p;
 }
+
+import { prepareCandidate, localReader } from "./patchEvidence";
+export type PatchRequest = {
+  activeExport: string;
+  prior: { sequence: number; id: string };
+  scope: { league: string; patch: string; version: string; build: string };
+  capabilities: ("inspection" | "market" | "crafting" | "builds")[];
+  source: string;
+  earliest: string;
+};
+export type PatchResult =
+  | {
+      status: "review";
+      manifest: string;
+      body: string;
+      coverageGaps: string[];
+      revisions: { id: string; revision: number }[];
+      review: ReturnType<typeof compareRelease>;
+    }
+  | { status: "quarantined" | "cancelled"; reason: string };
+export type PatchReader = {
+  read: (signal: AbortSignal) => Promise<string>;
+  close: () => void;
+};
+export function localPatchSource(bytes: string): PatchReader {
+  return localReader(bytes);
+}
+export function patchSession(reader: PatchReader): {
+  refresh: (request: PatchRequest) => Promise<PatchResult>;
+  cancel: () => void;
+  close: () => void;
+} {
+  let pending: AbortController | undefined;
+  let closed = false;
+  const cancel = () => {
+    pending?.abort();
+    pending = undefined;
+  };
+  const cancelled: PatchResult = {
+    status: "cancelled",
+    reason: "Patch request is no longer active",
+  };
+  return {
+    cancel,
+    close() {
+      if (!closed) {
+        closed = true;
+        cancel();
+        reader.close();
+      }
+    },
+    async refresh(request) {
+      if (closed) return cancelled;
+      cancel();
+      const task = new AbortController();
+      pending = task;
+      try {
+        const pinned = structuredClone(request);
+        const bytes = await Promise.race([
+          reader.read(task.signal),
+          new Promise<null>((resolve) =>
+            task.signal.addEventListener("abort", () => resolve(null), {
+              once: true,
+            }),
+          ),
+        ]);
+        if (task.signal.aborted || bytes === null) return cancelled;
+        return prepareCandidate(bytes, pinned, compareRelease);
+      } catch (error) {
+        return task.signal.aborted
+          ? cancelled
+          : {
+              status: "quarantined",
+              reason:
+                error instanceof Error ? error.message : "Patch read failed",
+            };
+      } finally {
+        if (pending === task) pending = undefined;
+      }
+    },
+  };
+}

@@ -1,0 +1,162 @@
+import { it, expect, vi } from "vitest";
+import {
+  patchSession,
+  localPatchSource,
+  type PatchRequest,
+} from "../packages/adapters/capabilities";
+import { seed, withClasses } from "../src/knowledge";
+import { catalogue } from "../src/definitions";
+import { names } from "../src/exchangeCatalogue";
+import { reference } from "../src/pools";
+import { release } from "../src/gameContext";
+import { buildSamples } from "./buildSamples";
+
+const rows = [
+  ...withClasses(seed(catalogue, reference, names)),
+  ...buildSamples(),
+];
+const modifier = rows.find(
+  (x) => x.kind === "modifier" && x.tier?.group === "IncreasedLife",
+)!;
+const action = rows.find((x) => x.kind === "action")!;
+const original = {
+  kind: "modifier",
+  id: modifier.id,
+  revision: 1,
+  changes: { label: "Early life" },
+};
+const corrected = { ...original, revision: 2, changes: { label: "New life" } };
+const cost = {
+  kind: "action",
+  id: action.id,
+  revision: 1,
+  changes: { name: "New action" },
+};
+const build = {
+  kind: "build",
+  id: "build:echo",
+  revision: 1,
+  changes: { popularity: 0.1 },
+};
+const source = "https://example.org/patch";
+const request: PatchRequest = {
+  activeExport: JSON.stringify(rows),
+  scope: release,
+  source,
+  earliest: "2026-01-01",
+  capabilities: ["builds", "crafting"],
+  prior: { sequence: 0, id: "bundled" },
+};
+const input = {
+  scope: release,
+  source,
+  checked: "2026-01-01",
+  confidence: "verified",
+  permission: "private-local",
+  records: [original, cost, build],
+};
+const run = (data: unknown) =>
+  patchSession(localPatchSource(JSON.stringify(data))).refresh(request);
+
+it("prepares a reproducible review without publishing or mutating the source", async () => {
+  const candidate = await run(input);
+  if (candidate.status !== "review") throw Error(candidate.reason);
+  expect(candidate.review.changed.sort()).toEqual(
+    [modifier.id, action.id, build.id].sort(),
+  );
+  expect(candidate.review.affected).toContain("archetype:runner");
+  expect(candidate.coverageGaps).toEqual([]);
+  expect(JSON.parse(candidate.manifest)).toMatchObject({
+    source,
+    checked: input.checked,
+    permission: input.permission,
+  });
+  const updated = await run({
+    ...input,
+    records: [corrected, ...input.records, corrected],
+  });
+  expect(updated).toEqual(
+    await run({ ...input, records: [build, cost, corrected] }),
+  );
+  if (updated.status !== "review") throw Error(updated.reason);
+  expect(updated.body).toContain("New life");
+  expect(updated.review.digest).not.toEqual(candidate.review.digest);
+  expect(await run({ ...input, records: [build] })).toMatchObject({
+    coverageGaps: ["modifier", "action"],
+  });
+  expect(JSON.stringify(rows)).toBe(request.activeExport);
+});
+it("checks the candidate as a complete package without borrowing bundled classes", async () => {
+  const session = patchSession(localPatchSource(JSON.stringify(input)));
+  const result = await session.refresh({
+    ...request,
+    activeExport: JSON.stringify(rows.filter((x) => x.kind !== "class")),
+  });
+  expect(result).toMatchObject({
+    status: "quarantined",
+    reason: expect.stringMatching(/class/i),
+  });
+  session.close();
+});
+it.each([
+  { records: [original, { ...corrected, revision: 1 }] },
+  {
+    records: [
+      { ...cost, changes: { effects: [{ op: "unrecognized", value: 1 }] } },
+    ],
+  },
+  { scope: { ...release, league: "other" } },
+  { source: "https://other.example.org" },
+  {
+    records: [
+      {
+        ...original,
+        changes: {
+          tier:
+            modifier.kind === "modifier"
+              ? { ...modifier.tier, id: "different" }
+              : null,
+        },
+      },
+    ],
+  },
+  { checked: "2025-01-01" },
+  { confidence: "unverified" },
+  { permission: "none" },
+])("quarantines unsupported or conflicting input %j", async (change) => {
+  expect(await run({ ...input, ...change })).toMatchObject({
+    status: "quarantined",
+  });
+});
+it("requires refresh and discards late results even from an uncooperative substitute", async () => {
+  const bytes = JSON.stringify(input);
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>((done) => {
+    resolve = done;
+  });
+  const read = vi
+    .fn(() => Promise.resolve(bytes))
+    .mockImplementationOnce(() => promise);
+  const close = vi.fn();
+  const session = patchSession({ read, close });
+  expect(read).not.toHaveBeenCalled();
+  const old = session.refresh(request);
+  expect(await session.refresh(request)).toEqual(await run(input));
+  expect(await old).toMatchObject({ status: "cancelled" });
+  resolve("invalid");
+  read.mockRejectedValueOnce(Error("Access denied"));
+  expect(await session.refresh(request)).toMatchObject({
+    status: "quarantined",
+    reason: "Access denied",
+  });
+  const pending = session.refresh(request);
+  session.cancel();
+  expect(await pending).toMatchObject({ status: "cancelled" });
+  const final = session.refresh(request);
+  session.close();
+  session.close();
+  expect(await final).toMatchObject({ status: "cancelled" });
+  expect(await session.refresh(request)).toMatchObject({ status: "cancelled" });
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(5);
+});

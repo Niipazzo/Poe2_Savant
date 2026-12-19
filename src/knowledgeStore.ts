@@ -8,6 +8,7 @@ import { selection as manifest, requireBuild, blockRelease } from "./release";
 import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
+  identity,
   impactReview,
   modifierGroups,
   withActions,
@@ -92,34 +93,6 @@ const snapshot = z.strictObject({
   rows: facts,
 });
 type Snapshot = z.infer<typeof snapshot>;
-function identity(row: Entity) {
-  switch (row.kind) {
-    case "interaction":
-    case "archetype":
-    case "build":
-    case "strategy":
-    case "recipe":
-    case "action":
-      return [row.kind, row.id];
-    case "modifier":
-      return [
-        row.kind,
-        row.tier?.id,
-        row.tier?.group,
-        row.tier?.side,
-        row.tier?.name,
-        row.definition?.side,
-        row.definition?.group,
-        row.definition?.name,
-      ];
-    case "class":
-      return [row.kind, row.name, row.grammar, row.rareSlots];
-    case "base":
-      return [row.kind, row.category, row.name];
-    default:
-      return [row.kind, row.name];
-  }
-}
 function rules(rows: Entity[]) {
   return JSON.stringify(
     facts.parse(rows).map((row) => {
