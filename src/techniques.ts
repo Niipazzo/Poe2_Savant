@@ -1,3 +1,4 @@
+import { supportsTechniques } from "./identities";
 import { slots, excluded, displayCurrency } from "./identities";
 import { modifierLabel } from "./modifierLabel";
 import { alternativesFor, alternativeReason } from "./craftTargets";
@@ -125,7 +126,7 @@ export function techniques(
   const report = {
     rows,
     limits,
-    alternatives: view.programsOnly ? [] : alternativesFor(item),
+    alternatives: !supportsTechniques(view) ? [] : alternativesFor(item),
     preview: !!view.preview,
   };
   function eligibleReport() {
@@ -146,7 +147,7 @@ export function techniques(
   }
   const { input } = view;
   const block = scopeBlock(view);
-  if (!view.programsOnly) {
+  if (supportsTechniques(view)) {
     const estimate = (names: string[]) => quote(names, prices);
     if (
       input?.rarity === "Rare" &&

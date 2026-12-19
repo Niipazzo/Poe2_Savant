@@ -429,3 +429,26 @@ it("validates the requested handler version before returning any catalogue", () 
     ),
   ).toThrow();
 });
+
+it("uses the reviewed class technique contract regardless of catalogue origin", () => {
+  const cls = [
+    {
+      kind: "class",
+      name: "Boots",
+      id: "class:Boots",
+      grammar: "equipment",
+      rareSlots: 3,
+      requires: [],
+    },
+  ].find((r) => r.kind === "class" && r.name === "Boots")!;
+  const resolve = (techniques: string[]) =>
+    resolveKnowledge(
+      facts.parse([...base, { ...cls, techniques }]),
+      new Set(),
+      reference,
+      "tech",
+    ).acquisition.classes.get("Boots")?.techniques;
+  expect(resolve([])).toEqual([]);
+  expect(resolve(["equipment@1"])).toEqual(["equipment@1"]);
+  expect(() => resolve(["equipment@2"])).toThrow();
+});

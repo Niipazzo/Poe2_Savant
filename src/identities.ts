@@ -12,6 +12,7 @@ export type ItemState = {
   transitions: string[];
 };
 export type ItemClass = {
+  techniques?: string[];
   states?: ItemState[];
   id: string;
   name: string;
@@ -35,7 +36,7 @@ export type CurrencyRef = {
   label: string;
 };
 export type Eligibility = {
-  programsOnly?: boolean;
+  techniques?: readonly string[];
   unavailable?: readonly string[];
   retired?: readonly string[];
   resources?: readonly CurrencyRef[];
@@ -77,4 +78,9 @@ export function permits(item: CapacityInput, from: string, to: string) {
   return state
     ? state.transitions.includes(to)
     : from !== "Rare" && (to === "Magic" || to === "Rare");
+}
+
+// Unscoped views are the original in-memory fixtures. Production supplies a reviewed list.
+export function supportsTechniques(view: Eligibility) {
+  return view.techniques?.includes("equipment@1") ?? !view.resources;
 }

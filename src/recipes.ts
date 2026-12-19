@@ -58,6 +58,17 @@ const omen = db + "Omen",
 const one = (...names: string[]) => names.map((name) => [name]);
 const sideChoices = (orb: string, action: string) =>
   sides.map((side) => [orb, "Omen of " + direction(side) + " " + action]);
+const isolatedSides = new Map(
+  sides.flatMap((side) =>
+    ["Annulment", "Erasure"].map(
+      (effect) =>
+        [
+          resourceId("Omen of " + direction(side) + " " + effect),
+          side,
+        ] as const,
+    ),
+  ),
+);
 const trans: Step = {
   rarity: "Normal",
   instruction:
@@ -596,11 +607,7 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
         !sides.some(
           (side) =>
             input.occupied[side] === 1 &&
-            ["Annulment", "Erasure"].some(
-              (effect) =>
-                ids[1] ===
-                resourceId("Omen of " + direction(side) + " " + effect),
-            ),
+            isolatedSides.get(ids[1] ?? "") === side,
         )
       )
         return [];

@@ -1,3 +1,4 @@
+import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { upgrades } from "./essences";
@@ -16,7 +17,7 @@ export function plans(view: View) {
   const input = view.input;
   const list: Plan[] = [];
   if (!input || scopeBlock(view)) return list;
-  if (!view.programsOnly && input.rarity === "Magic")
+  if (supportsTechniques(view) && input.rarity === "Magic")
     for (const e of upgrades(input, view.blocked)) {
       const group = e.targets[0]!;
       list.push({
@@ -52,7 +53,7 @@ export function plans(view: View) {
       // Transmutation leaves one Magic roll. An Essence may recover every miss
       // only when none of those rolls conflicts with its target or changes tags.
       if (
-        !view.programsOnly &&
+        supportsTechniques(view) &&
         program.to === "Magic" &&
         program.from === "Normal" &&
         p !== 1

@@ -1,3 +1,4 @@
+import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import { slots, capacity } from "./identities";
 import { upgrades } from "./essences";
@@ -293,7 +294,7 @@ export function choices(c: Config, s: State) {
   }
   return list.filter(
     (choice) =>
-      (!view.programsOnly ||
+      (supportsTechniques(view) ||
         choice.operation.kind === "program" ||
         choice.operation.kind === "stop") &&
       (choice.operation.kind !== "mark" ||

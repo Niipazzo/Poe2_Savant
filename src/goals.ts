@@ -1,3 +1,4 @@
+import { supportsTechniques } from "./identities";
 import { legalPrograms, type View } from "./actionPools";
 import { upgrades } from "./essences";
 import { excluded } from "./identities";
@@ -24,7 +25,7 @@ export function resolveGoals(view: View, personal?: Personal | null) {
         });
     }
     if (
-      !view.programsOnly &&
+      supportsTechniques(view) &&
       view.input.rarity === "Magic" &&
       !view.input.restriction
     )

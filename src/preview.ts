@@ -1,3 +1,4 @@
+import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import {
   changeTargets,
@@ -24,7 +25,10 @@ export function previewActions(view: View) {
   return [
     ...rollOptions(view),
     ...actions.filter(
-      (a) => !rolls.some((r) => r.id === a.id) && !excluded(view, a.name),
+      (a) =>
+        supportsTechniques(view) &&
+        !rolls.some((r) => r.id === a.id) &&
+        !excluded(view, a.name),
     ),
   ];
 }
@@ -78,7 +82,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     selectRange: mode === "reroll",
     selectRemoval: mode === "replace" || mode === "remove",
   });
-  if (!rule || (view.programsOnly && !custom))
+  if (!rule || (!supportsTechniques(view) && !custom))
     return result("Action unavailable in active knowledge.");
   if (custom?.rescan) return result(custom.rescan);
   if (

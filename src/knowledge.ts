@@ -79,6 +79,7 @@ const entity = z.discriminatedUnion("kind", [
     name: text,
     label: text.optional(),
     grammar: z.literal("equipment"),
+    techniques: z.array(z.literal("equipment@1")).max(1).optional(),
     states: z
       .array(
         z.strictObject({
@@ -253,6 +254,7 @@ export function withClasses(rows: Entity[]): Entity[] {
         id: "class:" + name,
         name,
         grammar: "equipment",
+        techniques: ["equipment@1"],
         rareSlots: name === "Jewels" ? 2 : 3,
         requires: [],
       })),
@@ -503,6 +505,7 @@ export function resolveKnowledge(
           id: row.id,
           name: row.name,
           rareSlots: row.rareSlots,
+          techniques: row.techniques ?? [],
           ...(row.states ? { states: row.states } : {}),
         });
     if (row.kind === "currency") currencies.set(row.id, row.name);
@@ -576,7 +579,6 @@ export function resolveKnowledge(
       return retired.has(r.id) ? [] : [compiled];
     });
   return {
-    programsOnly: !!selection.format,
     acquisition,
     resources,
     builds: resolveBuilds(index, disabled, groups, liveGroups),

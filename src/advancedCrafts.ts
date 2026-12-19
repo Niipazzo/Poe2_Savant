@@ -74,13 +74,7 @@ export function boneOptions(
 
 export function compareDouble(row: Offer) {
   const [orb, omen] = row.inputs;
-  if (
-    !orb ||
-    omen?.name !== "Omen of Greater Exaltation" ||
-    row.inputs.length !== 2 ||
-    !orb.name.endsWith("Exalted Orb")
-  )
-    return;
+  if (!orb || !omen || row.inputs.length !== 2) return;
   row.detail += " Two separate uses let you stop after the first roll.";
   if (orb.price === null || omen.price === null) return;
   const delta = orb.price - omen.price;

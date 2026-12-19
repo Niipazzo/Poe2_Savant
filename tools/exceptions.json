@@ -1,22 +1,6 @@
 [
   {
     "file": "advancedCrafts.ts",
-    "line": 79,
-    "rule": "content dispatch",
-    "owner": "mechanics",
-    "until": 114,
-    "code": "omen?.name !== \"Omen of Greater Exaltation\""
-  },
-  {
-    "file": "advancedCrafts.ts",
-    "line": 81,
-    "rule": "content dispatch",
-    "owner": "mechanics",
-    "until": 114,
-    "code": "orb.name.endsWith(\"Exalted Orb\")"
-  },
-  {
-    "file": "advancedCrafts.ts",
     "line": 93,
     "rule": "unchecked monetary arithmetic",
     "owner": "currency",
@@ -126,14 +110,6 @@
     "owner": "currency",
     "until": 115,
     "code": "staleCosts.includes(\"Divine Orb\")"
-  },
-  {
-    "file": "recipes.ts",
-    "line": 601,
-    "rule": "content dispatch",
-    "owner": "mechanics",
-    "until": 114,
-    "code": "ids[1] === resourceId(\"Omen of \" + direction(side) + \" \" + effect)"
   },
   {
     "file": "RecipesPage.tsx",
