@@ -204,7 +204,29 @@ export function ReturnPanel({
       setDraft({ key, rows, pin: group });
     }
   }
+  function evidence(label: string, b: Band) {
+    return (
+      <details key={label}>
+        <summary>
+          {label} · {range(b)}
+        </summary>
+        <small>
+          Closest matches first · original ask → capture value in display units
+        </small>
+        {b.examples.map((e, i) => (
+          <div key={i}>
+            {e.amount} {e.unit} → {money(e.price)} ·{" "}
+            {new Date(e.at).toLocaleString()}{" "}
+            {e.shown != null &&
+              e.matched != null &&
+              " · " + e.shown + " shown of " + e.matched}
+          </div>
+        ))}
+      </details>
+    );
+  }
   function range(b: Band) {
+    if (b.wide) return "Manual Review · " + b.count + " asks span more than 2×";
     return (
       money(b.low) +
       " – " +
@@ -213,8 +235,7 @@ export function ReturnPanel({
       money(b.median) +
       " · " +
       b.count +
-      " asks" +
-      (b.wide ? " · wide spread" : "")
+      " asks"
     );
   }
   if (!related)
@@ -241,16 +262,32 @@ export function ReturnPanel({
         <details>
           <summary>Local asking prices · last 24 hours</summary>
           <small>
-            Same base, item level within 5 and matching rolls within 10%. At
-            least three distinct listings. Asking prices do not establish sale
-            proceeds.
+            Only captured results count. Search filters and sorting can skew
+            prices. These are asks, not sales. Same base, within 5 item levels,
+            at least 3 distinct listings per group.
           </small>
-          {!band && <small>Too few comparable listings for this item.</small>}
-          {Object.entries(context.comparison.added).map(([k, b]) => (
-            <p key={k}>
-              With {k} · {range(b)}
+          {band ? (
+            evidence("Matching rolls within 10%", band)
+          ) : (
+            <p>Manual Review · too few close matches.</p>
+          )}
+          {context.comparison.nearby &&
+            evidence(
+              "Other rolls within 20% and one tier",
+              context.comparison.nearby,
+            )}
+          {Object.entries(context.comparison.added).map(([k, b]) =>
+            evidence("With " + k, b),
+          )}
+          {context.comparison.previous &&
+            evidence("Previous 24 hours", context.comparison.previous)}
+          {context.comparison.validation && (
+            <p>
+              {context.comparison.validation.within} of{" "}
+              {context.comparison.validation.count} new asks fell within the
+              previous range.
             </p>
-          ))}
+          )}{" "}
         </details>
       )}
       <strong>

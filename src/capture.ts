@@ -182,6 +182,7 @@ export type Evidence = Row & {
   search: Search;
   initialConfidence?: Classification;
   reviewed: boolean;
+  reviewedAt?: number;
   seen: number;
   last: number;
   ambiguous: boolean;
