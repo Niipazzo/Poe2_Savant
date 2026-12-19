@@ -37,18 +37,26 @@ export async function openClient(options: {
     }
     worker.on("error", stop);
     worker.on("exit", stop);
-    worker.on("message", (msg) => {
-      if (msg.ready) {
-        ready();
-        return;
-      }
-      if (msg.state) {
-        for (const fn of listeners) fn(structuredClone(msg.state));
-        return;
-      }
-      pending.get(msg.id)?.(msg.reply ?? unavailable);
-      pending.delete(msg.id);
-    });
+    worker.on(
+      "message",
+      (msg: {
+        ready?: boolean;
+        state?: ClientState;
+        id: number;
+        reply?: Reply;
+      }) => {
+        if (msg.ready) {
+          ready();
+          return;
+        }
+        if (msg.state) {
+          for (const fn of listeners) fn(structuredClone(msg.state));
+          return;
+        }
+        pending.get(msg.id)?.(msg.reply ?? unavailable);
+        pending.delete(msg.id);
+      },
+    );
   });
   function send(payload: object): Promise<Reply> {
     if (stopped || closing) return Promise.resolve(unavailable);

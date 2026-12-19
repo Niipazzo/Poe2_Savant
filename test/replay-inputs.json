@@ -1,0 +1,114 @@
+{
+  "baseline": {
+    "game": {
+      "build": "27491293",
+      "version": "1.0.0c",
+      "patch": "1.0",
+      "league": "Conquerors of Wraeclast"
+    },
+    "id": "bundled",
+    "sequence": 0,
+    "blocked": false,
+    "knowledge": "9260fa2c1399ca0f93a692deeacaccf72c5c0f0e32f5cd9e4da8960e8863dbb4",
+    "capabilities": ["inspection", "market", "crafting", "builds"]
+  },
+  "route": {
+    "start": "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nItem Level: 70\n--------",
+    "fast": "Item Class: Boots\nRarity: Magic\nCheetah's Rough Greaves\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Cheetah's\" }\n30% increased Movement Speed",
+    "resist": "Item Class: Boots\nRarity: Magic\nRough Greaves of the Volcano\n--------\nItem Level: 70\n--------\n{ Suffix Modifier \"of the Volcano\" }\n+35(31-35)% to Fire Resistance",
+    "pair": "Item Class: Boots\nRarity: Magic\nCheetah's Rough Greaves of the Volcano\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Cheetah's\" }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Volcano\" }\n+35(31-35)% to Fire Resistance",
+    "hit": "Item Class: Boots\nRarity: Rare\nQuiet Step\nRough Greaves\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Cheetah's\" }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Volcano\" }\n+35(31-35)% to Fire Resistance\n{ Prefix Modifier \"Robust\" }\n+90(80-99) to maximum Life",
+    "miss": "Item Class: Boots\nRarity: Rare\nDark Step\nRough Greaves\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Cheetah's\" }\n30% increased Movement Speed\n{ Suffix Modifier \"of the Volcano\" }\n+35(31-35)% to Fire Resistance\n{ Suffix Modifier \"of the Brute\" }\n+8(5-8) to Strength",
+    "weak": "Item Class: Boots\nRarity: Magic\nRunner's Rough Greaves\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Runner's\" }\n10% increased Movement Speed"
+  },
+  "builds": [
+    {
+      "league": "Conquerors of Wraeclast",
+      "patch": "1.0",
+      "gameBuild": "27491293",
+      "requires": [],
+      "evidence": {
+        "verified": true,
+        "checked": "2026-12-19",
+        "source": "https://example.org/fixture"
+      },
+      "kind": "interaction",
+      "id": "interaction:echo",
+      "name": "Echo",
+      "valid": true
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "patch": "1.0",
+      "gameBuild": "27491293",
+      "requires": [],
+      "evidence": {
+        "verified": true,
+        "checked": "2026-12-19",
+        "source": "https://example.org/fixture"
+      },
+      "kind": "archetype",
+      "id": "archetype:runner",
+      "name": "Runner",
+      "interactions": [],
+      "slots": [
+        {
+          "category": "Boots",
+          "tags": ["boots"],
+          "minimumLevel": 60,
+          "preferences": [
+            {
+              "all": [
+                { "group": "MovementVelocity", "minimum": 30 },
+                { "group": "FireResistance" }
+              ],
+              "weight": 8
+            },
+            {
+              "all": [
+                { "group": "MovementVelocity", "minimum": 30 },
+                { "group": "IncreasedLife", "minimum": 80 }
+              ],
+              "weight": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "patch": "1.0",
+      "gameBuild": "27491293",
+      "requires": [],
+      "evidence": {
+        "verified": true,
+        "checked": "2026-12-19",
+        "source": "https://example.org/fixture"
+      },
+      "kind": "build",
+      "id": "build:echo",
+      "name": "Echo runner",
+      "archetype": "archetype:runner",
+      "interactions": ["interaction:echo"],
+      "viability": { "state": "active" },
+      "popularity": 0.9
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "patch": "1.0",
+      "gameBuild": "27491293",
+      "requires": [],
+      "evidence": {
+        "verified": true,
+        "checked": "2026-12-19",
+        "source": "https://example.org/fixture"
+      },
+      "kind": "build",
+      "id": "build:plain",
+      "name": "Plain runner",
+      "archetype": "archetype:runner",
+      "interactions": [],
+      "viability": { "state": "nerfed", "factor": 0.25 }
+    }
+  ]
+}

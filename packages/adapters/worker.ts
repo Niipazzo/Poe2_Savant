@@ -6,10 +6,18 @@ const port = parentPort!;
 const runtime = await createRuntime(
   process.env.LOCALAPPDATA!,
   import.meta.dirname,
-  workerData.replay as string | undefined,
+  (workerData as { replay?: string }).replay,
   (state) => port.postMessage({ state }),
 );
-port.on("message", async ({ id, input, close }) => {
+async function receive({
+  id,
+  input,
+  close,
+}: {
+  id: number;
+  input: unknown;
+  close?: boolean;
+}) {
   try {
     if (close) {
       await runtime.close();
@@ -36,5 +44,6 @@ port.on("message", async ({ id, input, close }) => {
       },
     });
   }
-});
+}
+port.on("message", (msg: Parameters<typeof receive>[0]) => void receive(msg));
 port.postMessage({ ready: true });

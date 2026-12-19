@@ -1,0 +1,656 @@
+import fs from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createHash, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { openClient } from "@savant/runtime";
+const load = (name) => JSON.parse(fs.readFileSync(name, "utf8"));
+const { baseline, route, builds } = load("test/replay-inputs.json");
+const buildSamples = () => structuredClone(builds);
+const mode = process.env.CEILING ? "extension" : "regular";
+const oracle = load("docs/evidence/framework-v4.json")["verified-" + mode]
+  .matrix;
+const digest = (body) => createHash("sha256").update(body).digest("hex");
+const root = fs.mkdtempSync(join(tmpdir(), "savant-replay-api-")),
+  home = join(root, "PoE2Savant"),
+  steam = join(root, "Steam", "steamapps"),
+  game = join(steam, "common", "Path of Exile 2");
+for (const p of [home, game]) fs.mkdirSync(p, { recursive: true });
+const write = (k, b) => fs.writeFileSync(join(home, k), b),
+  read = (k) => load(join(home, "knowledge-" + k + ".json"));
+write("knowledge-export-request.json", "");
+fs.writeFileSync(join(game, "PathOfExileSteam.exe"), "");
+const source = {
+  source: "https://example.org/fixture",
+  verified: true,
+  permission: "private-local",
+  checked: "2026-12-17",
+};
+function select(sequence, extra = {}) {
+  const build = String(27491293 + Math.max(1, sequence - 1)),
+    league = "Replay " + sequence;
+  const body = JSON.stringify({
+    ...baseline.game,
+    build,
+    league,
+    sequence,
+    knowledge: baseline.knowledge,
+    capabilities: baseline.capabilities,
+    ...extra,
+    ...source,
+  });
+  write("release.json", body);
+  write("release-approval.sha256", digest(body));
+  fs.writeFileSync(
+    join(steam, "appmanifest_2694490.acf"),
+    '"appid" "2694490" "StateFlags" "4" "buildid" "' + build + '"',
+  );
+}
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+function review(status, change) {
+  const { build, league, manifest, patch, parent } = status;
+  const body = JSON.stringify({
+    ...source,
+    build,
+    league,
+    manifest,
+    patch,
+    parent,
+    remove: [],
+    ...change,
+  });
+  write("knowledge-review.json", body);
+  write("knowledge-approval.json", digest(body));
+}
+function install(status, rows, remove = []) {
+  const payload = JSON.stringify(rows);
+  write("knowledge-replacement.json", payload);
+  review(status, { replacement: digest(payload), remove });
+}
+function records(status) {
+  const rows = read("export");
+  const base = rows.find(
+    (r) => r.kind === "base" && r.name === "Rough Greaves",
+  );
+  for (const r of rows)
+    if (r.definition?.classes.includes("Boots"))
+      r.definition.classes.push("class:mantle");
+  const starter = rows.find((r) => r.kind === "strategy");
+  const common = { requires: [] };
+  const strategy = {
+    ...starter,
+    category: "class:mantle",
+    rules: [
+      {
+        rarity: "Magic",
+        met: [],
+        missing: [],
+        outcome: "progress",
+        action: "action:dawn",
+        reason: "Keep the existing rolls.",
+      },
+    ],
+  };
+  const builds = buildSamples().map((r) => ({
+    ...r,
+    league: status.league,
+    patch: status.patch,
+    gameBuild: status.build,
+  }));
+  const slot = builds.find((r) => r.kind === "archetype").slots[0];
+  slot.category = "class:mantle";
+  slot.preferences = [{ all: [{ group: "IncreasedLife" }], weight: 4 }];
+  rows.push(
+    {
+      ...common,
+      id: "class:mantle",
+      kind: "class",
+      name: "Mantles",
+      grammar: "equipment",
+      rareSlots: 2,
+    },
+    {
+      ...base,
+      id: "base:mantle",
+      name: "Frost Mantle",
+      category: "class:mantle",
+    },
+    ...["obsolete-a", "obsolete-b"].map((id) => ({
+      ...common,
+      id,
+      kind: "currency",
+      name: "Old " + id,
+    })),
+    ...["dust", "moon"].map((id) => ({
+      ...common,
+      id,
+      kind: "currency",
+      name: id === "dust" ? "Dawn Dust" : "Moon Coin",
+    })),
+    {
+      ...common,
+      kind: "action",
+      id: "action:dawn",
+      name: "Dawn Rite",
+      from: "Magic",
+      costs: ["dust", "dust"],
+      conditions: { level: 1, categories: ["class:mantle"], tags: ["boots"] },
+      effects: [
+        { op: "rarity", value: "Rare" },
+        { op: "side", value: "Prefix" },
+        { op: "force", value: "IncreasedLife" },
+      ],
+    },
+    {
+      ...common,
+      id: "recipe:mantle",
+      kind: "recipe",
+      revision: 1,
+      category: "class:mantle",
+      priority: -5,
+      title: "Mantle",
+      goal: "Life",
+      minimum: 1,
+      stopAt: ["Rare"],
+      stop: "Inspect",
+      recovery: { onUnavailable: "stop", reason: "Recheck inputs" },
+      steps: [
+        {
+          rarity: "Magic",
+          instruction: "Use Dawn Rite",
+          alternatives: [{ action: "action:dawn", inputs: [] }],
+        },
+      ],
+    },
+    { ...strategy, id: "strategy:one", priority: -1 },
+    {
+      ...strategy,
+      id: "strategy:two",
+      priority: 1,
+      rules: [{ ...strategy.rules[0], action: "action:regal" }],
+    },
+    ...builds,
+  );
+  return rows;
+}
+const text = route.pair
+  .replace("Class: Boots", "Class: Mantles")
+  .replace("Rough Greaves", "Frost Mantle");
+
+let client,
+  s,
+  seen = [];
+async function command(op, fields = {}) {
+  const reply = await client.request({
+    version: 1,
+    op,
+    ...(op === "read" || op === "inspect" ? {} : { token: s.token }),
+    ...fields,
+  });
+  assert.ok(reply.ok, op + " " + reply.message);
+  s = reply.state;
+  if (op !== "read" && s.pending) {
+    for (let i = 0; s.pending && i < 300; i++) {
+      await delay(20);
+      await command("read");
+    }
+    assert.ok(!s.pending && !s.error, s.error ?? "Pending");
+  }
+  return s;
+}
+async function restart() {
+  if (client) await client.close();
+  client = await openClient({ root, replay: true });
+  await command("read");
+}
+const scan = (text) => command("inspect", { text });
+const change = (commandBody) =>
+  command(["start", "stop"].includes(commandBody.op) ? "session" : "step", {
+    id: s.session?.id ?? null,
+    revision: s.session?.revision ?? 0,
+    ...(["start", "stop"].includes(commandBody.op)
+      ? { action: commandBody.op }
+      : { command: commandBody }),
+  });
+async function verify(name, item) {
+  await scan(item);
+  const r = s.result,
+    o = oracle[seen.length];
+  assert.equal(o.name, name);
+  const a = o.actual;
+  const result = {
+    name,
+    verdict: r.verdict,
+    reason: r.reason,
+    amount: r.amount,
+    unit: r.unit,
+    action: r.action,
+    confidence: r.confidence,
+    fit: r.fit.length,
+    strategy: r.strategy,
+    targets: r.targets,
+    stop: r.stop,
+    options: r.options.map((x) => [x.id, x.cost]),
+    ranked: r.routes.map((x) => x.key),
+  };
+  const expected = {
+    name,
+    verdict: a.decision,
+    reason: a.reason.replace(
+      "Add a sell-now estimate in Crafting → Item prices.",
+      "A sell-now estimate is required before advising.",
+    ),
+    amount: a.amount,
+    unit: a.unit,
+    action: a.action,
+    confidence: a.confidence,
+    fit: a.fit,
+    strategy: a.strategy,
+    targets: a.targets,
+    stop: a.stop,
+    options: a.options ?? [],
+    ranked: a.ranked,
+  };
+  assert.deepEqual(result, expected);
+  if (name === "league only") {
+    assert.ok(s.session.pin);
+    assert.equal(s.session.target, "IncreasedLife");
+    assert.deepEqual(
+      s.session.events.map((e) => e.cost),
+      [7, 8],
+    );
+  }
+  if (name.startsWith("profitable")) {
+    assert.deepEqual(
+      r.plans.map((x) => [x.id, x.profit, x.expected, x.loss]),
+      [
+        ["action:light", 67.5, 12.5, 0],
+        ["action:heavy", 40, 20, 25],
+      ],
+    );
+    assert.equal(r.plans[0].cost, 10);
+    assert.ok(r.plans[0].recovery?.tier);
+  }
+  if (name === "risk veto")
+    assert.deepEqual(
+      r.plans.map((x) => x.loss),
+      [50, 50],
+    );
+  seen.push(result);
+  console.log(mode, name, r.verdict);
+}
+async function patch(risk = false, clean = false) {
+  const currency = (id, name) => ({ kind: "currency", id, name });
+  const modifier = (name, side, value, weight) => {
+    const common = { name, group: name, side, level: 1, tags: [] };
+    const ranges = [[value, value]];
+    return {
+      id: "mod:" + name,
+      kind: "modifier",
+      definition: {
+        ...common,
+        classes: ["Relics"],
+        pattern: "+# to " + name,
+        ranges,
+      },
+      tier: {
+        ...common,
+        id: name,
+        adds: [],
+        rules: [["relic", true]],
+        lines: ["+" + value + " to " + name],
+        bounds: ranges,
+        weight: { kind: "confirmed", value: weight },
+      },
+    };
+  };
+  const action = (id, count) => ({
+    kind: "action",
+    name: "Shape " + id,
+    id: "action:" + id,
+    from: "Tempered",
+    conditions: { categories: ["Relics"], level: 1, tags: ["relic"] },
+    costs: Array(count).fill("solar"),
+    coverage: { ids: ["Spark", "Shade"], source: "Reviewed fixture" },
+    effects: [
+      { op: "side", value: "Prefix" },
+      { op: "add", value: 0 },
+    ],
+  });
+  const inventory = [
+    {
+      id: "class:relic",
+      kind: "class",
+      name: "Relics",
+      grammar: "equipment",
+      rareSlots: 2,
+      states: [
+        {
+          rarity: "Tempered",
+          Prefix: 1,
+          Suffix: 2,
+          named: false,
+          transitions: [],
+        },
+      ],
+    },
+    { id: "tag:relic", kind: "tag", name: "relic" },
+    {
+      id: "base:relic",
+      kind: "base",
+      name: "Silver Relic",
+      defence: "Armour",
+      category: "Relics",
+      tags: ["relic"],
+    },
+    currency("solar", "Solar Flake"),
+    ...(clean ? [] : [currency("coin", "Exalted Orb")]),
+    currency("moon", "Moon Coin"),
+    modifier("Ward", "Suffix", 5, 1),
+    modifier("Spark", "Prefix", 8, risk ? 1 : 3),
+    modifier("Shade", "Prefix", 1, 1),
+    action("light", 1),
+    action("heavy", 2),
+  ].map((r) => ({ ...r, requires: [] }));
+  // A second independent roll container opens recovery only after a primary roll.
+  const state = inventory[0].states[0];
+  state.Prefix = 0;
+  state.Suffix = 1;
+  state.containers = [
+    { id: "primary", groups: ["Spark", "Shade"], limit: 1 },
+    { id: "recovery", groups: ["Glow"], limit: 1, requires: "primary" },
+  ];
+  const light = inventory.find((r) => r.id === "action:light");
+  light.coverage.follow = { tier: "Shade", action: "action:recover" };
+  inventory.push(
+    { ...modifier("Glow", "Suffix", 4, 1), requires: [] },
+    {
+      ...action("recover", 1),
+      requires: [],
+      coverage: { ids: ["Glow"], source: "Reviewed fixture" },
+      effects: [
+        { op: "side", value: "Suffix" },
+        { op: "add", value: 0 },
+      ],
+    },
+  );
+  if (process.env.CEILING) {
+    for (const a of inventory.filter((r) => r.kind === "action"))
+      a.effects.unshift({ op: "ceiling", version: 1, value: 1 });
+    const decoy = modifier("Glare", "Prefix", 6, 1);
+    decoy.tier.level = decoy.definition.level = 2;
+    inventory.push({ ...decoy, requires: [] });
+    state.containers[0].groups.push("Glare");
+  }
+  const payload = JSON.stringify(inventory);
+  write("knowledge-package.json", payload);
+  select(risk ? 5 : 4, {
+    patch: "2.0",
+    version: "2.0.0",
+    format: "catalogue-v1",
+    knowledge: digest(payload),
+    capabilities: ["inspection", "market", "crafting"],
+  });
+  const input = [
+    "Item Class: Relics",
+    "Rarity: Tempered",
+    "Silver Relic",
+    "--------",
+    "Item Level: 70",
+    "--------",
+    '{ Suffix Modifier "Ward" (Tier: 1) }',
+    "+5 to Ward",
+  ].join("\n");
+  const hit = input + '\n{ Prefix Modifier "Spark" (Tier: 1) }\n+8 to Spark';
+  const miss = input + '\n{ Prefix Modifier "Shade" (Tier: 1) }\n+1 to Shade';
+
+  await restart();
+  if (s.session) await change({ op: "stop" });
+  const status = read("status");
+  assert.equal(read("export").length, inventory.length);
+  const pairs = [
+    ["solar", "moon", 100, 1000],
+    ...(clean ? [] : [["coin", "moon", 500, 500]]),
+  ];
+  const at = Date.now();
+  function observe(alt) {
+    fs.writeFileSync(
+      join(root, "observations.json"),
+      JSON.stringify({
+        manifest: status.manifest,
+        revision: status.revision,
+        league: status.league,
+        patch: status.patch,
+        at,
+        ...(alt
+          ? {
+              trades: pairs.map(([base, quote, sold, received]) => ({
+                base,
+                quote,
+                sold,
+                received,
+              })),
+            }
+          : { pairs }),
+      }),
+    );
+  }
+  observe(false);
+  const restored = miss + '\n{ Suffix Modifier "Glow" (Tier: 1) }\n+4 to Glow';
+
+  await restart();
+  if (clean) {
+    assert.ok(s.unresolved);
+    await command("profile", {
+      account: "moon",
+      display: "solar",
+      profile: "Balanced",
+      limits: s.limits,
+    });
+  } else await command("reference", { account: "moon", display: "moon" });
+  async function record(text, value) {
+    await scan(text);
+    const fields = {
+      purpose: "Sale",
+      key: randomUUID(),
+      currency: "moon",
+      value,
+      note: "Synthetic sale",
+    };
+    await command("record", fields);
+    assert.equal(
+      (
+        await client.request({
+          version: 1,
+          op: "record",
+          token: s.token,
+          ...fields,
+        })
+      ).ok,
+      false,
+    );
+  }
+  await record(input, 40);
+  await record(hit, risk || clean ? 200 : 130);
+  if (!clean && !risk) await verify("partial evidence", input);
+  await record(miss, 10);
+  if (!clean && !risk) await verify("missing recovery", input);
+  await record(restored, risk || clean ? 25 : 90);
+  if (clean) {
+    await restart();
+    await scan(input);
+    assert.equal(s.result.price, "4 Solar Flake");
+    assert.equal(s.result.verdict, "Craft");
+    await command("quote", { from: "solar", to: "moon", amount: 2 });
+    assert.equal(s.quote.amount, 20);
+    await command("quote", { from: "moon", to: "solar", amount: 20 });
+    assert.equal(s.quote.amount, 2);
+    const replace = (seq) => {
+      const body = JSON.stringify(inventory);
+      write("knowledge-package.json", body);
+      select(seq, {
+        patch: "2.0",
+        version: "2.0.0",
+        format: "catalogue-v1",
+        knowledge: digest(body),
+        capabilities: ["inspection", "market", "crafting"],
+      });
+    };
+    inventory.splice(
+      inventory.findIndex((x) => x.id === "moon"),
+      1,
+    );
+    replace(6);
+    await restart();
+    assert.ok(s.unresolved);
+    await scan(input);
+    assert.equal(s.result.verdict, "Manual Review");
+    inventory.find((x) => x.kind === "action").effects[0].version = 999;
+    replace(7);
+    await restart();
+    assert.ok(s.knowledge.blocked);
+    assert.match(s.knowledge.detail, /999/);
+    return;
+  }
+  if (risk) {
+    await verify("risk veto", input);
+    return;
+  }
+  await verify("profitable", input);
+  observe(true);
+  await restart();
+  await verify("profitable alternate provider", input);
+  await verify("sell", restored);
+}
+async function run() {
+  if (process.env.NO_EX) {
+    await patch(false, true);
+    return;
+  }
+  select(1);
+  await restart();
+  await verify("baseline", route.pair);
+  const first = read("status");
+  await scan(route.start);
+  await change({ op: "start" });
+  await scan(route.fast);
+  await change({
+    op: "confirm",
+    currency: "Orb of Transmutation",
+    quantity: 1,
+    cost: 7,
+    explicit: true,
+  });
+  await change({ op: "correct", step: 1, cost: 8 });
+  await scan(route.fast);
+  await change({ op: "route", pin: s.result.routes[0].key });
+  await change({
+    op: "target",
+    target: { group: "IncreasedLife", label: "Life" },
+  });
+  await command("rates", { raw: "Regal Orb,4,Ex" });
+  select(2);
+  await restart();
+  await verify("league only", route.pair);
+  select(3);
+  await restart();
+  const seed = read("status"),
+    rows = records(seed);
+  rows.push({
+    ...rows.find((r) => r.id === "build:plain"),
+    id: "build:competition",
+    name: "Challenger",
+    viability: { state: "ignored" },
+  });
+  install(seed, rows);
+
+  await restart();
+  const next = read("status");
+  assert.equal(next.status, "Activated");
+  const ex = "Metadata/Items/Currency/CurrencyAddModToRare";
+  const pairs = [
+    ["dust", "moon", 100, 200],
+    [ex, "moon", 1000, 500],
+  ];
+  const at = Date.now();
+  function observations(s, alternate = false) {
+    const body = {
+      league: s.league,
+      patch: s.patch,
+      manifest: s.manifest,
+      revision: s.revision,
+      at,
+      ...(alternate
+        ? {
+            trades: pairs.map(([base, quote, sold, received]) => ({
+              base,
+              quote,
+              sold,
+              received,
+            })),
+          }
+        : { pairs }),
+    };
+    fs.writeFileSync(join(root, "observations.json"), JSON.stringify(body));
+  }
+  observations(next);
+
+  await restart();
+  await command("reference", { account: "moon", display: "moon" });
+  await verify("expanded", text);
+  observations(next, true);
+  await restart();
+  await verify("second provider", text);
+  const altered = structuredClone(rows);
+  altered.find((r) => r.id === "strategy:one").priority = 10;
+  const builds = altered.filter((r) => r.kind === "build");
+  builds[0].viability = { state: "ignored" };
+  builds[1].viability = { state: "nerfed", factor: 0.5 };
+  builds.find((r) => r.id === "build:competition").viability = {
+    state: "active",
+  };
+  altered.find((r) => r.id === "dust").label = "Dawn Powder";
+  install(next, altered);
+
+  await restart();
+  const revised = read("status");
+  observations(revised, true);
+  await restart();
+  await verify("priority", text);
+  observations(next, true);
+  review(revised, { rollback: next.snapshot });
+  await restart();
+  await verify("compatible rollback", text);
+  const tier = rows.find((r) => r.tier?.group === "IncreasedLife");
+  tier.tier.weight = { kind: "confirmed", value: 0 };
+  rows.find((r) => r.kind === "interaction").valid = false;
+  install(
+    next,
+    rows,
+    ["action:dawn", "obsolete-a", "obsolete-b"].map((id) => ({
+      id,
+      reason: "removed",
+    })),
+  );
+
+  await restart();
+  const update = read("status");
+  observations(update, true);
+  await restart();
+  await verify("retired", text);
+  review(update, { rollback: first.snapshot });
+  await restart();
+  await verify("incompatible rollback", text);
+  review(update, { replacement: "0".repeat(64) });
+  await restart();
+  await verify("failed activation", text);
+  await patch();
+  await patch(true);
+  assert.equal(seen.length, 15);
+}
+try {
+  await run();
+  console.log("PASS", mode, digest(JSON.stringify(seen)));
+} finally {
+  await client?.close();
+}

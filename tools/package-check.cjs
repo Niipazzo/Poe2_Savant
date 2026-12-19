@@ -12,6 +12,8 @@ function validate(entries) {
   const graph = new Map(dirs.map((d) => [d, new Set()]));
   for (const [file, s] of entries) {
     const home = dirs.find((d) => file.startsWith(d + "/"));
+    if (/window\.savant|studio:open|bench:state/.test(s))
+      throw Error(file + " forbidden retired dependency");
     const tree = ts.createSourceFile(file, s, ts.ScriptTarget.Latest, true);
     function visit(n) {
       const ref =
@@ -65,6 +67,7 @@ function validate(entries) {
   dirs.forEach((d) => walk(d));
 }
 for (const bad of [
+  [["apps/desktop/renderer/old.ts", "window.savant.read()"]],
   [
     [
       "apps/desktop/renderer/a.ts",

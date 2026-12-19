@@ -10,6 +10,7 @@
     "node": "24.15.0"
   },
   "scripts": {
+    "verify:client": "node tools/verify-client.cjs",
     "sdk": "node tools/sdk.cjs",
     "format:check": "prettier --check apps packages src test *.ts *.js studio.html package.json tsconfig.json",
     "boundaries": "node tools/boundaries.test.cjs && node tools/boundaries.cjs && node tools/package-check.cjs",

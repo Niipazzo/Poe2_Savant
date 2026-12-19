@@ -32,3 +32,43 @@ fs.writeFileSync(
     exports: "./node.mjs",
   }),
 );
+
+const ts = require("typescript");
+const input = "packages/framework/client.ts";
+const program = ts.createProgram([input], {
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  strict: true,
+  skipLibCheck: true,
+});
+const checker = program.getTypeChecker();
+const file = program.getSourceFile(input);
+const decls = file.statements.filter(ts.isTypeAliasDeclaration);
+const types = decls.map((node) =>
+  node.name.text === "Request"
+    ? "export type Request = " +
+      checker
+        .getTypeAtLocation(node)
+        .types.map((t) =>
+          checker.typeToString(
+            t,
+            node,
+            ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias,
+          ),
+        )
+        .join(" | ") +
+      ";"
+    : node.getText(file),
+);
+const api = [
+  'type Profile="Balanced"|"Aggressive"|"Conservative";',
+  'type Limits=Record<"trade"|"profit"|"investment"|"roi"|"loss",number>;',
+  "type Profiles={active:Profile;units?:Partial<Record<Profile,Partial<Record<keyof Limits,string>>>>}&Record<Profile,Partial<Limits>>;",
+  ...types,
+  "export type Runtime=Client & {close():Promise<void>};",
+  "export declare function openClient(options:{root:string;replay?:boolean}):Promise<Runtime>;",
+].join("\n");
+if (/import\(|\.\.\/|\bz\.|Electron|PricedInspection|BenchState/.test(api))
+  throw Error("Private dependency in public declarations");
+fs.writeFileSync(path.join(outdir, "node.d.mts"), api);
