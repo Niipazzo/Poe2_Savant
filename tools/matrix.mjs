@@ -696,6 +696,16 @@ async function patch(risk = false, clean = false) {
     await command("valuation", { policy: "net", fee: 0.1 });
     assert.equal(s.result.amount, 36);
     assert.equal(plan().profit, 92.125);
+    await command("record", {
+      purpose: "As-is",
+      key: randomUUID(),
+      currency: "moon",
+      value: 40,
+      note: "Matching gross assessment",
+    });
+    assert.equal(s.result.amount, 36);
+    assert.equal(s.result.confidence, "Supported");
+    assert.equal(plan().profit, 92.125);
     assert.equal(plan().expected, 12.5);
     await command("valuation", { policy: "gross", fee: 0 });
     assert.equal(s.result.amount, 40);

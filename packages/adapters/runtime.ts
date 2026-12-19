@@ -43,7 +43,7 @@ import { loadCatalogue } from "../../src/definitions";
 import type { Request, Reply } from "../framework";
 import { permits, scopedKnowledge, evidenceStore } from "./releaseScope";
 import { blockRelease } from "../../src/release";
-import { projectSales, type BuildSelection } from "../../src/decisions";
+import { projectMarket, type BuildSelection } from "../../src/decisions";
 import { type ValuationPolicy } from "./capabilities";
 export async function createRuntime(
   root: string,
@@ -223,8 +223,7 @@ export async function createRuntime(
                     ? data
                     : {
                         ...data,
-                        items: projectSales(data.items, valuation, fee),
-                        sales: projectSales(data.sales, valuation, fee),
+                        ...projectMarket(data, valuation, fee),
                       },
                 source,
                 session: permits("step") ? session : null,

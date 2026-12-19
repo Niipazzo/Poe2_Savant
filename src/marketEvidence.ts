@@ -21,6 +21,7 @@ export type MarketEvidence = {
     conversion?: import("./currencyService").Conversion;
     currencyId?: string;
     original: number;
+    gross?: number;
     converted: number | null;
     currency: Unit;
     at: number;

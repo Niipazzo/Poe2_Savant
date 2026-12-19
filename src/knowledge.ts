@@ -7,6 +7,8 @@ import {
   supported,
   isBuildFact,
   resolveBuilds,
+  buildRequirements,
+  goalsAvailable,
 } from "./buildKnowledge";
 import {
   recipeSchema,
@@ -298,12 +300,85 @@ function requiredFacts(row: Entity, classId: (name: string) => string) {
     ...tags(row).map(tagId),
   ];
 }
-export function impactedFacts(rows: Entity[], changed: Set<string>) {
+function semanticGoals(row: Entity) {
+  if (row.kind === "archetype") return buildRequirements(row);
+  if (row.kind === "strategy") return row.goals.map((g) => g.groups);
+  return [];
+}
+function modifierGroups(row: Entity) {
+  return row.kind === "modifier"
+    ? [row.definition?.group, row.tier?.group].filter((g): g is string => !!g)
+    : [];
+}
+// Semantic references affect a preview even when another tier or substitute survives.
+// They are deliberately separate from mandatory retirement edges.
+export function impactReview(
+  before: Entity[],
+  after: Entity[],
+  changed: Set<string>,
+  removed: ReadonlySet<string>,
+  missing: ReadonlySet<string>,
+) {
+  const rows = [...before, ...after];
+  const groups = new Map<string, Set<string>>(),
+    tiers = new Map<string, string>();
+  for (const row of rows) {
+    for (const g of modifierGroups(row)) {
+      if (!groups.has(g)) groups.set(g, new Set());
+      groups.get(g)!.add(row.id);
+    }
+    if (row.kind === "modifier" && row.tier) tiers.set(row.tier.id, row.id);
+  }
+
   const classes = new Map(
     rows.filter((r) => r.kind === "class").map((r) => [r.name, r.id]),
   );
   const edges = new Map<string, Set<string>>();
   for (const row of rows) {
+    const depend = (ref: string) => {
+      if (!edges.has(ref)) edges.set(ref, new Set());
+      edges.get(ref)!.add(row.id);
+    };
+    const group = (g: string) => {
+      for (const key of groups.get(g) ?? []) depend(key);
+    };
+    for (const goal of semanticGoals(row)) for (const g of goal) group(g);
+    if (row.kind === "archetype")
+      for (const slot of row.slots)
+        depend(classes.get(slot.category) ?? slot.category);
+    if (row.kind === "class")
+      for (const state of row.states ?? [])
+        for (const container of state.containers ?? [])
+          for (const g of container.groups) group(g);
+    if (row.kind === "action") {
+      for (const name of row.conditions.categories)
+        depend(classes.get(name) ?? name);
+      for (const effect of row.effects) {
+        if (
+          (effect.op === "force" || effect.op === "protect") &&
+          typeof effect.value === "string"
+        )
+          group(effect.value);
+        if (effect.op === "place")
+          for (const candidate of rows)
+            if (
+              candidate.kind === "class" &&
+              candidate.states?.some((s) =>
+                s.containers?.some((c) => c.id === effect.value),
+              ) &&
+              (!row.conditions.categories.length ||
+                row.conditions.categories.some(
+                  (x) => x === candidate.id || x === candidate.name,
+                ))
+            )
+              depend(candidate.id);
+      }
+      for (const tier of [
+        ...(row.coverage?.ids ?? []),
+        row.coverage?.follow?.tier,
+      ])
+        if (tier && tiers.has(tier)) depend(tiers.get(tier)!);
+    }
     const optional =
       row.kind === "recipe"
         ? row.steps.flatMap((s) =>
@@ -318,15 +393,93 @@ export function impactedFacts(rows: Entity[], changed: Set<string>) {
     for (const ref of [
       ...requiredFacts(row, (x) => classes.get(x) ?? x),
       ...optional,
-    ]) {
-      if (!edges.has(ref)) edges.set(ref, new Set());
-      edges.get(ref)!.add(row.id);
-    }
+    ])
+      depend(ref);
   }
-  const seen = new Set(changed);
-  for (const key of seen)
-    for (const child of edges.get(key) ?? []) seen.add(child);
-  return [...seen].filter((id) => !changed.has(id)).sort();
+  function paths(roots: ReadonlySet<string>) {
+    const parents = new Map<string, string | null>();
+    for (const id of roots) parents.set(id, null);
+    for (const id of parents.keys())
+      for (const child of edges.get(id) ?? [])
+        if (!parents.has(child)) parents.set(child, id);
+    return parents;
+  }
+  const affected = paths(changed),
+    unresolved = paths(missing);
+  const index = new Map(after.map((row) => [row.id, row]));
+  const unavailable = new Set(removed);
+  const hard = new Map<string, string[]>();
+  for (const row of after) {
+    for (const ref of requiredFacts(row, (x) => classes.get(x) ?? x)) {
+      const list = hard.get(ref) ?? [];
+      list.push(row.id);
+      hard.set(ref, list);
+    }
+    if (
+      (row.kind === "interaction" && !row.valid) ||
+      (row.kind === "build" && row.viability.state === "ignored") ||
+      (isBuildFact(row) && !row.evidence.verified)
+    )
+      unavailable.add(row.id);
+  }
+  const propagate = () => {
+    for (const id of unavailable)
+      for (const next of hard.get(id) ?? []) unavailable.add(next);
+  };
+  propagate();
+  const live = new Set(
+    after.filter((x) => !unavailable.has(x.id)).flatMap(modifierGroups),
+  );
+  for (const row of after) {
+    if (!goalsAvailable(semanticGoals(row), live)) unavailable.add(row.id);
+    if (
+      row.kind === "recipe" &&
+      row.steps.some((step) => {
+        const lost = step.alternatives.map((a) =>
+          [...a.inputs, ...(a.action ? [a.action] : [])].some((id) =>
+            unavailable.has(id),
+          ),
+        );
+        return row.recovery.onUnavailable === "stop"
+          ? lost.some(Boolean)
+          : lost.every(Boolean);
+      })
+    )
+      unavailable.add(row.id);
+  }
+  propagate();
+  return [...affected.keys()]
+    .filter((id) => !changed.has(id))
+    .sort()
+    .map((id) => {
+      const parents = unresolved.has(id) ? unresolved : affected;
+      const path = [id];
+      for (let p = parents.get(id); p != null; p = parents.get(p)) path.push(p);
+      const row = index.get(id);
+      const owner = row?.kind === "build" ? index.get(row.archetype) : row;
+      const substitutes = owner
+        ? semanticGoals(owner).flatMap(([primary, ...others]) =>
+            primary && !live.has(primary)
+              ? others.filter((x) => live.has(x))
+              : [],
+          )
+        : [];
+      return {
+        id,
+        path: path.reverse(),
+        status: unresolved.has(id)
+          ? "unresolved"
+          : unavailable.has(id)
+            ? "disabled"
+            : "affected",
+        substitutes: [...new Set(substitutes)],
+      };
+    });
+}
+export function impactedFacts(rows: Entity[], changed: Set<string>) {
+  return impactReview(rows, rows, changed, new Set(), new Set()).map(
+    (x) => x.id,
+  );
 }
 export function resolveKnowledge(
   rows: Entity[],
@@ -665,7 +818,10 @@ export function resolveKnowledge(
     .filter(
       (s) =>
         !retired.has(s.id) &&
-        s.goals.every((g) => g.groups.some((id) => liveGroups.has(id))),
+        goalsAvailable(
+          s.goals.map((g) => g.groups),
+          liveGroups,
+        ),
     )
     .sort(
       (a, b) =>

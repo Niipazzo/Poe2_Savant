@@ -134,6 +134,37 @@ it("distinguishes unconfirmed omissions, changed facts and additions before appr
     f.close();
   }
 });
+it("shows indirect losses before approval and preserves confirmed withdrawals through rollback @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = [...f.rows(), ...buildSamples()];
+    expect(f.apply({}, rows).builds).toHaveLength(2);
+    const snapshot = f.snapshot().snapshot;
+    const remove = rows
+      .filter(
+        (r) =>
+          r.kind === "modifier" &&
+          [r.tier?.group, r.definition?.group].includes("IncreasedLife"),
+      )
+      .map((x) => ({ id: x.id, reason: "removed" }));
+    expect(remove).toHaveLength(9);
+    f.apply({ remove }, undefined, false);
+    const review = reviewInfo(f.home)!;
+    for (const id of ["build:echo", "build:plain"])
+      expect(
+        review.changes.some(
+          (x) =>
+            x.startsWith("disabled · ") &&
+            x.endsWith("archetype:runner → " + id),
+        ),
+      ).toBe(true);
+    approveReview(f.home, review.digest);
+    expect(f.open().builds).toHaveLength(0);
+    expect(f.apply({ rollback: snapshot }).builds).toHaveLength(0);
+  } finally {
+    f.close();
+  }
+});
 function fixture() {
   const home = mkdtempSync(join(tmpdir(), "active-"));
   const file = (id: string) => join(home, "knowledge-" + id + ".json");

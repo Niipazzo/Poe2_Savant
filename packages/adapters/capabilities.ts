@@ -1,4 +1,5 @@
 import {
+  saleConflict,
   proceeds as saleAmount,
   scoreGoals,
   fitsProfile,
@@ -22,7 +23,7 @@ import {
 } from "../../src/actionPrograms";
 
 import { approveRelease } from "../../src/releaseStore";
-import { facts, impactedFacts } from "../../src/knowledge";
+import { facts, impactReview } from "../../src/knowledge";
 import { createHash } from "node:crypto";
 export function compareRelease(
   activeExport: string,
@@ -40,6 +41,12 @@ export function compareRelease(
   missing: string[];
   removed: string[];
   affected: string[];
+  impact: {
+    id: string;
+    path: string[];
+    status: string;
+    substitutes: string[];
+  }[];
 } {
   const sha = (bytes: string) =>
     createHash("sha256").update(bytes).digest("hex");
@@ -81,9 +88,12 @@ export function compareRelease(
     (x) =>
       old.has(x) && JSON.stringify(old.get(x)) !== JSON.stringify(next.get(x)),
   );
-  const affected = impactedFacts(
-    [...old.values(), ...next.values()],
+  const impact = impactReview(
+    [...old.values()],
+    [...next.values()],
     new Set([...added, ...changed, ...missing, ...confirmed]),
+    removed,
+    new Set(missing),
   );
   return {
     digest,
@@ -94,7 +104,8 @@ export function compareRelease(
     changed,
     missing,
     removed: [...removed],
-    affected,
+    affected: impact.map((x) => x.id),
+    impact,
   };
 }
 const id = z.string().trim().min(1).max(512);
@@ -555,6 +566,7 @@ export function valueMarket(
   now: number,
   policy: ValuationPolicy | SalePolicy,
   fee: number,
+  exchangeEvidence?: { scope: Scope; units: string[]; snapshot: Snapshot },
 ): Valuation {
   const rows = z
     .array(
@@ -588,20 +600,43 @@ export function valueMarket(
         throw Error("Invalid correction");
       replaced.add(old.id);
     }
-  const current = rows.filter(
-    (x) =>
-      x.unit === unit &&
-      !replaced.has(x.id) &&
-      x.at <= now &&
-      now - x.at < 3600000,
-  );
+  const current: Observation[] = [];
+  let unavailable = false;
+  for (const x of rows) {
+    if (replaced.has(x.id) || x.at > now || now - x.at >= 3600000) continue;
+    if (x.unit === unit) {
+      current.push(x);
+      continue;
+    }
+    const quote =
+      exchangeEvidence &&
+      convert(
+        {
+          scope: exchangeEvidence.scope,
+          units: exchangeEvidence.units,
+          from: x.unit,
+          to: unit,
+          amount: x.value,
+          now,
+        },
+        exchangeEvidence.snapshot,
+      );
+    if (quote?.trusted && quote.amount !== null)
+      current.push({ ...x, unit, value: quote.amount });
+    else if (x.kind !== "ask") unavailable = true;
+  }
   const sales = current.filter((x) => x.kind === "sale");
   const first = sales[0];
-  const reason = !first
-    ? "Missing confirmed sale"
-    : sales.some((x) => x.value !== first.value)
-      ? "Conflicting sales"
-      : "";
+  const reason = unavailable
+    ? "Unreliable sale conversion"
+    : !first
+      ? "Missing confirmed sale"
+      : saleConflict(
+            first.value,
+            current.filter((x) => x.kind !== "ask").map((x) => x.value),
+          )
+        ? "Conflicting sale evidence"
+        : "";
   const amount =
     first && !reason
       ? typeof policy === "function"

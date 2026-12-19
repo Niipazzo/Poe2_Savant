@@ -5,6 +5,7 @@ import {
   type RollModel,
 } from "./actionPools";
 import { currencyService, coversInputs, type Money } from "./currencyService";
+import { saleConflict } from "./decisions";
 import { fresh } from "./conversion";
 import type { MarketEvidence } from "./marketEvidence";
 import type { Limits } from "./financial";
@@ -41,6 +42,7 @@ export function equipmentValue(data: MarketEvidence, now: number) {
   const sale = rows.find((r) => r.type === "Sale"),
     estimate = rows.find((r) => r.type === "As-is"),
     check = rows.find((r) => r.type === "Checked");
+  const gross = (r: MarketEvidence["items"][number]) => r.gross ?? r.converted!;
   const source = sale ?? estimate;
   const currencyId = data.ledger?.account ?? data.scope.unit;
   const scope = {
@@ -79,13 +81,14 @@ export function equipmentValue(data: MarketEvidence, now: number) {
       ? "Unreliable sale conversion"
       : !source || amount == null || !Number.isFinite(amount) || amount < 0
         ? "Missing current sale evidence"
-        : (check && check.at >= source.at && check.converted !== amount) ||
-            (sale &&
-              rows.some(
-                (r) =>
-                  (r.type === "Sale" || r.type === "As-is") &&
-                  r.converted !== amount,
-              ))
+        : saleConflict(gross(source), [
+              ...(check && check.at >= source.at ? [gross(check)] : []),
+              ...(sale
+                ? rows
+                    .filter((r) => r.type === "Sale" || r.type === "As-is")
+                    .map(gross)
+                : []),
+            ])
           ? "Conflicting sale evidence"
           : !sale &&
               (!check || check.at < source.at || check.converted !== amount)

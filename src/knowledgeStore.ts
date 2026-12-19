@@ -8,7 +8,7 @@ import { selection as manifest, requireBuild, blockRelease } from "./release";
 import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
-  impactedFacts,
+  impactReview,
   withActions,
   withClasses,
   facts,
@@ -496,7 +496,11 @@ function reviewBase(home: string, parent: string, rollback?: string) {
       if (!belongs(data)) throw Error("Wrong scope");
       return data.rows;
     }
-    return { rows: read(id), target: rollback ? read(rollback) : undefined };
+    return {
+      rows: read(id),
+      target: rollback ? read(rollback) : undefined,
+      removed,
+    };
   } finally {
     db.close();
   }
@@ -519,6 +523,7 @@ export function reviewInfo(home: string) {
           ? "delta"
           : "exclusions";
     const base = reviewBase(home, row.parent, row.rollback);
+    const missing = new Set<string>();
     const previous = new Map(base.rows.map((x) => [x.id, x]));
     const touched = new Set(row.remove.map((x) => x.id));
     const changes: string[] = [];
@@ -548,12 +553,33 @@ export function reviewInfo(home: string) {
     }
     if (kind === "replacement" || kind === "rollback")
       for (const id of previous.keys())
-        if (!touched.has(id)) {
+        if (!touched.has(id) && !base.removed.has(id)) {
+          missing.add(id);
           changes.push("Missing evidence · " + id);
           touched.add(id);
         }
-    for (const id of impactedFacts([...base.rows, ...proposal], touched))
-      changes.push("Affected · " + id);
+    const after =
+      kind === "delta" || kind === "exclusions"
+        ? [...previous.values(), ...proposal]
+        : proposal;
+    const excluded = new Set([...base.removed, ...row.remove.map((x) => x.id)]);
+    for (const result of impactReview(
+      base.rows,
+      after,
+      touched,
+      excluded,
+      missing,
+    )) {
+      changes.push("Affected · " + result.id);
+      changes.push(
+        result.status +
+          " · " +
+          result.path.join(" → ") +
+          (result.substitutes.length
+            ? " · substitutes: " + result.substitutes.join(", ")
+            : ""),
+      );
+    }
     return {
       changes,
       digest,

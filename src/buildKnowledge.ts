@@ -95,6 +95,16 @@ export function supported(row: Entity) {
     row.league === release.league
   );
 }
+export function buildRequirements(row: Extract<Entity, { kind: "archetype" }>) {
+  return row.slots.flatMap((slot) =>
+    slot.preferences.flatMap((p) =>
+      p.all.map((s) => [s.group, ...(s.alternatives ?? [])]),
+    ),
+  );
+}
+export function goalsAvailable(goals: string[][], live: ReadonlySet<string>) {
+  return goals.every((goal) => goal.some((group) => live.has(group)));
+}
 export function resolveBuilds(
   index: Map<string, Entity>,
   disabled: Set<string>,
@@ -117,17 +127,7 @@ export function resolveBuilds(
               ![s.group, ...(s.alternatives ?? [])].every((x) => known.has(x))
             )
               throw Error("Unknown build modifier group");
-      if (
-        row.slots.some((slot) =>
-          slot.preferences.some((p) =>
-            p.all.some(
-              (s) =>
-                ![s.group, ...(s.alternatives ?? [])].some((x) => live.has(x)),
-            ),
-          ),
-        )
-      )
-        continue;
+      if (!goalsAvailable(buildRequirements(row), live)) continue;
     }
     if (!disabled.has(row.id)) usable.add(row.id);
   }
