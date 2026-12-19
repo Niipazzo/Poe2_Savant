@@ -58,6 +58,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     modifierConflict,
   );
   const baseView = {
+    programsOnly: active.programsOnly,
     fit: buildFit(active.builds, pool, scope),
     recipes: active.recipes,
     actions: active.actions,

@@ -78,7 +78,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     selectRange: mode === "reroll",
     selectRemoval: mode === "replace" || mode === "remove",
   });
-  if (!rule) return result("Action unavailable in active knowledge.");
+  if (!rule || (view.programsOnly && !custom))
+    return result("Action unavailable in active knowledge.");
   if (custom?.rescan) return result(custom.rescan);
   if (
     custom

@@ -7,7 +7,7 @@ const defaults = [
     requires: ["Energy Shield"],
     excludes: ["Armour", "Evasion Rating"],
     inputs: essences
-      .filter((e) => e.name.endsWith("Essence of the Body"))
+      .filter((e) => e.family === "the Body")
       .map((e) => resourceId(e.name)),
     reason: "Hybrid Life/ES target only",
   },

@@ -157,6 +157,7 @@ export function choices(c: Config, s: State) {
       );
     for (const { program, pool, id } of legalPrograms(view)) {
       if (
+        !program.change &&
         pool.rows.some(
           (t) =>
             t.group === c.goal &&
@@ -292,6 +293,9 @@ export function choices(c: Config, s: State) {
   }
   return list.filter(
     (choice) =>
+      (!view.programsOnly ||
+        choice.operation.kind === "program" ||
+        choice.operation.kind === "stop") &&
       (choice.operation.kind !== "mark" ||
         !excluded(view, choice.operation.mark.name)) &&
       choice.inputs.every((name) => !excluded(view, name)),

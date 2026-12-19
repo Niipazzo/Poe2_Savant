@@ -122,6 +122,7 @@ const entity = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("currency"),
+    priority: z.int().optional(),
     name: text,
     label: text.optional(),
   }),
@@ -335,7 +336,12 @@ export function resolveKnowledge(
     }
     if (row.kind === "action") claim("action:" + row.name);
     if (row.kind === "currency") {
-      const ref = { id: row.id, name: row.name, label: row.label ?? row.name };
+      const ref = {
+        id: row.id,
+        name: row.name,
+        label: row.label ?? row.name,
+        ...(row.priority !== undefined ? { priority: row.priority } : {}),
+      };
       for (const key of new Set(
         [ref.id, ref.name, ref.label].map((t) => t.toLowerCase()),
       ))
@@ -518,6 +524,7 @@ export function resolveKnowledge(
       return retired.has(r.id) ? [] : [compiled];
     });
   return {
+    programsOnly: !!selection.format,
     acquisition,
     resources,
     builds: resolveBuilds(index, disabled, groups, liveGroups),

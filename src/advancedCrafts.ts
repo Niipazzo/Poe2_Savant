@@ -52,14 +52,14 @@ export function boneOptions(
   if (available.length === 2)
     for (const side of available)
       options.push([bone.name, "Omen of " + direction(side) + " Necromancy"]);
-  return options.map((names) => ({
+  return options.map((names, index) => ({
     ...estimate(names),
     name: names.join(" + "),
     kind: full ? "Removal" : "Random",
     effect: full
       ? "Full gear · lose a random modifier before desecrating"
       : names.length === 2
-        ? "Reserve a " + (names[1]!.includes("Sinistral") ? "prefix" : "suffix")
+        ? "Reserve a " + available[index - 1]!.toLowerCase()
         : available.length === 1
           ? "Only a " + available[0]!.toLowerCase() + " is open · skip the omen"
           : "Reserve a random open side",

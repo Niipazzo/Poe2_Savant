@@ -23,7 +23,11 @@ export function resolveGoals(view: View, personal?: Personal | null) {
           inputs: program.inputs.map((i) => i.name),
         });
     }
-    if (view.input.rarity === "Magic" && !view.input.restriction)
+    if (
+      !view.programsOnly &&
+      view.input.rarity === "Magic" &&
+      !view.input.restriction
+    )
       for (const e of upgrades(view.input, view.blocked))
         if (!excluded(view, e.name))
           routes.push({ id: "", groups: e.targets, inputs: [e.name] });
