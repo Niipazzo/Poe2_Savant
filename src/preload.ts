@@ -15,6 +15,7 @@ ipcRenderer.on("capture:cue", (_, value: unknown) => {
   void playCue(readCue(value)).catch(() => {});
 });
 const bridge = {
+  openStudio: () => ipcRenderer.send("studio:open"),
   release: ipcRenderer.sendSync(
     "release:read",
   ) as import("./release").Selection,

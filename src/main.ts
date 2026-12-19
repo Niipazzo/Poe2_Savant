@@ -1,4 +1,11 @@
 import "./startupRelease";
+import { studioHost } from "../apps/desktop";
+import {
+  inspectionCard,
+  sessionInfo,
+  type ClientState,
+} from "../packages/framework";
+import { limits } from "./financial";
 import { offlineProvider, replayRoot } from "./replay";
 import { selection } from "./release";
 import { evidenceDirectory } from "./releaseStore";
@@ -451,6 +458,7 @@ async function start() {
     };
   }
   function publish() {
+    studio?.publish();
     if (settings && !settings.isDestroyed())
       settings.webContents.send("bench:state", state());
   }
@@ -559,6 +567,7 @@ async function start() {
     const id = evaluations.begin(context.key);
     const { token } = id;
 
+    failure = null;
     priced = undefined;
     const current = () =>
       ticket === inspectionId &&
@@ -673,6 +682,7 @@ async function start() {
               reason: "Local evaluation failed. Scan again before acting.",
             },
           });
+          failure = "Local evaluation failed. Scan again before acting.";
           priced = undefined;
           publish();
         }
@@ -833,6 +843,123 @@ async function start() {
     return prepared.item;
   }
   let inspectionId = 0;
+  let failure: string | null = null;
+  function clientState(): ClientState {
+    const scope = currentMarket(),
+      ctx = inspectionScope(),
+      profiles = prefs.profiles();
+    const units = [...active.currencies]
+      .filter(([, name]) => !active.blocked.has(name))
+      .map(([id, name]) => ({
+        id,
+        label: active.resources.get(id)?.label ?? name,
+      }));
+    const account =
+      scope.accounting ?? active.resources.get("Exalted Orb")?.id ?? "";
+    return {
+      version: 1,
+      scope: ctx.key,
+      token: evaluations.current.token,
+      error: failure,
+      pending: !failure && !priced && latest && scan ? scan.name : null,
+      result: priced ? inspectionCard(priced) : null,
+      knowledge: {
+        version: release.version,
+        build: game?.build ?? "Unknown",
+        patch: scope.patch,
+        league: scope.league,
+        revision: active.pool.revision,
+        source: active.pool.source,
+        checked: active.pool.checked,
+        status: active.status,
+        blocked: selection.blocked || !!ctx.error,
+        detail: ctx.error ?? "",
+      },
+      profile: profiles.active,
+      profiles,
+      limits: limits(profiles),
+      account,
+      display: scope.display ?? account,
+      units,
+      unresolved: !units.some((u) => u.id === account),
+      session: sessionInfo(session),
+    };
+  }
+  const studio = studioHost(
+    import.meta.dirname,
+    icon,
+    clientState,
+    async (cmd, live) => {
+      if (
+        quitting ||
+        !live() ||
+        ("token" in cmd && cmd.token !== evaluations.current.token)
+      )
+        return {
+          ok: false,
+          code: "stale",
+          message: "This evaluation has changed.",
+        };
+      if (cmd.op === "open")
+        openSettings(cmd.page !== "settings", cmd.page === "currencies");
+      else if (cmd.op === "inspect") {
+        const parsed = parseItem(cmd.text, active.acquisition);
+        if (parsed.status !== "Item")
+          return {
+            ok: false,
+            code: "unsupported",
+            message:
+              "Paste a supported English equipment item with its class and rarity.",
+          };
+        await inspect(parsed, "paste");
+      } else if (cmd.op === "cancel") {
+        inspectionId++;
+        latest = null;
+        scan = undefined;
+        prepared = undefined;
+        refreshInspection = undefined;
+        refreshEstimate();
+        publish();
+      } else if (cmd.op === "session") {
+        await serial(async () => {
+          if (
+            !live() ||
+            cmd.token !== evaluations.current.token ||
+            cmd.id !== (session && !session.closed ? session.id : null) ||
+            cmd.revision !== (session && !session.closed ? session.revision : 0)
+          )
+            throw Error("Stale");
+          await persist(
+            sessionCommand(
+              cmd.action === "start"
+                ? { op: "start" }
+                : { op: "stop", reason: "Stopped by player" },
+              active,
+              session,
+              priced,
+              evaluations.current.key,
+            ),
+          );
+          refreshEstimate();
+        });
+      } else if (cmd.op !== "read")
+        return { ok: false, code: "invalid", message: "Unavailable command." };
+      return { ok: true, state: clientState() };
+    },
+  );
+  ipcMain.on("studio:open", (e) => {
+    if (
+      [overlay, settings].some(
+        (w) =>
+          w &&
+          !w.isDestroyed() &&
+          e.sender === w.webContents &&
+          e.senderFrame === w.webContents.mainFrame,
+      )
+    )
+      studio.open();
+  });
+  if (process.argv.includes("--studio")) studio.open();
   lifecycle.knowledgeChanged = () => {
     market = createMarket();
     if (inspectionScope().key !== evaluations.current.key) refreshEstimate();
