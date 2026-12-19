@@ -1,10 +1,12 @@
-import { legacyUnits } from "./currencyDefaults";
+import {
+  legacyUnits,
+  historicalAliases as abbreviations,
+} from "./currencyDefaults";
 import { selection, matchesBuild } from "./release";
 import { release } from "./gameContext";
 import { names as defaults } from "./exchangeCatalogue";
 import {
   currencyService,
-  abbreviations,
   type Ledger,
   type CurrencyProvider,
   type Conversion,
@@ -451,8 +453,7 @@ export function marketBook(
             expiresAt: feedStatus(feed).staleAt,
           }
         : null;
-    const account =
-      lookup(scope.accounting || scope.unit) || scope.accounting || scope.unit;
+    const account = scope.accounting || lookup(scope.unit) || scope.unit;
     const ledger: Ledger = {
       ...policy,
       league: scope.league,
@@ -485,7 +486,12 @@ export function marketBook(
       if (q.amount !== null) costs[name] = q.amount;
     }
     if (!selection.format && (adapter || ledger.manual.length))
-      exchange = fx.quote(1, "Div", "Ex", now).amount;
+      exchange = fx.quote(
+        1,
+        resourceIds[legacyUnits.Div] ?? "",
+        resourceIds[legacyUnits.Ex] ?? "",
+        now,
+      ).amount;
     if (provider)
       for (const [name, id] of Object.entries(resourceIds)) {
         if (rates.some((r) => r.name === name) || id === account) continue;
@@ -513,7 +519,7 @@ export function marketBook(
       if (!type) return [];
       const conversion = fx.quote(
         r.price,
-        r.currencyId ?? r.currency,
+        r.currencyId ?? lookup(r.currency)!,
         account,
         now,
       );

@@ -228,8 +228,7 @@ export function priceInspection(
       ledger &&
       (ledger.league !== scope.league ||
         ledger.patch !== scope.patch ||
-        ledger.account !==
-          currencyService(ledger).resolve(historicalAccount(scope)))
+        ledger.account !== (scope.accounting || ledger.names[legacyUnits.Ex]))
     ) ||
     ((selection.sequence > 0 || request.market.manifest !== undefined) &&
       request.market.manifest !== selection.id) ||
@@ -276,8 +275,11 @@ export function priceInspection(
     const fx = data.ledger && currencyService(data.ledger);
     for (const key of ["trade", "investment", "profit"] as const) {
       const source =
-        profiles.units?.[profiles.active]?.[key] ?? historicalAccount({});
-      const q = fx?.quote(policy[key], source, historicalAccount(scope), now);
+        profiles.units?.[profiles.active]?.[key] ??
+        (scope.accounting
+          ? legacyUnits.reference
+          : (data.ledger?.names[legacyUnits.Ex] ?? ""));
+      const q = fx?.quote(policy[key], source, data.ledger?.account ?? "", now);
       if (!q?.trusted || q.amount === null) {
         missingLimits = true;
         break;

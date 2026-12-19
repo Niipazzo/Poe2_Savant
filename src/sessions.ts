@@ -521,10 +521,7 @@ export function apply(
   if (event.cost !== null)
     event.payment = {
       amount: event.cost,
-      currencyId:
-        s.initial.scope.accounting ||
-        resources?.get(legacyUnits.Ex)?.id ||
-        historicalAccount(s.initial.scope),
+      currencyId: s.initial.scope.accounting || legacyUnits.reference,
     };
   if (resources && event.currency)
     event.currencyIds = [event.currency, ...(event.additional ?? [])].map(

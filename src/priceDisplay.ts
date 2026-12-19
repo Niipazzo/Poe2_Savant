@@ -29,25 +29,26 @@ export class PriceDisplay {
     const chaos = data.rates.find((r) => r.name === legacyUnits.Chaos);
     const l = data.ledger,
       account = data.scope?.accounting || l?.account || "Ex",
-      target =
-        data.scope?.display ||
-        data.scope?.accounting ||
-        (l?.account === legacyUnits.reference ? undefined : l?.account);
+      target = data.scope?.display || data.scope?.accounting || l?.account;
     const factors: NonNullable<DisplayRates["factors"]> = {};
     if (l) {
       const fx = currencyService(l);
       const byId = new Map(
         Object.entries(l.names).map(([name, id]) => [id, name]),
       );
-      for (const token of ["Ex", "Div", "Chaos", ...Object.values(l.names)]) {
+      for (const token of Object.values(l.names)) {
         const id = fx.resolve(token);
         if (!id) continue;
         const name = byId.get(id)!;
         const result = fx.quote(1, id, target || account, Date.now());
         factors[token] = {
-          label: ["Ex", "Div", "Chaos"].includes(token)
-            ? token
-            : (l.labels[name] ?? name),
+          label:
+            !data.scope?.accounting &&
+            !data.scope?.display &&
+            id === legacyUnits.reference &&
+            l.labels[name] === legacyUnits.Ex
+              ? "Ex"
+              : (l.labels[name] ?? name),
           rate: result.trusted ? result.amount : null,
         };
       }
@@ -59,7 +60,7 @@ export class PriceDisplay {
       small,
       divine: data.exchange,
       chaos: l
-        ? (factors.Chaos?.rate ?? null)
+        ? null
         : chaos
           ? convert(chaos.price, chaos.currency, "Ex", data.exchange)
           : null,

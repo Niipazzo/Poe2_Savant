@@ -83,9 +83,10 @@ export function priceScan(
         (n) => n && key(n) === target,
       ),
     );
+    if (entries.length > 1) return null;
     if (entries.length === 1) {
       const id = entries[0]![1],
-        targetId = data.scope?.display || data.scope?.accounting || "Ex";
+        targetId = data.scope?.display || data.scope?.accounting || l.account;
       const q = fx.quote(1, id, targetId, now);
       if (q.amount !== null)
         return {
@@ -99,6 +100,13 @@ export function priceScan(
           stale: q.reason === "Stale",
           ...(!q.trusted ? { review: "Manual Review" } : {}),
         };
+      return {
+        status: "Price",
+        name: scan.name,
+        price: "Unavailable",
+        stale: false,
+        review: "Manual Review",
+      };
     }
   }
   const [r] = matches.values();

@@ -256,8 +256,21 @@ it("prices without a strategy and compares two verified paths against sale inclu
         at: 100,
       },
     ],
-    conversions: { "Regal Orb": fx.quote(1, "Regal Orb", "ex", 100) },
+    conversions: { "Regal Orb": fx.quote(1, regal.costs[0]!, "ex", 100) },
   };
+  const unknownBudget = priceInspection(inspection, {
+    ...request,
+    market: {
+      ...market,
+      ledger: { ...ledger, labels: { "Regal Orb": "Div" } },
+    },
+    profiles: {
+      ...request.profiles,
+      units: { [request.profiles.active]: { investment: "Div" } },
+    },
+  });
+  expect(unknownBudget.candidate.policy.investment).toBe(0);
+  expect(unknownBudget.value.decision.verdict).toBe("Manual Review");
   const sale = priceInspection(inspection, { ...request, market });
   expect(sale.valuation).toMatchObject({
     amount: 40,

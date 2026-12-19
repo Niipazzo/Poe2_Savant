@@ -161,3 +161,40 @@ it("bounds multi-hop routes and propagates translated bottlenecks and oldest evi
   });
   expect(conflict.quote(1, "orb", "crown", 100).reason).toBe("Conflict");
 });
+
+it("keeps historical abbreviations out of current payments and display decisions", () => {
+  const now = Date.now();
+  const book: Ledger = {
+    ...ledger,
+    names: { "Exalted Orb": "old", "Moon Coin": "coin", "Dawn Dust": "dust" },
+    labels: { "Moon Coin": "Ex", "Dawn Dust": "Ex" },
+    provider: {
+      league: "L",
+      patch: "P",
+      at: now,
+      pairs: [
+        ["old", "dust", 100, 200],
+        ["coin", "dust", 100, 500],
+      ],
+    },
+  };
+  const fx = currencyService(book);
+  expect(fx.quote(2, "Ex", "dust", now)).toMatchObject({
+    amount: null,
+    trusted: false,
+    reason: "Missing",
+  });
+  const receipt = { amount: 2, unit: "Ex" };
+  const context = { league: "L", patch: "P", at: now, ledger: book, rates: [] };
+  expect(capturedAmount(context, receipt.amount, receipt.unit)).toBe(4);
+  expect(receipt).toEqual({ amount: 2, unit: "Ex" });
+  expect(fx.quote(2, "coin", "dust", now).amount).toBe(10);
+  const display = PriceDisplay.from({ ledger: book, rates: [], exchange: 1 });
+  expect(display.format(2, "coin")).toBe("10 Ex");
+  expect(display.format(2, "Ex")).toBe("2 Ex");
+  const withdrawn = { ...book, provider: null };
+  expect(
+    currencyService(withdrawn).quote(2, "coin", "dust", now),
+  ).toMatchObject({ amount: null, trusted: false, reason: "Missing" });
+  expect(capturedAmount({ ...context, ledger: withdrawn }, 2, "Ex")).toBeNull();
+});

@@ -1,4 +1,4 @@
-import { legacyUnits } from "./currencyDefaults";
+import { legacyUnits, historicalAliases } from "./currencyDefaults";
 import { currencyService } from "./currencyService";
 import { units, type Context } from "./capture";
 import {
@@ -67,7 +67,10 @@ export function capturedAmount(
     const fx = currencyService(l);
     const q = fx.quote(
       amount,
-      fx.resolve(unit) ?? currency(unit),
+      fx.resolve(unit) ??
+        l.names[historicalAliases[unit] ?? unit] ??
+        l.names[currency(unit)] ??
+        "",
       target,
       ctx.at,
     );

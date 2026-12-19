@@ -379,6 +379,11 @@ it("keeps historical spending in its original account when rates or units change
     ...s,
     scope: { ...s.scope, accounting },
   });
+  const prior = apply(stage(start(first), fast), confirm);
+  expect(prior.events[0]?.payment).toEqual({
+    amount: 5,
+    currencyId: "Metadata/Items/Currency/CurrencyAddModToRare",
+  });
   const paid = apply(
     stage(start(account(first, "moon")), account(fast, "moon")),
     confirm,
