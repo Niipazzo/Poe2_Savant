@@ -73,6 +73,16 @@ const snapshot = z.strictObject({
   reuse: z.string().min(1),
   rules: digest.optional(),
   origin: z.string().min(1),
+  exclusions: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        name: z.string(),
+        category: z.string().optional(),
+        label: z.string().optional(),
+      }),
+    )
+    .optional(),
   rows: facts,
 });
 type Snapshot = z.infer<typeof snapshot>;
@@ -112,10 +122,11 @@ function rules(rows: Entity[]) {
     }),
   );
 }
-function complete(old: Entity[], next: Entity[]) {
+function complete(old: Entity[], next: Entity[], removed: ReadonlySet<string>) {
   const map = new Map(next.map((row) => [row.id, row]));
   for (const prior of old) {
     const row = map.get(prior.id);
+    if (!row && removed.has(prior.id)) continue;
     if (
       !row ||
       JSON.stringify(identity(prior)) !== JSON.stringify(identity(row))
@@ -261,7 +272,24 @@ export function loadKnowledge(
                     rows: JSON.parse(body) as unknown,
                   });
                 })();
-            complete(rows, proposed.rows);
+            complete(rows, proposed.rows, removed);
+            if (!change.rollback) {
+              const excluded = new Map(
+                current.exclusions?.map((x) => [x.id, x]),
+              );
+              for (const old of rows)
+                if (
+                  removed.has(old.id) &&
+                  (old.kind === "currency" || old.kind === "base")
+                )
+                  excluded.set(old.id, {
+                    id: old.id,
+                    name: old.name,
+                    label: old.label,
+                    ...(old.kind === "base" ? { category: old.category } : {}),
+                  });
+              if (excluded.size) proposed.exclusions = [...excluded.values()];
+            }
             const next = resolveKnowledge(
               proposed.rows,
               removed,
@@ -303,6 +331,13 @@ export function loadKnowledge(
       { ...pool, source, reuse, checked },
       key(current.rules ?? id),
     );
+    for (const x of current.exclusions ?? []) {
+      if (x.category) selection.blockedBases.add(x.category + ":" + x.name);
+      else {
+        selection.blocked.add(x.name);
+        if (x.label) selection.blocked.add(x.label);
+      }
+    }
     commitRelease(home, db, manifest);
     db.exec("COMMIT");
     if (existsSync(file("export-request")))

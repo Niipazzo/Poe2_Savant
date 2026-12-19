@@ -373,6 +373,7 @@ export function resolveKnowledge(
   function visit(id: string) {
     if (done.has(id)) return;
     const row = index.get(id);
+    if (!row && removed.has(id)) return;
     if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
     path.add(id);
     if (!supported(row)) disabled.add(id);
@@ -390,7 +391,7 @@ export function resolveKnowledge(
       ...tags(row).map(tagId),
     ]) {
       visit(ref);
-      if (isBuildFact(index.get(ref)!) && !isBuildFact(row))
+      if (index.has(ref) && isBuildFact(index.get(ref)!) && !isBuildFact(row))
         throw Error("Mechanics cannot require build evidence");
       if (disabled.has(ref)) disabled.add(id);
       if (retired.has(ref)) retired.add(id);
@@ -402,6 +403,11 @@ export function resolveKnowledge(
   const actions: Program[] = [];
   for (const row of rows)
     if (row.kind === "action") {
+      if (
+        retired.has(row.id) &&
+        row.costs.some((id) => !index.has(id) && removed.has(id))
+      )
+        continue;
       const program = compileAction(
         row,
         (id) => {
@@ -468,6 +474,10 @@ export function resolveKnowledge(
   const knownInputs = new Set(
     rows.filter((r) => r.kind === "currency").map((r) => r.id),
   );
+  for (const id of removed) {
+    knownInputs.add(id);
+    knownActions.add(id);
+  }
   const programs = new Map(actions.map((a) => [a.id, a]));
   const strategies = rows.filter((r) => r.kind === "strategy");
 

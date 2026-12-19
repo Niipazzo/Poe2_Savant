@@ -691,3 +691,31 @@ it("rejects repurposed tier-only IDs and excludes retired outcome groups @smoke"
     f.close();
   }
 });
+
+it("drops retired records from a full inventory without reviving dependent actions @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows(),
+      orb = rows.find((r) => r.kind === "currency" && r.name === "Regal Orb")!,
+      base = rows.find((r) => r.kind === "base" && r.name === "Rough Greaves")!;
+    const keep = rows.filter((r) => r !== orb && r !== base);
+    expect(f.apply({}, keep).status).toMatch(/Quarantined/);
+    const active = f.apply(
+      { remove: [orb, base].map((r) => ({ id: r.id, reason: "removed" })) },
+      keep,
+    );
+    expect(active.status).toBe("Activated");
+    expect(f.rows().some((r) => r.id === orb.id || r.id === base.id)).toBe(
+      false,
+    );
+    for (const a of [active, f.open()]) {
+      expect(a.actions.some((x) => x.inputs.some((i) => i.id === orb.id))).toBe(
+        false,
+      );
+      expect(a.blocked.has("Regal Orb")).toBe(true);
+      expect(a.blockedBases.has("Boots:Rough Greaves")).toBe(true);
+    }
+  } finally {
+    f.close();
+  }
+});
