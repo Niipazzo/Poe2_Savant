@@ -1,7 +1,7 @@
 import { Panel } from "../../../packages/ui";
 import type { ScreenProps } from "./main";
 export function Knowledge({
-  state: { knowledge: k, review, builds, token },
+  state: { knowledge: k, review, builds, token, units, capabilities, result },
   send,
 }: ScreenProps) {
   return (
@@ -42,6 +42,70 @@ export function Knowledge({
             Ignored builds are excluded. Reduced factors reflect nerfs in the
             reviewed package.
           </p>
+          {capabilities.includes("builds") && units.length > 0 && (
+            <form
+              className="stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fields = new FormData(e.currentTarget);
+                void send({
+                  version: 1,
+                  op: "buildProfile",
+                  token,
+                  profile: {
+                    stage: fields.get("stage") as string,
+                    budget: Number(fields.get("budget")),
+                    unit: fields.get("unit") as string,
+                  },
+                });
+              }}
+            >
+              <label>
+                Progression stage
+                <input required name="stage" />
+              </label>
+              <label>
+                Budget
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  min="0"
+                  name="budget"
+                />
+              </label>
+              <label>
+                Budget currency
+                <select name="unit">
+                  {units.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button>Apply build filters</button>
+              <button
+                type="reset"
+                onClick={() =>
+                  void send({
+                    version: 1,
+                    op: "buildProfile",
+                    token,
+                    profile: null,
+                  })
+                }
+              >
+                Clear filters
+              </button>
+            </form>
+          )}
+          {result?.fitDetails?.map((f) => (
+            <p key={f.id}>
+              {f.id} · Score {f.score} · Missing{" "}
+              {f.missing.map((a) => a.join(" or ")).join(", ") || "none"}
+            </p>
+          ))}
           {builds.length === 0 && <small>No active builds</small>}
           {builds.map((x) => (
             <div key={x.id} className="row between">

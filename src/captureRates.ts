@@ -59,7 +59,7 @@ export function capturedAmount(
   ctx: Context,
   amount: number,
   unit: string,
-  target = "Ex",
+  target = ctx.ledger?.account ?? "Ex",
 ) {
   if (ctx.ledger) {
     const l = ctx.ledger;

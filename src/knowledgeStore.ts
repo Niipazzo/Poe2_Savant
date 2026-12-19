@@ -8,6 +8,7 @@ import { selection as manifest, requireBuild, blockRelease } from "./release";
 import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
+  impactedFacts,
   withActions,
   withClasses,
   facts,
@@ -454,6 +455,52 @@ export function loadKnowledge(
   }
 }
 
+function reviewBase(home: string, parent: string, rollback?: string) {
+  const db = new DatabaseSync(join(home, "active-knowledge.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    const status = JSON.parse(
+      readFileSync(join(home, "knowledge-status.json"), "utf8"),
+    ) as { snapshot: string };
+    const removed = new Set<string>();
+    let active: string | undefined;
+    for (const record of db
+      .prepare("SELECT body,active,id FROM reviews ORDER BY n")
+      .all()) {
+      if (typeof record.body !== "string" || hash(record.body) !== record.id)
+        throw Error("Invalid history");
+      const change = review.parse(JSON.parse(record.body));
+      if (belongs(change)) active = String(record.active);
+      for (const r of change.remove) removed.add(r.id);
+    }
+    const id = active ?? status.snapshot;
+    if (
+      hash(
+        JSON.stringify([
+          ...(manifest.sequence ? [manifest.id] : []),
+          release.build,
+          id,
+          [...removed].sort(),
+        ]),
+      ) !== parent
+    )
+      throw Error("Stale parent");
+    function read(key: string) {
+      const body = db
+        .prepare("SELECT body FROM snapshots WHERE id=?")
+        .get(key)?.body;
+      if (typeof body !== "string" || hash(body) !== key)
+        throw Error("Unknown snapshot");
+      const data = snapshot.parse(JSON.parse(body));
+      if (!belongs(data)) throw Error("Wrong scope");
+      return data.rows;
+    }
+    return { rows: read(id), target: rollback ? read(rollback) : undefined };
+  } finally {
+    db.close();
+  }
+}
 export function reviewInfo(home: string) {
   const file = (key: string) => join(home, "knowledge-" + key + ".json");
   try {
@@ -471,25 +518,42 @@ export function reviewInfo(home: string) {
         : row.delta
           ? "delta"
           : "exclusions";
+    const base = reviewBase(home, row.parent, row.rollback);
+    const previous = new Map(base.rows.map((x) => [x.id, x]));
+    const touched = new Set(row.remove.map((x) => x.id));
     const changes: string[] = [];
+    let proposal = base.target ?? [];
     if (kind === "replacement" || kind === "delta") {
       const contents = readFileSync(file(kind), "utf8");
       if (hash(contents) !== row[kind]) return null;
-      for (const x of facts.parse(JSON.parse(contents))) {
-        if (x.kind === "build")
-          changes.push(
-            x.id +
-              " · " +
-              x.name +
-              " · " +
-              x.viability.state +
-              (x.viability.state === "nerfed"
-                ? " × " + x.viability.factor
-                : ""),
-          );
-        else changes.push(x.kind + " · " + x.id);
-      }
+      proposal = facts.parse(JSON.parse(contents));
     }
+    for (const x of proposal) {
+      const old = previous.get(x.id);
+      previous.delete(x.id);
+      if (JSON.stringify(old) === JSON.stringify(x)) continue;
+      touched.add(x.id);
+      const prefix = old ? "Changed · " : "Added · ";
+      if (x.kind === "build")
+        changes.push(
+          prefix +
+            x.id +
+            " · " +
+            x.name +
+            " · " +
+            x.viability.state +
+            (x.viability.state === "nerfed" ? " × " + x.viability.factor : ""),
+        );
+      else changes.push(prefix + x.kind + " · " + x.id);
+    }
+    if (kind === "replacement" || kind === "rollback")
+      for (const id of previous.keys())
+        if (!touched.has(id)) {
+          changes.push("Missing evidence · " + id);
+          touched.add(id);
+        }
+    for (const id of impactedFacts([...base.rows, ...proposal], touched))
+      changes.push("Affected · " + id);
     return {
       changes,
       digest,

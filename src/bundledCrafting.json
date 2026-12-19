@@ -1,4 +1,38 @@
 {
+  "specialized": [
+    {
+      "id": "chaos",
+      "name": "Chaos Orb",
+      "from": "Rare",
+      "to": "Rare",
+      "mode": "replace",
+      "contract": "removal@1"
+    },
+    {
+      "id": "alchemy",
+      "name": "Orb of Alchemy",
+      "from": "Normal",
+      "to": "Rare",
+      "mode": "upgrade",
+      "contract": "omen@1"
+    },
+    {
+      "id": "annul",
+      "name": "Orb of Annulment",
+      "from": "Magic or Rare",
+      "to": "Same",
+      "mode": "remove",
+      "contract": "removal@1"
+    },
+    {
+      "id": "divine",
+      "name": "Divine Orb",
+      "from": "Magic or Rare",
+      "to": "Same",
+      "mode": "reroll",
+      "contract": "removal@1"
+    }
+  ],
   "recipes": [
     {
       "id": "S-BOOTS-LIFE",

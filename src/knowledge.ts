@@ -282,6 +282,51 @@ export function withClasses(rows: Entity[]): Entity[] {
       })),
   ];
 }
+function requiredFacts(row: Entity, classId: (name: string) => string) {
+  return [
+    ...row.requires,
+    ...(row.kind === "action" && row.coverage?.follow
+      ? [row.coverage.follow.action]
+      : []),
+    ...(row.kind === "base" || row.kind === "strategy"
+      ? [classId(row.category)]
+      : []),
+    ...dependencies(row),
+    ...(row.kind === "recipe" && row.category ? [classId(row.category)] : []),
+    ...(row.kind === "action" ? row.costs : []),
+    ...tags(row).map(tagId),
+  ];
+}
+export function impactedFacts(rows: Entity[], changed: Set<string>) {
+  const classes = new Map(
+    rows.filter((r) => r.kind === "class").map((r) => [r.name, r.id]),
+  );
+  const edges = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const optional =
+      row.kind === "recipe"
+        ? row.steps.flatMap((s) =>
+            s.alternatives.flatMap((a) => [
+              ...a.inputs,
+              ...(a.action ? [a.action] : []),
+            ]),
+          )
+        : row.kind === "strategy"
+          ? row.rules.flatMap((r) => (r.action ? [r.action] : []))
+          : [];
+    for (const ref of [
+      ...requiredFacts(row, (x) => classes.get(x) ?? x),
+      ...optional,
+    ]) {
+      if (!edges.has(ref)) edges.set(ref, new Set());
+      edges.get(ref)!.add(row.id);
+    }
+  }
+  const seen = new Set(changed);
+  for (const key of seen)
+    for (const child of edges.get(key) ?? []) seen.add(child);
+  return [...seen].filter((id) => !changed.has(id)).sort();
+}
 export function resolveKnowledge(
   rows: Entity[],
   removed: ReadonlySet<string>,
@@ -450,19 +495,7 @@ export function resolveKnowledge(
     for (const tag of tags(row))
       if (index.get(tagId(tag))?.kind !== "tag")
         throw Error("Missing tag " + tag);
-    for (const ref of [
-      ...row.requires,
-      ...(row.kind === "action" && row.coverage?.follow
-        ? [row.coverage.follow.action]
-        : []),
-      ...(row.kind === "base" || row.kind === "strategy"
-        ? [classId(row.category)]
-        : []),
-      ...dependencies(row),
-      ...(row.kind === "recipe" && row.category ? [classId(row.category)] : []),
-      ...(row.kind === "action" ? row.costs : []),
-      ...tags(row).map(tagId),
-    ]) {
+    for (const ref of requiredFacts(row, classId)) {
       visit(ref);
       if (index.has(ref) && isBuildFact(index.get(ref)!) && !isBuildFact(row))
         throw Error("Mechanics cannot require build evidence");
@@ -614,6 +647,10 @@ export function resolveKnowledge(
     if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
   for (const s of strategies) checkStrategy(s, groups, knownActions);
   const ranked = strategies
+    .map((s) => ({
+      ...s,
+      rules: s.rules.filter((r) => !r.action || !retired.has(r.action)),
+    }))
     .filter(
       (s) =>
         !retired.has(s.id) &&

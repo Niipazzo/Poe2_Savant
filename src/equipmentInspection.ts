@@ -12,6 +12,7 @@ import type { Equipment } from "./crafting";
 import type { Scope } from "./prices";
 
 export type Environment = {
+  profile?: import("./decisions").BuildSelection | null;
   personal?: Personal | null;
   active: ActiveKnowledge;
   game: GameVersion | undefined;
@@ -60,7 +61,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
   const baseView = {
     techniques:
       active.acquisition.classes.get(result.category)?.techniques ?? [],
-    fit: buildFit(active.builds, pool, scope),
+    fit: buildFit(active.builds, pool, scope, env.profile),
     recipes: active.recipes,
     actions: active.actions,
     ...pool,

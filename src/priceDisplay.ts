@@ -28,8 +28,8 @@ export class PriceDisplay {
   ) {
     const chaos = data.rates.find((r) => r.name === legacyUnits.Chaos);
     const l = data.ledger,
-      account = data.scope?.accounting || "Ex",
-      target = data.scope?.display || data.scope?.accounting;
+      account = data.scope?.accounting || l?.account || "Ex",
+      target = data.scope?.display || data.scope?.accounting || l?.account;
     const factors: NonNullable<DisplayRates["factors"]> = {};
     if (l) {
       const fx = currencyService(l);
@@ -40,11 +40,12 @@ export class PriceDisplay {
         const id = fx.resolve(token);
         if (!id) continue;
         const name = byId.get(id)!;
+        const result = fx.quote(1, id, target || account, Date.now());
         factors[token] = {
           label: ["Ex", "Div", "Chaos"].includes(token)
             ? token
             : (l.labels[name] ?? name),
-          rate: fx.quote(1, id, target || "Ex", Date.now()).amount,
+          rate: result.trusted ? result.amount : null,
         };
       }
     }

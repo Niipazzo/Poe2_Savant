@@ -4,7 +4,9 @@ const ts = require("typescript"),
 const inventory = require("./exceptions.json");
 function check(file, source) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-  const client = /\.tsx$|^(main|preload|desktop)\.ts$/.test(file);
+  const client =
+    file.startsWith("apps/") ||
+    /\.tsx$|^(main|preload|desktop)\.ts$/.test(file);
   const adapter =
     /^(desktop|main|preload|windows|builder|captureStore|knowledgeStore|releaseStore|storage-worker|preferences|askSignals|normalized|updates)\.ts$/.test(
       file,
@@ -69,6 +71,35 @@ function check(file, source) {
       )
     )
       fail("client decision", "workflows", 120);
+    if (
+      client &&
+      ts.isStringLiteralLike(n) &&
+      /(^|\/)src\/|packages\/adapters\//.test(n.text) &&
+      (ts.isImportDeclaration(n.parent) ||
+        ts.isExportDeclaration(n.parent) ||
+        ts.isCallExpression(n.parent))
+    )
+      fail("internal consumer import", "workflows", 167);
+    if (
+      client &&
+      ts.isBinaryExpression(n) &&
+      ["*", "/", "??", "||"].includes(n.operatorToken.getText(tree)) &&
+      /\b(score|price|converted|sale|amount|profit|weight|fitScore)\b/i.test(
+        raw,
+      ) &&
+      !/[<>]/.test(raw) &&
+      !/(?:\?\?|\|\|)\s*["']/.test(raw) &&
+      !["??", "||"].includes(n.operatorToken.getText(tree))
+    )
+      fail("client decision arithmetic", "workflows", 167);
+    if (
+      client &&
+      ts.isBinaryExpression(n) &&
+      ["??", "||"].includes(n.operatorToken.getText(tree)) &&
+      /\b(price|converted|fitScore|score)\b/.test(n.left.getText(tree)) &&
+      ts.isNumericLiteral(n.right)
+    )
+      fail("client decision fallback", "workflows", 167);
     ts.forEachChild(n, visit);
   }
   visit(tree);
@@ -96,11 +127,18 @@ function compare(found, allowed, phase) {
   ];
 }
 function scan() {
-  return fs
-    .readdirSync("src", { recursive: true })
-    .filter((f) => /\.tsx?$/.test(f))
-    .map((f) => f.replaceAll("\\", "/"))
-    .flatMap((f) => check(f, fs.readFileSync(path.join("src", f), "utf8")));
+  return ["src", "apps"].flatMap((root) =>
+    fs
+      .readdirSync(root, { recursive: true })
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => f.replaceAll("\\", "/"))
+      .flatMap((f) =>
+        check(
+          root === "src" ? f : root + "/" + f,
+          fs.readFileSync(path.join(root, f), "utf8"),
+        ),
+      ),
+  );
 }
 module.exports = { check, scan, compare };
 if (require.main === module) {

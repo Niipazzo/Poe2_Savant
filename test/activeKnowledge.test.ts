@@ -31,6 +31,77 @@ import { analyse } from "../src/catalogue";
 import { parseItem } from "../src/parser";
 import { route } from "./item-samples";
 import type { Entity } from "../src/knowledge";
+import { buildSync } from "esbuild";
+import { spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { reviewInfo, approveReview } from "../src/knowledgeStore";
+it.each(["before", "after"])(
+  "recovers a terminated writer %s commit @smoke",
+  (when) => {
+    const f = fixture();
+    try {
+      const regal = f
+        .rows()
+        .find((x) => x.kind === "currency" && x.name === "Regal Orb")!;
+      f.apply(
+        { remove: [{ id: regal.id, reason: "removed" }] },
+        undefined,
+        false,
+      );
+      const review = reviewInfo(f.home)!;
+      expect(review.changes.some((x) => x.includes("regal"))).toBe(true);
+      approveReview(f.home, review.digest);
+      const source = buildSync({
+        stdin: {
+          contents: `
+ import {DatabaseSync} from "node:sqlite";
+ import {loadKnowledge} from "./src/knowledgeStore";
+ import {catalogue} from "./src/definitions";
+ import {reference} from "./src/pools";
+ const exec=DatabaseSync.prototype.exec;
+ DatabaseSync.prototype.exec=function(sql){
+ if(sql==="COMMIT"){
+ if(process.argv[3]==="after")exec.call(this,sql);
+ process.kill(process.pid,"SIGKILL")
+ }
+ return exec.call(this,sql)
+ }
+ loadKnowledge(process.argv[2],catalogue,reference)
+ `,
+          resolveDir: process.cwd(),
+        },
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        write: false,
+      }).outputFiles[0]!.text;
+      const child = spawnSync(
+        process.execPath,
+        ["--input-type=module", "-", f.home, when],
+        { input: source, encoding: "utf8" },
+      );
+      expect(child.stderr).not.toContain("Error:");
+      const count = () => {
+        const db = new DatabaseSync(join(f.home, "active-knowledge.sqlite"));
+        try {
+          return db.prepare("SELECT count(*) AS n FROM reviews").get()?.n;
+        } finally {
+          db.close();
+        }
+      };
+      expect(count()).toBe(when === "before" ? 0 : 1);
+      const first = f.open();
+      expect(first.currencies.has(regal.id)).toBe(false);
+      expect(first.pool.revision).not.toBe(f.initial.pool.revision);
+      expect(f.open().pool.revision).toBe(first.pool.revision);
+      expect(count()).toBe(1);
+      expect(() => approveReview(f.home, review.digest)).toThrow();
+    } finally {
+      f.close();
+    }
+  },
+  30000,
+);
 function fixture() {
   const home = mkdtempSync(join(tmpdir(), "active-"));
   const file = (id: string) => join(home, "knowledge-" + id + ".json");
@@ -107,6 +178,20 @@ it("activates a complete replacement and enforces confirmed exclusions after res
     expect(rolled.status).toBe("Rolled back");
     for (const active of [removed, rolled, f.open()]) {
       expect(active.currencies.has(regal.id)).toBe(false);
+      expect(
+        active.actions.some((a) => a.inputs.some((i) => i.id === regal.id)),
+      ).toBe(false);
+      expect(
+        active.strategies
+          .flatMap((s) => s.rules)
+          .some((r) => r.action && active.retired.has(r.action)),
+      ).toBe(false);
+      expect(
+        active.recipes
+          .flatMap((r) => r.steps)
+          .flatMap((s) => s.ids?.flat() ?? [])
+          .includes(regal.id),
+      ).toBe(false);
       expect(active.blockedBases.has(base.category + ":" + base.name)).toBe(
         true,
       );

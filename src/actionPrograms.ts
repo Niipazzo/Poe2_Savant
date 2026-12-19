@@ -25,6 +25,7 @@ export type Definition = {
 };
 export type Change = "remove" | "replace" | "reroll" | "catalyst";
 export type Instruction =
+  | { kind: "protect"; group: string }
   | { kind: "place"; container: string }
   | { kind: "force"; group: string }
   | { kind: "change"; mode: Change; target: string }
@@ -37,6 +38,14 @@ export type Instruction =
 type Operation = (value: Effect["value"]) => Instruction;
 export type OperationRegistry = ReadonlyMap<string, Operation>;
 export const operations: OperationRegistry = new Map<string, Operation>([
+  [
+    "protect",
+    (v) => {
+      if (typeof v !== "string" || !v.trim())
+        throw Error("Invalid protected group");
+      return { kind: "protect", group: v };
+    },
+  ],
   [
     "place@2",
     (value) => {
@@ -123,6 +132,7 @@ export type Program = Pick<
   ceiling?: number;
   side?: "Prefix" | "Suffix";
   force?: string;
+  protectedGroups?: string[];
   change?: { mode: Change; target: string; sequential?: boolean };
   rescan?: string;
 };
@@ -160,6 +170,9 @@ export function compileAction(
       plan.change = { ...plan.change, mode: "replace", sequential: true };
     }
     switch (instruction.kind) {
+      case "protect":
+        (plan.protectedGroups ??= []).push(instruction.group);
+        break;
       case "rarity":
         if (
           plan.to !== from ||
@@ -217,7 +230,25 @@ export function compileAction(
     (plan.rescan || plan.change || plan.floor > plan.ceiling)
   )
     throw Error("Incompatible level ceiling");
+  if (plan.protectedGroups && (!plan.change || plan.change.mode === "catalyst"))
+    throw Error("Unsupported protection");
   return plan;
+}
+export function canChange(
+  group: string,
+  protectedGroups: readonly string[] = [],
+) {
+  return !protectedGroups.includes(group);
+}
+export function tierLimit(
+  plan: Pick<Program, "ceiling" | "floor">,
+  level: number,
+  itemLevel: number,
+) {
+  if (plan.ceiling !== undefined && level > plan.ceiling)
+    return "Above modifier level ceiling";
+  if (level > itemLevel) return "Above item level";
+  return level < plan.floor ? "Below verified floor" : "";
 }
 export function actionKey(id: string, variant: Variant = "Base") {
   return "action:" + id + (variant === "Base" ? "" : ":" + variant);

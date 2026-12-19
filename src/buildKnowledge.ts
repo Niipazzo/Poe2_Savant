@@ -1,3 +1,4 @@
+import { scoreGoals, fitsProfile, type BuildSelection } from "./decisions";
 import { z } from "zod";
 import { release, type GameContext } from "./gameContext";
 import { zeroWeight, type PoolView } from "./pools";
@@ -23,7 +24,11 @@ export const interactionSchema = z.strictObject({
   kind: z.literal("interaction"),
   valid: z.boolean(),
 });
-const stat = z.strictObject({ group: text, minimum: z.number().optional() });
+const stat = z.strictObject({
+  group: text,
+  alternatives: refs.optional(),
+  minimum: z.number().optional(),
+});
 const preference = z.strictObject({
   all: z
     .array(stat)
@@ -53,6 +58,9 @@ export const buildSchema = z.strictObject({
   kind: z.literal("build"),
   archetype: text,
   interactions: refs,
+  profile: z
+    .strictObject({ stage: text, budget: z.number().nonnegative(), unit: text })
+    .optional(),
   popularity: z.number().min(0).max(1).optional(),
   viability: z.discriminatedUnion("state", [
     z.strictObject({ state: z.literal("active") }),
@@ -105,11 +113,18 @@ export function resolveBuilds(
       for (const slot of row.slots)
         for (const p of slot.preferences)
           for (const s of p.all)
-            if (!known.has(s.group))
+            if (
+              ![s.group, ...(s.alternatives ?? [])].every((x) => known.has(x))
+            )
               throw Error("Unknown build modifier group");
       if (
         row.slots.some((slot) =>
-          slot.preferences.some((p) => p.all.some((s) => !live.has(s.group))),
+          slot.preferences.some((p) =>
+            p.all.some(
+              (s) =>
+                ![s.group, ...(s.alternatives ?? [])].some((x) => live.has(x)),
+            ),
+          ),
         )
       )
         continue;
@@ -141,6 +156,7 @@ export function buildFit(
   builds: ReturnType<typeof resolveBuilds>,
   pool: PoolView,
   scope: GameContext,
+  profile?: BuildSelection | null,
 ) {
   const input = pool.input;
   const targets = new Map<string, number>();
@@ -148,6 +164,7 @@ export function buildFit(
     .flatMap(({ build, archetype, factor }) => {
       if (
         !input ||
+        (build.profile && !fitsProfile(build.profile, profile)) ||
         scope.error ||
         pool.revision !== scope.revision ||
         input.league !== scope.league ||
@@ -164,22 +181,23 @@ export function buildFit(
           s.tags.every((t) => input.tags.includes(t)),
       );
       if (!slots.length) return [];
-      let score = 0;
-      for (const slot of slots)
-        for (const p of slot.preferences) {
-          const missing = p.all.filter(
-            (s) =>
-              !input.installed.some(
-                (t, i) =>
-                  t.group === s.group &&
-                  (s.minimum === undefined ||
-                    (input.rolled[i]?.[0] ?? -Infinity) >= s.minimum),
-              ),
-          );
-          const weight = p.weight * factor;
-          if (!missing.length) score += weight;
-          else if (missing.length === 1) {
-            const group = missing[0]!.group;
+      const { score, missing: unmet } = scoreGoals(
+        slots.flatMap((slot) => slot.preferences),
+        factor,
+        (s) =>
+          input.installed.some(
+            (t, i) =>
+              [s.group, ...(s.alternatives ?? [])].includes(t.group) &&
+              (s.minimum === undefined ||
+                (input.rolled[i]?.[0] ?? -Infinity) >= s.minimum),
+          ),
+      );
+      for (const { requirements: missing, weight } of unmet) {
+        if (missing.length === 1) {
+          for (const group of [
+            missing[0]!.group,
+            ...(missing[0]!.alternatives ?? []),
+          ])
             if (
               !pool.blocked.includes(group) &&
               input.tiers.some(
@@ -192,14 +210,17 @@ export function buildFit(
               )
             )
               targets.set(group, (targets.get(group) ?? 0) + weight);
-          }
         }
+      }
       return [
         {
           id: build.id,
           name: build.name,
           archetype: archetype.name,
           score,
+          missing: unmet.flatMap((x) =>
+            x.requirements.map((s) => [s.group, ...(s.alternatives ?? [])]),
+          ),
           state: build.viability.state,
           evidence: build.evidence,
           popularity: build.popularity,

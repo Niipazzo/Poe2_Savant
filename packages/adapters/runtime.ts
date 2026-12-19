@@ -43,7 +43,8 @@ import { loadCatalogue } from "../../src/definitions";
 import type { Request, Reply } from "../framework";
 import { permits, scopedKnowledge, evidenceStore } from "./releaseScope";
 import { blockRelease } from "../../src/release";
-import { proceeds, type ValuationPolicy } from "./capabilities";
+import { projectSales, type BuildSelection } from "../../src/decisions";
+import { type ValuationPolicy } from "./capabilities";
 export async function createRuntime(
   root: string,
   workerRoot: string,
@@ -118,6 +119,8 @@ export async function createRuntime(
   };
 
   let supplied: Snapshot | undefined;
+  let profile: BuildSelection | null = null;
+  const latestBySource = new Map<string, number>();
   const createMarket = () =>
     marketBook(
       evidence,
@@ -163,7 +166,7 @@ export async function createRuntime(
   const evaluations = evaluationGate(inspectionScope().key);
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
   function environment() {
-    return { active, game, scope: currentMarket() };
+    return { active, game, scope: currentMarket(), profile };
   }
   function inspectionScope() {
     return inspectionContext(environment(), scan);
@@ -180,13 +183,7 @@ export async function createRuntime(
   function publish() {
     if (!quitting) push(clientState());
   }
-  function net<T extends { type: string; converted: number | null }>(
-    row: T,
-  ): T {
-    return row.type === "Sale" && row.converted !== null && row.converted > 0
-      ? { ...row, converted: proceeds(row.converted, valuation, fee) }
-      : row;
-  }
+
   function refreshEstimate(newScan = false) {
     quote = null;
     clearTimeout(ageTimer);
@@ -226,8 +223,8 @@ export async function createRuntime(
                     ? data
                     : {
                         ...data,
-                        items: data.items.map(net),
-                        sales: data.sales.map(net),
+                        items: projectSales(data.items, valuation, fee),
+                        sales: projectSales(data.sales, valuation, fee),
                       },
                 source,
                 session: permits("step") ? session : null,
@@ -384,7 +381,12 @@ export async function createRuntime(
         code: "unsupported",
         message: "Capability unavailable for this release.",
       };
-    if (cmd.op === "valuation") {
+    if (cmd.op === "buildProfile") {
+      if (cmd.profile && !active.currencies.has(cmd.profile.unit))
+        throw Error("Unavailable budget unit");
+      profile = cmd.profile;
+      refreshEstimate();
+    } else if (cmd.op === "valuation") {
       valuation = cmd.policy;
       fee = cmd.policy === "net" ? cmd.fee : 0;
       refreshEstimate();
@@ -429,6 +431,8 @@ export async function createRuntime(
                 ? storage
                 : await evidenceStore(nextHome, workerRoot, next.pool.revision);
           supplied = undefined;
+          profile = null;
+          latestBySource.clear();
           active = next;
           pools.splice(0, pools.length, next.pool);
           evidenceHome = nextHome;
@@ -654,8 +658,8 @@ export async function createRuntime(
           const currency = cmd.command.currency;
           if (
             !active.currencies.has(active.resources.get(currency)?.id ?? "") ||
-            (session?.pending?.context &&
-              session.pending.context.key !== inspectionScope().key) ||
+            session?.current.context?.key !== inspectionScope().key ||
+            session?.pending?.context?.key !== inspectionScope().key ||
             inspectionScope().error ||
             (session?.routePin &&
               !clientState().result?.routes.some(
@@ -739,6 +743,12 @@ export async function createRuntime(
           )
         )
           throw Error("Unknown currency");
+        if (next) {
+          const key = JSON.stringify([league, patch, next.source]);
+          if (next.at < (latestBySource.get(key) ?? 0))
+            throw Error("Stale provider");
+          latestBySource.set(key, next.at);
+        }
         supplied = next;
         market = createMarket();
         refreshEstimate();

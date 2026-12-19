@@ -17,6 +17,7 @@ export function permits(op: Request["op"]) {
     capture: ["market"],
     reference: ["market"],
     profile: ["market"],
+    buildProfile: ["builds"],
     valuation: ["market"],
   };
   return (needs[op] ?? []).every(

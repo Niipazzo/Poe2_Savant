@@ -14,20 +14,31 @@ import {
 import { type Tier, allowed } from "./pools";
 import { type Variant } from "./crafting";
 
-export const actions = [
-  ...rolls,
-  { id: "chaos", name: "Chaos Orb", from: "Rare", to: "Rare" },
-  { id: "alchemy", name: "Orb of Alchemy", from: "Normal", to: "Rare" },
-  { id: "annul", name: "Orb of Annulment", from: "Magic or Rare", to: "Same" },
-  { id: "divine", name: "Divine Orb", from: "Magic or Rare", to: "Same" },
-] as const;
+import { canChange } from "./actionPrograms";
+import content from "./bundledCrafting.json" with { type: "json" };
+import { z } from "zod";
+export const specialized = z
+  .array(
+    z.strictObject({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      from: z.string().min(1),
+      to: z.string().min(1),
+      mode: z.enum(["remove", "replace", "reroll", "upgrade"]),
+      contract: z.enum(["removal@1", "omen@1"]),
+    }),
+  )
+  .parse(content.specialized);
+export const actions = [...rolls, ...specialized];
 export type Step = string;
 export function previewActions(view: View) {
   return [
     ...rollOptions(view),
-    ...actions.filter(
+    ...specialized.filter(
       (a) =>
-        supportsTechniques(view, a.id === "alchemy" ? "omen@1" : "removal@1") &&
+        supportsTechniques(view, a.contract) &&
+        !view.retired?.includes("action:" + a.id) &&
+        !selectedProgram(view, a.id) &&
         !rolls.some((r) => r.id === a.id) &&
         !excluded(view, a.name),
     ),
@@ -55,13 +66,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     (variant === "Base" ? "" : variant + " ") + (rule?.name ?? "");
   const mode =
     custom?.change?.mode ??
-    (step === "annul"
-      ? "remove"
-      : step === "chaos"
-        ? "replace"
-        : step === "divine"
-          ? "reroll"
-          : undefined);
+    (custom ? undefined : specialized.find((x) => x.id === step)?.mode);
   const before = input?.installed ?? [];
   const after = [...before];
   let tiers = input?.tiers ?? [];
@@ -85,6 +90,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   });
   if (
     !rule ||
+    view.retired?.includes("action:" + step) ||
     (!supportsTechniques(view, step === "alchemy" ? "omen@1" : "removal@1") &&
       !custom)
   )
@@ -113,9 +119,12 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     if (mode === "catalyst") return result();
     if (
       remove !== undefined &&
-      !changeTargets(input, custom.change, custom.side).includes(
-        before[remove]!,
-      )
+      !changeTargets(
+        input,
+        custom.change,
+        custom.side,
+        custom.protectedGroups,
+      ).includes(before[remove]!)
     )
       return result("Protected or ineligible loss.");
   }
@@ -125,8 +134,14 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     if (!before.some((t) => t.bounds[0]![0] !== t.bounds[0]![1]))
       return result("No variable explicit rolls.");
     if (!edge) return result("Choose a roll example.");
-    for (const t of before)
-      values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
+    for (const [i, t] of before.entries()) {
+      if (!canChange(t.group, custom?.protectedGroups)) {
+        const previous = input.rolled[i]?.[0];
+        if (previous === undefined) return result("Missing protected roll.");
+        values.push(previous);
+      } else
+        values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
+    }
     return result();
   }
   if (mode === "remove" || mode === "replace") {

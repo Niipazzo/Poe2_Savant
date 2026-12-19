@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  bindProvider,
   exchange,
   convert,
   simulate,
@@ -102,6 +103,64 @@ assert.throws(() =>
     ...action,
     effects: [{ op: "place", version: 3, value: "glyph" }],
   }),
+);
+const hosted = [];
+const bridge = bindProvider(
+  scope,
+  { id: "one", read: async () => rates },
+  {
+    supply: async (token, x) => {
+      hosted.push([token, x.source]);
+      return { ok: token === 7 };
+    },
+  },
+  0,
+);
+await bridge.refresh(7);
+await assert.rejects(bridge.refresh(6));
+await bridge.close();
+await assert.rejects(bridge.refresh(7));
+assert.deepEqual(hosted, [
+  [7, "one"],
+  [6, "one"],
+]);
+const tiered = {
+  ...item,
+  tiers: {
+    Sun: { level: 1, side: "Prefix" },
+    Rain: { level: 2, side: "Prefix" },
+    Wind: { level: 1, side: "Suffix" },
+  },
+};
+const bounded = {
+  ...action,
+  effects: [{ op: "ceiling", value: 1 }, ...action.effects],
+};
+assert.deepEqual(
+  run(tiered, bounded).outcomes.map((x) => [x.group, x.mass]),
+  [["Sun", 1]],
+);
+assert.equal(run(item, bounded).eligible, false);
+const occupied = structuredClone(item);
+occupied.containers[0].installed = ["Sun"];
+occupied.containers[1].installed = ["Wind"];
+const removal = {
+  ...action,
+  effects: [
+    { op: "protect", value: "Sun" },
+    { op: "remove", value: "any" },
+  ],
+};
+const loss = run(occupied, removal);
+assert.deepEqual(
+  loss.outcomes.map((x) => [x.group, x.mass]),
+  [["Wind", null]],
+);
+assert.equal(loss.cost, 6);
+assert.equal(occupied.containers[1].installed.length, 1);
+assert.equal(
+  run({ ...occupied, protectedGroups: ["Wind"] }, removal).eligible,
+  false,
 );
 const sale = {
     id: "s",

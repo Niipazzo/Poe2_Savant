@@ -55,6 +55,17 @@ const command = z.discriminatedUnion("op", [
       }),
     ]),
   }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("buildProfile"),
+    profile: z
+      .strictObject({
+        stage: text,
+        budget: z.number().nonnegative(),
+        unit: text,
+      })
+      .nullable(),
+  }),
   z.strictObject({ ...scoped, op: z.literal("preview") }),
   z.strictObject({
     ...scoped,
@@ -182,6 +193,7 @@ export type Plan = {
 export type InspectionCard = {
   strategy: string | null;
   fit: string[];
+  fitDetails?: { id: string; score: number; missing: string[][] }[];
   targets: { group: string; weight: number }[];
   recipes: string[];
   goals: string[];
@@ -498,6 +510,11 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
   }
   return {
     strategy: p.candidate.guide.strategy?.id ?? null,
+    fitDetails: p.view.fit.matches.map(({ id, score, missing }) => ({
+      id,
+      score,
+      missing,
+    })),
     fit: p.view.fit.matches.map((x) => x.name),
     targets: p.view.goals.targets.map(({ group, weight }) => ({
       group,

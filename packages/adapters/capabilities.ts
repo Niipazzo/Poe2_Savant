@@ -1,7 +1,19 @@
+import {
+  proceeds as saleAmount,
+  scoreGoals,
+  fitsProfile,
+} from "../../src/decisions";
+export function proceeds(
+  amount: number,
+  policy: ValuationPolicy,
+  fee: number,
+): number {
+  return saleAmount(amount, policy, fee);
+}
 import { validateContainers } from "../../src/identities";
 import { z } from "zod";
 import { currencyService } from "../../src/currencyService";
-import { compileAction } from "../../src/actionPrograms";
+import { compileAction, canChange, tierLimit } from "../../src/actionPrograms";
 
 const id = z.string().trim().min(1).max(512);
 const time = z.int().nonnegative();
@@ -98,6 +110,7 @@ export type Provider = {
 };
 export type Exchange = {
   refresh: () => Promise<void>;
+  snapshot: () => Snapshot;
   quote: (input: QuoteInput) => Quote;
   close: () => Promise<void>;
 };
@@ -115,6 +128,10 @@ export function exchange(
     closing: Promise<void> | undefined,
     busy = false;
   return {
+    snapshot() {
+      if (!current || controller.signal.aborted) throw Error("Unavailable");
+      return structuredClone(current);
+    },
     async refresh() {
       if (controller.signal.aborted || busy || Date.now() < next)
         throw Error("Unavailable");
@@ -145,7 +162,26 @@ export function exchange(
     },
   };
 }
+export function bindProvider(
+  context: Scope,
+  provider: Provider,
+  host: { supply: (token: number, data: Snapshot) => Promise<{ ok: boolean }> },
+  cooldown?: number,
+): { close: () => Promise<void>; refresh: (token: number) => Promise<void> } {
+  const source = exchange(context, provider, cooldown);
+  return {
+    close: source.close,
+    async refresh(token: number) {
+      await source.refresh();
+      const reply = await host.supply(token, source.snapshot());
+      if (!reply.ok) throw Error("Host rejected stale provider");
+    },
+  };
+}
 export type ItemState = {
+  protectedGroups?: string[] | undefined;
+  tiers?:
+    Record<string, { level: number; side: "Prefix" | "Suffix" }> | undefined;
   rarity: string;
   category: string;
   level: number;
@@ -155,6 +191,7 @@ export type ItemState = {
     limit: number;
     groups: string[];
     installed: string[];
+    requires?: string | undefined;
   }[];
 };
 export type Action = {
@@ -180,6 +217,13 @@ export function simulate(
 ): Projection {
   const s = z
     .strictObject({
+      protectedGroups: z.array(id).optional(),
+      tiers: z
+        .record(
+          id,
+          z.strictObject({ level: time, side: z.enum(["Prefix", "Suffix"]) }),
+        )
+        .optional(),
       rarity: id,
       category: id,
       level: time,
@@ -190,6 +234,7 @@ export function simulate(
           limit: time,
           groups: z.array(id),
           installed: z.array(id),
+          requires: id.optional(),
         }),
       ),
     })
@@ -242,32 +287,104 @@ export function simulate(
     c.tags.some((t) => !s.tags.includes(t))
   )
     return blocked("Ineligible");
+  if (plan.rescan) return blocked(plan.rescan);
+  const cost = a.costs.reduce((n, x) => n + (paid[x] ?? NaN), 0);
+  const charge = Number.isFinite(cost) ? cost : null;
+  const populated = (name: string) =>
+    s.containers.some((x) => x.id === name && x.installed.length);
   if (
-    plan.change ||
-    plan.rescan ||
-    plan.floor ||
-    plan.ceiling !== undefined ||
-    plan.side
+    s.containers.some(
+      (x) => x.installed.length && x.requires && !populated(x.requires),
+    )
   )
-    return blocked(plan.rescan ?? "Detailed tier evidence required");
+    return blocked("Missing required container");
+  if (plan.floor > s.level) return blocked("Item level below floor");
+  const available = s.containers.flatMap((x) => x.installed);
+  if (plan.change) {
+    const mode = plan.change.mode;
+    if (mode !== "remove" && mode !== "reroll")
+      return blocked("Detailed tier evidence required");
+    if (mode === "remove" && available.length < 2)
+      return blocked("Last-affix removal unverified.");
+    if (plan.side && available.some((g) => !s.tiers?.[g]))
+      return blocked("Missing side evidence");
+    const targets = available.filter(
+      (g) =>
+        canChange(g, plan.protectedGroups) &&
+        canChange(g, s.protectedGroups) &&
+        (!plan.side || s.tiers?.[g]?.side === plan.side),
+    );
+    if (!targets.length) return blocked("No verified targets for " + mode);
+    if (mode === "reroll")
+      return blocked("Roll ranges required for " + targets.join(", "));
+    const outcomes = targets.map((group) => {
+      const item = structuredClone(s);
+      for (const x of item.containers)
+        x.installed = x.installed.filter((g) => g !== group);
+      return { item, group, mass: null };
+    });
+    if (
+      outcomes.some(({ item }) =>
+        item.containers.some(
+          (x) =>
+            x.installed.length &&
+            x.requires &&
+            !item.containers.some(
+              (y) => y.id === x.requires && y.installed.length,
+            ),
+        ),
+      )
+    )
+      return blocked("Removal breaks container requirement.");
+    return {
+      id: a.id,
+      cost: charge,
+      eligible: true,
+      reason: "Removal weights unknown. Rescan manually",
+      outcomes,
+    };
+  }
+  if (
+    (plan.side || plan.floor || plan.ceiling !== undefined) &&
+    s.containers.some((x) =>
+      x.groups.some(
+        (g) =>
+          !available.includes(g) &&
+          (!plan.force || plan.force === g) &&
+          !s.tiers?.[g],
+      ),
+    )
+  )
+    return blocked("Detailed tier evidence required");
   const installed = new Set(s.containers.flatMap((x) => x.installed));
   const choices = s.containers.flatMap((x, index) =>
-    (plan.container && x.id !== plan.container) || x.installed.length >= x.limit
+    (x.requires && !populated(x.requires)) ||
+    (plan.container && x.id !== plan.container) ||
+    x.installed.length >= x.limit
       ? []
       : x.groups
-          .filter((g) => !installed.has(g) && (!plan.force || plan.force === g))
+          .filter((g) => {
+            if (installed.has(g) || (plan.force && plan.force !== g))
+              return false;
+            const t = s.tiers?.[g];
+            return (
+              !t ||
+              ((!plan.side || t.side === plan.side) &&
+                !tierLimit(plan, t.level, s.level))
+            );
+          })
           .map((group) => ({ index, group })),
   );
   if (!choices.length) return blocked("No available group");
   if (new Set(choices.map((x) => x.group)).size !== choices.length)
     return blocked("Ambiguous container");
   const total = choices.reduce((n, x) => n + (odds[x.group] ?? NaN), 0);
-  const cost = a.costs.reduce((n, x) => n + (paid[x] ?? NaN), 0);
+
   return {
     id: a.id,
     eligible: true,
     reason: "Rescan manually",
-    cost: Number.isFinite(cost) ? cost : null,
+    cost: charge,
     outcomes: choices.map(({ index, group }) => {
       const item = structuredClone(s);
       item.rarity = plan.to;
@@ -375,22 +492,12 @@ export function valueMarket(
     asks: current.filter((x) => x.kind === "ask").map((x) => x.value),
   };
 }
-export function proceeds(
-  amount: number,
-  policy: ValuationPolicy,
-  fee: number,
-): number {
-  return (
-    pos.parse(amount) *
-    (z.enum(["gross", "net"]).parse(policy) === "net"
-      ? 1 - z.number().min(0).lt(1).parse(fee)
-      : 1)
-  );
-}
+
 export type BuildTarget = {
   id: string;
   stage: string;
   budget: number;
+  unit?: string;
   state: "ignored" | "active" | "nerfed";
   factor?: number;
   goals: { alternatives: string[]; weight: number }[];
@@ -416,6 +523,7 @@ export function evaluateBuilds(
   targets: BuildTarget[],
   signals: Demand[],
   now: number,
+  unit?: string,
 ): Fit[] {
   const selected = scope.parse(context);
   id.parse(stage);
@@ -441,6 +549,7 @@ export function evaluateBuilds(
       z.strictObject({
         id,
         stage: id,
+        unit: id.optional(),
         budget: z.number().nonnegative(),
         state: z.enum(["ignored", "active", "nerfed"]),
         factor: pos.lt(1).optional(),
@@ -451,15 +560,21 @@ export function evaluateBuilds(
     )
     .parse(targets)
     .flatMap((b) => {
-      if (b.state === "ignored" || b.stage !== stage || b.budget > budget)
+      if (
+        b.state === "ignored" ||
+        !fitsProfile(
+          { ...b, unit: b.unit ?? "" },
+          { stage, budget, unit: unit === undefined ? "" : id.parse(unit) },
+        )
+      )
         return [];
       const factor = b.state === "nerfed" ? pos.lt(1).parse(b.factor) : 1;
-      const missing: string[][] = [];
-      let score = 0;
-      for (const g of b.goals)
-        if (g.alternatives.some((x) => present.has(x)))
-          score += factor * g.weight;
-        else missing.push(g.alternatives);
+      const { score, missing: unmet } = scoreGoals(
+        b.goals.map((g) => ({ all: [g.alternatives], weight: g.weight })),
+        factor,
+        (alts) => alts.some((x) => present.has(x)),
+      );
+      const missing = unmet.flatMap((x) => x.requirements);
       return [
         {
           id: b.id,
@@ -468,7 +583,8 @@ export function evaluateBuilds(
           demand: demand.find((x) => x.id === b.id) ?? null,
         },
       ];
-    });
+    })
+    .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }
 
 export function validatedSnapshot(

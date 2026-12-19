@@ -464,7 +464,9 @@ async function patch(risk = false, clean = false) {
             category: "Relics",
             tags: ["relic"],
             minimumLevel: 1,
-            preferences: [{ all: [{ group: "Ward" }], weight: 5 }],
+            preferences: [
+              { all: [{ group: "Spark", alternatives: ["Ward"] }], weight: 5 },
+            ],
           },
         ],
       },
@@ -473,6 +475,7 @@ async function patch(risk = false, clean = false) {
         kind: "build",
         id: "build:star",
         name: "Stargazer",
+        profile: { stage: "maps", budget: 10, unit: "moon" },
         archetype: "archetype:star",
         viability: { state: "nerfed", factor: 0.6 },
       },
@@ -582,7 +585,34 @@ async function patch(risk = false, clean = false) {
     await scan(input);
     assert.equal(s.result.price, "4 Solar Flake");
     assert.equal(s.builds[0].factor, 0.6);
+    assert.ok(!s.result.fit.includes("Stargazer"));
+    await command("buildProfile", {
+      profile: { stage: "maps", budget: 9, unit: "moon" },
+    });
+    assert.ok(!s.result.fit.includes("Stargazer"));
+    await command("buildProfile", {
+      profile: { stage: "maps", budget: 10, unit: "moon" },
+    });
     assert.ok(s.result.fit.includes("Stargazer"));
+    assert.deepEqual(s.result.fitDetails, [
+      { id: "build:star", score: 3, missing: [] },
+    ]);
+    const shape = s.result.options.find((x) => x.id === "action:light");
+    assert.equal(shape?.cost, 10, JSON.stringify(s.result.options));
+    const decision = {
+      verdict: s.result.verdict,
+      fit: s.result.fitDetails,
+      cost: shape.cost,
+      sale: s.result.amount,
+    };
+    const expected = {
+      verdict: "Craft",
+      fit: [{ id: "build:star", score: 3, missing: [] }],
+      cost: 10,
+      sale: 40,
+    };
+    assert.deepEqual(decision, expected);
+    assert.throws(() => assert.deepEqual({ ...decision, cost: 11 }, expected));
     await command("valuation", { policy: "net", fee: 0.1 });
     assert.equal(s.result.amount, 36);
     await command("valuation", { policy: "gross", fee: 0 });
@@ -611,6 +641,10 @@ async function patch(risk = false, clean = false) {
       const swapped = await client.supply(s.token, provider);
       assert.ok(swapped.ok);
       s = swapped.state;
+      assert.equal(
+        (await client.supply(s.token, { ...provider, at: provider.at - 1 })).ok,
+        false,
+      );
       await command("quote", { from: "solar", to: "moon", amount: 2 });
       assert.equal(s.quote.source, "Alternate");
       assert.equal(s.quote.amount, 20);
@@ -629,7 +663,7 @@ async function patch(risk = false, clean = false) {
           version: 1,
           op: "activate",
           token: s.token,
-          digest: s.review.digest,
+          digest: s.review?.digest ?? "f".repeat(64),
         })
       ).ok,
       false,
@@ -674,6 +708,15 @@ async function patch(risk = false, clean = false) {
         s.observations.some((x) => x.note === "Updated estimate" && x.corrects),
       );
     }
+    await scan(input);
+    await change({ op: "start" });
+    await scan(hit);
+    assert.ok(s.session?.pending);
+    const prior = {
+      token: s.token,
+      id: s.session.id,
+      revision: s.session.revision,
+    };
     const replace = (seq) => {
       const body = JSON.stringify(inventory);
       write("knowledge-package.json", body);
@@ -694,11 +737,42 @@ async function patch(risk = false, clean = false) {
       inventory.findIndex((x) => x.id === "moon"),
       1,
     );
+    state.containers[0].id = "replacement";
+    state.containers[1].requires = "replacement";
+    for (const a of inventory.filter((x) => x.kind === "action"))
+      if (a.effects[0].value === "primary") a.effects[0].value = "replacement";
+    inventory.splice(
+      inventory.findIndex((x) => x.id === "action:heavy"),
+      1,
+    );
     replace(6);
     await restart();
     assert.ok(s.unresolved);
     await scan(input);
     assert.equal(s.result.verdict, "Manual Review");
+    assert.ok(s.session?.pending);
+    assert.equal(s.session.id, prior.id);
+    assert.equal(s.builds.length, 0);
+    for (const token of [prior.token, s.token]) {
+      const denied = await client.request({
+        version: 1,
+        op: "step",
+        token,
+        id: s.session.id,
+        revision: s.session.revision,
+        command: {
+          op: "confirm",
+          currency: "moon",
+          quantity: 1,
+          cost: 1,
+          explicit: true,
+        },
+      });
+      assert.equal(denied.ok, false);
+    }
+    await restart();
+    assert.equal(s.session.id, prior.id);
+    assert.ok(s.session.pending);
     inventory.find((x) => x.kind === "action").effects[0].version = 999;
     replace(7);
     await restart();

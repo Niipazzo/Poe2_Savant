@@ -3,6 +3,8 @@ import { excluded as unavailable } from "./identities";
 import { capacity, permits } from "./identities";
 import { currentPatch, type Variant } from "./crafting";
 import {
+  canChange,
+  tierLimit,
   rolls,
   actionKey,
   defaultPrograms,
@@ -53,7 +55,9 @@ export function selectedProgram(
   variant: Variant = "Base",
 ) {
   return (view.actions ?? defaultPrograms).find(
-    (a) => a.id === id || a.id === actionKey(id, variant),
+    (a) =>
+      !view.retired?.includes(a.id) &&
+      (a.id === id || a.id === actionKey(id, variant)),
   );
 }
 export function rollOptions(view: View) {
@@ -83,6 +87,7 @@ export function changeTargets(
   input: NonNullable<View["input"]>,
   change: NonNullable<Program["change"]>,
   side?: Program["side"],
+  protectedGroups?: string[],
 ) {
   const { installed, category, rarity } = input;
   const { mode, target } = change;
@@ -97,10 +102,16 @@ export function changeTargets(
   if (mode === "reroll")
     return installed.some((t) => t.bounds.length !== 1 || t.lines.length !== 1)
       ? []
-      : installed.filter((t) => t.bounds[0]![0] !== t.bounds[0]![1]);
+      : installed.filter(
+          (t) =>
+            canChange(t.group, protectedGroups) &&
+            t.bounds[0]![0] !== t.bounds[0]![1],
+        );
   if (mode === "replace" && !change.sequential && rarity !== "Rare") return [];
   if (installed.length < 2 || installed.some((t) => t.adds.length)) return [];
-  return installed.filter((t) => !side || t.side === side);
+  return installed.filter(
+    (t) => canChange(t.group, protectedGroups) && (!side || t.side === side),
+  );
 }
 export function actionPool(
   pool: View,
@@ -156,7 +167,12 @@ function programPool(
   if (input.level < floor)
     return result("Requires item level " + floor + " or higher.");
   if (program.change?.sequential) {
-    const targets = changeTargets(input, program.change, program.side);
+    const targets = changeTargets(
+      input,
+      program.change,
+      program.side,
+      program.protectedGroups,
+    );
     if (!targets.length) return result("No eligible removal.");
     for (const removed of targets) {
       const choices = replacementChoices(pool, program, removed);
@@ -168,7 +184,12 @@ function programPool(
   }
   if (program.change)
     return result(
-      changeTargets(input, program.change, program.side).length
+      changeTargets(
+        input,
+        program.change,
+        program.side,
+        program.protectedGroups,
+      ).length
         ? ""
         : "No verified targets for " + program.change.mode,
     );
@@ -230,7 +251,10 @@ function programPool(
                         : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
-    else if (tier.level < floor) uncertain.push(tier);
+    else if (
+      tierLimit(program, tier.level, input.level) === "Below verified floor"
+    )
+      uncertain.push(tier);
     else rows.push(tier);
   }
   rows.sort((a, b) => a.group.localeCompare(b.group) || b.level - a.level);

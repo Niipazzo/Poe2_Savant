@@ -6,7 +6,7 @@ import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { cost, type Program } from "./actionPrograms";
 export { cost };
-import { preview } from "./preview";
+import { specialized, preview } from "./preview";
 import type { Tier } from "./pools";
 
 import { bones, marks, direction, sides, bloodvials } from "./resources";
@@ -185,21 +185,24 @@ export function choices(c: Config, s: State) {
         },
       );
     }
-    if (
-      !s.hidden &&
-      s.installed.length >= 2 &&
-      s.installed.every((t) => !t.adds.length) &&
-      s.installed.some((_, remove) => preview(view, "annul", { remove }).used)
-    ) {
-      add(
-        { kind: "remove" },
-        "annul",
-        "Orb of Annulment",
-        ["Orb of Annulment"],
-        "Random removal can destroy any installed roll.",
-        { search: "recovery" },
-      );
-    }
+    for (const removal of specialized.filter((x) => x.mode === "remove"))
+      if (
+        !s.hidden &&
+        s.installed.length >= 2 &&
+        s.installed.every((t) => !t.adds.length) &&
+        s.installed.some(
+          (_, remove) => preview(view, removal.id, { remove }).used,
+        )
+      ) {
+        add(
+          { kind: "remove" },
+          removal.id,
+          removal.name,
+          [removal.name],
+          "Random removal can destroy any installed roll.",
+          { search: "recovery" },
+        );
+      }
     if (s.rarity === "Magic" && !s.hidden) {
       for (const e of upgrades(i, view.blocked)) {
         list.push({
@@ -449,7 +452,7 @@ export function expand(
     );
   } else if (op.kind === "remove") {
     s.installed.forEach((t, remove) => {
-      const p = preview(view, "annul", { remove });
+      const p = preview(view, action.id, { remove });
       if (p.used)
         push(
           "Lose " + t.name,
