@@ -1,20 +1,15 @@
-import { coversInputs } from "./currencyService";
+import { method, evaluateDraft } from "./returnWorkflow";
+import type { Plan } from "./returnPlans";
 import { workerName } from "./release";
-import { cost as inputCost } from "./actionPrograms";
 import { blank, targetDefaults } from "./craftTargets";
 import { accepts, type Scoped } from "./gameContext";
 import { useEffect, useState } from "react";
-import { type BenchState, type Operation, same, balance } from "./sessions";
+import { type BenchState, type Operation, same } from "./sessions";
 import { routeBudget } from "./craftEvidence";
 import { usePriceDisplay } from "./PriceContext";
-import { compareReturns as rank } from "./craftWorkflows";
-import { breakEven } from "./returns";
-import { outcomeTree, type Plan } from "./returnPlans";
 import type { Band } from "./comparables";
 const pct = (n: number | null) =>
   n === null ? "Unknown" : Number(n.toFixed(2)) + "%";
-const moneyInput = (s: string) =>
-  s.trim() && Number.isFinite(+s) && +s >= 0 && +s <= 1e12 ? +s : null;
 import { modifierLabel as label } from "./modifierLabel";
 type Picked = {
   group: string;
@@ -24,7 +19,6 @@ type Picked = {
   miss: string;
   recovered: string;
 };
-const method = (p: Plan) => p.name + (p.recovery ? " → " + p.recovery : "");
 export type Draft = { key: string; rows: Picked[]; pin: string };
 export function ReturnPanel({
   draft,
@@ -122,74 +116,13 @@ export function ReturnPanel({
       rows: rows.map((r, j) => (i === j ? { ...r, ...update } : r)),
     });
   }
-  const prices = { ...data.indicative, ...data.costs };
-  const quote = (n: string) => prices[n] ?? null;
-  const uncertain = (n: string) =>
-    !!data.indicative?.[n] || data.rateWarnings?.includes(n) || data.stale;
-  const planCost = (p: Plan) => inputCost(p.inputs ?? [p.name], prices);
-  const uncertainPlan = (p: Plan) =>
-    !coversInputs(data.conversions, [
-      ...(p.inputs ?? [p.name]),
-      ...(p.recovery ? [p.recovery] : []),
-    ]) || (p.inputs ?? [p.name]).some(uncertain);
-  const evaluated = rows.map((r, i) => {
-    const options = plans
-      .filter((p) => p.group === r.group)
-      .sort(
-        (a, b) =>
-          Number(!!uncertainPlan(a)) - Number(!!uncertainPlan(b)) ||
-          Number(b.p === 1) - Number(a.p === 1) ||
-          (planCost(a) ?? Infinity) - (planCost(b) ?? Infinity),
-      );
-    const plan = r.method
-      ? options.find((p) => method(p) === r.method)
-      : options[0];
-    const cost = plan ? planCost(plan) : null,
-      extra = plan?.recovery ? quote(plan.recovery) : 0;
-    const hit = moneyInput(r.hit),
-      miss = moneyInput(r.miss),
-      recovered = moneyInput(r.recovered);
-    const tree = plan
-      ? outcomeTree(plan, cost, hit, miss, extra, recovered)
-      : null;
-    const tentative = !!(
-      !plan?.verified ||
-      uncertainPlan(plan) ||
-      (plan.recovery && uncertain(plan.recovery)) ||
-      context?.block ||
-      context?.saleUncertain ||
-      (session && balance(session).estimated)
-    );
-    const netMiss = plan?.recovery
-      ? miss !== null && recovered !== null && extra !== null
-        ? Math.max(miss, recovered - extra)
-        : null
-      : miss;
-    const threshold =
-      sale !== null && cost !== null && hit !== null && netMiss !== null
-        ? breakEven(sale, cost, hit, netMiss)
-        : null;
-    return {
-      id: String(i),
-      tree,
-      uncertain: tentative,
-      r,
-      options,
-      plan,
-      cost,
-      extra,
-      threshold,
-      miss,
-      recovered,
-    };
-  });
-  const pinnedIndex = selected
-    ? String(rows.findIndex((r) => r.group === selected))
-    : "";
-  const result = rank(sale ?? NaN, evaluated, snap.policy, budget, pinnedIndex);
-  const best = result.best === null ? null : rows[Number(result.best)];
-  const current =
-    result.selected === null ? null : rows[Number(result.selected)];
+  const { result, best, current, evaluated, uncertainPlan } = evaluateDraft(
+    data,
+    rows,
+    plans,
+    selected,
+    budget,
+  );
   function toggle(group: string, title: string) {
     if (session)
       send({ op: "target", target: group ? { group, label: title } : null });

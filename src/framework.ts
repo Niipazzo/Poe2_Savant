@@ -125,6 +125,26 @@ import {
   type PricingRequest,
   type PricingEvidence,
 } from "./pricing";
+type LocalEvidence = {
+  comparison?: () => PricingRequest["comparison"];
+  signals?: () => string[];
+};
+export function finishInspection(
+  scan: InspectionResult,
+  request: PricingRequest,
+  local: LocalEvidence = {},
+) {
+  const view = scan.item.pool;
+  return priceInspection(scan, {
+    ...request,
+    ...(local.comparison && request.market.compatible
+      ? { comparison: local.comparison() }
+      : {}),
+    ...(local.signals && view.input && !view.preview
+      ? { signals: local.signals() }
+      : {}),
+  });
+}
 export async function runInspection(
   text: string,
   env: Environment,
@@ -136,7 +156,7 @@ export async function runInspection(
   const market = await read(scan.inspection);
   return {
     ...scan,
-    result: priceInspection(scan.inspection, { ...request, market }),
+    result: finishInspection(scan.inspection, { ...request, market }),
   };
 }
 

@@ -3,6 +3,7 @@ import { price } from "./techniques";
 import { useEffect, useState } from "react";
 import type { BenchState } from "./sessions";
 import {
+  orderRecipes,
   availableRecipes,
   matchRecipes,
   recipeMismatch,
@@ -178,9 +179,6 @@ export function RecipesPage() {
       : !data?.advice?.rows.length
         ? (data?.advice?.limits[0] ?? "Waiting for a verified modifier pool.")
         : "";
-  function rank(r: Entry) {
-    return map.has(r.id) ? 0 : r.reason ? 2 : 1;
-  }
   const rows = library
     .filter(
       (r) =>
@@ -200,7 +198,7 @@ export function RecipesPage() {
           .toLowerCase()
           .includes(query.trim().toLowerCase()),
     )
-    .sort((a, b) => rank(a) - rank(b));
+    .sort(orderRecipes(map));
   const selected = picked ? rows.find((r) => r.id === picked) : rows[0];
   const input = data?.rollView?.input;
   return (

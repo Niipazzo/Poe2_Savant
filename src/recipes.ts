@@ -736,3 +736,9 @@ export function recipeMismatch(
     advice?.limits.find((l) => names.some((n) => l.startsWith(n + " ·"))) ?? ""
   );
 }
+
+export function orderRecipes(matches: ReadonlyMap<string, unknown>) {
+  const priority = (entry: Entry) =>
+    matches.has(entry.id) ? 0 : entry.reason ? 2 : 1;
+  return (a: Entry, b: Entry) => priority(a) - priority(b);
+}

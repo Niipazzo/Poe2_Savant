@@ -5,7 +5,7 @@ import { evidenceDirectory } from "./releaseStore";
 import {
   inspectEquipment,
   inspectionContext,
-  priceInspection,
+  finishInspection,
   classifyRates,
   evaluationGate,
   sessionCommand,
@@ -606,7 +606,7 @@ async function start() {
               scope = currentMarket();
             const file = join(evidenceHome, "captures.sqlite");
             const rollView = prepared.item.pool;
-            const result = priceInspection(
+            const result = finishInspection(
               { ...prepared, scope },
               {
                 market: data,
@@ -618,11 +618,11 @@ async function start() {
                 scanId: ticket,
                 newScan,
                 pinnedMatches: pinned?.id === data.pin?.id,
-                comparison: data.compatible
-                  ? localAsks(file, scan, scope, now)
-                  : undefined,
-                signals:
-                  marketAvailable(game) && rollView?.input && !rollView.preview
+              },
+              {
+                comparison: () => localAsks(file, scan!, scope, now),
+                signals: () =>
+                  marketAvailable(game) && rollView?.input
                     ? askSignals(file, rollView.input, now)
                     : [],
               },
