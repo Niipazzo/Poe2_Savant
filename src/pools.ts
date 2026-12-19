@@ -1,4 +1,4 @@
-import { slots } from "./identities";
+import { capacity } from "./identities";
 import { release } from "./gameContext";
 import { catalogue, type Side } from "./definitions";
 import type { Equipment } from "./crafting";
@@ -162,6 +162,7 @@ export function fits(t: Tier, lines: Equipment["mods"]) {
 type RollInput = Scope & {
   quality?: number;
   rareSlots?: number;
+  states?: import("./identities").ItemState[];
   base: string;
   category: string;
   level: number;
@@ -237,8 +238,8 @@ export function resolvePool(
     return stop("Modification restricted or item unidentified.");
   if (conflict) return stop("Conflicting modifier evidence.");
   const occupied = new Set<string>();
-  const max = item.rarity === "Magic" ? 1 : slots(item);
-  const left = { Prefix: max, Suffix: max };
+  const max = capacity(item, item.rarity === "Normal" ? "Rare" : item.rarity);
+  const left = { ...max };
   const groups = new Map<number, Equipment["mods"]>();
   for (const mod of item.mods) {
     if (["Implicit", "Enchant", "Rune"].includes(mod.type ?? "")) continue;
@@ -326,12 +327,16 @@ export function resolvePool(
       ),
       base: matches[0]!.name,
       category: item.category,
+      ...(item.states ? { states: item.states } : {}),
       ...(item.rareSlots ? { rareSlots: item.rareSlots } : {}),
       level: item.level,
       rarity: item.rarity,
       patch,
       league,
-      occupied: { Prefix: max - left.Prefix, Suffix: max - left.Suffix },
+      occupied: {
+        Prefix: max.Prefix - left.Prefix,
+        Suffix: max.Suffix - left.Suffix,
+      },
       tiers,
       installed,
       baseTags: matches[0]!.tags,

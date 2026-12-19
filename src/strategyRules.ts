@@ -19,7 +19,7 @@ export type Strategy = {
     unit: string;
   }[];
   rules: {
-    rarity: "Normal" | "Magic" | "Rare";
+    rarity: string;
     met: string[];
     missing: string[];
     open?: "Prefix" | "Suffix" | undefined;

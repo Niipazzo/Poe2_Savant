@@ -1,5 +1,5 @@
 import { excluded as unavailable } from "./identities";
-import { slots } from "./identities";
+import { capacity, permits } from "./identities";
 import { currentPatch, type Variant } from "./crafting";
 import {
   rolls,
@@ -172,9 +172,11 @@ function programPool(
         : "No verified targets for " + program.change.mode,
     );
   if (program.rescan) return result();
-  const max = program.to === "Magic" ? 1 : slots(input);
-  open.Prefix = max - input.occupied.Prefix;
-  open.Suffix = max - input.occupied.Suffix;
+  if (!permits(input, input.rarity, program.to))
+    return result("Unsupported rarity transition.");
+  const max = capacity(input, program.to);
+  open.Prefix = max.Prefix - input.occupied.Prefix;
+  open.Suffix = max.Suffix - input.occupied.Suffix;
   if (open.Prefix < 0 || open.Suffix < 0)
     return result("Existing affixes exceed capacity.");
   if (!open.Prefix && !open.Suffix) return result("Both affix sides are full.");

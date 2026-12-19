@@ -1,4 +1,4 @@
-import { slots } from "./identities";
+import { capacity } from "./identities";
 import { release, scopeError } from "./gameContext";
 import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
@@ -19,7 +19,7 @@ type Step = {
   ids?: string[][];
   actionIds?: (string | null)[];
   blocked?: string;
-  rarity: "Normal" | "Magic" | "Rare";
+  rarity: string;
   count?: number;
   instruction: string;
   // Alternatives, each a complete set of consumed inputs.
@@ -544,13 +544,15 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
       t.group,
     ),
   );
+  const max = capacity(input, rarity);
+  const total = max.Prefix + max.Suffix;
   const out: Match[] = [];
   for (const recipe of availableRecipes(view?.unavailable, view?.recipes)) {
     if (
       (recipe.slots === "open" &&
-        input.occupied.Prefix + input.occupied.Suffix >= 2 * slots(input)) ||
+        input.occupied.Prefix + input.occupied.Suffix >= total) ||
       (recipe.slots === "full" &&
-        input.occupied.Prefix + input.occupied.Suffix !== 2 * slots(input)) ||
+        input.occupied.Prefix + input.occupied.Suffix !== total) ||
       recipe.stopAt?.includes(rarity) ||
       recipe.reason ||
       (recipe.category && recipe.category !== input.category) ||
@@ -606,8 +608,8 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
       if (
         recipe.double &&
         names.length === 2 &&
-        input.occupied.Prefix < slots(input) &&
-        input.occupied.Suffix < slots(input)
+        input.occupied.Prefix < max.Prefix &&
+        input.occupied.Suffix < max.Suffix
       )
         return [];
       const row = advice.rows.find(

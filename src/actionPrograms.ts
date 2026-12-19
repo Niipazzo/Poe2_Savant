@@ -3,7 +3,7 @@ export const rolls = [
   ...currencies,
   { id: "exalt", name: "Exalted Orb", from: "Rare", to: "Rare" },
 ] as const;
-type Rarity = "Normal" | "Magic" | "Rare";
+type Rarity = string;
 type Effect = { op: string; value: string | number };
 export type Definition = {
   id: string;
@@ -17,7 +17,7 @@ export type Change = "remove" | "replace" | "reroll" | "catalyst";
 export type Instruction =
   | { kind: "force"; group: string }
   | { kind: "change"; mode: Change; target: string }
-  | { kind: "rarity"; to: "Magic" | "Rare" }
+  | { kind: "rarity"; to: string }
   | { kind: "side"; side: "Prefix" | "Suffix" }
   | { kind: "add"; floor: number }
   | { kind: "rescan"; reason: string };
@@ -50,7 +50,8 @@ export const operations: OperationRegistry = new Map<string, Operation>([
   [
     "rarity",
     (value) => {
-      if (value !== "Magic" && value !== "Rare") throw Error("Invalid rarity");
+      if (typeof value !== "string" || !value.trim() || value === "Normal")
+        throw Error("Invalid rarity");
       return { kind: "rarity", to: value };
     },
   ],

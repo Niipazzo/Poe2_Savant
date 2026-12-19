@@ -196,7 +196,7 @@ export function Simulation({
       (b.label + " " + b.result).toLowerCase().includes(filter.toLowerCase()),
     ) ?? [];
   const open = (side: string) =>
-    openSlots(state, input.category, side, input.rareSlots);
+    openSlots(state, input.category, side, input.rareSlots, input.states);
   return (
     <div className="bench-card simulation">
       <div className="simulation-controls">

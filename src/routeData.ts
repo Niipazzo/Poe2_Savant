@@ -14,7 +14,7 @@ const common = {
   requires: list,
   revision: positive,
 };
-const rarity = z.enum(["Normal", "Magic", "Rare"]);
+const rarity = text;
 export const strategySchema = z.strictObject({
   ...common,
   kind: z.literal("strategy"),

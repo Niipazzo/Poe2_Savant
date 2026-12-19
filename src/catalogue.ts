@@ -1,4 +1,4 @@
-import { slots } from "./identities";
+import { capacity } from "./identities";
 import type { catalogue, Definition } from "./definitions";
 import type { parseItem } from "./parser";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
@@ -43,9 +43,8 @@ export function analyse(item: Item, book: typeof catalogue) {
     lines.push(m);
     instances.set(m.instance, lines);
   }
-  const max =
-    item.rarity === "Rare" ? slots(item) : item.rarity === "Magic" ? 1 : 0;
-  const remaining = { Prefix: max, Suffix: max };
+  const max = capacity(item, item.rarity);
+  const remaining = { ...max };
   let certain = !!base && !item.restrictions.includes("Unidentified");
   let complete = true;
   const occupied = new Set<string>();
@@ -84,7 +83,11 @@ export function analyse(item: Item, book: typeof catalogue) {
     occupied.add(definition.group);
     details.set(id, { definition, conflict });
   }
-  if (max > 0 && remaining.Prefix === max && remaining.Suffix === max)
+  if (
+    max.Prefix + max.Suffix > 0 &&
+    remaining.Prefix === max.Prefix &&
+    remaining.Suffix === max.Suffix
+  )
     certain = false;
   const open = certain ? remaining : null;
   const locked = item.restrictions.some((r) =>

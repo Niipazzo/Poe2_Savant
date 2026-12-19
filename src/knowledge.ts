@@ -79,6 +79,18 @@ const entity = z.discriminatedUnion("kind", [
     name: text,
     label: text.optional(),
     grammar: z.literal("equipment"),
+    states: z
+      .array(
+        z.strictObject({
+          rarity: text,
+          Prefix: z.int().min(0).max(12),
+          Suffix: z.int().min(0).max(12),
+          named: z.boolean(),
+          transitions: strings,
+        }),
+      )
+      .max(32)
+      .optional(),
     rareSlots: z.union([z.literal(2), z.literal(3)]),
   }),
   interactionSchema,
@@ -91,7 +103,7 @@ const entity = z.discriminatedUnion("kind", [
     kind: z.literal("action"),
     id: z.string().regex(/^action:[A-Za-z0-9_-]+(:Greater|:Perfect)?$/),
     name: text,
-    from: z.enum(["Normal", "Magic", "Rare"]),
+    from: text,
     conditions: z.strictObject({
       level: z.int().positive(),
       categories: strings,
@@ -257,6 +269,15 @@ export function resolveKnowledge(
   const classTokens = new Set<string>();
   for (const c of rows)
     if (c.kind === "class") {
+      const allowed = new Set(["Normal", "Magic", "Rare"]);
+      for (const s of c.states ?? []) {
+        if (allowed.has(s.rarity) || s.Prefix + s.Suffix === 0)
+          throw Error("Invalid state");
+        allowed.add(s.rarity);
+      }
+      for (const s of c.states ?? [])
+        if (s.transitions.some((t) => !allowed.has(t)))
+          throw Error("Invalid transition");
       for (const alias of new Set([c.id, c.name, c.label ?? c.name])) {
         if (classTokens.has(alias)) throw Error("Duplicate class " + alias);
         classTokens.add(alias);
@@ -424,6 +445,18 @@ export function resolveKnowledge(
         },
         registry,
       );
+      for (const rarity of [program.from, program.to])
+        if (
+          !["Normal", "Magic", "Rare"].includes(rarity) &&
+          !rows.some(
+            (r) =>
+              r.kind === "class" &&
+              (!program.conditions.categories.length ||
+                program.conditions.categories.includes(r.name)) &&
+              r.states?.some((s) => s.rarity === rarity),
+          )
+        )
+          throw Error("Unknown rarity");
       if (!retired.has(row.id)) actions.push(program);
     }
   const book: typeof catalogue = { bases: [], mods: [] };
@@ -452,6 +485,7 @@ export function resolveKnowledge(
           id: row.id,
           name: row.name,
           rareSlots: row.rareSlots,
+          ...(row.states ? { states: row.states } : {}),
         });
     if (row.kind === "currency") currencies.set(row.id, row.name);
     if (row.kind === "base") {

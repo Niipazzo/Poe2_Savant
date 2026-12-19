@@ -338,3 +338,58 @@ it("resolves a constrained replacement on the intermediate item and spends once"
   }
   expect(plans(view).some((p) => p.name === action.name)).toBe(false);
 });
+
+it("carries a custom rarity and asymmetric capacity through the scan and simulation", () => {
+  const record = {
+    kind: "class",
+    id: "class:Boots",
+    name: "Boots",
+    grammar: "equipment",
+    requires: [],
+    rareSlots: 3,
+    states: [
+      {
+        rarity: "Tempered",
+        Prefix: 2,
+        Suffix: 1,
+        named: false,
+        transitions: [],
+      },
+    ],
+  };
+  const active = resolveKnowledge(
+    facts.parse([
+      ...base,
+      record,
+      token,
+      { ...action, from: "Tempered", effects: [{ op: "add", value: 0 }] },
+    ]),
+    new Set(),
+    reference,
+    "custom",
+  );
+  const scan = parseItem(
+    route.pair.replace("Magic", "Tempered"),
+    active.acquisition,
+  );
+  if (scan.status !== "Item") throw Error("scan");
+  const view = {
+    ...resolvePool([active.pool], scan, release),
+    actions: active.actions,
+  };
+  expect(view.input?.occupied).toEqual({ Prefix: 1, Suffix: 1 });
+  const p = preview(view, action.id);
+  expect(p.choices.length).toBeGreaterThan(0);
+  expect(p.choices.every((t) => t.side === "Prefix")).toBe(true);
+  const c = { ...setup().c, view };
+  const page = expand(c, startTree(c), action.id);
+  expect(page.branches.length).toBeGreaterThan(0);
+  expect(
+    page.branches.every(
+      (b) => !choices(c, b.state).some((a) => a.id === action.id),
+    ),
+  ).toBe(true);
+  expect(
+    parseItem(route.pair.replace("Magic", "Other"), active.acquisition).status,
+  ).toBe("Unsupported");
+});

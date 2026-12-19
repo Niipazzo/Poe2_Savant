@@ -4,7 +4,19 @@ export const supportedClasses = new Set(
   ),
 );
 
-export type ItemClass = { id: string; name: string; rareSlots: 2 | 3 };
+export type ItemState = {
+  rarity: string;
+  Prefix: number;
+  Suffix: number;
+  named: boolean;
+  transitions: string[];
+};
+export type ItemClass = {
+  states?: ItemState[];
+  id: string;
+  name: string;
+  rareSlots: 2 | 3;
+};
 export type Acquisition = {
   modifiers: Map<string, string>;
   classes: Map<string, ItemClass>;
@@ -40,4 +52,29 @@ export function excluded(view: Eligibility, name: string, id?: string) {
 
 export function displayCurrency(view: Eligibility, name: string) {
   return view.resources?.find((r) => r.name === name)?.label ?? name;
+}
+
+type CapacityInput = {
+  category: string;
+  rareSlots?: number;
+  states?: ItemState[];
+};
+export function capacity(item: CapacityInput, rarity: string) {
+  const state = item.states?.find((s) => s.rarity === rarity);
+  const n =
+    rarity === "Normal"
+      ? 0
+      : rarity === "Magic"
+        ? 1
+        : rarity === "Rare"
+          ? slots(item)
+          : 0;
+  return { Prefix: state?.Prefix ?? n, Suffix: state?.Suffix ?? n };
+}
+export function permits(item: CapacityInput, from: string, to: string) {
+  if (from === to) return true;
+  const state = item.states?.find((s) => s.rarity === from);
+  return state
+    ? state.transitions.includes(to)
+    : from !== "Rare" && (to === "Magic" || to === "Rare");
 }

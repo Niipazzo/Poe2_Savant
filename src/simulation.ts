@@ -1,5 +1,5 @@
 import { excluded } from "./identities";
-import { slots } from "./identities";
+import { slots, capacity } from "./identities";
 import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { cost, type Program } from "./actionPrograms";
@@ -319,7 +319,7 @@ function guidance(c: Config, s: State) {
   const side = c.view.input?.tiers.find((t) => t.group === c.goal)?.side;
   return side &&
     s.installed.filter((t) => t.side === side).length <
-      (c.view.input ? slots(c.view.input) : 3)
+      (c.view.input ? capacity(c.view.input, s.rarity)[side] : 3)
     ? "Compare eligible additions"
     : "Target side full · stop or inspect removal risk";
 }
@@ -587,11 +587,16 @@ export function openSlots(
   category: string,
   side: string,
   rareSlots?: number,
+  states?: import("./identities").ItemState[],
 ) {
-  const cap =
-    state.rarity === "Magic"
-      ? 1
-      : (rareSlots ?? (category === "Jewels" ? 2 : 3));
+  const cap = capacity(
+    {
+      category,
+      ...(rareSlots ? { rareSlots } : {}),
+      ...(states ? { states } : {}),
+    },
+    state.rarity,
+  )[side === "Prefix" ? "Prefix" : "Suffix"];
   return (
     cap -
     state.installed.filter((t) => t.side === side).length -
