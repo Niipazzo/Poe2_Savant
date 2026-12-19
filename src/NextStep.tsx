@@ -25,7 +25,7 @@ export function NextCraft({
   const others = options.filter((o) => o !== first);
   return (
     <div className={view.preview ? "next-craft" : "magic-paths next-craft"}>
-      {view.preview ? (
+      {view.preview && !context.routePin ? (
         <Glance advice={advice} />
       ) : first ? (
         <>

@@ -28,6 +28,7 @@ export function rankNext(
   released: boolean[] = [],
 ) {
   const input = view.input;
+  const library = availableRecipes(view.unavailable, view.recipes);
   const rolls =
     input?.installed.map((t, i) => {
       const text = input.original[i] ?? t.name;
@@ -35,9 +36,14 @@ export function rankNext(
         ? "Expendable by choice"
         : c.signals.includes(normalized(text))
           ? "Valuable candidate · same roll in a reviewed ask"
-          : input.category === "Boots" &&
-              t.group === "MovementVelocity" &&
-              (input.rolled[i]?.[0] ?? 0) >= 25
+          : t.group === "MovementVelocity" &&
+              library.some(
+                (r) =>
+                  !r.reason &&
+                  r.category === input.category &&
+                  r.speed &&
+                  (input.rolled[i]?.[0] ?? 0) >= r.speed,
+              )
             ? "Valuable · speed target"
             : input.grades?.[i]?.tier === 1
               ? "Valuable candidate · top tier"
@@ -46,7 +52,7 @@ export function rankNext(
     }) ?? [];
   const all = rolls.map((_, i) => i);
   const seen = new Set<string>();
-  const library = availableRecipes(view.unavailable, view.recipes);
+
   const options = matchRecipes(view, advice)
     .flatMap((m) => {
       const recipe = library.find((r) => r.id === m.id)!;
@@ -82,7 +88,7 @@ export function rankNext(
             : row.kind === "Quality"
               ? "Replaces other quality."
               : row.caution;
-        const hybrid = alternativeReason(row.name, advice.alternatives);
+        const hybrid = alternativeReason(row.inputs, advice.alternatives);
         const reason = hybrid
           ? hybrid
           : blocked
@@ -132,6 +138,9 @@ export function rankNext(
   const money = new PriceDisplay(advice.rows[0]?.display);
   const stop =
     c.block ||
+    (c.routePin && view.preview
+      ? "Confirm the league and patch before using this route."
+      : "") ||
     (c.routePin && !options.length
       ? "Pinned route unavailable. Unpin to compare alternatives."
       : "") ||

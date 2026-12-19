@@ -165,8 +165,10 @@ export function RecipesPage() {
       off();
     };
   }, []);
-  const item = data?.latest?.item;
-  const library = availableRecipes(data?.unavailable, data?.recipes);
+  if (!data?.recipes)
+    return <p role="status">{message || "Loading reviewed recipes..."}</p>;
+  const item = data.latest?.item;
+  const library = availableRecipes(data.unavailable, data.recipes);
   const matches = matchRecipes(data?.rollView, data?.advice);
   const map = new Map(matches.map((m) => [m.id, m]));
   const block = !item

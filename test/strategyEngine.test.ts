@@ -108,6 +108,9 @@ it("keeps the selected branch across ranking changes and stops on withdrawal", (
   expect(rankNext(view, advice, pinned).options.map((o) => o.key)).toEqual([
     selected.key,
   ]);
+  expect(
+    rankNext({ ...view, preview: true }, advice, pinned).first,
+  ).toBeUndefined();
   const blocked = rankNext(
     {
       ...view,
@@ -137,4 +140,26 @@ it("applies the reviewed recovery policy when only one branch is withdrawn", () 
     reason: "Review the side choice.",
   };
   expect(read().blocked).toContain("Review the side choice.");
+});
+
+it("keeps unavailable prices and insufficient budgets separate from eligibility", () => {
+  const { view, advice } = scan();
+  const eligible = rankNext(view, advice, context).first!;
+  expect(eligible.row.cost).toBeGreaterThan(0);
+  const pinned = { ...context, routePin: eligible.key };
+  const poor = rankNext(view, advice, { ...pinned, budget: 0 });
+  expect(poor.stop).toMatch(/Over budget/);
+  expect(poor.first).toBeUndefined();
+  const unpriced = {
+    ...advice,
+    rows: advice.rows.map((row) => ({
+      ...row,
+      cost: null,
+      inputs: row.inputs.map((i) => ({ ...i, price: null })),
+    })),
+  };
+  const unknown = rankNext(view, unpriced, pinned);
+  expect(unknown.first).toBeUndefined();
+  expect(unknown.options[0]?.row.cost).toBeNull();
+  expect(unknown.stop).toMatch(/Missing price/);
 });
