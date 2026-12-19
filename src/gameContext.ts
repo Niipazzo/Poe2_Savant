@@ -38,7 +38,13 @@ export type GameContext = GameVersion &
   ScopeIdentity &
   Readonly<{
     unavailable?: readonly string[];
-    legalActions?: readonly string[];
+    legalActions?: readonly {
+      id: string;
+      name: string;
+      from: string;
+      to: string;
+      revision: number;
+    }[];
     revision: string;
     key: string;
     error: string | null;

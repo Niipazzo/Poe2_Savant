@@ -1,3 +1,8 @@
+import { guidanceActions } from "../src/actionPools";
+import { guide } from "../src/strategies";
+import { analyse } from "../src/catalogue";
+import { resolveContext } from "../src/gameContext";
+import { preview } from "../src/preview";
 import { it, expect } from "vitest";
 import { seed, resolveKnowledge, facts } from "../src/knowledge";
 import { catalogue } from "../src/definitions";
@@ -72,6 +77,11 @@ it("composes a priced action from reviewed data and removes it across consumers"
   expect(advice.rows.find((r) => r.name === action.name)?.cost).toBe(6);
   expect(plans(c.view).some((p) => p.name === action.name)).toBe(true);
   const page = expand(c, s, action.id);
+  expect(
+    preview(c.view, action.id)
+      .choices.map((t) => t.id)
+      .sort(),
+  ).toEqual(page.branches.map((b) => b.state.installed.at(-1)?.id).sort());
   expect(page.action?.cost).toBe(6);
   expect(page.branches[0]?.state).toMatchObject({
     spent: 6,
@@ -113,4 +123,114 @@ it("requires a registered operation and preserves uncertainty", () => {
   expect(discover(c, s, 100).paths.some((p) => p.first === action.id)).toBe(
     false,
   );
+});
+
+it("checks class, level, dependencies and operation order before offering an action", () => {
+  for (const condition of [{ level: 999 }, { categories: ["Rings"] }]) {
+    const { c, s, advice } = setup([], {
+      ...action,
+      conditions: { ...action.conditions, ...condition },
+    });
+    expect(advice.rows.some((r) => r.name === action.name)).toBe(false);
+    expect(expand(c, s, action.id).branches).toEqual([]);
+  }
+  expect(() => setup([], { ...action, costs: ["tag:boots"] })).toThrow();
+  expect(() =>
+    setup([], { ...action, effects: [...action.effects, ...action.effects] }),
+  ).toThrow();
+});
+it("restricts the pool and preserves all installed affixes with a test operation", () => {
+  if (item.status !== "Item") throw Error();
+  const magic = parseItem(route.pair);
+  if (magic.status !== "Item") throw Error();
+  const registry = new Map(operations);
+  registry.set("fixture-side", (value) => ({
+    kind: "side",
+    side: value === 1 ? "Prefix" : "Suffix",
+  }));
+  const row = {
+    ...action,
+    from: "Magic",
+    effects: [
+      { op: "rarity", value: "Rare" },
+      { op: "fixture-side", value: 1 },
+      { op: "add", value: 0 },
+    ],
+  };
+  const active = resolveKnowledge(
+    facts.parse([...base, token, row]),
+    new Set(),
+    reference,
+    "extension",
+    registry,
+  );
+  const view = structuredClone({
+    ...resolvePool([active.pool], magic, release),
+    actions: active.actions,
+  });
+  const c = {
+    view,
+    goal: "IncreasedLife",
+    floor: 0,
+    limit: 80,
+    prices: { "Dawn Dust": 3 },
+    uncertain: [],
+  };
+  const state = startTree(c),
+    page = expand(c, state, action.id);
+  expect(page.branches.length).toBeGreaterThan(0);
+  for (const b of page.branches) {
+    expect(b.state.installed.slice(0, -1)).toEqual(state.installed);
+    expect(b.state.installed.at(-1)?.side).toBe("Prefix");
+    expect(b.state.mass).toBeNull();
+  }
+  expect(discover(c, state, 6).paths.some((p) => p.first === action.id)).toBe(
+    true,
+  );
+});
+
+it("uses a reviewed replacement even when it changes the original rarity and cost", () => {
+  if (item.status !== "Item") throw Error();
+  const rows = base.filter((r) => r.id !== "action:regal");
+  const revised = {
+    ...action,
+    id: "action:regal",
+    effects: [
+      { op: "rarity", value: "Rare" },
+      { op: "add", value: 0 },
+    ],
+  };
+  const active = resolveKnowledge(
+    facts.parse([...rows, token, revised]),
+    new Set(),
+    reference,
+    "changed",
+  );
+  const view = {
+    ...resolvePool([active.pool], item, release),
+    actions: active.actions,
+  };
+  const c = {
+    view,
+    prices: { "Dawn Dust": 3 },
+    uncertain: [],
+    goal: "MovementVelocity",
+    floor: 0,
+    limit: 80,
+  };
+  const context = {
+    ...resolveContext(release, release, "changed", item),
+    legalActions: guidanceActions(view),
+  };
+  const advice = guide(item, analyse(item, catalogue), context);
+  expect(advice.actions.find((a) => a.id === "regal")).toMatchObject({
+    name: action.name,
+    from: "Normal",
+    reason: null,
+  });
+  expect(preview(view, "regal")).toMatchObject({
+    currency: action.name,
+    rarity: "Rare",
+  });
+  expect(expand(c, startTree(c), "regal").action?.cost).toBe(6);
 });

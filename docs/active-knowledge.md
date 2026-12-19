@@ -37,4 +37,41 @@ The [store](../src/knowledgeStore.ts) rejects unapproved, stale or incompatible 
 
 The [resolver](../src/knowledge.ts) builds the equipment catalogue, modifier pool, currency registry and exclusions together. The snapshot and exclusions determine the context key. Ambiguous names in the legacy pool stay unavailable. The market recomputes routes from raw observations after currency exclusions and withholds cached prices with unknown paths. Manual records and session history remain intact.
 
-The bundled seed and legacy builder remain inputs. Action definitions and recipes still use existing named rules until #79 and #80. Gameplay stays manual. No additional provider requests are required.
+The bundled seed and legacy builder remain inputs. The crafting action contract is described below. Recipe composition remains under #80. Gameplay stays manual. No additional provider requests are required.
+
+## Crafting actions
+
+Phase 4 adds action records to the same reviewed inventory. The first export from an older selection supplies the existing addition actions and their variants. Keep those IDs when replacing the inventory. To withdraw a single action, retire its ID. To withdraw every action using a currency, retire the currency ID. Existing sessions keep their original observations.
+
+This fictional example uses two units of a new material. Append both objects to an exported inventory in an isolated test profile that contains the boots tag. Never approve the example as a real game fact.
+
+```json
+[
+  {
+    "kind": "currency",
+    "id": "fixture:token",
+    "name": "Dawn Dust",
+    "requires": []
+  },
+  {
+    "kind": "action",
+    "id": "action:dawn",
+    "name": "Dawn Rite",
+    "from": "Normal",
+    "requires": [],
+    "costs": ["fixture:token", "fixture:token"],
+    "conditions": { "level": 1, "categories": ["Boots"], "tags": ["boots"] },
+    "effects": [
+      { "op": "rarity", "value": "Magic" },
+      { "op": "side", "value": "Prefix" },
+      { "op": "add", "value": 0 }
+    ]
+  }
+]
+```
+
+Each cost is a currency ID. Repeat an ID for multiple units. All tags must match. An empty category list accepts any supported class. The item must satisfy the starting rarity, level, slot, blocking group and restriction checks. An addition preserves existing affixes. A missing price or incomplete weight model remains unknown.
+
+The [operation registry](../src/actionPrograms.ts) compiles ordered effects into data that workers can receive. A rarity upgrade and side restriction are optional. Finish with one addition whose value is the modifier level floor. Alternatively use a single `rescan` effect with a reason for an unverified outcome. It consumes the declared inputs in the simulation and stops without predicting a roll or probability. Unknown operations, impossible transitions and trailing effects reject the replacement.
+
+The [resolver](../src/actionPools.ts) supplies advice, previews, returns and simulated choices. Search follows the capabilities on those choices. A new effect needs a trusted handler and tests. Code is never loaded from knowledge. Specialized essence, removal, mark and reveal mechanics retain their existing handlers. Recipe composition and starter strategy priorities remain separate work under #80.

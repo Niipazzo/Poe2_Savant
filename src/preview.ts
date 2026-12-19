@@ -1,5 +1,6 @@
 import {
-  legalPrograms,
+  selectedProgram,
+  rollOptions,
   actionPool,
   scopeBlock,
   rolls,
@@ -17,17 +18,14 @@ export const actions = [
 ] as const;
 export type Step = string;
 export function previewActions(view: View) {
-  const custom = legalPrograms(view)
-    .filter((a) => a.id === a.program.id)
-    .map((a) => a.program);
-  const standard = actions.filter(
-    (a) =>
-      !view.unavailable?.includes(a.name) &&
-      (!view.actions ||
-        !rolls.some((r) => r.id === a.id) ||
-        view.actions.some((p) => p.id === "action:" + a.id)),
-  );
-  return [...standard, ...custom];
+  return [
+    ...rollOptions(view),
+    ...actions.filter(
+      (a) =>
+        !rolls.some((r) => r.id === a.id) &&
+        !view.unavailable?.includes(a.name),
+    ),
+  ];
 }
 export type Selection = {
   variant?: Variant;
@@ -42,9 +40,12 @@ export function tiered(step: Step) {
 export function preview(view: View, step: Step, selection: Selection = {}) {
   const { input } = view;
   const { variant = "Base", remove, ids = [], edge } = selection;
-  const custom = view.actions?.find((a) => a.id === step);
-  const rule = custom ?? actions.find((r) => r.id === step);
+  const custom = selectedProgram(view, step, variant);
+  const rule =
+    custom ??
+    actions.find((r) => r.id === step && !rolls.some((t) => t.id === step));
   const currency =
+    custom?.name ??
     (variant === "Base" ? "" : variant + " ") + (rule?.name ?? "");
   const before = input?.installed ?? [];
   const after = [...before];
@@ -137,7 +138,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
           occupied,
           tiers,
           tags: activeTags,
-          rarity: add === "exalt" ? "Rare" : input.rarity,
+          rarity:
+            step === "chaos" || step === "alchemy" ? "Rare" : input.rarity,
         },
       },
       add,

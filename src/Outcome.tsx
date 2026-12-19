@@ -9,7 +9,7 @@ import {
   type Selection,
 } from "./preview";
 import type { Snapshot } from "./sessions";
-import { initialAction, type View } from "./actionPools";
+import { selectedProgram, initialAction, type View } from "./actionPools";
 
 export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const display = usePriceDisplay();
@@ -27,9 +27,9 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
   const step = available.find((a) => a.id === selected)?.id ?? available[0]?.id;
   if (!step) return null;
   const p = preview(view, step, sel);
-  const names = view.actions
-    ?.find((a) => a.id === step)
-    ?.inputs.map((i) => i.name) ?? [p.currency];
+  const names = selectedProgram(view, step, sel.variant)?.inputs.map(
+    (i) => i.name,
+  ) ?? [p.currency];
   const price = cost(names, snap.costs);
   const ids = sel.ids ?? [];
   const choices = p.choices.filter((t) =>
@@ -51,7 +51,7 @@ export function Outcome({ snap, view }: { snap: Snapshot; view: View }) {
         <select
           value={step}
           onChange={(e) => {
-            choose(e.target.value as Step);
+            choose(e.target.value);
             reset({});
           }}
         >

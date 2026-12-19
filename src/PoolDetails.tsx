@@ -4,8 +4,7 @@ import {
   actionPool,
   initialAction,
   chance,
-  rolls,
-  legalPrograms,
+  rollOptions,
   type Odds,
   type View,
 } from "./actionPools";
@@ -45,20 +44,11 @@ function Inspector({ pool, bench }: { pool: View; bench: boolean }) {
   const [search, filter] = useState("");
   const [group, target] = useState("");
   const [minimum, threshold] = useState("");
-  const custom = legalPrograms(pool)
-    .filter((a) => a.id === a.program.id && !a.program.rescan)
-    .map((a) => a.program);
-  const list = [
-    ...rolls.filter(
-      (r) =>
-        !pool.actions || pool.actions.some((a) => a.id === "action:" + r.id),
-    ),
-    ...custom,
-  ].filter((r) => r.from === input.rarity);
+  const list = rollOptions(pool).filter((r) => r.from === input.rarity);
   const rule = list.find((r) => r.id === selected) ?? list[0];
   if (!rule) return <p>No available addition for this item.</p>;
   const action = rule.id;
-  const roll = actionPool(pool, action, variant);
+  const roll = actionPool(pool, action, rule.custom ? "Base" : variant);
   const groups = [...new Set(input.tiers.map((t) => t.group))].sort();
   const match = (t: Tier) =>
     (!group || t.group === group) &&
@@ -96,7 +86,7 @@ function Inspector({ pool, bench }: { pool: View; bench: boolean }) {
         ))}
       </div>
       <div className="roll-picks">
-        {!custom.includes(rule as (typeof custom)[number]) &&
+        {!rule.custom &&
           (["Base", "Greater", "Perfect"] as const).map((v) => (
             <button
               key={v}

@@ -58,11 +58,6 @@ export function discover(
       .filter((a) => a.search)
       .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity));
     for (const action of actions) {
-      if (
-        action.essence &&
-        (!action.essence.targets.includes(c.goal) || c.floor > 0)
-      )
-        continue;
       if (++work > 60 || cancelled()) {
         limited = true;
         break search;
@@ -89,7 +84,7 @@ export function discover(
 
           paths.push({
             floor: action.program?.floor ?? 0,
-            guaranteed: !!action.essence && steps.length === 0,
+            guaranteed: action.search === "guaranteed" && steps.length === 0,
             first: id,
             steps: route,
             cost: next.spent,

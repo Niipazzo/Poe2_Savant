@@ -1,3 +1,6 @@
+import { openStorage } from "../src/storage";
+import { marketBook } from "../src/market";
+import { resolve } from "node:path";
 import { evaluateEvidence } from "../src/evidence";
 import { it, expect } from "vitest";
 import { seed, resolveKnowledge } from "../src/knowledge";
@@ -63,6 +66,7 @@ function fixture() {
     return open();
   }
   return {
+    home,
     initial,
     rows,
     open,
@@ -184,4 +188,55 @@ it("cascades tag retirement without losing unrelated facts", () => {
   expect(active.pool.mods.some((m) => m.tags.includes("speed"))).toBe(false);
   expect(active.book.mods.length).toBeGreaterThan(0);
   expect(active.currencies).toEqual(currencies);
+});
+
+it("activates a new action and manual price then retires it without touching history @smoke", async () => {
+  const f = fixture();
+  const db = await openStorage(
+    join(f.home, "history.sqlite"),
+    resolve("dist/storage-worker.js"),
+  );
+  try {
+    const rows = f.rows();
+    const id = "action:fixture";
+    rows.push(
+      { kind: "currency", id: "dust", name: "Dawn Dust", requires: [] },
+      {
+        id,
+        kind: "action",
+        name: "Dawn Rite",
+        from: "Normal",
+        requires: [],
+        costs: ["dust", "dust"],
+        conditions: { level: 1, categories: [], tags: [] },
+        effects: [
+          { op: "rarity", value: "Magic" },
+          { op: "add", value: 0 },
+        ],
+      },
+    );
+    expect(f.apply({}, rows).status).toBe("Activated");
+    const active = f.open();
+    expect(
+      active.actions.find((a) => a.id === id)?.inputs.map((i) => i.name),
+    ).toEqual(["Dawn Dust", "Dawn Dust"]);
+    const scope = {
+      league: release.league,
+      patch: release.patch,
+      unit: "Ex" as const,
+    };
+    const market = marketBook(db, release, active);
+    await market.save(scope, null, {
+      kind: "rates",
+      raw: "Dawn Dust,3,Ex",
+      source: "manual",
+    });
+    expect((await market.read(scope, null)).costs["Dawn Dust"]).toBe(3);
+    f.apply({ remove: [{ id, reason: "deprecated" }] });
+    expect(f.open().actions.some((a) => a.id === id)).toBe(false);
+    expect(await db.rates(scope.league, scope.patch)).toHaveLength(1);
+  } finally {
+    await db.close();
+    f.close();
+  }
 });

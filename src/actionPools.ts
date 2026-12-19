@@ -41,14 +41,44 @@ export function scopeBlock(pool: View) {
     ? "Unverified restriction · " + input.restriction
     : "";
 }
+export function selectedProgram(
+  view: View,
+  id: string,
+  variant: Variant = "Base",
+) {
+  return (view.actions ?? defaultPrograms).find(
+    (a) => a.id === id || a.id === actionKey(id, variant),
+  );
+}
+export function rollOptions(view: View) {
+  return (view.actions ?? defaultPrograms)
+    .filter(
+      (p) =>
+        !p.rescan && !p.inputs.some((i) => view.unavailable?.includes(i.name)),
+    )
+    .flatMap((program) => {
+      const id = selectionId(program);
+      if (id !== program.id && id.includes(":")) return [];
+      return [{ ...program, id, custom: id === program.id }];
+    });
+}
+export function guidanceActions(view: View) {
+  return legalPrograms(view)
+    .filter((a) => !a.program.rescan)
+    .map(({ id, program: { name, from, to } }) => ({
+      id,
+      name,
+      from,
+      to,
+      revision: 1,
+    }));
+}
 export function actionPool(
   pool: View,
   action: string,
   variant: Variant = "Base",
 ) {
-  const program = (pool.actions ?? defaultPrograms).find(
-    (a) => a.id === actionKey(action, variant) || a.id === action,
-  );
+  const program = selectedProgram(pool, action, variant);
   return programPool(pool, program, action, variant);
 }
 function programPool(
@@ -103,6 +133,8 @@ function programPool(
   const max = program.to === "Magic" ? 1 : input.category === "Jewels" ? 2 : 3;
   open.Prefix = max - input.occupied.Prefix;
   open.Suffix = max - input.occupied.Suffix;
+  if (open.Prefix < 0 || open.Suffix < 0)
+    return result("Existing affixes exceed capacity.");
   if (!open.Prefix && !open.Suffix) return result("Both affix sides are full.");
   for (const tier of input.tiers) {
     const reason =

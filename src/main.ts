@@ -1,4 +1,4 @@
-import { legalPrograms } from "./actionPools";
+import { guidanceActions } from "./actionPools";
 import { release } from "./gameContext";
 import { loadKnowledge } from "./knowledgeStore";
 import { captureRates } from "./captureRates";
@@ -1026,9 +1026,7 @@ async function start() {
     if (!rollView || scope.error) return scope;
     return {
       ...scope,
-      legalActions: legalPrograms(rollView)
-        .filter((a) => !a.program.rescan)
-        .map((a) => a.id),
+      legalActions: guidanceActions(rollView),
     };
   }
   function prepareInspection(result: Equipment) {

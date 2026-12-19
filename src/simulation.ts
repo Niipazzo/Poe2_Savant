@@ -200,7 +200,9 @@ export function choices(c: Config, s: State) {
             " · " +
             e.effect,
           essence: e,
-          search: "guaranteed",
+          ...(e.targets.includes(c.goal) && c.floor === 0
+            ? { search: "guaranteed" as const }
+            : {}),
         });
       }
     }
@@ -298,14 +300,13 @@ function guidance(c: Config, s: State) {
     return "Keep the target roll";
   if (s.installed.some((t) => t.group === c.goal))
     return "Keep partial roll or inspect removal risk";
-  if (s.rarity === "Normal") return "Transmute";
-  if (s.rarity === "Magic")
-    return s.installed.length === 1 ? "Augment or reassess" : "Regal or stop";
+  if (s.rarity !== "Rare")
+    return "Compare eligible actions or keep this result";
   const side = c.view.input?.tiers.find((t) => t.group === c.goal)?.side;
   return side &&
     s.installed.filter((t) => t.side === side).length <
       (c.view.input?.category === "Jewels" ? 2 : 3)
-    ? "Check Exalted Orb outcomes"
+    ? "Compare eligible additions"
     : "Target side full · stop or inspect removal risk";
 }
 export function expand(
