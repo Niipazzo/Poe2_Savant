@@ -446,6 +446,29 @@ export function expand(
     if (mode === "remove" || mode === "replace") {
       s.installed.forEach((t, remove) => {
         const p = preview(view, action.id, { remove });
+        if (action.program?.change?.sequential) {
+          for (const choice of p.choices) {
+            const result = preview(view, action.id, {
+              remove,
+              ids: [choice.id],
+            });
+            if (result.used)
+              push(
+                "Replace " + t.name + " with " + choice.name,
+                choice.group === c.goal ? "Hit" : "Recovery",
+                {
+                  stop,
+                  installed: result.after,
+                  original: [
+                    ...s.original.filter((_, k) => k !== remove),
+                    null,
+                  ],
+                },
+                null,
+              );
+          }
+          return;
+        }
         if (mode === "remove" ? p.used : p.choices.length)
           push(
             "Lose " + t.name,

@@ -28,6 +28,7 @@ export function plans(view: View) {
       });
     }
   for (const { program, pool } of legalPrograms(view)) {
+    if (program.change || program.rescan) continue;
     const name = program.name;
     for (const group of new Set(
       pool.rows

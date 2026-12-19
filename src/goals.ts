@@ -6,6 +6,7 @@ export function resolveGoals(view: View, personal?: Personal | null) {
   const routes: { id: string; groups: string[]; inputs: string[] }[] = [];
   if (!view.preview && view.input) {
     for (const { program, pool } of legalPrograms(view)) {
+      if (program.change || program.rescan) continue;
       const groups = [
         ...new Set(
           pool.rows

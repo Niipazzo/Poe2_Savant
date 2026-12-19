@@ -97,7 +97,7 @@ export function changeTargets(
     return installed.some((t) => t.bounds.length !== 1 || t.lines.length !== 1)
       ? []
       : installed.filter((t) => t.bounds[0]![0] !== t.bounds[0]![1]);
-  if (mode === "replace" && rarity !== "Rare") return [];
+  if (mode === "replace" && !change.sequential && rarity !== "Rare") return [];
   if (installed.length < 2 || installed.some((t) => t.adds.length)) return [];
   return installed.filter((t) => !side || t.side === side);
 }
@@ -154,6 +154,17 @@ function programPool(
     return result("Requires " + program.from + " equipment.");
   if (input.level < floor)
     return result("Requires item level " + floor + " or higher.");
+  if (program.change?.sequential) {
+    const targets = changeTargets(input, program.change, program.side);
+    if (!targets.length) return result("No eligible removal.");
+    for (const removed of targets) {
+      const choices = replacementChoices(pool, program, removed);
+      if (!choices.length)
+        return result("No verified replacement after removal.");
+      for (const t of choices) if (!rows.includes(t)) rows.push(t);
+    }
+    return result();
+  }
   if (program.change)
     return result(
       changeTargets(input, program.change, program.side).length
@@ -363,4 +374,36 @@ export function initialAction(rarity: string, occupied: number): Action {
       : occupied < 2
         ? "augment"
         : "regal";
+}
+
+export function replacementChoices(
+  view: View,
+  program: Program,
+  removed: Tier,
+): Tier[] {
+  const input = view.input;
+  if (
+    !input ||
+    !program.change ||
+    !changeTargets(input, program.change, program.side).includes(removed)
+  )
+    return [];
+  const installed = input.installed.filter((t) => t !== removed);
+  const occupied = { ...input.occupied };
+  occupied[removed.side]--;
+  const addition = { ...program };
+  delete addition.change;
+  const next = programPool(
+    {
+      ...view,
+      input: { ...input, installed, occupied },
+      blocked: installed.map((t) => t.group),
+    },
+    addition,
+    program.id,
+    "Base",
+  );
+  return next.reason
+    ? []
+    : next.rows.filter((t) => t.adds.every((tag) => input.tags.includes(tag)));
 }

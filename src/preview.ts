@@ -1,6 +1,7 @@
 import { excluded } from "./identities";
 import {
   changeTargets,
+  replacementChoices,
   selectedProgram,
   rollOptions,
   actionPool,
@@ -127,6 +128,18 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       !before[remove]
     )
       return result("Choose the affix that was removed.");
+    if (custom?.change?.sequential) {
+      const options = replacementChoices(view, custom, before[remove]!);
+      if (!ids.length) return result("Choose a replacement.", options);
+      const selected = options.find((t) => t.id === ids[0]);
+      if (ids.length !== 1 || !selected)
+        return result("Ineligible replacement.");
+      after.splice(remove, 1);
+      originalIndices.splice(remove, 1);
+      after.push(selected);
+      originalIndices.push(null);
+      return result();
+    }
     after.splice(remove, 1);
     originalIndices.splice(remove, 1);
     const tags = new Set([...input.baseTags, ...after.flatMap((t) => t.adds)]);

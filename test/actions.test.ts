@@ -306,3 +306,35 @@ it.each(["remove", "replace", "reroll", "catalyst"])(
     }
   },
 );
+
+it("resolves a constrained replacement on the intermediate item and spends once", () => {
+  const magic = parseItem(route.pair);
+  if (magic.status !== "Item") throw Error();
+  const input = resolvePool([reference], magic, release);
+  const row = {
+    ...action,
+    from: "Magic",
+    effects: [
+      { op: "side", value: "Prefix" },
+      { op: "remove", value: "any" },
+      { op: "force", value: "IncreasedLife" },
+    ],
+  };
+  const { c } = setup([], row);
+  const view = { ...c.view, ...input };
+  const config = { ...c, view };
+  const remove = input.input!.installed.findIndex((t) => t.side === "Prefix");
+  const p = preview(view, row.id, { remove });
+  expect(p.choices.length).toBeGreaterThan(0);
+  expect(p.choices.every((t) => t.group === "IncreasedLife")).toBe(true);
+  expect(preview(view, row.id, { remove: 1 - remove }).used).toBe(0);
+  const page = expand(config, startTree(config), row.id);
+  expect(page.branches.length).toBe(p.choices.length);
+  for (const b of page.branches) {
+    expect(b.state.spent).toBe(6);
+    expect(b.state.installed.at(-1)?.group).toBe("IncreasedLife");
+    expect(b.state.stop).toBeTruthy();
+    expect(b.state.mass).toBeNull();
+  }
+  expect(plans(view).some((p) => p.name === action.name)).toBe(false);
+});

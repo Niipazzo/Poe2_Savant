@@ -610,7 +610,9 @@ export function techniques(
     const changed =
       program.change && changeTargets(input, program.change, program.side);
     const effect = program.change
-      ? "Check " + program.change.mode + " · " + program.change.target
+      ? program.change.sequential
+        ? "Replace after removal · " + (program.force ?? "eligible modifier")
+        : "Check " + program.change.mode + " · " + program.change.target
       : program.force
         ? "Guaranteed " + program.force
         : (program.rescan ??

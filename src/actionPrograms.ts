@@ -91,7 +91,7 @@ export type Program = Pick<
   floor: number;
   side?: "Prefix" | "Suffix";
   force?: string;
-  change?: { mode: Change; target: string };
+  change?: { mode: Change; target: string; sequential?: boolean };
   rescan?: string;
 };
 export function compileAction(
@@ -113,9 +113,16 @@ export function compileAction(
   let terminal = false;
   for (const effect of d.effects) {
     const handler = registry.get(effect.op);
-    if (!handler || terminal)
+    const sequence =
+      terminal &&
+      plan.change?.mode === "remove" &&
+      (effect.op === "force" || effect.op === "add");
+    if (!handler || (terminal && !sequence))
       throw Error("Unsupported or unreachable operation " + effect.op);
     const instruction = handler(effect.value);
+    if (sequence && plan.change) {
+      plan.change = { ...plan.change, mode: "replace", sequential: true };
+    }
     switch (instruction.kind) {
       case "rarity":
         if (plan.to !== from || from === "Rare" || from === instruction.to)
