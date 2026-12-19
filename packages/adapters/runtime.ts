@@ -37,6 +37,7 @@ import { activeKey, sessionRows, type Session } from "../../src/sessions";
 import { currencyService } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
+import { captureRates } from "../../src/captureRates";
 import { marketAvailable } from "../../src/market";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -566,6 +567,22 @@ export async function createRuntime(
   }, 30000);
   return {
     read: clientState,
+    evidenceHome,
+    refreshEstimate,
+    async captureContext() {
+      const scope = currentMarket(),
+        at = Date.now();
+      if (!marketAvailable(game) || !scope.league)
+        throw Error("Verify game and league");
+      const data = await market.read(scope, null);
+      return {
+        league: scope.league,
+        patch: scope.patch,
+        at,
+        rates: captureRates(data, at),
+        ...(data.ledger ? { ledger: data.ledger } : {}),
+      };
+    },
     acquisition: () => active.acquisition,
     dispatch,
     async close() {

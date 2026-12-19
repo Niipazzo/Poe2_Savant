@@ -117,7 +117,7 @@ export function Sessions({ state: s, send }: ScreenProps) {
                     const f = new FormData(e.currentTarget);
                     step({
                       op: "confirm",
-                      currency: String(f.get("currency")),
+                      currency: f.get("currency") as string,
                       quantity: Number(f.get("qty")),
                       cost: f.get("cost") ? Number(f.get("cost")) : null,
                       explicit: true,

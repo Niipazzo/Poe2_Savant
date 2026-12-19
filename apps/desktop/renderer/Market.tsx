@@ -40,7 +40,7 @@ export function Market({ state: s, send }: ScreenProps) {
               op: "quote",
               amount: Number(f.get("amount")),
               from,
-              to: String(f.get("to")),
+              to: f.get("to") as string,
             });
           }}
         >
@@ -143,7 +143,7 @@ export function Market({ state: s, send }: ScreenProps) {
                 void send({
                   ...base,
                   op: "rates",
-                  raw: String(new FormData(e.currentTarget).get("raw")),
+                  raw: new FormData(e.currentTarget).get("raw") as string,
                 });
               }}
             >
@@ -254,9 +254,9 @@ function Evidence({ state: s, send }: ScreenProps) {
               Request,
               { op: "record" }
             >["purpose"],
-            currency: String(f.get("currency")),
+            currency: f.get("currency") as string,
             value: Number(f.get("value")),
-            note: String(f.get("note")),
+            note: f.get("note") as string,
             ...(prior ? { corrects: prior.id } : {}),
           });
         }}

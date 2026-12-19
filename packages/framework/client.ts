@@ -37,6 +37,24 @@ const step = z.discriminatedUnion("op", [
   }),
 ]);
 const command = z.discriminatedUnion("op", [
+  z.strictObject({
+    ...scoped,
+    op: z.literal("capture"),
+    command: z.union([
+      z.null(),
+      z.strictObject({ enable: z.boolean() }),
+      z.strictObject({ remove: z.int().positive() }),
+      z.strictObject({
+        edit: z.int().positive(),
+        name: text,
+        base: text,
+        level: z.int().positive(),
+        amount: z.number().positive(),
+        unit: text,
+        mods: z.array(text).min(1).max(24),
+      }),
+    ]),
+  }),
   z.strictObject({ ...scoped, op: z.literal("preview") }),
   z.strictObject({
     ...scoped,
@@ -237,6 +255,27 @@ export type Receipt = {
   }[];
 };
 export type ClientState = {
+  capture?: {
+    enabled: boolean;
+    busy: boolean;
+    status: string;
+    rows: {
+      id: number;
+      name: string;
+      base: string;
+      level: number;
+      amount: number;
+      unit: string;
+      mods: string[];
+      at: number;
+      league: string;
+      patch: string;
+      seen: number;
+      grade: string;
+      pending: boolean;
+      reasons: string[];
+    }[];
+  };
   review: null | {
     changes: string[];
     digest: string;

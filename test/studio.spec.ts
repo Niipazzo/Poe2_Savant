@@ -60,6 +60,36 @@ test("workspace activation and isolation @e2e", async () => {
     await expect(page.locator("[data-verdict]")).toHaveCount(0);
     expect(app.windows()).toHaveLength(1);
     expect(await page.evaluate(() => "savant" in window)).toBe(false);
+    for (const name of [
+      "Crafting",
+      "Sessions",
+      "Market",
+      "Capture",
+      "Settings",
+    ]) {
+      await page
+        .getByRole("navigation")
+        .getByRole("button", { name, exact: true })
+        .click();
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+      if (name === "Capture") {
+        await expect(page.getByText("Disabled", { exact: true })).toBeVisible();
+        await page.getByText("Enable Alt+5").click();
+        await expect(page.getByText("Alt+5 unavailable")).toBeVisible();
+      }
+    }
+    await page.getByText("Preview saved overlay").click();
+    const compact = () =>
+      app.windows().find((w) => w.url().endsWith("#compact"));
+    await expect.poll(() => !!compact()).toBe(true);
+    expect(
+      await compact()!.evaluate(() =>
+        window.studio.request({ version: 1, op: "check" }),
+      ),
+    ).toMatchObject({ ok: false });
+    await compact()!.getByText("Dismiss").click();
     await page.close();
     await app.evaluate(({ app }) => {
       app.emit("second-instance", {}, [], "", {});
