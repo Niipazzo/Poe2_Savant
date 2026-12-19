@@ -112,7 +112,13 @@ const entity = z.discriminatedUnion("kind", [
     costs: strings.min(1).max(32),
     coverage: z.strictObject({ source: text, ids: strings.min(1) }).optional(),
     effects: z
-      .array(z.strictObject({ op: text, value: z.union([text, z.number()]) }))
+      .array(
+        z.strictObject({
+          op: text.regex(/^[a-z][a-z0-9._-]*$/i),
+          version: z.int().positive().optional(),
+          value: z.union([text, z.number()]),
+        }),
+      )
       .min(1)
       .max(8),
   }),

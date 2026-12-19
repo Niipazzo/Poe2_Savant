@@ -408,3 +408,24 @@ it("requires a declared transition to leave a standard state for a custom rarity
   ).toBe(true);
   expect(permits({ category: "Boots" }, "Rare", "Tempered")).toBe(false);
 });
+
+it("validates the requested handler version before returning any catalogue", () => {
+  const versioned = (version: number) => ({
+    ...action,
+    effects: action.effects.map((e) => ({ ...e, version })),
+  });
+  expect(() => setup([], versioned(2))).toThrow(/Unsupported/);
+  expect(() => setup([], versioned(1))).not.toThrow();
+  const registry = new Map(operations);
+  registry.set("add@2", operations.get("add")!);
+  expect(() => setup([], versioned(2), registry)).toThrow(/rarity@2/);
+  registry.set("rarity@2", operations.get("rarity")!);
+  expect(() => setup([], versioned(2), registry)).not.toThrow();
+  expect(() =>
+    setup(
+      [],
+      { ...versioned(2), effects: [{ op: "add@2", value: 0 }] },
+      registry,
+    ),
+  ).toThrow();
+});

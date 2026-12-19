@@ -4,7 +4,11 @@ export const rolls = [
   { id: "exalt", name: "Exalted Orb", from: "Rare", to: "Rare" },
 ] as const;
 type Rarity = string;
-type Effect = { op: string; value: string | number };
+type Effect = {
+  op: string;
+  version?: number | undefined;
+  value: string | number;
+};
 type Coverage = { source: string; ids: string[] };
 export type Definition = {
   coverage?: Coverage | undefined;
@@ -117,13 +121,16 @@ export function compileAction(
   };
   let terminal = false;
   for (const effect of d.effects) {
-    const handler = registry.get(effect.op);
+    // An unversioned record is permanently v1, never the latest installed handler.
+    const version = effect.version ?? 1;
+    const key = version === 1 ? effect.op : effect.op + "@" + version;
+    const handler = registry.get(key);
     const sequence =
       terminal &&
       plan.change?.mode === "remove" &&
       (effect.op === "force" || effect.op === "add");
     if (!handler || (terminal && !sequence))
-      throw Error("Unsupported or unreachable operation " + effect.op);
+      throw Error("Unsupported or unreachable operation " + key);
     const instruction = handler(effect.value);
     if (sequence && plan.change) {
       plan.change = { ...plan.change, mode: "replace", sequential: true };
