@@ -151,7 +151,7 @@ Apply the relevant checks to each [task](backlog.md). Keep [baseline controls](#
 
 ## Audit regression cases
 
-These are required checks for the [audit follow-ups](backlog.md#audit-follow-ups). The two observed failures at 59d7137 are open until verified against a fix.
+These are required checks for the [audit follow-ups](backlog.md#audit-follow-ups). Keep the [two regressions reproduced at 59d7137](decision-verification.md#valuation-and-retirement) in the suite.
 
 | Case | Independent expectation |
 | --- | --- |

@@ -2,6 +2,15 @@
 
 Work on dev for [#157–169](backlog.md) follows [ADR 0013](adr/0013-decision-ownership.md). All inputs below were synthetic. No player accounts, live providers or gameplay were used.
 
+## Valuation and retirement
+
+At 59d7137 a 10% fee created a false disagreement and the retirement preview missed two builds. Commits 6d0047c and d0bb89f address #170 and #171.
+
+- test/auditDecisions.test.ts compares the public and local decisions for a sale and estimate of 40. Deducting 4 once yields 36. A gross estimate of 36 still conflicts with a sale of 40. Corrections, listings and exchange evidence exercise the boundaries.
+- The same suite compares release review with resolved builds. Removing all nine IncreasedLife facts disables Echo runner and Plain runner. Partial loss or an IncreasedMana alternative retains eligibility. Unconfirmed omission stays unresolved.
+- test/activeKnowledge.test.ts checks the named preview, approval and rollback with both retained and physically removed records. Confirmed withdrawals survive rollback. Retired group names permit validation of historical references only.
+- The independent client and Windows replay use matching evidence in the currency replacement case. Broader adverse evidence comparisons remain under #174.
+
 ## Observations
 
 | Issues | Evidence |

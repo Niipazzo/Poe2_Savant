@@ -1,5 +1,13 @@
 # Public runtime
 
+## Evidence and retirement
+
+For valueMarket, supply gross amounts. When units differ, pass the optional sixth argument with scope, units and snapshot. Only trusted conversions can support a price. Compare current sales and As-is estimates before deducting fees. Listings cannot settle a disagreement.
+
+Read compareRelease().impact for the dependency path, status and surviving alternatives. The affected list remains available for clients that need only IDs. Investigate unresolved omissions before approval. A disabled build has lost a required option. An affected build can still qualify.
+
+## Running the client
+
 Run npm run verify:client -- ABSOLUTE_TEMP_DIRECTORY to compile a TypeScript consumer outside the source tree, run two independent starts, replay 15 ordinary and 15 extended cases and exercise a catalogue without Ex. Run npm run sdk -- ABSOLUTE_OUTPUT_DIRECTORY to emit the private ESM package. Use Node 24. See tools/example.mjs for the minimal consumer.
 
 Open one client per profile using openClient({root}). The root is a local application data directory. The runtime owns PoE2Savant beneath it. Each Node client isolates startup in a worker. Always await close. Supply replay only for an isolated savant-replay- directory with synthetic Steam manifests. Replay denies live refresh.
