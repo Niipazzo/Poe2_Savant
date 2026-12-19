@@ -28,6 +28,14 @@ it("converts new identities directly, in reverse and via a common intermediate w
   expect(graph.convert(Number.MAX_VALUE, "a", "b", scope.at)).toBeNull();
 });
 it("never trusts mixed, missing, stale, thin, conflicting or future evidence", () => {
+  expect(
+    book(pair("a", "b", 2, 100), pair("b", "c", 10, 50)).convert(
+      1,
+      "a",
+      "c",
+      scope.at,
+    ),
+  ).toMatchObject({ confidence: "Thin", trusted: false, liquidity: 0.2 });
   const ab = pair("a", "b"),
     bc = pair("b", "c");
   for (const bad of [

@@ -620,10 +620,12 @@ Item Level: 80
       });
       expect((await book.read(scope, null)).costs[name]).toBe(99);
       expect(compareAsks(item, ctx, rows, at + 1).current?.median).toBe(12);
+      expect(capturedAmount(ctx, 11, "Regal")).toBeNull();
       expect(capturedAmount({ ...ctx, rates: [] }, 1, "Regal")).toBeNull();
       for (const change of [
         { at: at + 1 },
         { expiresAt: at },
+        { at: at - 3600000 },
         { trusted: false },
       ]) {
         expect(

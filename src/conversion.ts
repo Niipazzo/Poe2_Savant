@@ -131,7 +131,7 @@ export function currencyBook(
       ? "Reference"
       : high && low && high.price > low.price * 1.2
         ? "Conflict"
-        : selected.thin
+        : selected.thin || amount > selected.capacity
           ? "Thin"
           : routes.length === 1
             ? "Single route"
@@ -162,10 +162,9 @@ export function staleRate(
   feed: { failed: boolean; staleAt: number } | null | undefined,
   now: number,
 ) {
-  if (!(rate.at >= 0 && rate.at <= now) || rate.source.includes("Stale"))
-    return true;
+  if (!fresh(rate.at, now) || rate.source.includes("Stale")) return true;
   if (rate.source === "GGG" && feed) return feed.failed || now >= feed.staleAt;
-  return !fresh(rate.at, now);
+  return false;
 }
 
 export function supportedConfidence(value: string | undefined) {

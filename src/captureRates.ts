@@ -28,7 +28,7 @@ export function captureRates(
     if (!supported.has(r.name) || seen.has(r.name)) continue;
     seen.add(r.name);
     const { name, price, currency, source, at } = r;
-    const confidence = data.quotes.find((q) => q.name === name)?.confidence;
+    const quote = data.quotes.find((q) => q.name === name);
     const trusted =
       !staleRate(r, data.feed, now) &&
       (source === "manual" ||
@@ -36,7 +36,9 @@ export function captureRates(
         (source === "GGG" &&
           !!data.feed &&
           !data.feed.legacy &&
-          supportedConfidence(confidence)));
+          supportedConfidence(quote?.confidence) &&
+          quote?.liquidity != null &&
+          quote.liquidity >= 1));
     result.push({
       name,
       price,
@@ -45,7 +47,7 @@ export function captureRates(
       at,
       trusted,
       ...(source === "GGG" && data.feed
-        ? { expiresAt: data.feed.staleAt }
+        ? { expiresAt: data.feed.staleAt, liquidity: quote?.liquidity ?? 0 }
         : {}),
     });
   }
@@ -53,20 +55,20 @@ export function captureRates(
 }
 export function capturedAmount(ctx: Context, amount: number, unit: string) {
   if (unit === "Exalted") return exchangeAmount(amount, 1);
-  function rate(name: string) {
+  function rate(name: string, quantity: number) {
     const rows = ctx.rates?.filter((r) => r.name === name);
     const r = rows?.[0];
     if (
       !r ||
       rows.length !== 1 ||
-      (r.source === "GGG"
-        ? !(
-            r.at >= 0 &&
-            r.at <= ctx.at &&
-            r.expiresAt !== undefined &&
-            ctx.at < r.expiresAt
-          )
-        : !fresh(r.at, ctx.at)) ||
+      !fresh(r.at, ctx.at) ||
+      (r.source === "GGG" &&
+        !(
+          r.expiresAt !== undefined &&
+          ctx.at < r.expiresAt &&
+          r.liquidity !== undefined &&
+          quantity <= r.liquidity
+        )) ||
       r.trusted === false ||
       !(
         r.source === "manual" ||
@@ -77,11 +79,11 @@ export function capturedAmount(ctx: Context, amount: number, unit: string) {
       return;
     return r;
   }
-  const source = rate(currency(unit));
+  const source = rate(currency(unit), amount);
   if (!source) return null;
   if (source.currency === "Ex") return exchangeAmount(amount, source.price);
   if (source.currency !== "Div") return null;
-  const div = rate("Divine Orb");
+  const div = rate("Divine Orb", amount * source.price);
   if (
     !div ||
     div.currency !== "Ex" ||

@@ -16,6 +16,7 @@ export type MarketQuote = {
   id: string;
   name: string;
   units: number | null;
+  liquidity?: number | null;
   price: number | null;
   routes: Route[];
   confidence: Confidence;
@@ -49,6 +50,7 @@ export function projectBook(
       id,
       name: names.get(id) ?? id,
       units,
+      liquidity: q?.liquidity ?? null,
       price: q?.price ?? null,
       routes: q?.routes ?? [],
       confidence: q?.confidence ?? "Unpriced",
