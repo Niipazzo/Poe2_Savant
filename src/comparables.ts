@@ -1,3 +1,4 @@
+import { capturedAmount } from "./captureRates";
 import { reviewState, type Evidence } from "./capture";
 import type { Equipment } from "./crafting";
 const canon = (s: string) =>
@@ -28,7 +29,6 @@ export function compareAsks(
   scope: { league: string; patch: string },
   rows: Evidence[],
   now: number,
-  rates: Record<string, number | null>,
 ): Comparison {
   const out: Comparison = { current: null, added: {} };
   if (
@@ -63,25 +63,8 @@ export function compareAsks(
       row.mods.length > item.mods.length + 1
     )
       continue;
-    const rate =
-      row.unit === "Exalted"
-        ? 1
-        : rates[
-            (
-              {
-                Alchemy: "Orb of Alchemy",
-                Annulment: "Orb of Annulment",
-                Mirror: "Mirror of Kalandra",
-              } as Record<string, string>
-            )[row.unit] ?? row.unit + " Orb"
-          ];
-    if (
-      !rate ||
-      rate <= 0 ||
-      !Number.isFinite(rate * row.amount) ||
-      row.amount <= 0
-    )
-      continue;
+    const price = capturedAmount(ctx, row.amount, row.unit);
+    if (price === null || price <= 0) continue;
     const rest = row.mods.map((m, i) => ({
       line: canon(m),
       side: row.tiers[i]?.[0]?.toUpperCase(),
@@ -110,7 +93,7 @@ export function compareAsks(
       row.mods.map(canon).sort(),
     ]);
     if (!bucket.has(fingerprint) || bucket.get(fingerprint)!.at < ctx.at)
-      bucket.set(fingerprint, { price: rate * row.amount, at: ctx.at });
+      bucket.set(fingerprint, { price, at: ctx.at });
     buckets.set(key, bucket);
   }
   for (const [key, bucket] of buckets) {

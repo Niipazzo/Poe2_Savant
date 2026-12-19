@@ -90,7 +90,13 @@ function readMarkets(data: unknown, end: number) {
 export function parseOverview(data: unknown, end: number) {
   const group = readMarkets(data, end).get(exchangeLeague);
   if (!group) throw Error("Missing league");
-  return projectPrices(priceMarkets([...group.values()]));
+  return projectPrices(
+    priceMarkets(
+      [...group.values()],
+      {},
+      { league: exchangeLeague, at: end * 1000 },
+    ),
+  );
 }
 export function projectPrices(quotes: MarketQuote[]): Price[] {
   return quotes.flatMap(({ name, price }) =>
@@ -166,7 +172,9 @@ async function importHour(
         { kind: "digest", id: "poe2:" + at + ":" + league, league, at, pairs },
       );
     }
-    const prices: Feed["prices"] = projectPrices(priceMarkets(pairs));
+    const prices: Feed["prices"] = projectPrices(
+      priceMarkets(pairs, {}, { league, at }),
+    );
     const current = new Set(prices.map((p) => p.name));
     for (const p of prior?.prices ?? [])
       if (prior && !current.has(p.name))

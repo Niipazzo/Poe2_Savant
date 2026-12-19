@@ -1,3 +1,4 @@
+import { exchangeAmount, staleRate } from "./conversion";
 import { convert, currencyPrice, type Unit } from "./prices";
 import type { MarketEvidence as MarketData } from "./marketEvidence";
 
@@ -14,16 +15,7 @@ export class PriceDisplay {
   constructor(rates?: DisplayRates) {
     this.rates = rates ?? { small: "Ex", divine: null, chaos: null };
   }
-  static isStale(
-    rate: { at: number; source: string },
-    feed: { failed: boolean; staleAt: number } | null | undefined,
-    now: number,
-  ) {
-    if (rate.source.includes("Stale")) return true;
-    if (rate.source === "GGG" && feed)
-      return feed.failed || now >= feed.staleAt;
-    return now - rate.at >= 3600000;
-  }
+  static isStale = staleRate;
   static from(
     data: Pick<MarketData, "rates" | "exchange">,
     small: SmallUnit = "Ex",
@@ -46,13 +38,9 @@ export class PriceDisplay {
     if (ex === null) return { value: n, unit: source };
     const div = convert(ex, "Ex", "Div", divine);
     if (div !== null && div >= 1) return { value: div, unit: "Div" };
-    if (
-      small === "Chaos" &&
-      chaos !== null &&
-      chaos > 0 &&
-      Number.isFinite(ex / chaos)
-    )
-      return { value: ex / chaos, unit: "Chaos" };
+    const smallAmount = exchangeAmount(ex, 1, chaos);
+    if (small === "Chaos" && smallAmount !== null)
+      return { value: smallAmount, unit: "Chaos" };
     return { value: ex, unit: "Ex" };
   }
   format(n: number | null, source: Unit | "Chaos" = "Ex", fixed = false) {

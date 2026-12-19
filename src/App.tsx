@@ -583,6 +583,7 @@ function Details({
           <h1>{result.name}</h1>
           <p role="status">
             <strong>{result.price}</strong> each{result.stale ? " · Stale" : ""}
+            {result.review ? " · " + result.review : ""}
           </p>
         </div>
       </section>

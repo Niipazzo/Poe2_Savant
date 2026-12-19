@@ -109,7 +109,6 @@ it("matches whole listings with comparable rolls and no duplicate or stale evide
       { ...ask, context: { ...ctx, patch: "other" } },
     ],
     200,
-    {},
   );
   expect(result.current).toMatchObject({
     count: 3,
@@ -117,8 +116,8 @@ it("matches whole listings with comparable rolls and no duplicate or stale evide
     low: 20,
     high: 24,
   });
-  expect(compareAsks(item, ctx, rows, 86400200, {}).current).toBeNull();
-  expect(compareAsks(item, ctx, rows.slice(0, 2), 200, {}).current).toBeNull();
+  expect(compareAsks(item, ctx, rows, 86400200).current).toBeNull();
+  expect(compareAsks(item, ctx, rows.slice(0, 2), 200).current).toBeNull();
 });
 import { outcomeTree } from "../src/returnPlans";
 it("recomputes expected spend and risk with recovery, and refuses unknown odds", () => {
@@ -183,7 +182,20 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
         const extra = i >= 3 && i < 6;
         insert.run(
           JSON.stringify({
-            context: { patch: "1.0", league: "L", at: 100 },
+            context: {
+              patch: "1.0",
+              league: "L",
+              at: 100,
+              rates: [
+                {
+                  name: "Divine Orb",
+                  currency: "Ex",
+                  source: "manual",
+                  at: 90,
+                  price: 10,
+                },
+              ],
+            },
             name: "Name " + i,
             level: item.level,
             base: i >= 6 ? "Other" : item.base,
@@ -203,10 +215,12 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
       db.close();
     }
     const scope = { league: "L", patch: "1.0" };
-    const result = localAsks(file, item, scope, 200, { "Divine Orb": 10 });
+    const result = localAsks(file, item, scope, 200);
     expect(result?.current?.median).toBe(20);
     expect(result?.added["+#% to cold resistance"]?.median).toBe(50);
-    expect(localAsks(file, item, scope, 200, {})?.current).toBeNull();
+    expect(
+      localAsks(file, item, { ...scope, league: "other" }, 200)?.current,
+    ).toBeNull();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -20,7 +20,7 @@ export type Stat = {
   ranges: [number, number][];
 };
 type Quote = { source: string; at: number };
-export type TradePair = [string, string, number, number];
+export type TradePair = import("./conversion").Pair;
 export type Feed = {
   leagues?: string[];
   pairs?: number;

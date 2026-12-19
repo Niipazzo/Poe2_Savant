@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 export const divineName = "Divine Orb";
 export const ids: Record<string, string> = {
   ModValues: divineName,
@@ -111,11 +112,10 @@ export function convert(
   to: Unit,
   rate: number | null,
 ) {
-  if (!Number.isFinite(amount) || amount < 0) return null;
-  if (from === to) return amount;
-  if (rate === null || !Number.isFinite(rate) || rate <= 0) return null;
-  const n = from === "Div" ? amount * rate : amount / rate;
-  return Number.isFinite(n) && (n > 0 || amount === 0) ? n : null;
+  if (from === to) return exchangeAmount(amount, 1);
+  return from === "Div"
+    ? exchangeAmount(amount, rate)
+    : exchangeAmount(amount, 1, rate);
 }
 export function decimal(text: string) {
   if (!/^(?:\d{1,12}(?:\.\d{1,10})?|\.\d{1,10})$/.test(text.trim()))
