@@ -269,6 +269,7 @@ export function marketBook(
     const current = new Set(computed.map((p) => p.name));
     const stored = (feed?.prices ?? []).filter(
       (p) =>
+        !knowledge?.blocked.size &&
         !current.has(p.name) &&
         !blocked(p.name) &&
         !knowledge?.retired.has(p.name),

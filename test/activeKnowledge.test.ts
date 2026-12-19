@@ -140,6 +140,7 @@ it("quarantines partial, duplicate, dangling, cyclic and unapproved imports atom
 it("keeps removals and their dependent exclusions even if a replacement fails @smoke", () => {
   const f = fixture();
   try {
+    const prior = f.snapshot().snapshot;
     const rows = f.rows();
     const mod = rows.find(
       (r) => r.kind === "modifier" && r.tier && r.definition,
@@ -156,7 +157,23 @@ it("keeps removals and their dependent exclusions even if a replacement fails @s
     expect(result.pool.mods.length).toBe(reference.mods.length - 1);
     expect(result.book.mods.length).toBe(catalogue.mods.length - 1);
     expect(result.book.bases).toEqual(catalogue.bases);
+    expect(f.apply({ rollback: prior }).status).toMatch(/Quarantined/);
+    expect(f.open().retired.has(dependent.id)).toBe(true);
   } finally {
     f.close();
   }
+});
+
+it("cascades tag retirement without losing unrelated facts", () => {
+  const rows = seed(catalogue, reference, currencies);
+  const active = resolveKnowledge(
+    rows,
+    new Set(["tag:speed"]),
+    reference,
+    "test",
+  );
+  expect(active.book.mods.some((m) => m.tags.includes("speed"))).toBe(false);
+  expect(active.pool.mods.some((m) => m.tags.includes("speed"))).toBe(false);
+  expect(active.book.mods.length).toBeGreaterThan(0);
+  expect(active.currencies).toEqual(currencies);
 });

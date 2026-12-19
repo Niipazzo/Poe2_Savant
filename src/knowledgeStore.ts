@@ -15,8 +15,8 @@ export const hash = (body: string) =>
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const review = z
   .strictObject({
-    build: z.literal(release.build),
-    patch: z.literal(release.patch),
+    build: z.string().min(1),
+    patch: z.string().min(1),
     parent: digest,
     source: z.url({ protocol: /^https$/ }),
     checked: z.iso.date(),
@@ -32,6 +32,16 @@ const review = z
     rollback: digest.optional(),
   })
   .refine((x) => !(x.replacement && x.rollback));
+const snapshot = z.strictObject({
+  build: z.literal(release.build),
+  patch: z.literal(release.patch),
+  source: z.string().min(1),
+  checked: z.iso.date(),
+  reuse: z.string().min(1),
+  origin: z.string().min(1),
+  rows: facts,
+});
+type Snapshot = z.infer<typeof snapshot>;
 function identity(row: Entity) {
   switch (row.kind) {
     case "modifier":
@@ -79,8 +89,8 @@ export function loadKnowledge(
     db.exec(
       "BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS reviews(n INTEGER PRIMARY KEY,id TEXT UNIQUE,body TEXT NOT NULL,active TEXT NOT NULL,status TEXT NOT NULL)",
     );
-    function save(rows: Entity[]) {
-      const body = JSON.stringify(rows),
+    function save(value: Snapshot) {
+      const body = JSON.stringify(value),
         id = hash(body);
       db.prepare("INSERT OR IGNORE INTO snapshots VALUES(?,?)").run(id, body);
       return id;
@@ -91,23 +101,37 @@ export function loadKnowledge(
         .get(id)?.body;
       if (typeof body !== "string" || hash(body) !== id)
         throw Error("Unavailable snapshot");
-      return facts.parse(JSON.parse(body));
+      return snapshot.parse(JSON.parse(body));
     }
     const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
     const removed = new Set<string>();
+    let last: (typeof history)[number] | undefined;
     for (const record of history) {
       if (typeof record.body !== "string" || hash(record.body) !== record.id)
         throw Error("Invalid knowledge history");
       const entry = review.parse(JSON.parse(record.body));
+      if (entry.build === release.build && entry.patch === release.patch)
+        last = record;
       for (const r of entry.remove) removed.add(r.id);
     }
-    const last = history.at(-1);
-    let rows = last ? read(String(last.active)) : seed(book, pool, registry);
-    let id = save(rows);
+
+    let current = last
+      ? read(String(last.active))
+      : snapshot.parse({
+          build: release.build,
+          patch: release.patch,
+          source: pool.source,
+          reuse: pool.reuse,
+          checked: pool.checked,
+          origin: pool.revision,
+          rows: seed(book, pool, registry),
+        });
+    let id = save(current);
+    let rows = current.rows;
     const key = () =>
       hash(JSON.stringify([release.build, id, [...removed].sort()]));
     let status = String(last?.status ?? "Bundled reference");
-    let locked = !!last;
+    let accepted = false;
     const incoming = existsSync(file("review"))
       ? readFileSync(file("review"), "utf8")
       : "";
@@ -118,7 +142,12 @@ export function loadKnowledge(
       try {
         if (hash(incoming) !== approved) throw Error("Not approved");
         const change = review.parse(JSON.parse(incoming));
-        if (change.parent !== key()) throw Error("Stale parent");
+        if (
+          change.build !== release.build ||
+          change.patch !== release.patch ||
+          change.parent !== key()
+        )
+          throw Error("Stale parent");
         const known = new Set(rows.map((row) => row.id));
         for (const r of change.remove)
           if (!known.delete(r.id) || removed.has(r.id))
@@ -128,41 +157,59 @@ export function loadKnowledge(
         status = "Confirmed exclusions";
         try {
           if (change.replacement || change.rollback) {
-            const candidate = change.rollback
+            const proposed = change.rollback
               ? read(change.rollback)
               : (() => {
                   const body = readFileSync(file("replacement"), "utf8");
                   if (hash(body) !== change.replacement)
                     throw Error("Checksum mismatch");
-                  return facts.parse(JSON.parse(body));
+                  return snapshot.parse({
+                    build: change.build,
+                    patch: change.patch,
+                    source: change.source,
+                    reuse: change.permission,
+                    checked: change.checked,
+                    origin: change.replacement,
+                    rows: JSON.parse(body),
+                  });
                 })();
-            if (!change.rollback) complete(rows, candidate);
-            else {
-              const target = new Set(candidate.map((row) => row.id));
-              complete(
-                rows.filter((row) => target.has(row.id)),
-                candidate,
-              );
-              for (const row of rows)
-                if (!target.has(row.id)) throw Error("Unsafe rollback");
+            complete(rows, proposed.rows);
+            const next = resolveKnowledge(
+              proposed.rows,
+              removed,
+              pool,
+              "validation",
+            );
+            if (change.rollback) {
+              const prior = resolveKnowledge(rows, removed, pool, "prior");
+              for (const excluded of prior.retired)
+                if (!next.retired.has(excluded)) throw Error("Unsafe rollback");
             }
-            resolveKnowledge(candidate, removed, pool, "validation");
-            id = save(candidate);
-            rows = candidate;
+            id = save(proposed);
+            current = proposed;
+            rows = current.rows;
             status = change.rollback ? "Rolled back" : "Activated";
           }
         } catch {
           status = "Quarantined replacement or unsafe rollback";
         }
-        locked = true;
-        db.prepare(
-          "INSERT INTO reviews(id,body,active,status) VALUES(?,?,?,?)",
-        ).run(hash(incoming), incoming, id, status);
+        if (change.remove.length || !status.startsWith("Quarantined"))
+          accepted = true;
       } catch {
         status = "Quarantined review";
       }
     }
-    const selection = resolveKnowledge(rows, removed, pool, key());
+    if (accepted)
+      db.prepare(
+        "INSERT INTO reviews(id,body,active,status) VALUES(?,?,?,?)",
+      ).run(hash(incoming), incoming, id, status);
+    const { source, reuse, checked, origin } = current;
+    const selection = resolveKnowledge(
+      rows,
+      removed,
+      { ...pool, source, reuse, checked },
+      key(),
+    );
     db.exec("COMMIT");
     if (existsSync(file("export-request")))
       writeFileSync(file("export"), JSON.stringify(rows, null, 2));
@@ -176,14 +223,16 @@ export function loadKnowledge(
           build: release.build,
           patch: release.patch,
           removed: [...removed],
-          source: pool.source,
-          reuse: pool.reuse,
+          source,
+          reuse,
+          checked,
+          origin,
         },
         null,
         2,
       ),
     );
-    return { ...selection, locked, status };
+    return { ...selection, locked: !!last || accepted, status };
   } finally {
     db.close();
   }
