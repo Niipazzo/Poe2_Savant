@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { selection as manifest, requireBuild } from "./release";
-import { commitRelease } from "./releaseStore";
+import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
   withActions,
@@ -139,9 +139,10 @@ export function loadKnowledge(
 ) {
   requireBuild(detected);
   if (
-    pool.patch !== release.patch ||
-    pool.league !== null ||
-    !reviewedSource(pool)
+    !manifest.format &&
+    (pool.patch !== release.patch ||
+      pool.league !== null ||
+      !reviewedSource(pool))
   )
     throw Error("Incompatible knowledge");
   const file = (name: string) => join(home, "knowledge-" + name + ".json");
@@ -164,7 +165,12 @@ export function loadKnowledge(
         throw Error("Unavailable snapshot");
       const record = snapshot.parse(JSON.parse(body));
       if (!belongs(record)) throw Error("Cross-release rollback");
-      return { ...record, rows: withClasses(withActions(record.rows)) };
+      return {
+        ...record,
+        rows: manifest.format
+          ? record.rows
+          : withClasses(withActions(record.rows)),
+      };
     }
     const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
     const removed = new Set<string>();
@@ -177,8 +183,12 @@ export function loadKnowledge(
       for (const r of entry.remove) removed.add(r.id);
     }
 
-    const initial = seed(book, pool, registry);
+    const initial = manifest.format
+      ? facts.nonempty().parse(packageBody(home, manifest))
+      : seed(book, pool, registry);
+    if (manifest.format) resolveKnowledge(initial, removed, pool, "validation");
     if (
+      !manifest.format &&
       manifest.sequence &&
       hash(JSON.stringify(initial)) !== manifest.knowledge
     )
@@ -190,13 +200,14 @@ export function loadKnowledge(
       source: pool.source,
       reuse: pool.reuse,
       checked: pool.checked,
-      origin: pool.revision,
+      origin: manifest.format ? manifest.knowledge : pool.revision,
+      ...manifest.provenance,
       rows: initial,
     });
     const starterId = hash(JSON.stringify(starter));
     let current = last ? read(String(last.active)) : starter;
     let id = last ? String(last.active) : save(current);
-    let rows = withClasses(current.rows);
+    let rows = manifest.format ? current.rows : withClasses(current.rows);
     const key = (snapshotId = id) =>
       hash(
         JSON.stringify([

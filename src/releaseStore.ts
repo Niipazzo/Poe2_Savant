@@ -14,8 +14,9 @@ const manifest = z.strictObject({
     .min(1)
     .max(64)
     .refine((v) => v.trim() === v),
-  knowledge: z.literal(baseline.knowledge),
-  capabilities: z.array(z.enum(capabilities)).length(capabilities.length),
+  format: z.literal("catalogue-v1").optional(),
+  knowledge: z.string().regex(/^[a-f0-9]{64}$/),
+  capabilities: z.array(z.enum(capabilities)).min(1),
   source: z.url({ protocol: /^https$/ }),
   permission: z.literal("private-local"),
   checked: z.iso.date(),
@@ -34,12 +35,25 @@ export function approveRelease(
     m.checked > today ||
     m.sequence < prior.sequence ||
     (m.sequence === prior.sequence && prior.id !== id) ||
-    new Set(m.capabilities).size !== capabilities.length ||
+    new Set(m.capabilities).size !== m.capabilities.length ||
+    (!m.format &&
+      (m.knowledge !== baseline.knowledge ||
+        m.capabilities.length !== capabilities.length)) ||
     !m.version.startsWith(m.patch + ".")
   )
     throw Error("Incompatible or stale release");
   const { build, version, patch, league, sequence, knowledge } = m;
   return Object.freeze({
+    ...(m.format
+      ? {
+          format: m.format,
+          provenance: {
+            source: m.source,
+            checked: m.checked,
+            reuse: m.permission,
+          },
+        }
+      : {}),
     game: Object.freeze({ build, version, patch, league }),
     id,
     sequence,
@@ -66,10 +80,13 @@ function read(home: string, db: DatabaseSync) {
   if (!prior.sequence && !existsSync(file) && !existsSync(pin))
     return { approved: baseline, body: "" };
   const body = readFileSync(file, "utf8");
-  return {
-    approved: approveRelease(body, readFileSync(pin, "utf8").trim(), prior),
+  const approved = approveRelease(
     body,
-  };
+    readFileSync(pin, "utf8").trim(),
+    prior,
+  );
+  if (approved.format) packageBody(home, approved);
+  return { approved, body };
 }
 export function resolveRelease(home: string): Selection {
   if (!existsSync(home)) return baseline;
@@ -106,4 +123,11 @@ export function evidenceDirectory(home: string, revision: string) {
   const dir = join(home, "evidence", revision);
   mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+export function packageBody(home: string, selection: Selection) {
+  const bytes = readFileSync(join(home, "knowledge-package.json"));
+  if (createHash("sha256").update(bytes).digest("hex") !== selection.knowledge)
+    throw Error("Unapproved package");
+  return JSON.parse(bytes.toString("utf8")) as unknown;
 }

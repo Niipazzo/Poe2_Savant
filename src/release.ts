@@ -22,6 +22,8 @@ export type Selection = Readonly<{
   sequence: number;
   blocked: boolean;
   knowledge: string;
+  format?: "catalogue-v1";
+  provenance?: { source: string; checked: string; reuse: string };
   capabilities: readonly string[];
 }>;
 export const baseline: Selection = Object.freeze({

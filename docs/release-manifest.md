@@ -24,7 +24,7 @@ Write release.json as UTF-8 without a BOM. This synthetic example exercises the 
 }
 ~~~
 
-After independent review, store the lowercase SHA-256 of the exact file in release-approval.sha256 as ASCII. A changed file requires a higher positive sequence even for a league-only change. The same bytes can restart at the same sequence. Use the actual source and review date. The installed engine requires all four capabilities and verifies the specific starter inventory hash against its canonical seed. A different engine capability or unsupported seed requires implementation work. Reviewed changes to the inventory use the [knowledge review](active-knowledge.md#Local-review) process.
+After independent review, store the lowercase SHA-256 of the exact file in release-approval.sha256 as ASCII. A changed file requires a higher positive sequence even for a league-only change. The same bytes can restart at the same sequence. Use the actual source and review date. For legacy manifests the engine requires all four capabilities and verifies the compiled starter hash. For independent catalogues set `format` to `catalogue-v1`, put the complete nonempty entity array in knowledge-package.json and set `knowledge` to the lowercase SHA-256 of those exact bytes. Declare a nonempty unique list of required engine capabilities. The reviewed source, date and permission apply to this package. Include explicit classes and actions. No starter records are added. Keep the approved package available across restarts. Reviewed changes to the inventory use the [knowledge review](active-knowledge.md#Local-review) process.
 
 ## Activation and history
 

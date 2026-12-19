@@ -79,3 +79,36 @@ it("checks worker payloads against the active release and revision", () => {
     workerScope(id, { ...view, input: { ...release, league: "other" } }),
   ).toBe(false);
 });
+
+it("binds a disjoint catalogue to a different patch without the starter inventory", () => {
+  const home = mkdtempSync(join(tmpdir(), "package-"));
+  try {
+    const rows = JSON.stringify([
+      { kind: "currency", name: "Dawn", id: "dawn", requires: [] },
+    ]);
+    const m = {
+      ...fixture,
+      version: "2.0.1",
+      patch: "2.0",
+      format: "catalogue-v1",
+      knowledge: hash(rows),
+      capabilities: ["market"],
+    };
+    const body = JSON.stringify(m);
+    writeFileSync(join(home, "release.json"), body);
+    writeFileSync(join(home, "release-approval.sha256"), hash(body));
+    expect(resolveRelease(home).blocked).toBe(true);
+    writeFileSync(join(home, "knowledge-package.json"), rows);
+    expect(resolveRelease(home)).toMatchObject({
+      blocked: false,
+      game: { patch: "2.0" },
+      capabilities: ["market"],
+    });
+    writeFileSync(join(home, "knowledge-package.json"), rows + " ");
+    expect(resolveRelease(home).blocked).toBe(true);
+    const invalid = JSON.stringify({ ...m, capabilities: ["unknown"] });
+    expect(() => approveRelease(invalid, hash(invalid))).toThrow();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

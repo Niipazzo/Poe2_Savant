@@ -1,3 +1,4 @@
+import { selection } from "./release";
 import {
   interactionSchema,
   archetypeSchema,
@@ -244,7 +245,7 @@ export function resolveKnowledge(
   revision: string,
   registry: OperationRegistry = operations,
 ) {
-  rows = withClasses(rows);
+  if (!selection.format) rows = withClasses(rows);
   const acquisition: Acquisition = {
     modifiers: new Map(),
     classes: new Map(),
@@ -335,8 +336,11 @@ export function resolveKnowledge(
     if (row.kind === "action") claim("action:" + row.name);
     if (row.kind === "currency") {
       const ref = { id: row.id, name: row.name, label: row.label ?? row.name };
+      for (const key of new Set(
+        [ref.id, ref.name, ref.label].map((t) => t.toLowerCase()),
+      ))
+        claim("currency:" + key);
       for (const token of new Set([ref.id, ref.name, ref.label])) {
-        claim("currency:" + token.toLowerCase());
         resources.set(token, ref);
       }
     }
