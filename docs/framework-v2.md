@@ -4,13 +4,13 @@
 
 ## Starting point
 
-Use `framework-v2` for this milestone. Its baseline is [6b14c09](https://github.com/Niipazzo/Poe2_Savant/commit/6b14c09), the combined tip of [Framework v1](framework-v1.md) through [PR #89](https://github.com/Niipazzo/Poe2_Savant/pull/89). All seven phase heads are in its ancestry. The v1 integration branch and its open PRs remain separate. Verify their current status before integrating any follow-up changes. Do not replay commits already present.
+Use `framework-v2` for this milestone. Its baseline is [6b14c09](https://github.com/Niipazzo/Poe2_Savant/commit/6b14c09), the combined tip of [Framework v1](framework-v1.md) through [PR #89](https://github.com/Niipazzo/Poe2_Savant/pull/89). All seven phase heads are in its ancestry. PRs #83–89 merged into framework-v1. PRs #99–102 merged into framework-v2.
 
-The [v1 transition evidence](league-transition.md) covers synthetic scopes in a probe and a separate packaged check with a fixed release. The v2 goal is to make the same release change through the production framework in both clients. See the [offline workflow API](framework-api.md) for phase 1. [Release selection](release-manifest.md) covers phase 2. [Stable identities](stable-identities.md) covers phase 3. [Currency accounting](currency-service.md) covers phase 4. Later phases remain planned.
+The [v1 transition evidence](league-transition.md) covers synthetic scopes in a probe and a separate packaged check with a fixed release. The v2 goal is to make the same release change through the production framework in both clients. See the [offline workflow API](framework-api.md) for phase 1. [Release selection](release-manifest.md) covers phase 2. [Stable identities](stable-identities.md) covers phase 3. [Currency accounting](currency-service.md) covers phase 4. Phases 5–9 integrate directly into framework-v2. See the [transition evidence](framework-v2-transition.md).
 
 ## Delivery order
 
-Start with #90. Work in order on issue branches based on the latest combined v2 work. Target `framework-v2` explicitly in every phase PR. If a predecessor is pending, include its verified head and identify the incremental diff. Review and delivery to master are separate decisions.
+Continue on the combined framework-v2 branch. Delivery to master is a separate decision.
 
 | Phase | Feature | Existing requirements supported |
 |---|---|---|
@@ -30,7 +30,7 @@ Framework delivery precedes new product expansion. Preserve existing issue owner
 
 | Work | How to resume |
 |---|---|
-| #62 and [draft PR #75](https://github.com/Niipazzo/Poe2_Savant/pull/75) | Preserve the separate work. Review compatibility with #90–#93 and #96 before integration. |
+| #62 and [merged PR #75](https://github.com/Niipazzo/Poe2_Savant/pull/75) | The pushed version merged to master. Reconcile local changes separately and check compatibility with #90–#93 and #96 before promoting v2. |
 | #63 and #46 | After #98 and the #62 review, deliver listing history with the sale-record foundation from #46. Keep full crafting history in #46. |
 | #69, #64, #66, #45 | Check OCR quality before benchmarking. Benchmark against #62 after #63, then connect calibrated values to #96 through #66. Finish the comparison experience in #45. |
 | #24, #30–#32, #48, #52 | Consume #93 across capture, exchange and optional providers. Keep external access subject to provider review. |

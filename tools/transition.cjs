@@ -397,6 +397,10 @@ async function run() {
   select(2);
   await compare("league only", route.pair, "", {
     ...manual,
+    reason:
+      "Pinned route unavailable in this context. Review the session before spending.",
+    savedRoute: true,
+    savedTarget: "IncreasedLife",
     fit: 0,
     spent: 7,
     firstRecipe: "S-BOOTS-LIFE",

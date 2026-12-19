@@ -49,7 +49,7 @@ Use synthetic knowledge and the same executable for both league snapshots. Recor
 
 ## Framework v2
 
-[ADR 0007](adr/0007-framework-v2.md) applies to each phase. Record the scope, input, expected result and observed result for each check. These are future acceptance checks for [#98](https://github.com/Niipazzo/Poe2_Savant/issues/98).
+[ADR 0007](adr/0007-framework-v2.md) applies to each phase. Record the scope, input, expected result and observed result for each check. See [transition evidence](framework-v2-transition.md) for [#98](https://github.com/Niipazzo/Poe2_Savant/issues/98).
 
 - [ ] Run the shared workflows headlessly without Electron or React. Confirm both clients enforce the same exclusions, financial protections and player choices.
 - [ ] Use unchanged packaged desktop and headless artifacts. Record SHA-256 for executables, bundles, workers, manifests and active knowledge. Activate two approved synthetic releases through the ordinary production loader. Include a league-only change and a build change. Reject test-only release substitution.

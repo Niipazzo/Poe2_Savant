@@ -18,3 +18,11 @@ Use `compareRoutes(priced)` for ranked next steps. An absent result means no com
 Run `npm run test:e2e`. The reviewed-build fixture imports a private synthetic change, removes Greater Essence of the Body, scans the magic Rough Greaves and runs the same inputs through a separate Node process. The test compares exclusions, advice, ranked options, decision and the full evidence report. The Node probe takes scan and market JSON on stdin and opens the same reviewed profile. It needs no desktop, game or network.
 
 Load the [approved release](release-manifest.md) before importing catalogues. Pass the detected build to loadKnowledge and retain the manifest and revision on market evidence. See [stable identities](stable-identities.md) for acquisition and reviewed labels. See [currency conversion](currency-service.md) for phase 4.
+
+## Crafting and valuation
+
+Compose actions from supported conditions, costs and effects. A forced group does not certify tier odds. Destructive changes require inspection. Recipes can introduce new IDs and rank alternatives by priority. A new effect outside the vocabulary still requires an implementation.
+
+Use priceInspection with scoped market evidence for equipment valuation even without a strategy. For economic comparisons supply outcomes keyed to the exact scan, context and action, including a complete probability model and currency values for each reachable tier. Missing or conflicting evidence blocks spending advice. A listing is an ask. The offline example supplies synthetic outcomes explicitly.
+
+Use sessionCommand with target or route to persist a choice and null to release it. Goals apply on matching source, class, base and level. A changed context can block a pin until reviewed. See the [Windows transition check](framework-v2-transition.md).
