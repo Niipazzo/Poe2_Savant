@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { rankNext } from "../src/craftWorkflows";
 import { test, expect, _electron } from "@playwright/test";
 import { z } from "zod";
 import { buildSamples } from "./buildSamples";
@@ -1149,7 +1151,11 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     } finally {
       await first.close();
     }
-    const { build, patch, parent } = z
+    const {
+      build: gameBuild,
+      patch,
+      parent,
+    } = z
       .object({ build: z.string(), patch: z.string(), parent: z.string() })
       .parse(JSON.parse(await readFile(file("status"), "utf8")));
     const rows = z
@@ -1161,17 +1167,28 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       all: [{ group: "ColdResistance", minimum: 10 }],
       weight: 4,
     };
+    const retired = z.object({ id: z.string() }).parse(
+      rows.find(
+        (row) =>
+          z
+            .object({
+              kind: z.literal("currency"),
+              name: z.literal("Greater Essence of the Body"),
+            })
+            .safeParse(row).success,
+      ),
+    );
     const body = JSON.stringify([...rows, ...examples]);
     const digest = (s: string) => createHash("sha256").update(s).digest("hex");
     const review = JSON.stringify({
-      build,
+      build: gameBuild,
       patch,
       parent,
       source: "https://example.org/fixture",
       checked: "2026-12-19",
       verified: true,
       permission: "private-local",
-      remove: [],
+      remove: [{ id: retired.id, reason: "removed" }],
       replacement: digest(body),
     });
     await writeFile(file("replacement"), body);
@@ -1188,6 +1205,60 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       await panel.getByRole("button", { name: "Inspect pasted item" }).click();
       await panel.getByText(/Build fit .*2 eligible/).click();
       await expect(panel.getByText("Echo runner")).toBeVisible();
+      await expect
+        .poll(
+          async () =>
+            !!(await panel.evaluate(() => window.savant.bench())).next,
+        )
+        .toBe(true);
+      const desktop = await panel.evaluate(() => window.savant.bench());
+      const market = await panel.evaluate(() =>
+        window.savant.market({ op: "pin" }),
+      );
+      const script = join(home, "headless.cjs");
+      const bundle = await build({
+        entryPoints: ["test/headlessProbe.ts"],
+        platform: "node",
+        bundle: true,
+        metafile: true,
+        outfile: script,
+      });
+      expect(
+        Object.keys(bundle.metafile.inputs).filter((p) =>
+          /node_modules\/(react|electron)\//.test(p),
+        ),
+      ).toEqual([]);
+      const output = execFileSync(process.execPath, [script], {
+        cwd: home,
+        encoding: "utf8",
+        input: JSON.stringify({
+          market,
+          text: route.pair,
+          rows: JSON.parse(body) as unknown,
+          status: JSON.parse(await readFile(file("status"), "utf8")) as unknown,
+          scanId: desktop.next!.scanId,
+        }),
+      });
+      expect(desktop.rollView!.unavailable).toContain(
+        "Greater Essence of the Body",
+      );
+      const routes = rankNext(
+        desktop.rollView!,
+        desktop.advice!,
+        desktop.next!,
+      );
+      expect(routes.options.length).toBeGreaterThan(0);
+      expect(JSON.parse(output) as unknown).toEqual(
+        JSON.parse(
+          JSON.stringify({
+            routes,
+            advice: desktop.advice,
+            excluded: desktop.rollView!.unavailable,
+            report: desktop.report,
+            decision: desktop.latest!.decision,
+          }),
+        ) as unknown,
+      );
       await panel
         .getByRole("button", { name: "Simulation", exact: true })
         .click();

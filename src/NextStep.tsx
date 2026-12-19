@@ -1,7 +1,8 @@
 import { Glance } from "./Advice";
 import { useState } from "react";
 import type { View } from "./actionPools";
-import { rankNext, type Context } from "./nextCraft";
+import { rankNext } from "./craftWorkflows";
+import { type Context } from "./nextCraft";
 import { price, type Advice } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 export function NextCraft({
