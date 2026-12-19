@@ -1,0 +1,191 @@
+import {
+  chance,
+  legalPrograms,
+  type View,
+  type RollModel,
+} from "./actionPools";
+import { currencyService, coversInputs, type Money } from "./currencyService";
+import { fresh } from "./conversion";
+import type { MarketEvidence } from "./marketEvidence";
+import type { Limits } from "./financial";
+import { returns, rank, type Tree } from "./returns";
+import type { Decision } from "./evaluation";
+import { cost } from "./actionPrograms";
+
+export type OutcomeEvidence = {
+  actionId: string;
+  context: string;
+  item: string;
+  at: number;
+  model: RollModel;
+  values: Record<string, Money>;
+};
+export function equipmentValue(data: MarketEvidence, now: number) {
+  const rows = data.items.filter(
+    (r) =>
+      fresh(r.at, now) &&
+      (!r.conversion ||
+        (r.conversion.trusted &&
+          (r.conversion.route.length === 1 || fresh(r.conversion.at, now)))),
+  );
+  const sale = rows.find((r) => r.type === "Sale"),
+    estimate = rows.find((r) => r.type === "As-is"),
+    check = rows.find((r) => r.type === "Checked");
+  const source = sale ?? estimate;
+  const amount = source?.converted;
+  const reason = !data.compatible
+    ? "Item scope mismatch"
+    : !source || amount == null || !Number.isFinite(amount) || amount < 0
+      ? "Missing current sale evidence"
+      : (check && check.at >= source.at && check.converted !== amount) ||
+          (sale &&
+            rows.some(
+              (r) =>
+                (r.type === "Sale" || r.type === "As-is") &&
+                r.converted !== amount,
+            ))
+        ? "Conflicting sale evidence"
+        : !sale &&
+            (!check || check.at < source.at || check.converted !== amount)
+          ? "Unconfirmed player estimate"
+          : "";
+  return {
+    amount: amount ?? null,
+    currencyId: data.ledger?.account ?? data.scope.unit,
+    at: source?.at ?? null,
+    source: source?.type ?? null,
+    confidence: reason ? "Low" : "Supported",
+    reason,
+    asks: rows.filter((r) => r.type === "Listing").map((r) => r.converted),
+  };
+}
+export const policies = {
+  valuation: equipmentValue,
+  probability: chance,
+  economics: returns,
+  risk: rank,
+};
+export function compareEvidence(
+  view: View,
+  market: MarketEvidence,
+  context: string,
+  item: string,
+  now: number,
+  prices: MarketEvidence["costs"],
+  limits: Limits,
+  budget: number | null,
+  proofs: OutcomeEvidence[],
+  rules = policies,
+) {
+  const valuation = rules.valuation(market, now),
+    sale = valuation.amount;
+  const available = proofs.length ? legalPrograms(view) : [];
+  const fx = market.ledger && currencyService(market.ledger);
+  const economics = proofs.map((proof) => {
+    const id = proof.actionId;
+    const fail = (reason: string) => ({ id, reason, stats: null, tree: null });
+    const entry = available.find((r) => r.program.id === id);
+    if (
+      !entry ||
+      entry.program.change ||
+      entry.program.rescan ||
+      entry.pool.uncertain.length ||
+      proofs.filter((p) => p.actionId === id).length !== 1
+    )
+      return fail("Unsupported action");
+    if (
+      !fx ||
+      !market.ledger ||
+      proof.item !== item ||
+      proof.context !== context ||
+      !fresh(proof.at, now) ||
+      sale === null ||
+      valuation.reason
+    )
+      return fail("Missing scoped evidence");
+    const inputs = entry.program.inputs.map((i) => i.name),
+      spend = cost(inputs, prices);
+    if (
+      !spend ||
+      !market.conversions ||
+      !coversInputs(market.conversions, inputs)
+    )
+      return fail("Unverified cost");
+    const branches: { p: number; next: Tree }[] = [];
+    for (const t of entry.pool.rows) {
+      const odds = rules.probability(
+        entry.pool,
+        t.group,
+        proof.model,
+        undefined,
+        t.id,
+      );
+      if (
+        odds.value === null ||
+        odds.kind === "Estimated" ||
+        t.adds.some((tag) => !view.input!.tags.includes(tag))
+      )
+        return fail("Incomplete probability coverage");
+      if (!odds.value) continue;
+      const observed = proof.values[t.id];
+      const q =
+        observed &&
+        fx.quote(
+          observed.amount,
+          observed.currencyId,
+          market.ledger.account,
+          now,
+        );
+      if (!q?.trusted || q.amount === null)
+        return fail("Missing outcome value");
+      branches.push({
+        p: odds.value,
+        next: { value: q.amount, success: q.amount > sale + spend },
+      });
+    }
+    const tree = { cost: spend, branches },
+      stats = rules.economics(sale, tree);
+    return stats
+      ? { id, stats, tree, reason: "" }
+      : fail("Incomplete distribution");
+  });
+  let decision: Decision = {
+    verdict: "Manual Review",
+    reason:
+      valuation.reason ||
+      economics.find((r) => r.reason)?.reason ||
+      "No verified profitable upgrade.",
+  };
+  if (!valuation.reason && sale !== null && economics.every((r) => r.stats)) {
+    const ranking = rules.risk(sale, economics, limits, budget, "");
+    for (const r of economics)
+      r.reason = ranking.rows.find((x) => x.id === r.id)?.reason ?? "";
+    const best = economics.find((r) => r.id === ranking.best);
+    if (
+      best?.stats &&
+      budget !== null &&
+      best.stats.max <= Math.min(limits.investment, budget) &&
+      best.stats.loss <= limits.loss &&
+      best.stats.profit >= limits.profit &&
+      best.stats.profit > 0 &&
+      best.stats.roi !== null &&
+      best.stats.roi >= limits.roi
+    )
+      decision = {
+        verdict: "Craft",
+        action: best.id,
+        reason:
+          "Verified outcomes versus selling · " +
+          best.stats.roi +
+          "% ROI · " +
+          best.stats.loss +
+          "% loss risk",
+      };
+    else if (sale >= limits.trade)
+      decision = {
+        verdict: "Sell",
+        reason: "Supported sale meets your trade minimum.",
+      };
+  }
+  return { valuation, economics, decision };
+}

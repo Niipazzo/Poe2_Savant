@@ -1,3 +1,8 @@
+import {
+  compareEvidence,
+  type OutcomeEvidence,
+  type policies,
+} from "./economics";
 import { currencyService } from "./currencyService";
 import { fresh } from "./conversion";
 import { selection } from "./release";
@@ -30,6 +35,8 @@ export type PricingEvidence = Omit<MarketEvidence, "quotes"> & {
   exchangeSource?: string | undefined;
 };
 export type PricingRequest = {
+  outcomes?: OutcomeEvidence[];
+  policies?: typeof policies;
   market: PricingEvidence;
   now: number;
   scanId: number;
@@ -243,7 +250,9 @@ export function priceInspection(
       scope,
       policy,
       value,
-      data.values["As-is"] ?? null,
+      data.values["As-is"] ??
+        data.items.find((r) => r.type === "Sale")?.converted ??
+        null,
       source,
       prices,
       stale,
@@ -309,6 +318,63 @@ export function priceInspection(
       ),
     );
 
+  const paid = session && !session.closed ? balance(session) : null;
+  const remaining = paid
+    ? paid.remaining === null || paid.estimated
+      ? null
+      : Math.min(paid.remaining, policy.investment - paid.spent)
+    : policy.investment;
+  const { valuation, economics, decision } = compareEvidence(
+    rollView,
+    data,
+    context.key,
+    scan.itemText,
+    now,
+    prices,
+    policy,
+    remaining,
+    request.outcomes ?? [],
+    request.policies,
+  );
+  if (
+    !context.error &&
+    !wrongMarket &&
+    !missingLimits &&
+    !modifierConflict &&
+    !currentGuide.unresolved
+  ) {
+    if (request.outcomes?.length) {
+      value.decision =
+        session &&
+        !session.closed &&
+        (!compatible(session.current, current()) ||
+          session.routePin ||
+          session.pending ||
+          remaining === null)
+          ? {
+              verdict: "Manual Review",
+              reason:
+                "Review the active session and pinned route before spending.",
+            }
+          : decision;
+    } else if (valuation.reason === "Conflicting sale evidence")
+      value.decision = decision;
+    else if (!valuation.reason && valuation.source === "Sale")
+      value.decision = decision;
+    if (
+      valuation.source === "Sale" &&
+      valuation.at !== null &&
+      !valuation.reason &&
+      valuation.amount !== null
+    ) {
+      value.estimate = {
+        price: valuation.amount,
+        currency: valuation.currencyId,
+        at: valuation.at,
+      };
+      value.staleAt = valuation.at + 3600000;
+    }
+  }
   let candidate = current();
   session = reconcile(session, candidate, context, newScan);
   const tracking =
@@ -337,6 +403,12 @@ export function priceInspection(
     scanDetails +
     "\n" +
     JSON.stringify({
+      valuation,
+      economics: economics.map(({ id, stats, reason }) => ({
+        id,
+        stats,
+        reason,
+      })),
       verdict: value.decision,
       profile: profiles.active,
       limits: policy,
@@ -351,7 +423,9 @@ export function priceInspection(
       pinnedMatches: request.pinnedMatches,
     });
   const budget = tracking && session ? balance(session) : null;
-  const sell = data.items.find((r) => r.type === "As-is");
+  const sell =
+    data.items.find((r) => r.type === "As-is") ??
+    (!valuation.reason ? data.items.find((r) => r.type === "Sale") : undefined);
   const checked = data.items.find((r) => r.type === "Checked");
   const conflict =
     sell &&
@@ -409,9 +483,19 @@ export function priceInspection(
     });
   if (tracking && session?.pending)
     candidate = { ...candidate, decision: value.decision };
-  if (missingLimits || context.error || wrongMarket) delete value.next;
+  if (
+    missingLimits ||
+    context.error ||
+    wrongMarket ||
+    request.outcomes?.length ||
+    valuation.reason === "Conflicting sale evidence"
+  )
+    delete value.next;
   const expiry = Math.min(
     value.staleAt ?? Infinity,
+    ...(request.outcomes ?? [])
+      .filter((p) => fresh(p.at, now))
+      .map((p) => p.at + 3600000),
     ...Object.values(data.conversions ?? {})
       .filter((q) => q.trusted && q.route.length > 1 && q.at + 3600000 > now)
       .map((q) => q.at + 3600000),
@@ -424,6 +508,8 @@ export function priceInspection(
 
   const matches = matchRecipes(rollView, advice);
   return {
+    valuation,
+    economics,
     candidate,
     session,
     rates,

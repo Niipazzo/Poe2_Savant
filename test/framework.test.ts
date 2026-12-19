@@ -182,3 +182,123 @@ it("restores the saved session when a newer scan overtakes a pending save", asyn
   expect(await saving).toBe(false);
   expect(writes).toEqual([pending, session]);
 });
+
+import { legalPrograms } from "../src/actionPools";
+import { currencyService } from "../src/currencyService";
+it("prices without a strategy and compares two verified paths against sale including losses", () => {
+  const facts = structuredClone(rows);
+  const starter = facts.find((r) => r.kind === "strategy")!;
+  const regal = facts.find((r) => r.id === "action:regal")!;
+  if (regal.kind !== "action") throw Error();
+  facts.push({
+    ...regal,
+    id: "action:second",
+    name: "Second",
+    costs: [...regal.costs, ...regal.costs],
+  });
+  const active = resolveKnowledge(
+    facts,
+    new Set([starter.id]),
+    reference,
+    "first",
+  );
+  const inspection = inspect(active);
+  const view = inspection.item.pool;
+  const input = view.input!;
+  input.tiers = input.tiers
+    .filter(
+      (t) =>
+        !view.blocked.includes(t.group) &&
+        t.level <= input.level &&
+        !t.adds.length,
+    )
+    .slice(0, 2)
+    .map((t, i) => ({ ...t, weight: { kind: "confirmed", value: i ? 1 : 3 } }));
+  const ledger = {
+    ...env.scope,
+    account: "ex",
+    names: { "Exalted Orb": "ex", "Regal Orb": regal.costs[0]! },
+    labels: {},
+    manual: [{ from: regal.costs[0]!, to: "ex", price: 10, at: 100 }],
+    provider: null,
+  };
+  const fx = currencyService(ledger);
+  const market = {
+    ...request.market,
+    ledger,
+    items: [
+      {
+        type: "Listing" as const,
+        original: 500,
+        currency: "Ex",
+        converted: 500,
+        at: 100,
+      },
+      {
+        type: "Sale" as const,
+        original: 40,
+        currency: "Ex",
+        converted: 40,
+        at: 100,
+      },
+    ],
+    conversions: { "Regal Orb": fx.quote(1, "Regal Orb", "ex", 100) },
+  };
+  const sale = priceInspection(inspection, { ...request, market });
+  expect(sale.valuation).toMatchObject({
+    amount: 40,
+    source: "Sale",
+    confidence: "Supported",
+  });
+  expect(sale.value.decision.verdict).toBe("Sell");
+  const outcomes = legalPrograms(view)
+    .filter((a) => [regal.id, "action:second"].includes(a.program.id))
+    .map(({ program, pool }) => ({
+      actionId: program.id,
+      context: inspection.context.key,
+      item: inspection.scan.itemText,
+      at: 100,
+      model: {
+        ...env.scope,
+        revision: "first",
+        category: input.category,
+        base: input.base,
+        level: input.level,
+        action: pool.action,
+        variant: pool.variant,
+        complete: true,
+        source: "fixture",
+        selection: "flat" as const,
+        ids: input.tiers.map((t) => t.id),
+      },
+      values: Object.fromEntries(
+        input.tiers.map((t, i) => [
+          t.id,
+          { currencyId: "ex", amount: i ? 10 : 130 },
+        ]),
+      ),
+    }));
+  const priced = priceInspection(inspection, { ...request, market, outcomes });
+  expect(priced.economics.map((r) => r.stats?.profit).sort()).toEqual([40, 50]);
+  expect(priced.economics.find((r) => r.id === regal.id)?.stats).toMatchObject({
+    end: 100,
+    spend: 10,
+    roi: 500,
+    loss: 25,
+    profit: 50,
+  });
+  expect(priced.value.decision.verdict).toBe("Craft");
+  outcomes[0]!.values = {};
+  expect(
+    priceInspection(inspection, { ...request, market, outcomes }).value.decision
+      .verdict,
+  ).toBe("Manual Review");
+  outcomes[1]!.model.complete = false;
+  expect(
+    priceInspection(inspection, {
+      ...request,
+      market,
+      outcomes,
+    }).economics.every((r) => !r.stats),
+  ).toBe(true);
+});
