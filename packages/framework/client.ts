@@ -7,7 +7,34 @@ import { z } from "zod";
 const token = z.int().nonnegative();
 const text = z.string().trim().min(1).max(512);
 const envelope = { version: z.literal(1) };
+const scoped = { ...envelope, token };
 const command = z.discriminatedUnion("op", [
+  z.strictObject({
+    ...scoped,
+    op: z.literal("reference"),
+    account: text,
+    display: text,
+  }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("quote"),
+    from: text,
+    to: text,
+    amount: z.number().positive(),
+  }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("favourite"),
+    id: text,
+    enabled: z.boolean(),
+  }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("rates"),
+    raw: z.string().trim().min(1).max(64000),
+  }),
+  z.strictObject({ ...scoped, op: z.literal("refresh") }),
+  z.strictObject({ ...scoped, op: z.literal("league"), league: text }),
   z.strictObject({ ...envelope, op: z.literal("check") }),
   z.strictObject({ ...envelope, op: z.literal("read") }),
   z.strictObject({
@@ -102,6 +129,22 @@ export type ClientState = {
   version: 1;
   token: number;
   scope: string;
+  leagues: string[];
+  favourites: string[];
+  quote: null | {
+    from: string;
+    to: string;
+    input: number;
+    amount: number | null;
+    route: string[];
+    at: number;
+    confidence: string;
+    trusted: boolean;
+    reason: string;
+    source: string;
+  };
+  feed: null | { at: number; next: number; failed: boolean };
+
   pending: string | null;
   result: InspectionCard | null;
   error: string | null;

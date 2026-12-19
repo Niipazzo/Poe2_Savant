@@ -25,7 +25,8 @@ import { reference as bundledPool, selectPool } from "../../src/pools";
 import { parseItem } from "../../src/parser";
 import type { Equipment } from "../../src/crafting";
 import { activeKey, sessionRows, type Session } from "../../src/sessions";
-import { savedPrices } from "../../src/exchange";
+import { currencyService } from "../../src/currencyService";
+import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
 import { marketAvailable } from "../../src/market";
 import { mkdirSync } from "node:fs";
@@ -109,7 +110,10 @@ export async function createRuntime(
       }),
     );
   let market = createMarket();
-  const leagues = marketAvailable(game)
+  const refresh = loadPrices(evidence);
+  let quote: ClientState["quote"] = null;
+  let feed: ClientState["feed"] = null;
+  let leagues = marketAvailable(game)
     ? ((await savedPrices(evidence))?.leagues ?? [])
     : [];
   function chooseLeague(selected: string) {
@@ -144,6 +148,7 @@ export async function createRuntime(
     if (!quitting) push(clientState());
   }
   function refreshEstimate(newScan = false) {
+    quote = null;
     clearTimeout(ageTimer);
     const id = evaluations.begin(inspectionScope().key);
     const ticket = inspectionId;
@@ -234,6 +239,13 @@ export async function createRuntime(
     return {
       version: 1,
       scope: ctx.key,
+      leagues,
+      favourites: prefs
+        .pins()
+        .filter((x) => x[1] === 1)
+        .map((x) => x[0]),
+      quote,
+      feed,
       token: evaluations.current.token,
       error: failure,
       pending: !failure && !priced && scan ? scan.name : null,
@@ -280,7 +292,85 @@ export async function createRuntime(
         code: "stale",
         message: "This evaluation has changed.",
       };
-    if (cmd.op === "check") {
+    if (cmd.op === "quote") {
+      const data = await market.read(currentMarket(), null);
+      if (!data.ledger || !live() || cmd.token !== evaluations.current.token)
+        throw Error("Unavailable");
+      const q = currencyService(data.ledger).quote(
+        cmd.amount,
+        cmd.from,
+        cmd.to,
+        Date.now(),
+      );
+      quote = {
+        from: cmd.from,
+        to: cmd.to,
+        input: cmd.amount,
+        amount: q.amount,
+        route: q.route,
+        at: q.at,
+        confidence: q.confidence,
+        trusted: q.trusted,
+        reason: q.reason,
+        source:
+          q.route.length === 1
+            ? "Identity"
+            : q.route
+                .slice(1)
+                .map((id, i) =>
+                  data.ledger!.manual.some(
+                    (p) =>
+                      (p.from === q.route[i] && p.to === id) ||
+                      (p.to === q.route[i] && p.from === id),
+                  )
+                    ? "Manual"
+                    : "Exchange",
+                )
+                .join(" + "),
+      };
+    } else if (
+      cmd.op === "reference" ||
+      cmd.op === "rates" ||
+      cmd.op === "refresh" ||
+      cmd.op === "favourite" ||
+      cmd.op === "league"
+    ) {
+      await serial(async () => {
+        if (!live() || quitting || cmd.token !== evaluations.current.token)
+          throw Error("Stale");
+        const valid = (id: string) =>
+          clientState().units.some((x) => x.id === id);
+        if (cmd.op === "reference") {
+          if (!valid(cmd.account) || !valid(cmd.display))
+            throw Error("Unavailable currency");
+          prefs.setMarketScope({
+            ...currentMarket(),
+            accounting: cmd.account,
+            display: cmd.display,
+          });
+        } else if (cmd.op === "league") {
+          if (selection.sequence || !leagues.includes(cmd.league))
+            throw Error("Invalid league");
+          prefs.setMarketScope({ ...currentMarket(), league: cmd.league });
+        } else if (cmd.op === "favourite") {
+          if (!valid(cmd.id)) throw Error("Unknown");
+          prefs.pins(cmd.id, cmd.enabled ? 1 : 0);
+        } else if (cmd.op === "rates")
+          await market.save(currentMarket(), null, {
+            kind: "rates",
+            raw: cmd.raw,
+            source: "manual",
+          });
+        else {
+          if (replay || !marketAvailable(game))
+            throw Error("Refresh unavailable");
+          const row = await refresh();
+          feed = { at: row.at, next: row.next, failed: !!row.failed };
+          leagues = row.leagues ?? leagues;
+        }
+        refreshEstimate();
+      });
+    } else if (cmd.op === "check") {
       await recheckBuild();
       publish();
     } else if (cmd.op === "inspect") {
