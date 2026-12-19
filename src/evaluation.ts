@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import { eligibility, type Limits } from "./financial";
 import type { Guidance } from "./strategies";
@@ -273,7 +274,14 @@ export function assessMarket(
   for (const rate of rates) {
     if (rate.source !== "GGG") continue;
     const evidence = data.quotes.find((q) => q.name === rate.name);
-    if (!evidence) continue;
+    if (
+      !evidence ||
+      evidence.confidence === "Unpriced" ||
+      evidence.confidence === "Conflict"
+    )
+      return check(
+        "Missing or conflicting exchange evidence. Confirm prices in Currencies.",
+      );
     if (evidence.confidence === "Thin" || evidence.routes.every((r) => r.thin))
       return check(
         "Thin trading volume for " +
@@ -291,9 +299,11 @@ export function assessMarket(
       const values = { ...data.values };
       for (const item of relevant)
         if (item.currency === "Div" && div)
-          values[item.type] = item.original * div;
+          values[item.type] = exchangeAmount(item.original, div);
       const converted = (r: typeof row) =>
-        r.currency === "Div" && div ? r.original * div : r.converted;
+        r.currency === "Div" && div
+          ? exchangeAmount(r.original, div)
+          : r.converted;
       if (
         (checked &&
           checked.at >= row.at &&

@@ -1,3 +1,4 @@
+import { captureRates } from "./captureRates";
 import { captureService } from "./captureService";
 import { PriceDisplay } from "./priceDisplay";
 import { askSignals, localAsks } from "./askSignals";
@@ -731,20 +732,12 @@ async function start() {
               checked.at >= sell.at &&
               (checked.converted === null ||
                 checked.converted !== sell.converted);
-            const ratesForAsks = stale
-              ? {}
-              : Object.fromEntries(
-                  Object.entries(prices).filter(
-                    ([name]) => !staleCosts.includes(name),
-                  ),
-                );
             const comparison = data.compatible
               ? localAsks(
                   join(home, "captures.sqlite"),
                   scan,
                   scope,
                   Date.now(),
-                  ratesForAsks,
                 )
               : undefined;
             const chaos =
@@ -1195,33 +1188,8 @@ async function start() {
     async () => {
       const { league, patch } = currentMarket(),
         at = Date.now();
-      const { rates } = await market.read({ league, patch, unit: "Ex" }, null);
-      return {
-        league,
-        patch,
-        at,
-        rates: rates
-          .filter((r) =>
-            [
-              "Divine Orb",
-              "Chaos Orb",
-              "Exalted Orb",
-              "Vaal Orb",
-              "Regal Orb",
-              "Orb of Alchemy",
-              "Orb of Annulment",
-              "Mirror of Kalandra",
-            ].includes(r.name),
-          )
-          .filter((r, i, a) => a.findIndex((b) => b.name === r.name) === i)
-          .map(({ name, price, currency, source, at }) => ({
-            name,
-            price,
-            currency,
-            source,
-            at,
-          })),
-      };
+      const data = await market.read({ league, patch, unit: "Ex" }, null);
+      return { league, patch, at, rates: captureRates(data, at) };
     },
     () => {
       if (settings && !settings.isDestroyed())

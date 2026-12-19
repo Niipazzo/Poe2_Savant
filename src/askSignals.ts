@@ -45,7 +45,6 @@ export function localAsks(
   item: Equipment,
   scope: { league: string; patch: string },
   now: number,
-  rates: Record<string, number | null>,
 ): Comparison | undefined {
   if (!existsSync(file) || !scope.patch || !scope.league || !item.base) return;
   try {
@@ -65,7 +64,6 @@ export function localAsks(
         scope,
         rows.map((r) => JSON.parse(String(r.payload)) as Evidence),
         now,
-        rates,
       );
     } finally {
       db.close();

@@ -1,5 +1,6 @@
 import { release } from "./gameContext";
-import { priceMarkets, type MarketQuote } from "./consensus";
+import { exchangeAmount, type CurrencyBook, type Snapshot } from "./conversion";
+import { exchangeBook, projectBook, type MarketQuote } from "./consensus";
 import { savedPrices, feedStatus, projectPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
@@ -90,20 +91,47 @@ export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
   game?: import("./gameContext").GameVersion,
 ) {
-  let cache: { key: string; quotes: MarketQuote[] } | undefined;
-  async function exchangeQuotes(league: string, at: number) {
+  let cache:
+    { key: string; book: CurrencyBook; quotes: MarketQuote[] } | undefined;
+  async function snapshot(league: string, at: number) {
     const key = "poe2:" + at + ":" + league;
-    if (cache?.key === key) return cache.quotes;
+    if (cache?.key === key) return cache;
     const [digest, catalogue] = await Promise.all([
       db.get("digest", key),
       db.get("catalogue", "poe2:" + league),
     ]);
-    const quotes = priceMarkets(
-      digest?.kind === "digest" ? digest.pairs : [],
-      catalogue?.kind === "catalogue" ? catalogue.lastSeen : {},
+    const book = exchangeBook(
+      digest?.kind === "digest" && digest.league === league && digest.at === at
+        ? digest.pairs
+        : [],
+      { league, at },
     );
-    cache = { key, quotes };
-    return quotes;
+    const quotes = projectBook(
+      book,
+      catalogue?.kind === "catalogue" && catalogue.league === league
+        ? catalogue.lastSeen
+        : {},
+      at,
+    );
+    const result = { key, quotes, book };
+    if (
+      digest?.kind === "digest" &&
+      digest.league === league &&
+      digest.at === at
+    )
+      cache = result;
+    return result;
+  }
+  // Only the requested digest can resolve a historical quote, even if a newer feed exists.
+  async function convertAt(
+    scope: Snapshot,
+    amount: number,
+    from: string,
+    to: string,
+    asOf: number,
+  ) {
+    const { book } = await snapshot(scope.league, scope.at);
+    return book.convert(amount, from, to, asOf);
   }
   async function save(scope: Scope, pin: Pin | null, input: unknown) {
     const meta = {
@@ -216,7 +244,7 @@ export function marketBook(
         : undefined;
     // Reprice #30 digests locally, including upgrades made while offline.
     const quotes = feed?.items
-      ? await exchangeQuotes(feed.league, feed.at)
+      ? (await snapshot(feed.league, feed.at)).quotes
       : [];
     const computed = projectPrices(quotes);
     const current = new Set(computed.map((p) => p.name));
@@ -262,9 +290,7 @@ export function marketBook(
       const chaos = costs["Chaos Orb"];
       const converted =
         r.currency === "Chaos"
-          ? chaos && Number.isFinite(chaos * r.price)
-            ? chaos * r.price
-            : null
+          ? exchangeAmount(r.price, chaos ?? null)
           : convert(r.price, r.currency, scope.unit, exchange);
       if (type !== "Sale" && type !== "Listing" && !(type in values))
         values[type] = converted;
@@ -309,7 +335,7 @@ export function marketBook(
         feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };
   }
-  return { save, read, estimate };
+  return { save, read, estimate, convertAt };
 }
 export type MarketData = Awaited<
   ReturnType<ReturnType<typeof marketBook>["read"]>

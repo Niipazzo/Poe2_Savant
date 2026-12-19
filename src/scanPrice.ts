@@ -1,3 +1,4 @@
+import { supportedConfidence } from "./conversion";
 import { parseItem } from "./parser";
 import { displayName } from "./exchangeCatalogue";
 import { PriceDisplay, type SmallUnit } from "./priceDisplay";
@@ -14,6 +15,7 @@ export type PriceResult = {
   name: string;
   price: string;
   stale: boolean;
+  review?: string;
 };
 export function parseScan(text: string) {
   const parsed = parseItem(text);
@@ -47,7 +49,7 @@ function key(text: string) {
 export function priceScan(
   scan: TradeScan,
   data: Pick<MarketData, "rates" | "exchange"> &
-    Partial<Pick<MarketData, "feed">>,
+    Partial<Pick<MarketData, "feed" | "quotes">>,
   aliases: ReadonlyMap<string, string>,
   now: number,
   small?: SmallUnit,
@@ -69,7 +71,18 @@ export function priceScan(
   const divisor = data.rates.find((row) => row.name === "Divine Orb");
   const chaos =
     unit === "Chaos" && data.rates.find((row) => row.name === "Chaos Orb");
+  const uncertain = [r, divisor, chaos].some(
+    (row) =>
+      row &&
+      row.source === "GGG" &&
+      (!data.feed ||
+        data.feed.legacy ||
+        !supportedConfidence(
+          data.quotes?.find((q) => q.name === row.name)?.confidence,
+        )),
+  );
   return {
+    ...(uncertain ? { review: "Manual Review" } : {}),
     status: "Price",
     name: scan.name,
     price: display.format(r.price, r.currency, true),

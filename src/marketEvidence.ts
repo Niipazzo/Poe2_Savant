@@ -9,6 +9,7 @@ export type MarketEvidence = {
   quotes: {
     name: string;
     confidence: string;
+    liquidity?: number | null;
     routes: { thin: boolean; price: number }[];
   }[];
   items: {

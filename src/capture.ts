@@ -151,6 +151,9 @@ export type Context = {
   patch: string;
   at: number;
   rates: {
+    trusted?: boolean;
+    liquidity?: number;
+    expiresAt?: number;
     name: string;
     price: number;
     currency: string;
