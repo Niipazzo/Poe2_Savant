@@ -1,3 +1,4 @@
+import { reviewedSource, markActive } from "./poolStorage";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -81,7 +82,11 @@ export function loadKnowledge(
   book: typeof catalogue,
   pool: Pool,
 ) {
-  if (pool.patch !== release.patch || pool.league !== null)
+  if (
+    pool.patch !== release.patch ||
+    pool.league !== null ||
+    !reviewedSource(pool)
+  )
     throw Error("Incompatible knowledge");
   const file = (name: string) => join(home, "knowledge-" + name + ".json");
   const db = new DatabaseSync(join(home, "active-knowledge.sqlite"));
@@ -170,7 +175,7 @@ export function loadKnowledge(
                     reuse: change.permission,
                     checked: change.checked,
                     origin: change.replacement,
-                    rows: JSON.parse(body),
+                    rows: JSON.parse(body) as unknown,
                   });
                 })();
             complete(rows, proposed.rows);
@@ -232,6 +237,7 @@ export function loadKnowledge(
         2,
       ),
     );
+    markActive(selection.pool);
     return { ...selection, locked: !!last || accepted, status };
   } finally {
     db.close();

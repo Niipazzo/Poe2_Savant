@@ -1,3 +1,4 @@
+import { evaluateEvidence } from "../src/evidence";
 import { it, expect } from "vitest";
 import { seed, resolveKnowledge } from "../src/knowledge";
 import { catalogue } from "../src/definitions";
@@ -28,6 +29,13 @@ function fixture() {
   const open = () => loadKnowledge(home, catalogue, reference);
   writeFileSync(file("export-request"), "");
   const initial = open();
+  const boots = parseItem(
+    'Item Class: Boots\nRarity: Rare\nQuiet Step\nRough Greaves\n--------\nItem Level: 80\n--------\n{ Prefix Modifier "Cheetah\'s" (Tier: 3) }\n30% increased Movement Speed',
+  );
+  if (boots.status !== "Item") throw Error();
+  expect(
+    evaluateEvidence(boots, release, [initial.pool]).checks[0]?.state,
+  ).toBe("Conflict");
   const rows = () =>
     JSON.parse(readFileSync(file("export"), "utf8")) as Entity[];
   const snapshot = () =>
