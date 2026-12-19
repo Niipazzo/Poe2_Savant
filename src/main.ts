@@ -1,4 +1,5 @@
 import "./startupRelease";
+import { changePolicy, policyState } from "../packages/framework";
 import { studioHost } from "../apps/desktop";
 import {
   inspectionCard,
@@ -856,8 +857,6 @@ async function start() {
         id,
         label: active.resources.get(id)?.label ?? name,
       }));
-    const account =
-      scope.accounting ?? active.resources.get("Exalted Orb")?.id ?? "";
     return {
       version: 1,
       scope: ctx.key,
@@ -880,10 +879,13 @@ async function start() {
       profile: profiles.active,
       profiles,
       limits: limits(profiles),
-      account,
-      display: scope.display ?? account,
-      units,
-      unresolved: !units.some((u) => u.id === account),
+      ...policyState(
+        profiles,
+        units,
+        active.resources.get("Exalted Orb")?.id ?? "",
+        scope.accounting,
+        scope.display,
+      ),
       session: sessionInfo(session),
     };
   }
@@ -914,6 +916,14 @@ async function start() {
               "Paste a supported English equipment item with its class and rarity.",
           };
         await inspect(parsed, "paste");
+      } else if (cmd.op === "profile") {
+        prefs.savePolicy(
+          changePolicy(prefs.profiles(), cmd, clientState().units),
+          cmd.account,
+          cmd.display,
+        );
+        refreshEstimate();
+        publish();
       } else if (cmd.op === "cancel") {
         inspectionId++;
         latest = null;

@@ -100,6 +100,23 @@ export function openPreferences(path: string) {
           ? readProfiles(JSON.parse(String(row.profiles)))
           : structuredClone(initial);
       },
+      savePolicy: (input: unknown, account: string, display: string) => {
+        const profiles = readProfiles(input);
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          db.prepare("INSERT OR REPLACE INTO financial VALUES(1,?)").run(
+            JSON.stringify(profiles),
+          );
+          db.prepare("INSERT OR REPLACE INTO market_units VALUES(1,?,?)").run(
+            account,
+            display,
+          );
+          db.exec("COMMIT");
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+      },
       saveProfiles: (input: unknown) => {
         const profiles = readProfiles(input);
         db.prepare("INSERT OR REPLACE INTO financial VALUES(1,?)").run(

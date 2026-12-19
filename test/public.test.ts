@@ -18,3 +18,36 @@ it("accepts only versioned bounded desktop commands", () => {
   ])
     expect(decodeRequest({ ...input, ...bad })).toBeNull();
 });
+
+import { policyState, changePolicy } from "../packages/framework";
+import { openPreferences } from "../src/preferences";
+it("requires explicit units on a clean catalogue and preserves retired amounts", () => {
+  const db = openPreferences(":memory:");
+  try {
+    const units = [{ id: "A", label: "Token" }];
+    const state = policyState(db.profiles(), units, "");
+    expect(state.unresolved).toBe(true);
+    for (const o of state.options) {
+      const next = changePolicy(
+        db.profiles(),
+        {
+          version: 1,
+          op: "profile",
+          profile: o.profile,
+          limits: o.values,
+          token: 1,
+          account: "A",
+          display: "A",
+        },
+        units,
+      );
+      db.savePolicy(next, "A", "A");
+      expect(db.marketScope()).toMatchObject({ accounting: "A", display: "A" });
+      expect(policyState(db.profiles(), units, "", "A").unresolved).toBe(false);
+      expect(policyState(db.profiles(), [], "", "A").unresolved).toBe(true);
+      expect(db.profiles().units?.[o.profile]?.trade).toBe("A");
+    }
+  } finally {
+    db.close();
+  }
+});

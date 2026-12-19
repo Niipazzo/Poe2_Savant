@@ -9,6 +9,7 @@ declare global {
 import { useEffect, useRef, useState } from "react";
 import { Mark, Icon } from "../../../packages/ui";
 import type { Request, ClientState } from "../../../packages/framework";
+import { Limits } from "./Limits";
 import "./theme.css";
 const pages = ["Inspect", "Limits", "Knowledge"] as const;
 export type ScreenProps = {
@@ -104,7 +105,18 @@ function Workspace() {
         {!state && !error && <p>Loading workspace…</p>}
         {state && (
           <>
-            {page === "Limits" && <p>Choose your profile</p>}
+            {page === "Limits" && (
+              <Limits
+                state={state}
+                send={send}
+                key={JSON.stringify([
+                  state.profiles,
+                  state.account,
+                  state.display,
+                  state.units,
+                ])}
+              />
+            )}
             {page === "Knowledge" && <p>{state.knowledge.status}</p>}
             {page === "Inspect" && <p>Ready to inspect</p>}
           </>

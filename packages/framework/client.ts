@@ -105,6 +105,11 @@ export type ClientState = {
   display: string;
   units: { id: string; label: string }[];
   unresolved: boolean;
+  options: {
+    profile: Profile;
+    values: Limits;
+    sources: Record<"trade" | "profit" | "investment", string>;
+  }[];
   session: {
     id: string;
     revision: number;
@@ -204,5 +209,65 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
       high: r.high,
       source: r.sources.join(", "),
     })),
+  };
+}
+
+import { limits as resolveLimits } from "../../src/financial";
+export function policyState(
+  profiles: Profiles,
+  units: ClientState["units"],
+  legacy: string,
+  account = legacy,
+  display = account,
+) {
+  const available = (id: string) => !!id && units.some((u) => u.id === id);
+  const options = (["Balanced", "Conservative", "Aggressive"] as const).map(
+    (profile) => {
+      const sources = profiles.units?.[profile];
+      return {
+        profile,
+        values: resolveLimits({ ...profiles, active: profile }),
+        sources: {
+          trade: sources?.trade ?? legacy,
+          investment: sources?.investment ?? legacy,
+          profit: sources?.profit ?? legacy,
+        },
+      };
+    },
+  );
+  return {
+    units,
+    options,
+    account,
+    display,
+    unresolved:
+      !available(account) ||
+      !available(display) ||
+      options.some(
+        (o) =>
+          o.profile === profiles.active &&
+          Object.values(o.sources).some((s) => !available(s)),
+      ),
+  };
+}
+export function changePolicy(
+  old: Profiles,
+  cmd: Extract<Request, { op: "profile" }>,
+  units: ClientState["units"],
+) {
+  if (![cmd.account, cmd.display].every((id) => units.some((u) => u.id === id)))
+    throw Error("Unavailable unit");
+  return {
+    ...old,
+    active: cmd.profile,
+    [cmd.profile]: cmd.limits,
+    units: {
+      ...old.units,
+      [cmd.profile]: {
+        profit: cmd.account,
+        trade: cmd.account,
+        investment: cmd.account,
+      },
+    },
   };
 }

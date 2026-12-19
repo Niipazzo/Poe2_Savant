@@ -252,3 +252,9 @@ header {
     padding: 6px;
   }
 }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
