@@ -10,7 +10,7 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 
 ## Current priority · 2026-12-19
 
-[Framework v2](framework-v2.md) precedes M2 expansion. Start with [#90](https://github.com/Niipazzo/Poe2_Savant/issues/90) on framework-v2. Follow [ADR 0007](adr/0007-framework-v2.md) and [ADR 0006](adr/0006-framework-v1.md). The branch includes all seven v1 phases through 6b14c09. At planning time PRs #83–#89 were still open against framework-v1. Verify ancestry before bringing in later changes. Keep #62 and draft PR #75 separate. PR #70 merged.
+Start with [#103](https://github.com/Niipazzo/Poe2_Savant/issues/103) on framework-v3. Follow the [nine phases and backlog](framework-v3.md), [ADR 0008](adr/0008-framework-v3.md) and [exit checks](quality.md#framework-v3). Branch point a58bca2 includes all v1 and v2 phases. PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Framework work stays off master until explicitly promoted.
 
 ## Historical checkpoint · 2026-12-18
 

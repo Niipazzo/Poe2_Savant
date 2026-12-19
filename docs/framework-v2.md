@@ -10,7 +10,7 @@ The [v1 transition evidence](league-transition.md) covers synthetic scopes in a 
 
 ## Delivery order
 
-Continue on the combined framework-v2 branch. Delivery to master is a separate decision.
+All nine phases are included at a58bca2. Follow the [v3 roadmap and current backlog](framework-v3.md) for subsequent work. Delivery to master is a separate decision.
 
 | Phase | Feature | Existing requirements supported |
 |---|---|---|

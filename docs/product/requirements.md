@@ -2,7 +2,11 @@
 
 ## Milestones
 
-### Framework v2 — Current priority
+### Framework v3 — Current priority
+
+[Nine phases](../framework-v3.md) precede further M2 expansion. Require independent releases, one crafting interpretation, scoped money and evidence-backed valuation through interchangeable clients. See [ADR 0008](../adr/0008-framework-v3.md) and [exit checks](../quality.md#framework-v3). Product requirement IDs and M1–M5 remain stable.
+
+### Framework v2 — Baseline
 
 [Nine phases](../framework-v2.md) precede further M2 expansion. Headless and packaged clients must agree on domain decisions and reasons after a data-only expansion through the production release workflow. See [ADR 0007](../adr/0007-framework-v2.md) and [exit checks](../quality.md#framework-v2). Product requirement IDs and M1–M5 remain stable.
 

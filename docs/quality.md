@@ -57,3 +57,14 @@ Use synthetic knowledge and the same executable for both league snapshots. Recor
 - [ ] Switch between two prebuilt provider adapters using equivalent offline evidence. Compare prices, conversion routes, confidence, simulation outcomes, eligible choices, ranking and explanations across clients. Check a priceable item with no crafting strategy.
 - [ ] Verify insufficient evidence yields unknowns or Manual Review. Exercise failed activation, stale workers, incompatible and compatible rollback and restart. Confirm retired advice stays excluded and historical costs, observations and corrections remain unchanged.
 - [ ] Record static, unit, smoke, desktop and Windows build results. Document manual checks and limitations. No game automation, live provider access, distribution or release is required.
+
+## Framework v3
+
+Apply [ADR 0008](adr/0008-framework-v3.md) and the [phase criteria](framework-v3.md). Record expected results before running the final replay.
+
+- [ ] #103–#104 · Change patch and replace the whole approved catalogue without a compiled seed dependency. Test rename, confirmed deletion, partial omission, invalid imports, rollback and historical integrity.
+- [ ] #105 · Check a three-leg route, conflicting and stale legs, liquidity, cycles, bounds and historical money across two providers.
+- [ ] #106–#108 · Exercise sequential effects, protected rolls, unknown odds, a new rarity and asymmetric slots. Compare legality, consumed inputs, outcomes, recovery and stop reasons across consumers. Rename and retire ingredients.
+- [ ] #109 · Through normal evidence inputs, compare two paths against selling. Sale 40, cost 10 and outcomes 130 at 75% or 10 at 25% give expected end value 100, net profit 50 and loss risk 25%. Check risk vetoes, missing outcomes and strategy-free valuation.
+- [ ] #110 · Compare returned decisions directly. Reject stale replies. Keep blocked choices visible and preserve confirmations and corrections after restart.
+- [ ] #111 · Use unchanged Windows and headless artifacts across patches. Record SHA-256 identities, package revisions, sources, decision matrix, static checks, unit, smoke, desktop and build results and limitations. Require Craft, Sell and Manual Review without helper-side decision reconstruction, injected outcome tables or release substitution. Keep live access and publication outside the fixture.
