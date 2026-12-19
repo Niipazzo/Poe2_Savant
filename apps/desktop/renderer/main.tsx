@@ -14,8 +14,10 @@ import { Knowledge } from "./Knowledge";
 import { Inspect } from "./Inspect";
 import "./theme.css";
 import { Settings } from "./Settings";
+import { Market } from "./Market";
 const pages = {
   Inspect: "Inspect",
+  Market: "Coins",
   Settings: "Settings",
   Limits: "Limits",
   Knowledge: "Knowledge",
@@ -127,6 +129,13 @@ function Workspace() {
             )}
             {page === "Settings" && (
               <Settings
+                state={state}
+                send={send}
+                key={state.knowledge.revision + state.knowledge.league}
+              />
+            )}
+            {page === "Market" && (
+              <Market
                 state={state}
                 send={send}
                 key={state.knowledge.revision + state.knowledge.league}
