@@ -46,12 +46,15 @@ export function currencyService(l: Ledger) {
       : null;
   const snapshot = { league: l.league || "local", at: 0 };
   const key = (a: string, b: string) => JSON.stringify([a, b].sort());
+  const conflicts = new Set<string>();
   const fixed = new Map<string, Ledger["manual"][number]>();
   for (const r of l.manual) {
     const k = key(r.from, r.to);
-    if (ids.has(r.from) && ids.has(r.to) && !fixed.has(k)) fixed.set(k, r);
+    if (!ids.has(r.from) || !ids.has(r.to)) continue;
+    const prior = fixed.get(k);
+    if (!prior || prior.at < r.at) fixed.set(k, r);
   }
-  const conflicts = new Set<string>();
+
   const pairs = (provider?.pairs ?? []).filter(([a, b, x, y]) => {
     if (!ids.has(a) || !ids.has(b)) return false;
     const k = key(a, b),
@@ -102,6 +105,7 @@ export function currencyService(l: Ledger) {
     if (!q) return unavailable;
     let at = Infinity,
       reason = q.trusted ? "" : String(q.confidence);
+    if (conflicts.has(key(from, to))) reason = "Conflict";
     for (let i = 1; i < q.route.length; i++) {
       const k = key(q.route[i - 1]!, q.route[i]!);
       const manual = fixed.get(k);
@@ -131,3 +135,25 @@ export function currencyService(l: Ledger) {
 export type Conversion = ReturnType<
   ReturnType<typeof currencyService>["quote"]
 >;
+
+export function coversInputs(
+  conversions: Record<string, Conversion> | undefined,
+  names: string[],
+  quantities: number[] = [],
+) {
+  if (!conversions || !Object.keys(conversions).length) return true;
+  const totals = new Map<string, number>();
+  for (const [i, name] of names.entries()) {
+    const q = conversions[name];
+    const amount = (totals.get(name) ?? 0) + (quantities[i] ?? 1);
+    if (
+      !q?.trusted ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      (q.liquidity !== null && amount > q.liquidity)
+    )
+      return false;
+    totals.set(name, amount);
+  }
+  return true;
+}

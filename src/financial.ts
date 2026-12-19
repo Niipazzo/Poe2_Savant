@@ -13,7 +13,7 @@ function validUnits(value: unknown): value is Units {
     !!value &&
     typeof value === "object" &&
     !Array.isArray(value) &&
-    Object.entries(value).every(
+    Object.entries(value as Record<string, unknown>).every(
       ([profile, fields]) =>
         Object.hasOwn(presets, profile) &&
         fields &&

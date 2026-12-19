@@ -70,7 +70,10 @@ function valid(value: unknown, limit: number): value is string {
     typeof value === "string" && value.length <= limit && !value.includes("\0")
   );
 }
-export function readScope(input: unknown): Scope {
+export function readScope(
+  input: unknown,
+  registered?: ReadonlyMap<string, string>,
+): Scope {
   if (
     !input ||
     typeof input !== "object" ||
@@ -79,7 +82,8 @@ export function readScope(input: unknown): Scope {
     !("unit" in input) ||
     !valid(input.league, 64) ||
     !valid(input.patch, 32) ||
-    !isUnit(input.unit)
+    (!isUnit(input.unit) &&
+      !(valid(input.unit, 512) && registered?.has(input.unit)))
   )
     throw Error("Invalid market settings");
   return {
@@ -335,7 +339,10 @@ export function marketBook(
     const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
       if (r.kind !== "currency") return [];
       const [legacy, token] = r.pair.split("/");
-      const currency = r.quoteId && !isUnit(token) ? r.quoteId : token;
+      const currency =
+        r.quoteId && (!isUnit(token) || lookup(token) !== r.quoteId)
+          ? r.quoteId
+          : token;
       const name =
         r.resourceId && knowledge
           ? knowledge.currencies.get(r.resourceId)
@@ -410,7 +417,7 @@ export function marketBook(
           }
         : null;
     const account =
-      lookup(scope.accounting ?? scope.unit) ?? scope.accounting ?? scope.unit;
+      lookup(scope.accounting || scope.unit) || scope.accounting || scope.unit;
     const ledger: Ledger = {
       league: scope.league,
       patch: scope.patch,
@@ -425,16 +432,12 @@ export function marketBook(
             ),
           }
         : null,
-      manual: manual
-        .filter(
-          (r, i) => manual.findIndex((other) => other.name === r.name) === i,
-        )
-        .map((r) => ({
-          from: resourceIds[r.name]!,
-          to: lookup(r.currency)!,
-          price: r.price,
-          at: r.at,
-        })),
+      manual: manual.map((r) => ({
+        from: resourceIds[r.name]!,
+        to: lookup(r.currency)!,
+        price: r.price,
+        at: r.at,
+      })),
     };
     const fx = currencyService(ledger),
       now = Date.now();
@@ -488,6 +491,7 @@ export function marketBook(
           converted,
           original: r.price,
           currency: r.currency,
+          currencyId: r.currencyId ?? lookup(r.currency)!,
           conversion,
           note: r.note,
           at: r.at,

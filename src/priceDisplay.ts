@@ -32,10 +32,13 @@ export class PriceDisplay {
     const factors: NonNullable<DisplayRates["factors"]> = {};
     if (l) {
       const fx = currencyService(l);
+      const byId = new Map(
+        Object.entries(l.names).map(([name, id]) => [id, name]),
+      );
       for (const token of ["Ex", "Div", "Chaos", ...Object.values(l.names)]) {
         const id = fx.resolve(token);
         if (!id) continue;
-        const name = Object.keys(l.names).find((k) => l.names[k] === id)!;
+        const name = byId.get(id)!;
         factors[token] = {
           label: ["Ex", "Div", "Chaos"].includes(token)
             ? token
@@ -50,9 +53,11 @@ export class PriceDisplay {
       ...(l ? { factors } : {}),
       small,
       divine: data.exchange,
-      chaos: chaos
-        ? convert(chaos.price, chaos.currency, "Ex", data.exchange)
-        : null,
+      chaos: l
+        ? (factors.Chaos?.rate ?? null)
+        : chaos
+          ? convert(chaos.price, chaos.currency, "Ex", data.exchange)
+          : null,
     });
   }
   amount(

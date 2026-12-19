@@ -65,6 +65,7 @@ export function currencyBook(
   eligible?: ReadonlySet<CurrencyId>,
 ) {
   const manual = new Set<Pair>();
+  const priority = new Map<Pair, number>();
   const edges = new Map<string, Map<string, Pair | null>>();
   const volumes = new Map<string, number>();
   const bridges = eligible && new Set(eligible);
@@ -80,7 +81,10 @@ export function currencyBook(
     const active = x > 0 && y > 0;
     volumes.set(a, (volumes.get(a) ?? 0) + (active ? x : 0));
     const pair: Pair = [a, b, x, y];
-    if (fixed) manual.add(pair);
+    if (fixed) {
+      manual.add(pair);
+      priority.set(pair, priority.size);
+    }
     targets.set(b, active ? pair : null);
   }
   for (const row of rows) {
@@ -114,10 +118,18 @@ export function currencyBook(
     if (!targets || !edges.has(to)) return null;
     const routes: Route[] = [];
     const direct = targets.get(to);
+    let preferred: Route | undefined;
+    let rank = Infinity;
     if (from !== to) {
       if (direct) {
         const r = route(direct, undefined, manual);
-        if (r) routes.push(r);
+        if (r) {
+          routes.push(r);
+          if (manual.has(direct)) {
+            preferred = r;
+            rank = priority.get(direct)!;
+          }
+        }
       }
       for (const via of allowed ?? targets.keys()) {
         if (via === from || via === to) continue;
@@ -125,7 +137,17 @@ export function currencyBook(
           second = edges.get(via)?.get(to);
         if (first && second) {
           const r = route(first, second, manual);
-          if (r) routes.push(r);
+          if (r) {
+            routes.push(r);
+            if (
+              manual.has(first) &&
+              manual.has(second) &&
+              priority.get(first)! < rank
+            ) {
+              preferred = r;
+              rank = priority.get(first)!;
+            }
+          }
         }
       }
     }
@@ -136,9 +158,7 @@ export function currencyBook(
     // Preserve the observed square-root bottleneck weighted median, including outliers for review.
     let remaining = ordered.reduce((total, x) => total + x.weight, 0) / 2;
     const selected =
-      (direct && manual.has(direct) ? routes[0] : undefined) ??
-      ordered.find((x) => (remaining -= x.weight) <= 0) ??
-      high;
+      preferred ?? ordered.find((x) => (remaining -= x.weight) <= 0) ?? high;
     const price = selected?.price ?? 1;
     const converted = exchangeAmount(amount, price);
     if (converted === null) return null;

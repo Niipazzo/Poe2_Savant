@@ -565,6 +565,7 @@ export type BenchState = {
   unavailable?: string[];
   contextKey?: string;
   rateScope?: Snapshot["scope"];
+  conversions?: Record<string, import("./currencyService").Conversion>;
   rateWarnings?: string[];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];

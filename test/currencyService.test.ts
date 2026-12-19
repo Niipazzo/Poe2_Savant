@@ -63,3 +63,35 @@ it("blocks stale, conflicting, missing, foreign and over-capacity spending", () 
     }).quote(1, "orb", "dust", 100).reason,
   ).toBe("Conflict");
 });
+
+it("retains both manual pairs sharing a source and never masks a conflicting direct quote", () => {
+  const manual = [
+    { from: "coin", to: "orb", at: 100, price: 0.5 },
+    { from: "coin", to: "dust", at: 100, price: 3 },
+  ];
+  expect(
+    currencyService({ ...ledger, provider: null, manual }).quote(
+      2,
+      "orb",
+      "dust",
+      100,
+    ),
+  ).toMatchObject({ amount: 12, trusted: true });
+  const provider = {
+    ...ledger.provider!,
+    pairs: [
+      ...ledger.provider!.pairs,
+      ["orb", "dust", 20, 200] as import("../src/conversion").Pair,
+    ],
+  };
+  const fx = currencyService({
+    ...ledger,
+    provider,
+    manual: [{ from: "orb", to: "dust", price: 6, at: 100 }],
+  });
+  expect(fx.quote(1, "orb", "dust", 100)).toMatchObject({
+    amount: 6,
+    trusted: false,
+    reason: "Conflict",
+  });
+});

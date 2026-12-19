@@ -1,3 +1,4 @@
+import { coversInputs } from "./currencyService";
 import { workerName } from "./release";
 import { cost as inputCost } from "./actionPrograms";
 import { blank, targetDefaults } from "./craftTargets";
@@ -126,7 +127,11 @@ export function ReturnPanel({
   const uncertain = (n: string) =>
     !!data.indicative?.[n] || data.rateWarnings?.includes(n) || data.stale;
   const planCost = (p: Plan) => inputCost(p.inputs ?? [p.name], prices);
-  const uncertainPlan = (p: Plan) => (p.inputs ?? [p.name]).some(uncertain);
+  const uncertainPlan = (p: Plan) =>
+    !coversInputs(data.conversions, [
+      ...(p.inputs ?? [p.name]),
+      ...(p.recovery ? [p.recovery] : []),
+    ]) || (p.inputs ?? [p.name]).some(uncertain);
   const evaluated = rows.map((r, i) => {
     const options = plans
       .filter((p) => p.group === r.group)

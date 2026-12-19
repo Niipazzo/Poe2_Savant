@@ -121,7 +121,7 @@ export function openPreferences(path: string) {
           ...(options?.display ? { display: String(options.display) } : {}),
           league: String(row?.league ?? ""),
           patch: String(row?.patch ?? ""),
-          unit: row?.unit === "Div" ? ("Div" as const) : ("Ex" as const),
+          unit: String(row?.unit ?? "Ex"),
         };
       },
       setMarketScope: (scope: import("./prices").Scope) => {

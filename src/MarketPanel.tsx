@@ -323,10 +323,16 @@ function PriceList({
           ? convert(raw.price, raw.currency, displayUnit, data.exchange)
           : null;
     const chaosRate = latest.get("Chaos Orb");
-    const stale =
-      !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
-      !!(raw && raw.currency !== unit && divisorRate && isStale(divisorRate)) ||
-      !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
+    const stale = evidence
+      ? evidence.reason === "Stale"
+      : !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
+        !!(
+          raw &&
+          raw.currency !== unit &&
+          divisorRate &&
+          isStale(divisorRate)
+        ) ||
+        !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
     // Manual observations keep the currency classification even when pinned by provider ID.
     const item = describeItem(names.has(q.name) ? q.id : q.name);
     return {
@@ -543,8 +549,11 @@ function PriceList({
                     </div>
                   </details>
                 );
-              const source =
-                r?.source === "GGG" ? q.confidence : (r?.source ?? "Unpriced");
+              const source = conversion?.reason
+                ? conversion.reason
+                : r?.source === "GGG"
+                  ? q.confidence
+                  : (r?.source ?? "Unpriced");
               return (
                 <details className="rate-row" key={q.id}>
                   <summary>
@@ -948,7 +957,8 @@ function Display({
   return (
     <details>
       <summary>
-        Market settings · {scope.unit} · {scope.league || "League unset"} ·{" "}
+        Market settings · {units[scope.unit] ?? scope.unit} ·{" "}
+        {scope.league || "League unset"} ·{" "}
         {game?.version || scope.patch || "Version unset"}
       </summary>
       {locked && (
@@ -988,6 +998,7 @@ function Display({
           <label>
             Entry unit
             <UnitSelect
+              units={units}
               unit={draft.unit}
               change={(unit) => set({ ...draft, unit })}
             />

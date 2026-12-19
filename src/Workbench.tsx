@@ -1,4 +1,5 @@
 import { displayCurrency } from "./identities";
+import { coversInputs } from "./currencyService";
 import { PriceDisplay } from "./priceDisplay";
 import { sameScope as sameGame } from "./gameContext";
 import { ReturnPanel, type Draft } from "./ReturnPanel";
@@ -40,7 +41,7 @@ function Item({
   snap: Snapshot;
   compact?: boolean;
 }) {
-  const display = usePriceDisplay();
+  const display = historical(snap.scope.accounting, usePriceDisplay());
   return (
     <div className="scan">
       <strong data-rarity={snap.item.rarity}>{snap.item.name}</strong>
@@ -257,7 +258,7 @@ function Pending({
         )
       : null;
   const rate =
-    valid && scoped
+    valid && scoped && coversInputs(data.conversions, names, quantities)
       ? sessionTotal(names, units, data.costs, quantities.slice(1))
       : null;
   function change(next: typeof tags) {

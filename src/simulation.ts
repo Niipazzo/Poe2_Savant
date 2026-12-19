@@ -12,6 +12,7 @@ export type Config = {
   view: View;
   goal: string;
   floor: number;
+  conversions?: Record<string, import("./currencyService").Conversion>;
   prices: Record<string, number | null>;
   uncertain: string[];
   limit: number;

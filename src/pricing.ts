@@ -72,6 +72,7 @@ export function classifyRates(
       reliable,
       indicative,
       staleCosts,
+      conversions: data.conversions ?? {},
       sessionRates: reliable,
       stale: false,
     };
@@ -118,7 +119,14 @@ export function classifyRates(
     delete sessionRates[name];
     delete indicative[name];
   }
-  return { reliable: prices, staleCosts, stale, sessionRates, indicative };
+  return {
+    conversions: {},
+    reliable: prices,
+    staleCosts,
+    stale,
+    sessionRates,
+    indicative,
+  };
 }
 
 function reconcile(
@@ -161,7 +169,15 @@ export function priceInspection(
   const { now, profiles, source, scanId: inspectionId, newScan } = request;
   let session = request.session;
   const policy = limits(profiles);
+  const ledger = request.market.ledger;
   const wrongMarket =
+    !!(
+      ledger &&
+      (ledger.league !== scope.league ||
+        ledger.patch !== scope.patch ||
+        ledger.account !==
+          currencyService(ledger).resolve(scope.accounting || "Ex"))
+    ) ||
     ((selection.sequence > 0 || request.market.manifest !== undefined) &&
       request.market.manifest !== selection.id) ||
     ((selection.sequence > 0 || request.market.revision !== undefined) &&

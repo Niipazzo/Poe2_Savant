@@ -1,4 +1,9 @@
 import { openStorage } from "../src/storage";
+import { PriceDisplay } from "../src/priceDisplay";
+import { initial as profiles } from "../src/financial";
+import { priceInspection } from "../src/pricing";
+import { capturedAmount } from "../src/captureRates";
+import { quote } from "../src/techniques";
 import { marketBook } from "../src/market";
 import { resolve } from "node:path";
 import { evaluateEvidence } from "../src/evidence";
@@ -233,16 +238,92 @@ it("activates a new action and manual price then retires it without touching his
       source: "manual",
     });
     expect((await market.read(scope, null)).costs["Dawn Dust"]).toBe(3);
-    const account = { ...scope, unit: "moon" };
+    const account = { ...scope, accounting: "moon", display: "dust" };
     await market.save(scope, null, {
       kind: "rates",
       raw: "Moon Coin,1.5,Ex",
       source: "manual",
     });
     expect((await market.read(account, null)).costs["Dawn Dust"]).toBe(2);
+    const pin = { name: "Fixture", level: 80, id: "fixture", mods: [] };
+    await market.save(account, pin, {
+      kind: "item",
+      id: pin.id,
+      type: "As-is",
+      value: "5",
+      currency: "dust",
+      note: "",
+    });
+    const data = await market.read(account, pin);
+    expect(data.values["As-is"]).toBe(10);
+    expect(PriceDisplay.from(data).format(10)).toBe("5 Dawn Dust");
+    expect(
+      capturedAmount(
+        { ...account, at: Date.now(), rates: [], ledger: data.ledger! },
+        5,
+        "Dawn Dust",
+        "moon",
+      ),
+    ).toBe(10);
+    const scan = inspectText(route.pair, {
+      active,
+      game: release,
+      scope: account,
+    });
+    if (scan.status !== "Item") throw Error("fixture");
+    const result = priceInspection(scan.inspection, {
+      market: data,
+      source: "paste",
+      scanId: 1,
+      session: null,
+      newScan: true,
+      profiles,
+      now: Date.now(),
+    });
+    expect(result.candidate.policy.investment).toBe(100);
+    expect(result.candidate.costs["Dawn Dust"]).toBe(2);
+    const fixture = marketBook(db, release, active, (s) =>
+      Promise.resolve({
+        ...s,
+        at: Date.now(),
+        pairs: [["dust", "moon", 10, 20] as import("../src/conversion").Pair],
+      }),
+    );
+    const other = await fixture.read({ ...account, league: "Fixture" }, null);
+    expect(other.conversions["Dawn Dust"]).toMatchObject({
+      amount: 2,
+      route: ["dust", "moon"],
+      trusted: true,
+      liquidity: 10,
+    });
+    const costs = {
+      costs: other.costs,
+      conversions: other.conversions,
+      quotes: [],
+      staleCosts: [],
+      stale: false,
+    };
+    expect(
+      quote(["Dawn Dust", "Dawn Dust"], costs, ["dust", "dust"]).cost,
+    ).toBe(4);
+    expect(
+      quote(
+        Array<string>(11).fill("Dawn Dust"),
+        costs,
+        Array<string>(11).fill("dust"),
+      ).cost,
+    ).toBeNull();
+    await market.save(account, null, {
+      kind: "rates",
+      raw: "Dawn Dust,2,Moon Coin",
+      source: "manual",
+    });
+    expect(
+      (await market.read(account, null)).conversions["Dawn Dust"]?.route,
+    ).toEqual(["dust", "moon"]);
     f.apply({ remove: [{ id, reason: "deprecated" }] });
     expect(f.open().actions.some((a) => a.id === id)).toBe(false);
-    expect(await db.rates(scope.league, scope.patch)).toHaveLength(2);
+    expect(await db.rates(scope.league, scope.patch)).toHaveLength(3);
   } finally {
     await db.close();
     f.close();

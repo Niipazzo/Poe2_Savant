@@ -385,7 +385,7 @@ it("keeps historical spending in its original account when rates or units change
   );
   expect(paid.events[0]?.payment).toEqual({ amount: 5, currencyId: "moon" });
   expect(stage(paid, account(pair, "dust"))).toBe(paid);
-  expect(balance(JSON.parse(JSON.stringify(paid)))).toEqual({
+  expect(balance(structuredClone(paid))).toEqual({
     spent: 5,
     remaining: 145,
   });

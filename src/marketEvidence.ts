@@ -17,6 +17,7 @@ export type MarketEvidence = {
   items: {
     type: Valuation;
     conversion?: import("./currencyService").Conversion;
+    currencyId?: string;
     original: number;
     converted: number | null;
     currency: Unit;
