@@ -230,6 +230,7 @@ export type KnowledgeStatus = {
 };
 import { balance, estimatedSpend } from "../../src/sessions";
 export type Receipt = {
+  sales: { at: number; amount: number; currency: string }[];
   id: string;
   league: string;
   patch: string;
@@ -363,6 +364,7 @@ export type Client = {
 };
 export function receipt(s: Session): Receipt {
   return {
+    sales: [],
     id: s.id,
     league: s.initial.scope.league,
     patch: s.initial.scope.patch,

@@ -3,7 +3,31 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { openClient } from "@savant/runtime";
+const exe = process.env.SAVANT_TEST_EXE;
+let page;
+async function packaged() {
+  const { _electron } = await import("playwright");
+  const app = await _electron.launch({
+    executablePath: exe,
+    args: ["--offline-replay", "--disable-gpu"],
+    env: { ...process.env, LOCALAPPDATA: root },
+    timeout: 60000,
+  });
+  page = undefined;
+  for (let i = 0; !page && i < 600; i++) {
+    page = app.windows().find((p) => p.url().endsWith("studio.html"));
+    if (!page) await delay(50);
+  }
+  if (!page) {
+    await app.close();
+    throw Error("Workspace unavailable");
+  }
+  await page.locator("h1").waitFor();
+  return {
+    request: (cmd) => page.evaluate((c) => window.studio.request(c), cmd),
+    close: () => app.close(),
+  };
+}
 const load = (name) => JSON.parse(fs.readFileSync(name, "utf8"));
 const { baseline, route, builds } = load("test/replay-inputs.json");
 const buildSamples = () => structuredClone(builds);
@@ -200,7 +224,11 @@ async function command(op, fields = {}) {
 }
 async function restart() {
   if (client) await client.close();
-  client = await openClient({ root, replay: true });
+  client = exe
+    ? await packaged()
+    : await (
+        await import("@savant/runtime")
+      ).openClient({ root, replay: true });
   await command("read");
 }
 const scan = (text) => command("inspect", { text });
@@ -252,6 +280,28 @@ async function verify(name, item) {
     ranked: a.ranked,
   };
   assert.deepEqual(result, expected);
+  if (page) {
+    await page.waitForFunction(
+      ({ verdict, reason, price }) => {
+        const badge = document.querySelector("[data-verdict]");
+        return (
+          badge?.dataset.verdict === verdict &&
+          badge.querySelector("p")?.textContent === reason &&
+          document.querySelector(".amount")?.textContent === price
+        );
+      },
+      { ...expected, price: r.price },
+    );
+    const action = r.plans.find((p) => p.id === expected.action);
+    if (action) {
+      const card = page
+        .locator("article")
+        .filter({ hasText: action.name })
+        .first();
+      await card.waitFor();
+      assert.ok((await card.textContent()).includes(action.formatted.cost));
+    }
+  }
   if (name === "league only") {
     assert.ok(s.session.pin);
     assert.equal(s.session.target, "IncreasedLife");
@@ -485,6 +535,41 @@ async function patch(risk = false, clean = false) {
     assert.equal(s.quote.amount, 20);
     await command("quote", { from: "moon", to: "solar", amount: 20 });
     assert.equal(s.quote.amount, 2);
+    if (page) {
+      const nav = page.getByRole("navigation");
+      await nav.getByText("Market").click();
+      await page.locator('[name="amount"]').fill("20");
+      await page.getByRole("button", { name: "Convert", exact: true }).click();
+      await page.getByText(/20 moon .* 2 solar/).waitFor();
+      await page.locator('[name="purpose"]').selectOption("As-is");
+      await page.locator('[name="value"]').fill("39");
+      await page.locator('[name="note"]').fill("Fixture estimate");
+      await page.getByText("Record evidence").click();
+      await page
+        .locator("article")
+        .filter({ hasText: "Fixture estimate" })
+        .getByText("Correct")
+        .click();
+      await page.locator('[name="value"]').fill("40");
+      await page.locator('[name="note"]').fill("Updated estimate");
+      await page.getByText("Save correction").click();
+      await page.getByText(/Updated estimate/).waitFor();
+      await nav.getByText("Sessions").click();
+      await page.getByText("Start session").click();
+      await page.getByText("Stop session").click();
+      await page.locator("details summary").first().waitFor();
+      await restart();
+      await command("history", { offset: 0 });
+      assert.ok(
+        s.history[0].sales.some(
+          (x) => x.amount === 40 && x.currency === "moon",
+        ),
+      );
+      await scan(input);
+      assert.ok(
+        s.observations.some((x) => x.note === "Updated estimate" && x.corrects),
+      );
+    }
     const replace = (seq) => {
       const body = JSON.stringify(inventory);
       write("knowledge-package.json", body);
@@ -611,6 +696,27 @@ async function run() {
   };
   altered.find((r) => r.id === "dust").label = "Dawn Powder";
   install(next, altered);
+  write("knowledge-approval.json", "");
+  await command("read");
+  assert.ok(s.review?.changes.some((x) => x.includes("nerfed")));
+  assert.ok(s.review.changes.some((x) => x.includes("ignored")));
+  assert.equal(
+    (
+      await client.request({
+        version: 1,
+        op: "approve",
+        token: s.token,
+        digest: "0".repeat(64),
+      })
+    ).ok,
+    false,
+  );
+  if (page) {
+    await page.getByRole("navigation").getByText("Knowledge").click();
+    await page.getByText("Recheck build").click();
+    await page.getByText("Approve for next startup").click();
+    await page.getByText(/Approved .*restart to activate/).waitFor();
+  } else await command("approve", { digest: s.review.digest });
 
   await restart();
   const revised = read("status");
@@ -650,7 +756,12 @@ async function run() {
 }
 try {
   await run();
-  console.log("PASS", mode, digest(JSON.stringify(seen)));
+  console.log(
+    "PASS",
+    process.env.NO_EX
+      ? "no Ex, retired reference and unsupported effect"
+      : mode + " " + seen.length + " " + digest(JSON.stringify(seen)),
+  );
 } finally {
   await client?.close();
 }

@@ -218,7 +218,12 @@ export function marketBook(
       policy.maxHops ?? 4,
     );
   }
-  async function save(scope: Scope, pin: Pin | null, input: unknown,receipt?:{id:string;corrects?:string}) {
+  async function save(
+    scope: Scope,
+    pin: Pin | null,
+    input: unknown,
+    receipt?: { id: string; corrects?: string },
+  ) {
     check(scope);
     const meta = {
       at: Date.now(),
@@ -289,7 +294,9 @@ export function marketBook(
     await db.save([
       {
         ...meta,
-kind:"market",id:receipt?.id??randomUUID(),...(receipt?.corrects?{corrects:receipt.corrects}:{}),
+        kind: "market",
+        id: receipt?.id ?? randomUUID(),
+        ...(receipt?.corrects ? { corrects: receipt.corrects } : {}),
         equipment: pin.id,
         ...(pin.stateKey ? { stateKey: pin.stateKey } : {}),
         source: "manual",
@@ -306,7 +313,13 @@ kind:"market",id:receipt?.id??randomUUID(),...(receipt?.corrects?{corrects:recei
     check(scope);
     if (!matches(scope, pin)) return null;
     const rows = await db.find("market", pin.id);
-const superseded=new Set(rows.flatMap(r=>r.kind==="market"&&r.corrects?[r.corrects]:[]));for (const row of rows) {if(superseded.has(row.id))continue;
+    const superseded = new Set(
+      rows.flatMap((r) =>
+        r.kind === "market" && r.corrects ? [r.corrects] : [],
+      ),
+    );
+    for (const row of rows) {
+      if (superseded.has(row.id)) continue;
       if (
         row.kind === "market" &&
         row.purpose === "As-is" &&
@@ -508,7 +521,8 @@ const superseded=new Set(rows.flatMap(r=>r.kind==="market"&&r.corrects?[r.correc
         {
           type,
           converted,
-corrects:r.corrects??null,original:r.price,
+          corrects: r.corrects ?? null,
+          original: r.price,
           currency: r.currency,
           currencyId: r.currencyId ?? lookup(r.currency)!,
           conversion,
@@ -519,7 +533,12 @@ corrects:r.corrects??null,original:r.price,
         },
       ];
     };
-const superseded=new Set(records.flatMap(r=>r.kind==="market"&&same(r)&&r.corrects?[r.corrects]:[]));const items = records.filter(r=>!superseded.has(r.id)).flatMap(project);
+    const superseded = new Set(
+      records.flatMap((r) =>
+        r.kind === "market" && same(r) && r.corrects ? [r.corrects] : [],
+      ),
+    );
+    const items = records.filter((r) => !superseded.has(r.id)).flatMap(project);
     const sales =
       compatible && pin?.comparableKeys?.length
         ? (await db.sales(pin.comparableKeys)).flatMap((r) =>

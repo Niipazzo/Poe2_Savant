@@ -66,7 +66,8 @@ export type Knowledge = {
   | ({
       kind: "market";
       currencyId?: string;
-      equipment: string;corrects?:string;
+      equipment: string;
+      corrects?: string;
       stateKey?: string;
       purpose?: string;
       note?: string;
@@ -104,7 +105,8 @@ export type EvidencePage = {
   counts: Record<string, number>;
   items: Knowledge[];
 };
-export type Request = | {op:"completed";offset:number}
+export type Request =
+  | { op: "completed"; offset: number }
   | { op: "recheck"; patch: string; revision: string }
   | { op: "page"; mode: string; offset: number }
   | { op: "sales"; keys: string[] }

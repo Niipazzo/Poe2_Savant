@@ -1,6 +1,6 @@
 # Savant session handoff
 
-Current priority is [Application v2](application-v2.md) on dev after integrating master and application-v2. Start with #132. Verify the public framework independently through #138 before expanding Studio. Follow [ADR 0011](adr/0011-application-v2.md).
+Work on dev. Application v2 #132–144 is integrated after master and application-v2. See [verification and open checks](application-v2-transition.md), [public runtime](runtime.md) and [ADR 0011](adr/0011-application-v2.md). Keep live player verification separate.
 
 Application v1 work through #131 lives on application-v1. See [transition evidence](application-v1-transition.md) before changing the workspace. The legacy desktop was removed after #131 by explicit request. Build missing workflows directly on the public workspace API. Preserve the separate #62 worktree and framework-v4 reference.
 

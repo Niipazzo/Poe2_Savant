@@ -212,13 +212,15 @@ export function studioHost(
       if (!window.isDestroyed()) window.destroy();
     });
   }
+  function dispose() {
+    if (compact && !compact.isDestroyed()) compact.destroy();
+  }
   app.once("will-quit", () => {
-    compact?.destroy();
     screen.off("display-removed", position);
     screen.off("display-metrics-changed", position);
     screen.off("display-removed", recover);
     screen.off("display-metrics-changed", recover);
     ipcMain.removeHandler("studio:request");
   });
-  return { open, publish, overlay, preview };
+  return { open, publish, overlay, preview, dispose };
 }

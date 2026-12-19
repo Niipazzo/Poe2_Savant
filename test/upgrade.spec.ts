@@ -56,7 +56,11 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
       app.context().on("request", (r) => {
         if (/^https?:/.test(r.url())) requests.push(r.url());
       });
-      const preview = await app.firstWindow();
+      const find = () =>
+        app.windows().find((w) => w.url().endsWith("studio.html"));
+      if (!legacy)
+        await expect.poll(() => !!find(), { timeout: 30000 }).toBe(true);
+      const preview = legacy ? await app.firstWindow() : find()!;
       await expect(
         preview.getByText(legacy ? "Ready to inspect" : "Equipment inspection"),
       ).toBeVisible({ timeout: 30000 });
@@ -66,7 +70,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     }
   };
   try {
-    const baseline = process.env.SAVANT_V4_DIST;
+    const baseline = process.env.SAVANT_V1_DIST || process.env.SAVANT_V4_DIST;
     await cp(baseline || "dist", join(install, "dist"), { recursive: true });
     await cp("assets", join(install, "assets"), { recursive: true });
     for (const pkg of ["koffi", "@koromix/koffi-win32-x64"]) {
@@ -81,7 +85,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     prefs.save({ size: "Large", corner: "Bottom left" });
     prefs.close();
     const previous = await readFile(prefsPath);
-    await launch(install, !!baseline);
+    await launch(install, !!baseline && !process.env.SAVANT_V1_DIST);
     const snap = (text: string) => {
       const item = parseItem(text);
       if (item.status !== "Item") throw Error();

@@ -26,6 +26,12 @@ function Timeline({
       <p>
         Target {x.target || "Open"} · Route {x.pin || "Automatic"}
       </p>
+      {x.sales.map((v, i) => (
+        <p key={i}>
+          Sale for matching item · {v.amount} {v.currency} ·{" "}
+          {new Date(v.at).toLocaleString()}
+        </p>
+      ))}
       {x.events.map((a) => (
         <article key={a.step}>
           <p>

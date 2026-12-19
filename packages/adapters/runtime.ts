@@ -37,8 +37,11 @@ import { activeKey, sessionRows, type Session } from "../../src/sessions";
 import { currencyService } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
+import { openCaptures } from "../../src/captureStore";
+import { reviewState, type CaptureView } from "../../src/capture";
 import { captureRates } from "../../src/captureRates";
 import { marketAvailable } from "../../src/market";
+import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openPreferences } from "../../src/preferences";
@@ -82,10 +85,76 @@ export async function createRuntime(
   let quitting = false;
   let queue = Promise.resolve();
   let priced: PricedInspection | undefined;
+  let capture: ClientState["capture"];
+  function acceptCaptures(result: CaptureView) {
+    capture = {
+      ...result,
+      rows: result.rows.map((row) => {
+        const {
+          id,
+          name,
+          base,
+          level,
+          amount,
+          unit,
+          mods,
+          seen,
+          context: { at, league, patch },
+        } = row;
+        const { grade, pending, reasons } = reviewState(row);
+        return {
+          id,
+          name,
+          base,
+          level,
+          amount,
+          unit,
+          mods,
+          seen,
+          at,
+          league,
+          patch,
+          grade,
+          pending,
+          reasons,
+        };
+      }),
+    };
+  }
   let historyOffset = 0;
   async function completed(offset: number) {
-    return (await storage.completed(offset)).flatMap((x) =>
-      x.kind === "craft" ? [receipt(x.state)] : [],
+    const rows = (await storage.completed(offset)).flatMap((x) =>
+      x.kind === "craft" ? [x.state] : [],
+    );
+    return Promise.all(
+      rows.map(async (x) => {
+        const view = receipt(x);
+        const matches = await evidence.find(
+          "market",
+          pinItem(x.current.item).id,
+        );
+        const replaced = new Set(
+          matches.flatMap((m) =>
+            m.kind === "market" && m.corrects ? [m.corrects] : [],
+          ),
+        );
+        view.sales = matches.flatMap((m) =>
+          m.kind === "market" &&
+          m.purpose === "Sale" &&
+          !replaced.has(m.id) &&
+          m.league === view.league &&
+          (m.patch ?? "") === view.patch
+            ? [
+                {
+                  at: m.at,
+                  amount: m.price,
+                  currency: m.currencyId ?? m.currency,
+                },
+              ]
+            : [],
+        );
+        return view;
+      }),
     );
   }
   let history = await completed(0);
@@ -133,10 +202,13 @@ export async function createRuntime(
   let market = createMarket();
   const refresh = loadPrices(evidence);
   let quote: ClientState["quote"] = null;
-  let feed: ClientState["feed"] = null;
-  let leagues = marketAvailable(game)
-    ? ((await savedPrices(evidence))?.leagues ?? [])
-    : [];
+  const cached = marketAvailable(game)
+    ? await savedPrices(evidence)
+    : undefined;
+  let feed: ClientState["feed"] = cached
+    ? { at: cached.at, next: cached.next, failed: !!cached.failed }
+    : null;
+  let leagues = cached?.leagues ?? [];
   function chooseLeague(selected: string) {
     return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
   }
@@ -162,6 +234,9 @@ export async function createRuntime(
   function inspectionScope() {
     return inspectionContext(environment(), scan);
   }
+  // Public request tokens must not repeat when another profile or process starts.
+  const nonce = randomInt(2 ** 48 - 1);
+  const publicToken = () => nonce + evaluations.current.token;
   let inspectionId = 0;
   let source: "game" | "paste" = "paste";
   let observations: ClientState["observations"] = [],
@@ -298,7 +373,7 @@ export async function createRuntime(
         .map((x) => x[0]),
       quote,
       feed,
-      token: evaluations.current.token,
+      token: publicToken(),
       error: failure,
       pending: !failure && !priced && scan ? scan.name : null,
       result: priced ? inspectionCard(priced) : null,
@@ -326,6 +401,7 @@ export async function createRuntime(
       ),
       history,
       historyOffset,
+      ...(capture ? { capture } : {}),
       session: sessionInfo(session),
     };
   }
@@ -340,17 +416,33 @@ export async function createRuntime(
     live: () => boolean,
     origin: "game" | "paste" = "paste",
   ): Promise<Reply> {
-    if (
-      quitting ||
-      !live() ||
-      ("token" in cmd && cmd.token !== evaluations.current.token)
-    )
+    if (quitting || !live() || ("token" in cmd && cmd.token !== publicToken()))
       return {
         ok: false,
         code: "stale",
         message: "This evaluation has changed.",
       };
-    if (cmd.op === "approve") {
+    if (cmd.op === "capture") {
+      if (cmd.command && "enable" in cmd.command)
+        return {
+          ok: false,
+          code: "unsupported",
+          message: "Windows permission requires Studio.",
+        };
+      const store = openCaptures(join(evidenceHome, "captures.sqlite"));
+      try {
+        if (cmd.command) store.change(cmd.command);
+        acceptCaptures({
+          enabled: false,
+          busy: false,
+          status: "Local review",
+          rows: store.list(),
+        });
+      } finally {
+        store.close();
+      }
+      if (cmd.command) refreshEstimate();
+    } else if (cmd.op === "approve") {
       approveReview(home, cmd.digest);
       refreshEstimate();
     } else if (cmd.op === "settings") {
@@ -359,7 +451,7 @@ export async function createRuntime(
       refreshEstimate();
     } else if (cmd.op === "quote") {
       const data = await market.read(currentMarket(), null);
-      if (!data.ledger || !live() || cmd.token !== evaluations.current.token)
+      if (!data.ledger || !live() || cmd.token !== publicToken())
         throw Error("Unavailable");
       const q = currencyService(data.ledger).quote(
         cmd.amount,
@@ -402,7 +494,7 @@ export async function createRuntime(
       cmd.op === "league"
     ) {
       await serial(async () => {
-        if (!live() || quitting || cmd.token !== evaluations.current.token)
+        if (!live() || quitting || cmd.token !== publicToken())
           throw Error("Stale");
         const valid = (id: string) =>
           clientState().units.some((x) => x.id === id);
@@ -421,7 +513,7 @@ export async function createRuntime(
             pin = pinItem(scan, priced.view);
           if (
             (await evidence.get("market", id)) ||
-            cmd.token !== evaluations.current.token ||
+            cmd.token !== publicToken() ||
             !live()
           )
             throw Error("Duplicate or stale");
@@ -438,6 +530,7 @@ export async function createRuntime(
             },
             { id, ...(cmd.corrects ? { corrects: cmd.corrects } : {}) },
           );
+          if (cmd.purpose === "Sale") history = await completed(historyOffset);
         } else if (cmd.op === "reference") {
           if (!valid(cmd.account) || !valid(cmd.display))
             throw Error("Unavailable currency");
@@ -509,15 +602,14 @@ export async function createRuntime(
       clearInspection();
     } else if (cmd.op === "history") {
       const rows = await completed(cmd.offset);
-      if (!live() || cmd.token !== evaluations.current.token)
-        throw Error("Stale");
+      if (!live() || cmd.token !== publicToken()) throw Error("Stale");
       history = rows;
       historyOffset = cmd.offset;
     } else if (cmd.op === "session" || cmd.op === "step") {
       await serial(async () => {
         if (
           !live() ||
-          cmd.token !== evaluations.current.token ||
+          cmd.token !== publicToken() ||
           cmd.id !== (session && !session.closed ? session.id : null) ||
           cmd.revision !== (session && !session.closed ? session.revision : 0)
         )
@@ -568,6 +660,7 @@ export async function createRuntime(
   return {
     read: clientState,
     evidenceHome,
+    acceptCaptures,
     refreshEstimate,
     async captureContext() {
       const scope = currentMarket(),

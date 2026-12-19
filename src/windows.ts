@@ -172,7 +172,7 @@ function read(
 }
 export function shortcuts(
   win: BrowserWindow,
-  report: (result: Inspection) => void,
+  report: (result: Inspection | null) => void,
   acquisition: () => import("./identities").Acquisition,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
@@ -206,10 +206,11 @@ export function shortcuts(
         setTimeout(() => attempt(retries - 1), 20);
         return;
       }
+      if (typeof input !== "string" && input?.status === "Unsupported")
+        report(null);
       if (typeof input === "string") {
         const result = parseScan(input, acquisition());
-        if (result.status === "Item" || result.status === "Trade")
-          report(result);
+        report(result);
       }
     }
     attempt(8);

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 const root = mkdtempSync(join(tmpdir(), "savant-replay-sdk-"));
+let previous;
 for (let i = 0; i < 2; i++) {
   const client = await openClient({ root, replay: true });
   try {
@@ -29,6 +30,14 @@ for (let i = 0; i < 2; i++) {
     }
     assert.equal(s.result.verdict, "Manual Review");
     assert.ok(s.scope && s.token);
+    assert.deepEqual(
+      (await call("capture", { token: s.token, command: null })).state.capture
+        .rows,
+      [],
+    );
+    if (previous !== undefined)
+      assert.equal((await call("cancel", { token: previous })).code, "stale");
+    previous = s.token;
     assert.equal((await call("cancel", { token: s.token - 1 })).code, "stale");
     assert.equal((await call("cancel", { token: s.token })).state.result, null);
     console.log("Public client passed");

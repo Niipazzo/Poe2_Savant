@@ -1,7 +1,5 @@
 import "./startupRelease";
-import type { ClientState } from "../packages/framework";
 import { captureService } from "./captureService";
-import { reviewState } from "./capture";
 import { shortcuts } from "./windows";
 import { studioHost } from "../apps/desktop";
 import { createRuntime } from "../packages/adapters";
@@ -33,8 +31,7 @@ async function start() {
   const runtime = await createRuntime(root, workerRoot, replayRoot(root), () =>
     studio.publish(),
   );
-  let capture: ClientState["capture"],
-    generation = 0;
+  let generation = 0;
   const service = captureService(
     runtime.evidenceHome,
     workerRoot,
@@ -48,39 +45,7 @@ async function start() {
     const ticket = ++generation;
     const result = await service.request(command);
     if (ticket !== generation || quitting) return;
-    capture = {
-      ...result,
-      rows: result.rows.map((row) => {
-        const {
-          id,
-          name,
-          base,
-          level,
-          amount,
-          unit,
-          mods,
-          seen,
-          context: { at, league, patch },
-        } = row;
-        const { grade, pending, reasons } = reviewState(row);
-        return {
-          id,
-          name,
-          base,
-          level,
-          amount,
-          unit,
-          mods,
-          seen,
-          at,
-          league,
-          patch,
-          grade,
-          pending,
-          reasons,
-        };
-      }),
-    };
+    runtime.acceptCaptures(result);
     if (
       !result.busy &&
       (command === undefined ||
@@ -92,7 +57,7 @@ async function start() {
   function read() {
     const s = runtime.read();
     s.settings.warning = warning;
-    if (capture) s.capture = capture;
+
     return s;
   }
   const studio: ReturnType<typeof studioHost> = studioHost(
@@ -142,7 +107,8 @@ async function start() {
     keys = shortcuts(
       studio.overlay(),
       (result) => {
-        if (result.status === "Item") {
+        if (result?.status === "Item") {
+          studio.overlay().hide();
           void runtime
             .dispatch(
               { version: 1, op: "inspect", text: result.itemText },
@@ -152,6 +118,14 @@ async function start() {
             .then((reply) => {
               if (reply.ok && !quitting) studio.preview();
             })
+            .catch(() => {});
+        } else {
+          studio.overlay().hide();
+          void runtime
+            .dispatch(
+              { version: 1, op: "cancel", token: runtime.read().token },
+              () => !quitting,
+            )
             .catch(() => {});
         }
       },
@@ -169,6 +143,7 @@ async function start() {
     quitting = true;
     service.stop();
     keys?.close();
+    studio.dispose();
     void runtime
       .close()
       .catch(() =>
