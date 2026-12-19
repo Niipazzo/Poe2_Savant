@@ -393,6 +393,7 @@ export function upgrades(
   category: string,
   blocked: string[],
   occupied: Record<"Prefix" | "Suffix", number>,
+  tiers: readonly { group: string; side: string }[],
 ) {
   return essences.flatMap((e) => {
     if (
@@ -409,6 +410,9 @@ export function upgrades(
       targets.some((t) => blocked.includes(t))
     )
       return [];
-    return [{ ...e, targets }];
+    const live = targets.filter((g) =>
+      tiers.some((t) => t.group === g && t.side === e.side),
+    );
+    return live.length ? [{ ...e, targets: live }] : [];
   });
 }

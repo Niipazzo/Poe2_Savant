@@ -1,3 +1,4 @@
+import { slots } from "./identities";
 import { release, scopeError } from "./gameContext";
 import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
@@ -605,8 +606,8 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
       if (
         recipe.double &&
         names.length === 2 &&
-        input.occupied.Prefix < (input.category === "Jewels" ? 2 : 3) &&
-        input.occupied.Suffix < (input.category === "Jewels" ? 2 : 3)
+        input.occupied.Prefix < slots(input) &&
+        input.occupied.Suffix < slots(input)
       )
         return [];
       const row = advice.rows.find(

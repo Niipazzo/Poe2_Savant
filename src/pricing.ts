@@ -154,11 +154,21 @@ export function priceInspection(
       }
     : {
         ...request.market,
-        costs: { ...request.market.costs },
+        costs: Object.fromEntries(
+          Object.entries(request.market.costs).map(([name, value]) => [
+            active.resources.get(name)?.name ?? name,
+            value,
+          ]),
+        ),
         quotes: request.market.quotes.filter(
           (q) => !active.retired.has(q.id) && !active.blocked.has(q.name),
         ),
-        rates: request.market.rates.filter((r) => !active.blocked.has(r.name)),
+        rates: request.market.rates
+          .map((r) => ({
+            ...r,
+            name: active.resources.get(r.name)?.name ?? r.name,
+          }))
+          .filter((r) => !active.blocked.has(r.name)),
       };
   for (const name of active.blocked) delete data.costs[name];
   const rates = classifyRates(data, active, now);

@@ -17,8 +17,11 @@ export type PriceResult = {
   stale: boolean;
   review?: string;
 };
-export function parseScan(text: string) {
-  const parsed = parseItem(text);
+export function parseScan(
+  text: string,
+  index?: import("./identities").Acquisition,
+) {
+  const parsed = parseItem(text, index);
   if (parsed.status !== "Unsupported") return parsed;
   const lines = text
     .trim()
@@ -49,7 +52,7 @@ function key(text: string) {
 export function priceScan(
   scan: TradeScan,
   data: Pick<MarketData, "rates" | "exchange"> &
-    Partial<Pick<MarketData, "feed" | "quotes">>,
+    Partial<Pick<MarketData, "feed" | "quotes" | "labels">>,
   aliases: ReadonlyMap<string, string>,
   now: number,
   small?: SmallUnit,
@@ -59,7 +62,12 @@ export function priceScan(
   const matches = new Map<string, MarketData["rates"][number]>();
   for (const rate of data.rates) {
     if (matches.has(rate.name)) continue;
-    const names = [rate.name, aliases.get(rate.name), displayName(rate.name)];
+    const names = [
+      rate.name,
+      data.labels?.[rate.name],
+      aliases.get(rate.name),
+      displayName(rate.name),
+    ];
     if (names.some((n) => n && (key(n) === target || key(n) === qualified)))
       matches.set(rate.name, rate);
   }

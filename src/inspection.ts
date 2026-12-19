@@ -23,7 +23,11 @@ type Source = {
           | "NoText";
       };
 };
-export function inspector(io: Source, show: (result: Inspection) => void) {
+export function inspector(
+  io: Source,
+  show: (result: Inspection) => void,
+  acquisition?: () => import("./identities").Acquisition,
+) {
   let busy = false;
   return async () => {
     if (busy) return;
@@ -54,7 +58,7 @@ export function inspector(io: Source, show: (result: Inspection) => void) {
           if (input.status === "Busy") continue;
           return show(input);
         }
-        return show(parseScan(input));
+        return show(parseScan(input, acquisition?.()));
       }
       show({
         status: (watch ? !watch.changed() : io.sequence() === before)

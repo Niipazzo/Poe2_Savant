@@ -1,3 +1,4 @@
+import { excluded } from "./identities";
 import {
   selectedProgram,
   rollOptions,
@@ -21,9 +22,7 @@ export function previewActions(view: View) {
   return [
     ...rollOptions(view),
     ...actions.filter(
-      (a) =>
-        !rolls.some((r) => r.id === a.id) &&
-        !view.unavailable?.includes(a.name),
+      (a) => !rolls.some((r) => r.id === a.id) && !excluded(view, a.name),
     ),
   ];
 }
@@ -69,7 +68,11 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   });
   if (!rule) return result("Action unavailable in active knowledge.");
   if (custom?.rescan) return result(custom.rescan);
-  if (view.unavailable?.includes(currency))
+  if (
+    custom
+      ? custom.inputs.some((i) => excluded(view, i.name, i.id))
+      : excluded(view, currency)
+  )
     return result("Currency unavailable in active knowledge.");
   if (!input) return result(view.reason);
   const block = scopeBlock(view);

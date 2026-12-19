@@ -30,7 +30,7 @@ export function inspectionContext(
   };
 }
 export function inspectText(text: string, env: Environment) {
-  const parsed = parseItem(text);
+  const parsed = parseItem(text, env.active.acquisition);
   return parsed.status === "Item"
     ? { status: "Item" as const, inspection: inspectEquipment(parsed, env) }
     : parsed;
@@ -60,6 +60,8 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     recipes: active.recipes,
     actions: active.actions,
     ...pool,
+    retired: [...active.retired],
+    resources: [...new Set(active.resources.values())],
     unavailable: [...active.blocked],
     preview,
     reason: scope.error ?? pool.reason,

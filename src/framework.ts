@@ -2,6 +2,7 @@ import { accepts, type EvaluationId } from "./gameContext";
 import type { ActiveKnowledge } from "./knowledge";
 import {
   apply,
+  echoName,
   start as startSession,
   same,
   stage,
@@ -35,13 +36,24 @@ export function sessionCommand(
   result: PricedInspection | undefined,
   activeKeyForScan = result?.candidate.context?.key,
 ) {
+  if (cmd.op === "confirm") {
+    const resolve = (n: string) => active.resources.get(n)?.name ?? n;
+    cmd = {
+      ...cmd,
+      currency: resolve(cmd.currency),
+      ...(cmd.additional ? { additional: cmd.additional.map(resolve) } : {}),
+    };
+  }
   const candidate = result?.candidate,
     rollView = result?.view,
     advice = result?.advice,
     nextPlan = result?.value.next;
   if (
-    cmd.op === "confirm" &&
-    [cmd.currency, ...(cmd.additional ?? [])].some((n) => active.blocked.has(n))
+    (cmd.op === "reveal" && cmd.echo && active.blocked.has(echoName)) ||
+    (cmd.op === "confirm" &&
+      [cmd.currency, ...(cmd.additional ?? [])].some((n) =>
+        active.blocked.has(n),
+      ))
   )
     throw Error("Retired currency");
   if (cmd.op === "start") {
@@ -76,7 +88,7 @@ export function sessionCommand(
     if (cmd.op === "review") {
       if (!candidate || session.pending) throw Error("No candidate");
       return stage(session, candidate);
-    } else return apply(session, cmd, activeKeyForScan);
+    } else return apply(session, cmd, activeKeyForScan, active.resources);
   }
 }
 

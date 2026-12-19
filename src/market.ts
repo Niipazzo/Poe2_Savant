@@ -38,7 +38,7 @@ export function pinItem(item: Equipment): Pin {
   const digest = createHash("sha256")
     .update(
       JSON.stringify([
-        name,
+        item.identityName ?? name,
         category,
         level,
         base,
@@ -118,6 +118,9 @@ export function marketBook(
       ...(knowledge?.actions.flatMap((a) => a.inputs.map((i) => i.name)) ?? []),
     ]),
   ].filter((name) => name !== "Exalted Orb" && !knowledge?.blocked.has(name));
+  const labels = Object.fromEntries(
+    supported.map((n) => [n, knowledge?.resources.get(n)?.label ?? n]),
+  );
   const removed = (id: string) => knowledge?.retired.has(id);
   const blocked = (name: string) => knowledge?.blocked.has(name);
   const materialsInUse = new Set(
@@ -189,15 +192,22 @@ export function marketBook(
       (input.source === "manual" || input.source === "paste")
     ) {
       const source = input.source;
-      const rows = parsePrices(input.raw, supported).map(
-        ({ name, price, currency }): Knowledge => ({
-          ...meta,
-          kind: "currency",
-          id: randomUUID(),
-          pair: name + "/" + currency,
-          rate: price,
-          source,
-        }),
+      const rows = parsePrices(input.raw, Object.values(labels)).map(
+        ({ name: label, price, currency }): Knowledge => {
+          const resource = knowledge?.resources.get(label);
+          const name = resource?.name ?? label;
+          if (name === "Divine Orb" && currency !== "Ex")
+            throw Error("Invalid Divine rate");
+          return {
+            ...(resource ? { resourceId: resource.id } : {}),
+            ...meta,
+            kind: "currency",
+            id: randomUUID(),
+            pair: name + "/" + currency,
+            rate: price,
+            source,
+          };
+        },
       );
       if (
         rows.some(
@@ -268,6 +278,7 @@ export function marketBook(
         revision,
         manifest: selection.id,
         supported: [],
+        labels: {},
         pin,
         compatible: false,
         scope,
@@ -290,7 +301,11 @@ export function marketBook(
       (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
     const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
       if (r.kind !== "currency") return [];
-      const [name, currency, ...rest] = r.pair.split("/");
+      const [legacy, currency, ...rest] = r.pair.split("/");
+      const name =
+        r.resourceId && knowledge
+          ? knowledge.currencies.get(r.resourceId)
+          : legacy;
       if (
         !name ||
         !eligible(name) ||
@@ -398,7 +413,8 @@ export function marketBook(
       game,
       revision,
       manifest: selection.id,
-      supported,
+      supported: Object.values(labels),
+      labels,
       pin,
       compatible,
       scope,

@@ -1,3 +1,4 @@
+import { slots } from "./identities";
 import type { catalogue, Definition } from "./definitions";
 import type { parseItem } from "./parser";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
@@ -42,7 +43,8 @@ export function analyse(item: Item, book: typeof catalogue) {
     lines.push(m);
     instances.set(m.instance, lines);
   }
-  const max = item.rarity === "Rare" ? 3 : item.rarity === "Magic" ? 1 : 0;
+  const max =
+    item.rarity === "Rare" ? slots(item) : item.rarity === "Magic" ? 1 : 0;
   const remaining = { Prefix: max, Suffix: max };
   let certain = !!base && !item.restrictions.includes("Unidentified");
   let complete = true;
@@ -110,7 +112,7 @@ export function analyse(item: Item, book: typeof catalogue) {
     };
   });
   return {
-    base: base?.name ?? null,
+    base: base ? (item.baseLabel ?? base.name) : null,
     defence: base?.defence ?? null,
     lines,
     open,

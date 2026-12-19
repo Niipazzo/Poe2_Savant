@@ -71,7 +71,12 @@ export type Knowledge = {
       price: number;
       currency: string;
     } & Quote)
-  | ({ kind: "currency"; pair: string; rate: number } & Quote)
+  | ({
+      kind: "currency";
+      resourceId?: string;
+      pair: string;
+      rate: number;
+    } & Quote)
   | {
       kind: "session";
       initial: string;
@@ -229,7 +234,12 @@ export function isRecord(input: unknown): input is Knowledge {
       );
     case "currency":
       return (
-        text(r.pair) && amount(r.rate) && r.rate > 0 && text(r.source) && dated
+        (r.resourceId === undefined || text(r.resourceId)) &&
+        text(r.pair) &&
+        amount(r.rate) &&
+        r.rate > 0 &&
+        text(r.source) &&
+        dated
       );
     case "session":
       return (

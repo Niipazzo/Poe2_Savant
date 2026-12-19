@@ -315,7 +315,9 @@ function PriceList({
           ]
             .filter(Boolean)
             .join(" · ")
-        : item.label,
+        : data.labels[q.name] && data.labels[q.name] !== q.name
+          ? data.labels[q.name]!
+          : item.label,
       derived: item.derived,
     };
   }
@@ -651,8 +653,11 @@ function PriceList({
                 .filter((r) => latest.get(r.name) !== r)
                 .map((r, i) => (
                   <div key={i}>
-                    {displayName(r.name)} ·{" "}
-                    {display.format(r.price, r.currency, true)} · {r.source} ·{" "}
+                    {data.labels[r.name] !== undefined &&
+                    data.labels[r.name] !== r.name
+                      ? data.labels[r.name]
+                      : displayName(r.name)}{" "}
+                    · {display.format(r.price, r.currency, true)} · {r.source} ·{" "}
                     {new Date(r.at).toLocaleString()}
                   </div>
                 ))}

@@ -1,3 +1,4 @@
+import { slots, excluded, displayCurrency } from "./identities";
 import { modifierLabel } from "./modifierLabel";
 import { alternativesFor, alternativeReason } from "./craftTargets";
 import { PriceDisplay, type DisplayRates } from "./priceDisplay";
@@ -86,6 +87,7 @@ export function price(row: ReturnType<typeof quote>) {
     .join(" · ");
 }
 type Option = ReturnType<typeof quote> & {
+  label?: string;
   actionId?: string;
   upgrade?: boolean;
   basicAddition?: boolean;
@@ -116,6 +118,20 @@ export function techniques(
     alternatives: alternativesFor(item),
     preview: !!view.preview,
   };
+  function eligibleReport() {
+    report.rows = rows
+      .filter((row) => row.inputs.every((i) => !excluded(view, i.name, i.id)))
+      .map((row) => {
+        const label = row.inputs
+          .map((i) => displayCurrency(view, i.name))
+          .join(" + ");
+        return row.name === row.inputs.map((i) => i.name).join(" + ") &&
+          label !== row.name
+          ? { ...row, label }
+          : row;
+      });
+    return report;
+  }
   const { input } = view;
   const block = scopeBlock(view);
   const estimate = (names: string[]) => quote(names, prices);
@@ -232,14 +248,14 @@ export function techniques(
       }
     }
     limits.push(block || "Modifier evidence incomplete.");
-    return report;
+    return eligibleReport();
   }
   const { installed, category, rarity } = input;
   if (
     ["Life Flasks", "Mana Flasks", "Charms", "Waystones"].includes(category)
   ) {
     limits.push("Special item rules not verified.");
-    return report;
+    return eligibleReport();
   }
   const add = (
     kind: Option["kind"],
@@ -258,7 +274,7 @@ export function techniques(
       effect,
       detail,
     });
-  const max = category === "Jewels" ? 2 : 3;
+  const max = slots(input);
   const open = {
     Prefix: max - input.occupied.Prefix,
     Suffix: max - input.occupied.Suffix,
@@ -295,6 +311,7 @@ export function techniques(
   }
   const eligible = essences.filter(
     (e) =>
+      !excluded(view, e.name) &&
       e.classes.includes(category) &&
       (e.rare ? rarity === "Rare" : rarity === "Magic"),
   );
@@ -331,6 +348,15 @@ export function techniques(
       }
       continue;
     }
+    if (
+      view.resources &&
+      target &&
+      !uncertainEssence(family) &&
+      !target.some((g) =>
+        input.tiers.some((t) => t.group === g && t.side === e.side),
+      )
+    )
+      continue;
     if (!target || target.some((g) => view.blocked.includes(g))) {
       limits.push(
         e.name +
@@ -595,7 +621,7 @@ export function techniques(
   }
   if (!rows.length && !limits.length)
     limits.push("No verified technique for this scan.");
-  return report;
+  return eligibleReport();
 }
 
 export function highlights(rows: Option[], rules?: Advice["alternatives"]) {

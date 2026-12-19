@@ -32,6 +32,12 @@ const strings = z.array(text);
 const ranges = z.array(
   z.tuple([z.number(), z.number()]).refine(([lo, hi]) => lo <= hi),
 );
+import {
+  supportedClasses,
+  baseKey,
+  type Acquisition,
+  type CurrencyRef,
+} from "./identities";
 const common = { id: text, requires: strings };
 const modifier = {
   name: text,
@@ -66,6 +72,14 @@ const tier = z.strictObject({
 });
 
 const entity = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("class"),
+    name: text,
+    label: text.optional(),
+    grammar: z.literal("equipment"),
+    rareSlots: z.union([z.literal(2), z.literal(3)]),
+  }),
   interactionSchema,
   archetypeSchema,
   buildSchema,
@@ -91,6 +105,7 @@ const entity = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("base"),
+    label: text.optional(),
     name: text,
     category: text,
     defence: text.optional(),
@@ -99,10 +114,16 @@ const entity = z.discriminatedUnion("kind", [
   z.strictObject({
     ...common,
     kind: z.literal("modifier"),
+    label: text.optional(),
     definition: definition.optional(),
     tier: tier.optional(),
   }),
-  z.strictObject({ ...common, kind: z.literal("currency"), name: text }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("currency"),
+    name: text,
+    label: text.optional(),
+  }),
   z.strictObject({ ...common, kind: z.literal("tag"), name: text }),
 ]);
 export type Entity = z.infer<typeof entity>;
@@ -199,6 +220,23 @@ function tags(row: Entity) {
     ...(t?.rules.map(([tag]) => tag) ?? []),
   ];
 }
+// Supply class records to pre-identity inventories without changing their signed bytes.
+export function withClasses(rows: Entity[]): Entity[] {
+  const ids = new Set(rows.map((r) => r.id));
+  return [
+    ...rows,
+    ...[...supportedClasses]
+      .filter((name) => !ids.has("class:" + name))
+      .map((name): Entity => ({
+        kind: "class",
+        id: "class:" + name,
+        name,
+        grammar: "equipment",
+        rareSlots: name === "Jewels" ? 2 : 3,
+        requires: [],
+      })),
+  ];
+}
 export function resolveKnowledge(
   rows: Entity[],
   removed: ReadonlySet<string>,
@@ -206,6 +244,67 @@ export function resolveKnowledge(
   revision: string,
   registry: OperationRegistry = operations,
 ) {
+  rows = withClasses(rows);
+  const acquisition: Acquisition = {
+    modifiers: new Map(),
+    classes: new Map(),
+    bases: new Map(),
+  };
+  const resources = new Map<string, CurrencyRef>();
+  const classes = new Map<string, string>();
+  for (const c of rows)
+    if (c.kind === "class") {
+      for (const alias of new Set([c.id, c.name, c.label ?? c.name])) {
+        if (classes.has(alias)) throw Error("Duplicate class " + alias);
+        classes.set(alias, c.id);
+      }
+    }
+  function classId(key: string) {
+    const id = classes.get(key);
+    if (!id) throw Error("Unknown class " + key);
+    return id;
+  }
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  function canonical(key: string) {
+    const c = byId.get(classId(key));
+    if (c?.kind !== "class") throw Error("Invalid class");
+    return c.name;
+  }
+  rows = rows.map((r): Entity => {
+    switch (r.kind) {
+      case "base":
+      case "strategy":
+        return { ...r, category: canonical(r.category) };
+      case "modifier":
+        return r.definition
+          ? {
+              ...r,
+              definition: {
+                ...r.definition,
+                classes: r.definition.classes.map(canonical),
+              },
+            }
+          : r;
+      case "action":
+        return {
+          ...r,
+          conditions: {
+            ...r.conditions,
+            categories: r.conditions.categories.map(canonical),
+          },
+        };
+      case "archetype":
+        return {
+          ...r,
+          slots: r.slots.map((s) => ({
+            ...s,
+            category: canonical(s.category),
+          })),
+        };
+      default:
+        return r;
+    }
+  });
   const index = new Map<string, Entity>(),
     unique = new Set<string>();
   function claim(key: string) {
@@ -219,13 +318,33 @@ export function resolveKnowledge(
       throw Error("Invalid tag identity");
     if (row.kind === "base") {
       if (!row.defence && !row.tags.length) throw Error("Empty base");
-      claim("base:" + row.category + ":" + row.name);
+      for (const token of new Set([row.name, row.label ?? row.name])) {
+        const key = baseKey(row.category, token);
+        claim("base:" + key);
+        acquisition.bases.set(key, {
+          id: row.id,
+          name: row.name,
+          label: row.label ?? row.name,
+        });
+      }
     }
     if (row.kind === "action") claim("action:" + row.name);
-    if (row.kind === "currency") claim("currency:" + row.name);
+    if (row.kind === "currency") {
+      const ref = { id: row.id, name: row.name, label: row.label ?? row.name };
+      for (const token of new Set([ref.id, ref.name, ref.label])) {
+        claim("currency:" + token.toLowerCase());
+        resources.set(token, ref);
+      }
+    }
     if (row.kind === "modifier") {
       const { tier: t, definition: d } = row;
       if (!t && !d) throw Error("Empty modifier");
+      const key = t?.name ?? d!.name;
+      for (const token of [key, row.label ?? key]) {
+        const prior = acquisition.modifiers.get(token);
+        if (prior && prior !== key) throw Error("Ambiguous modifier label");
+        acquisition.modifiers.set(token, key);
+      }
       if (t) claim("tier:" + t.id);
       if (d) claim("mod:" + d.group + ":" + d.name);
       if (
@@ -254,6 +373,9 @@ export function resolveKnowledge(
         throw Error("Missing tag " + tag);
     for (const ref of [
       ...row.requires,
+      ...(row.kind === "base" || row.kind === "strategy"
+        ? [classId(row.category)]
+        : []),
       ...dependencies(row),
       ...(row.kind === "action" ? row.costs : []),
       ...tags(row).map(tagId),
@@ -296,10 +418,20 @@ export function resolveKnowledge(
     blockedBases = new Set<string>();
   for (const row of rows) {
     if (retired.has(row.id)) {
-      if (row.kind === "currency") blocked.add(row.name);
+      if (row.kind === "currency") {
+        blocked.add(row.name);
+        if (row.label) blocked.add(row.label);
+      }
       if (row.kind === "base") blockedBases.add(row.category + ":" + row.name);
       continue;
     }
+    if (row.kind === "class")
+      for (const token of [row.name, row.label ?? row.name])
+        acquisition.classes.set(token, {
+          id: row.id,
+          name: row.name,
+          rareSlots: row.rareSlots,
+        });
     if (row.kind === "currency") currencies.set(row.id, row.name);
     if (row.kind === "base") {
       const { name, category, defence, tags } = row;
@@ -315,7 +447,10 @@ export function resolveKnowledge(
             : { ...definition, requiresArmour },
         );
       }
-      if (row.tier) active.mods.push(row.tier);
+      if (row.tier)
+        active.mods.push(
+          row.label ? { ...row.tier, label: row.label } : row.tier,
+        );
     }
   }
   const knownActions = new Set(
@@ -357,6 +492,8 @@ export function resolveKnowledge(
       return retired.has(r.id) ? [] : [compiled];
     });
   return {
+    acquisition,
+    resources,
     builds: resolveBuilds(index, disabled, groups, liveGroups),
     strategy,
     recipes,
