@@ -63,6 +63,7 @@ export async function openStorage(
     async get(kind: Kind, key: string) {
       return (await query({ op: "get", kind, key }))[0];
     },
+    sales: (keys: string[]) => query({ op: "sales", keys }),
     rates: (league: string, patch: string) =>
       query({ op: "rates", league, patch }),
     recheck: (patch: string, revision: string) =>

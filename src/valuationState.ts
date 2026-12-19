@@ -1,0 +1,59 @@
+import type { Equipment } from "./crafting";
+import { legalPrograms, type View } from "./actionPools";
+import type { Tier } from "./pools";
+
+// Exact comparable states ignore the generated item name. Never extrapolate
+// one observed roll to a range or assume a distribution inside a tier.
+export function stateKey(
+  item: Equipment,
+  view: View,
+  addition?: { tier: Tier; rarity: string },
+) {
+  const i = view.input;
+  if (
+    !i ||
+    view.preview ||
+    i.restriction ||
+    i.installed.length !== i.rolled.length
+  )
+    return;
+  const rolls = i.installed.map((t, index) =>
+    JSON.stringify([t.id, i.rolled[index]]),
+  );
+  if (addition) {
+    const t = addition.tier;
+    if (!t.bounds.length || t.bounds.some(([a, b]) => a !== b) || t.adds.length)
+      return;
+    rolls.push(JSON.stringify([t.id, t.bounds.map(([n]) => n)]));
+  }
+  return JSON.stringify([
+    i.category,
+    i.base,
+    i.level,
+    addition?.rarity ?? i.rarity,
+    item.properties,
+    item.restrictions,
+    item.mods
+      .filter((m) => ["Implicit", "Enchant", "Rune"].includes(m.type ?? ""))
+      .map((m) => m.text),
+    rolls.sort(),
+  ]);
+}
+export function reviewedPaths(view: View) {
+  return legalPrograms(view).flatMap(({ program, pool }) =>
+    program.coverage && !program.change && !program.rescan
+      ? [{ program, pool, coverage: program.coverage }]
+      : [],
+  );
+}
+export function comparableKeys(item: Equipment, view: View) {
+  return [
+    ...new Set(
+      reviewedPaths(view).flatMap(({ program, pool }) =>
+        pool.rows.flatMap(
+          (tier) => stateKey(item, view, { tier, rarity: program.to }) ?? [],
+        ),
+      ),
+    ),
+  ];
+}

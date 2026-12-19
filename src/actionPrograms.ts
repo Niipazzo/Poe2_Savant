@@ -5,7 +5,9 @@ export const rolls = [
 ] as const;
 type Rarity = string;
 type Effect = { op: string; value: string | number };
+type Coverage = { source: string; ids: string[] };
 export type Definition = {
+  coverage?: Coverage | undefined;
   id: string;
   name: string;
   from: Rarity;
@@ -89,6 +91,7 @@ export type Program = Pick<
 > & {
   inputs: { id: string; name: string }[];
   to: Rarity;
+  coverage?: Coverage;
   floor: number;
   side?: "Prefix" | "Suffix";
   force?: string;
@@ -108,6 +111,7 @@ export function compileAction(
     from,
     conditions,
     inputs,
+    ...(d.coverage ? { coverage: d.coverage } : {}),
     to: from,
     floor: 0,
   };

@@ -150,6 +150,13 @@ function storage(path: string) {
     switch (request.op) {
       case "ready":
         return [];
+      case "sales":
+        return db
+          .prepare(
+            "SELECT data FROM records WHERE kind='market' AND data->>'purpose'='Sale' AND data->>'stateKey' IN (SELECT value FROM json_each(?)) ORDER BY data->>'at' DESC",
+          )
+          .all(JSON.stringify(request.keys))
+          .map(decode);
       case "rates":
         return rates.all(request.league, request.patch).map(decode);
       case "recheck":

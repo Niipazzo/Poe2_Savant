@@ -1,6 +1,7 @@
 import { inspectEquipment } from "./equipmentInspection";
 import {
   compareEvidence,
+  observedOutcomes,
   type OutcomeEvidence,
   type policies,
 } from "./economics";
@@ -341,6 +342,16 @@ export function priceInspection(
       ? null
       : Math.min(paid.remaining, policy.investment - paid.spent)
     : policy.investment;
+  const outcomes =
+    request.outcomes ??
+    observedOutcomes(
+      scan,
+      rollView,
+      data,
+      context.key,
+      now,
+      request.policies?.valuation,
+    );
   const { valuation, economics, decision } = compareEvidence(
     rollView,
     data,
@@ -350,7 +361,7 @@ export function priceInspection(
     prices,
     policy,
     remaining,
-    request.outcomes ?? [],
+    outcomes,
     request.policies,
   );
   const sell =
@@ -369,7 +380,7 @@ export function priceInspection(
     !modifierConflict &&
     !currentGuide.unresolved
   ) {
-    if (request.outcomes?.length) {
+    if (outcomes.length) {
       value.decision =
         session &&
         !session.closed &&
@@ -529,16 +540,21 @@ export function priceInspection(
     missingLimits ||
     context.error ||
     wrongMarket ||
-    request.outcomes?.length ||
+    outcomes.length ||
     valuation.reason === "Conflicting sale evidence" ||
     valuation.reason === "Unreliable sale conversion"
   )
     delete value.next;
   const expiry = Math.min(
     value.staleAt ?? Infinity,
-    ...(request.outcomes ?? [])
-      .filter((p) => fresh(p.at, now))
-      .map((p) => p.at + 3600000),
+    ...(data.sales ?? []).flatMap((s) =>
+      s.conversion?.trusted &&
+      s.conversion.route.length > 1 &&
+      fresh(s.conversion.at, now)
+        ? [s.conversion.at + 3600000]
+        : [],
+    ),
+    ...outcomes.filter((p) => fresh(p.at, now)).map((p) => p.at + 3600000),
     ...Object.values(data.conversions ?? {})
       .filter((q) => q.trusted && q.route.length > 1 && q.at + 3600000 > now)
       .map((q) => q.at + 3600000),

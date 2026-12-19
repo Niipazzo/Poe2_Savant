@@ -199,7 +199,7 @@ it("restores the saved session when a newer scan overtakes a pending save", asyn
 
 import { legalPrograms } from "../src/actionPools";
 import { currencyService } from "../src/currencyService";
-it("prices without a strategy and compares two verified paths against sale including losses", () => {
+it("prices without a strategy and compares two verified paths against sale including losses", async () => {
   const facts = structuredClone(rows);
   const starter = facts.find((r) => r.kind === "strategy")!;
   const regal = facts.find((r) => r.id === "action:regal")!;
@@ -265,6 +265,41 @@ it("prices without a strategy and compares two verified paths against sale inclu
     confidence: "Supported",
   });
   expect(sale.value.decision.verdict).toBe("Sell");
+  const { stateKey } = await import("../src/valuationState");
+  for (const program of active.actions.filter(
+    (p) => p.id === regal.id || p.id === "action:second",
+  ))
+    program.coverage = { ids: input.tiers.map((t) => t.id), source: "review" };
+  input.tiers.forEach((t) => {
+    t.bounds = t.bounds.map(([lo]) => [lo, lo]);
+  });
+  const sales = input.tiers.map((tier, i) => ({
+    state: stateKey(inspection.scan, view, { tier, rarity: "Rare" })!,
+    type: "Sale" as const,
+    at: 100,
+    currency: "Ex",
+    converted: i ? 10 : 130,
+    original: i ? 10 : 130,
+  }));
+  const auto = priceInspection(inspection, {
+    ...request,
+    market: { ...market, sales },
+  });
+  expect(auto.value.decision.verdict).toBe("Craft");
+  expect(
+    priceInspection(inspection, {
+      ...request,
+      profiles: { ...initial, active: "Conservative" },
+      market: { ...market, sales },
+    }).value.decision.verdict,
+  ).not.toBe("Craft");
+  expect(auto.economics.map((r) => r.stats?.profit).sort()).toEqual([40, 50]);
+  expect(
+    priceInspection(inspection, {
+      ...request,
+      market: { ...market, sales: sales.slice(1) },
+    }).value.decision.verdict,
+  ).toBe("Manual Review");
   const outcomes = legalPrograms(view)
     .filter((a) => [regal.id, "action:second"].includes(a.program.id))
     .map(({ program, pool }) => ({

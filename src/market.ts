@@ -27,7 +27,12 @@ import {
   type Valuation,
 } from "./prices";
 
-export function pinItem(item: Equipment): Pin {
+import { stateKey, comparableKeys } from "./valuationState";
+export function pinItem(
+  item: Equipment,
+  view?: import("./actionPools").View,
+): Pin {
+  const key = view && stateKey(item, view);
   const {
     name,
     category,
@@ -57,6 +62,9 @@ export function pinItem(item: Equipment): Pin {
     .digest("hex");
   return {
     id: "scan:1:" + digest,
+    ...(key && view
+      ? { stateKey: key, comparableKeys: comparableKeys(item, view) }
+      : {}),
     rarity,
     name,
     level,
@@ -275,6 +283,7 @@ export function marketBook(
         kind: "market",
         id: randomUUID(),
         equipment: pin.id,
+        ...(pin.stateKey ? { stateKey: pin.stateKey } : {}),
         source: "manual",
         purpose,
         price: decimal(input.value),
@@ -320,6 +329,7 @@ export function marketBook(
         compatible: false,
         scope,
         items: [],
+        sales: [],
         values: {},
         costs: {},
         exchange: null,
@@ -467,7 +477,7 @@ export function marketBook(
     const compatible = !!pin && matches(scope, pin);
     const records = pin && compatible ? await db.find("market", pin.id) : [];
     const values: Partial<Record<Valuation, number | null>> = {};
-    const items = records.flatMap((r) => {
+    const project = (r: Knowledge) => {
       if (
         r.kind !== "market" ||
         !same(r) ||
@@ -499,8 +509,18 @@ export function marketBook(
           id: r.id,
         },
       ];
-    });
+    };
+    const items = records.flatMap(project);
+    const sales =
+      compatible && pin?.comparableKeys?.length
+        ? (await db.sales(pin.comparableKeys)).flatMap((r) =>
+            r.kind === "market" && r.stateKey
+              ? project(r).map((x) => ({ ...x, state: r.stateKey! }))
+              : [],
+          )
+        : [];
     return {
+      sales,
       game,
       revision,
       manifest: selection.id,

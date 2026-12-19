@@ -42,7 +42,7 @@ try {
     game,
     active,
     offlineProvider(root, { manifest: selection.id, revision }),
-  ).read(scope, pinItem(scan.inspection.scan));
+  ).read(scope, pinItem(scan.inspection.scan, scan.inspection.item.pool));
   const result = priceInspection(scan.inspection, {
     market,
     profiles: initial,

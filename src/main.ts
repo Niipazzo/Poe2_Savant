@@ -914,9 +914,10 @@ async function start() {
     const resize = inspecting !== (result.status === "Item");
     inspecting = result.status === "Item";
     if (result.status === "Item") {
+      let item = prepareInspection(result);
+      latest = pinItem(result, item.pool);
       lastSuccess = latest;
       publishLatest();
-      let item = prepareInspection(result);
       let scope = inspectionScope();
       let lastNotice: import("./discovery").Notice | undefined;
       refreshInspection = () => {

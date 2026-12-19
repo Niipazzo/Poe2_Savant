@@ -10,6 +10,8 @@ import type { MarketEvidence } from "./marketEvidence";
 import type { Limits } from "./financial";
 import { returns, rank, type Tree } from "./returns";
 import type { Decision } from "./evaluation";
+import { stateKey, reviewedPaths } from "./valuationState";
+import type { Equipment } from "./crafting";
 import { cost } from "./actionPrograms";
 
 export type OutcomeEvidence = {
@@ -120,6 +122,7 @@ export function compareEvidence(
     if (
       !spend ||
       !market.conversions ||
+      !inputs.every((n) => market.conversions?.[n]?.trusted) ||
       !coversInputs(market.conversions, inputs)
     )
       return fail("Unverified cost");
@@ -200,4 +203,58 @@ export function compareEvidence(
       };
   }
   return { valuation, economics, decision };
+}
+
+export function observedOutcomes(
+  item: Equipment,
+  view: View,
+  market: MarketEvidence,
+  context: string,
+  now: number,
+  valuation = equipmentValue,
+): OutcomeEvidence[] {
+  const i = view.input;
+  if (!i || !market.ledger) return [];
+  const currencyId = market.ledger.account;
+  return reviewedPaths(view).map(({ program, pool, coverage }) => {
+    const values: Record<string, Money> = Object.create(null);
+    let at = now;
+    for (const tier of pool.rows) {
+      const key = stateKey(item, view, { tier, rarity: program.to });
+      if (!key) continue;
+      const observed = valuation(
+        {
+          ...market,
+          items: (market.sales ?? []).filter(
+            (s) => s.state === key && s.type === "Sale",
+          ),
+        },
+        now,
+      );
+      if (observed.reason || observed.amount === null || observed.at === null)
+        continue;
+      at = Math.min(at, observed.at);
+      values[tier.id] = { currencyId, amount: observed.amount };
+    }
+    return {
+      actionId: program.id,
+      item: item.itemText,
+      context,
+      at,
+      values,
+      model: {
+        base: i.base,
+        category: i.category,
+        level: i.level,
+        league: i.league,
+        patch: i.patch,
+        revision: pool.revision,
+        action: pool.action,
+        variant: pool.variant,
+        complete: true,
+        selection: "flat",
+        ...coverage,
+      },
+    };
+  });
 }

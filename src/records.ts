@@ -67,6 +67,7 @@ export type Knowledge = {
       kind: "market";
       currencyId?: string;
       equipment: string;
+      stateKey?: string;
       purpose?: string;
       note?: string;
       price: number;
@@ -106,6 +107,7 @@ export type EvidencePage = {
 export type Request =
   | { op: "recheck"; patch: string; revision: string }
   | { op: "page"; mode: string; offset: number }
+  | { op: "sales"; keys: string[] }
   | { op: "rates"; league: string; patch: string }
   | { op: "ready" | "close" }
   | { op: "observe"; rows: Observation[] }
@@ -227,6 +229,7 @@ export function isRecord(input: unknown): input is Knowledge {
     case "market":
       return (
         text(r.equipment) &&
+        (r.stateKey === undefined || text(r.stateKey)) &&
         (r.purpose === undefined || text(r.purpose)) &&
         (r.note === undefined || text(r.note)) &&
         amount(r.price) &&

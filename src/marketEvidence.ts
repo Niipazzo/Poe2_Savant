@@ -3,6 +3,7 @@ import type { Price, Scope, Unit, Valuation } from "./prices";
 // Consumers need the observations and confidence, never a provider digest or storage row.
 export type MarketEvidence = {
   scope: Scope;
+  sales?: Array<MarketEvidence["items"][number] & { state: string }>;
   ledger?: import("./currencyService").Ledger | null;
   conversions?: Record<string, import("./currencyService").Conversion>;
   compatible: boolean;

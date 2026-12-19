@@ -26,3 +26,7 @@ Compose actions from supported conditions, costs and effects. A forced group doe
 Use priceInspection with scoped market evidence for equipment valuation even without a strategy. For economic comparisons supply outcomes keyed to the exact scan, context and action, including a complete probability model and currency values for each reachable tier. Missing or conflicting evidence blocks spending advice. A listing is an ask. The offline example supplies synthetic outcomes explicitly.
 
 Use sessionCommand with target or route to persist a choice and null to release it. Goals apply on matching source, class, base and level. A changed context can block a pin until reviewed. See the [Windows transition check](framework-v2-transition.md).
+
+## Reviewed outcomes
+
+An action can declare coverage with a reviewed source and the exact list of eligible tier IDs for a flat weighted draw. Confirmed weights and exact matching are mandatory. Pin and save Sale observations for the source and resulting items. Market reads supply comparable sales matched on class, base, level, rarity, properties, restrictions, non-affix modifiers and sorted tier IDs with rolled values. Generated names are ignored. Fixed-roll additions are supported. Ranged or tag-changing additions and incomplete evidence leave returns unknown. Manual gameplay and financial limits remain binding.

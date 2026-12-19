@@ -83,6 +83,8 @@ export type Scope = {
   display?: string;
 };
 export type Pin = {
+  stateKey?: string;
+  comparableKeys?: string[];
   rarity?: string;
   id: string;
   name: string;
