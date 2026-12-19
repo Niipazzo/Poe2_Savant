@@ -1,0 +1,191 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --base: #101416;
+  --surface: #191f21;
+  --gold: #edcc8d;
+  --ink: #f3efe5;
+  --quiet: #aab7b8;
+  --line: #343c3e;
+  --mint: #87d4b8;
+  font:
+    14px/1.5 "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  background: var(--base);
+  font-variant-numeric: tabular-nums;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+summary,
+select {
+  cursor: pointer;
+}
+button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 15px;
+  background: #232b2e;
+  font-weight: 600;
+}
+button:hover {
+  background: #323d40;
+  color: var(--gold);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.primary {
+  color: #261f15;
+  background: var(--gold);
+  border-color: #f6daa6;
+}
+.primary:hover {
+  color: #181411;
+  background: #ffe1a8;
+}
+:focus-visible {
+  outline: 2px solid #fbd48d;
+  outline-offset: 3px;
+}
+svg {
+  flex: none;
+}
+h1 {
+  font:
+    normal 32px Georgia,
+    serif;
+  letter-spacing: -0.4px;
+}
+h2 {
+  font:
+    normal 20px Georgia,
+    serif;
+  margin-bottom: 16px;
+}
+h3,
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.55px;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+p,
+small {
+  color: var(--quiet);
+}
+p {
+  line-height: 1.55;
+}
+small {
+  font-size: 12px;
+}
+.panel {
+  padding: 22px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.verdict {
+  --accent: #92c9f3;
+  border-left: 3px solid var(--accent);
+  padding: 14px 17px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-radius: 3px 8px 8px 3px;
+}
+.verdict[data-verdict="Craft"] {
+  --accent: var(--gold);
+}
+.verdict[data-verdict="Sell"] {
+  --accent: var(--mint);
+}
+.verdict[data-verdict="Vendor"] {
+  --accent: #f39887;
+}
+.verdict strong {
+  font: 22px Georgia;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.verdict p {
+  margin-top: 7px;
+  color: var(--ink);
+}
+label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d9dedb;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #414a4d;
+  background: #111719;
+  border-radius: 6px;
+  color: var(--ink);
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+  min-height: 110px;
+  font:
+    13px/1.55 Consolas,
+    monospace;
+}
+::placeholder {
+  color: #93a2a3;
+}
+summary {
+  color: var(--gold);
+  padding: 10px 0;
+}
+[role="alert"] {
+  color: #ffb39e;
+  overflow-wrap: anywhere;
+}
+.stack {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.between {
+  justify-content: space-between;
+}
