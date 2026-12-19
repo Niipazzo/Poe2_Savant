@@ -548,9 +548,9 @@ export function matchRecipes(view?: View, advice?: Advice): Match[] {
   for (const recipe of availableRecipes(view?.unavailable, view?.recipes)) {
     if (
       (recipe.slots === "open" &&
-        input.occupied.Prefix + input.occupied.Suffix >= 6) ||
+        input.occupied.Prefix + input.occupied.Suffix >= 2 * slots(input)) ||
       (recipe.slots === "full" &&
-        input.occupied.Prefix + input.occupied.Suffix !== 6) ||
+        input.occupied.Prefix + input.occupied.Suffix !== 2 * slots(input)) ||
       recipe.stopAt?.includes(rarity) ||
       recipe.reason ||
       (recipe.category && recipe.category !== input.category) ||

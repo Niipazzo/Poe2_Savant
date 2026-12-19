@@ -1,3 +1,4 @@
+import { slots } from "./identities";
 // Patch 1.0. Class-specific facts reviewed against https://poe2db.tw/us/Essence.
 // Required character level is not an item-level cutoff.
 const classes = [
@@ -390,16 +391,15 @@ export const groups: Record<string, string[]> = {
 export const uncertainEssence = (family: string) =>
   family === "the Infinite" || family === "Enhancement";
 export function upgrades(
-  category: string,
+  input: NonNullable<import("./actionPools").View["input"]>,
   blocked: string[],
-  occupied: Record<"Prefix" | "Suffix", number>,
-  tiers: readonly { group: string; side: string }[],
 ) {
+  const { category, occupied, tiers } = input;
   return essences.flatMap((e) => {
     if (
       e.rare ||
       !e.classes.includes(category) ||
-      occupied[e.side] >= (category === "Jewels" ? 2 : 3)
+      occupied[e.side] >= slots(input)
     )
       return [];
     const family = e.name.split("Essence of ")[1]!;

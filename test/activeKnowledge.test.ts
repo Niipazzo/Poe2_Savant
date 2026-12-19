@@ -380,6 +380,13 @@ it("loads a two-slot fictional equipment class with reviewed class and action re
           rows.map((r) => (r.id === id ? { ...r, ...bad } : r)) as Entity[],
         ).status,
       ).toMatch(/Quarantined/);
+    const ambiguous = structuredClone(rows);
+    for (const r of ambiguous) {
+      if (r.kind === "class" && r.id === id) r.label = "Drapes";
+      if (r.kind === "action" && r.id === "action:regal")
+        r.conditions.categories = ["Drapes"];
+    }
+    expect(f.apply({}, ambiguous).status).toMatch(/Quarantined/);
     const removed = f.apply({ remove: [{ id, reason: "removed" }] });
     expect(parseItem(text, removed.acquisition).status).toBe("Unsupported");
     expect(removed.retired.has("base:mantle")).toBe(true);
@@ -523,6 +530,74 @@ it("keeps exclusions across failed import and rollback, including specialized co
         ),
       ).toThrow(/Retired/);
     }
+  } finally {
+    f.close();
+  }
+});
+
+it("rejects repurposed tier-only IDs and excludes retired outcome groups @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows();
+    const seed = rows.find(
+      (r) => r.kind === "modifier" && r.tier?.group === "IncreasedLife",
+    );
+    if (seed?.kind !== "modifier" || !seed.tier) throw Error("fixture");
+    const tier = { ...seed.tier, name: "Fictional", id: "fixture-tier" };
+    const added: Entity = {
+      kind: "modifier",
+      id: "mod:fixture",
+      requires: [],
+      tier,
+    };
+    rows.push(added);
+    expect(f.apply({}, rows).status).toBe("Activated");
+    for (const update of [
+      { group: "IncreasedMana" },
+      { side: "Suffix" as const },
+    ]) {
+      expect(
+        f.apply(
+          {},
+          rows.map((r) =>
+            r === added ? { ...added, tier: { ...tier, ...update } } : r,
+          ),
+        ).status,
+      ).toMatch(/Quarantined/);
+    }
+    const remove = rows
+      .filter((r) => r.kind === "modifier" && r.tier?.group === "IncreasedLife")
+      .map((r) => ({ id: r.id, reason: "deprecated" }));
+    const active = f.apply({ remove });
+    const {
+      item: { pool: view },
+      scan,
+    } = inspect92(active, route.pair);
+    expect(view.input).toBeTruthy();
+    const config = {
+      view,
+      goal: "IncreasedLife",
+      floor: 0,
+      limit: 10,
+      prices: {},
+      uncertain: [],
+    };
+    expect(
+      expand(config, startTree(config)).actions.some((a) =>
+        a.essence?.targets.includes(config.goal),
+      ),
+    ).toBe(false);
+    expect(plans(view).some((p) => p.group === config.goal)).toBe(false);
+    const advice = techniques(scan, view, {
+      costs: {},
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+    });
+    expect(advice.rows.some((r) => r.name === "Essence of the Body")).toBe(
+      false,
+    );
+    expect(advice.rows.some((r) => r.actionId === "action:regal")).toBe(true);
   } finally {
     f.close();
   }

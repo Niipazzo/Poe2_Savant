@@ -230,13 +230,18 @@ function PriceList({
   const order = new Map(defaults.map((name, i) => [name, i < 4 ? 1 : 2]));
   for (const [name, value] of pins) order.set(name, value);
   const pinKey = (q: MarketQuote) =>
-    q.name.startsWith("Metadata/") ? q.id : q.name;
+    data.resourceIds[q.name] ??
+    (q.name.startsWith("Metadata/") ? q.id : q.name);
   const priority = (q: MarketQuote) =>
-    order.get(pinKey(q)) ?? order.get(legacyLabel(q.id)) ?? 0;
+    order.get(pinKey(q)) ??
+    order.get(q.name) ??
+    order.get(legacyLabel(q.id)) ??
+    0;
   const rank = new Map([...order.keys()].map((name, i) => [name, i]));
 
   const position = (q: MarketQuote) =>
     rank.get(pinKey(q)) ??
+    rank.get(q.name) ??
     rank.get(legacyLabel(q.id)) ??
     Number.MAX_SAFE_INTEGER;
   const [query, filter] = useState("");
@@ -249,7 +254,7 @@ function PriceList({
   for (const name of latest.keys())
     if (!names.has(name))
       rows.push({
-        id: name,
+        id: data.resourceIds[name] ?? name,
         name,
         units: null,
         price: null,
@@ -297,7 +302,8 @@ function PriceList({
       !!(offer ? now >= offer.staleAt : r && isStale(r)) ||
       !!(raw && raw.currency !== unit && divisorRate && isStale(divisorRate)) ||
       !!(unit === "Chaos" && chaosRate && isStale(chaosRate));
-    const item = describeItem(q.id);
+    // Manual observations keep the currency classification even when pinned by provider ID.
+    const item = describeItem(names.has(q.name) ? q.id : q.name);
     return {
       q,
       unit,

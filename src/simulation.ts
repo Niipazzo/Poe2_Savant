@@ -189,7 +189,7 @@ export function choices(c: Config, s: State) {
       );
     }
     if (s.rarity === "Magic" && !s.hidden) {
-      for (const e of upgrades(i.category, view.blocked, i.occupied, i.tiers)) {
+      for (const e of upgrades(i, view.blocked)) {
         list.push({
           operation: { kind: "guarantee" },
           id: "essence:" + e.name,
@@ -209,7 +209,7 @@ export function choices(c: Config, s: State) {
       }
     }
     const bone = bones.find((b) => b.classes.split("|").includes(i.category));
-    const open = sides.filter((side) => i.occupied[side] < 3);
+    const open = sides.filter((side) => i.occupied[side] < slots(i));
     if (rare && !s.hidden && bone && open.length) {
       add({ kind: "reserve" }, "reserve", "Reserve with " + bone.name, [
         bone.name,
@@ -388,7 +388,7 @@ export function expand(
     );
   else if (op.kind === "reserve") {
     const open = sides.filter(
-      (side) => i.occupied[side] < 3 && (!op.side || side === op.side),
+      (side) => i.occupied[side] < slots(i) && (!op.side || side === op.side),
     );
     for (const side of open)
       push(

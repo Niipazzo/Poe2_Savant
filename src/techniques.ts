@@ -420,7 +420,7 @@ export function techniques(
         "Rare · four random affixes",
         "Split unverified. Check base value before committing.",
       );
-    if (category !== "Jewels") {
+    if (max === 3) {
       for (const side of sides) {
         const choices = preview(view, "alchemy").choices;
         if (

@@ -89,6 +89,10 @@ function identity(row: Entity) {
       return [
         row.kind,
         row.tier?.id,
+        row.tier?.group,
+        row.tier?.side,
+        row.tier?.name,
+        row.definition?.side,
         row.definition?.group,
         row.definition?.name,
       ];

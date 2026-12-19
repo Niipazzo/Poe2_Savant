@@ -6,7 +6,7 @@
 
 Use `framework-v2` for this milestone. Its baseline is [6b14c09](https://github.com/Niipazzo/Poe2_Savant/commit/6b14c09), the combined tip of [Framework v1](framework-v1.md) through [PR #89](https://github.com/Niipazzo/Poe2_Savant/pull/89). All seven phase heads are in its ancestry. The v1 integration branch and its open PRs remain separate. Verify their current status before integrating any follow-up changes. Do not replay commits already present.
 
-The [v1 transition evidence](league-transition.md) covers synthetic scopes in a probe and a separate packaged check with a fixed release. The v2 goal is to make the same release change through the production framework in both clients. See the [offline workflow API](framework-api.md) for phase 1. [Release selection](release-manifest.md) covers phase 2. Later phases remain planned.
+The [v1 transition evidence](league-transition.md) covers synthetic scopes in a probe and a separate packaged check with a fixed release. The v2 goal is to make the same release change through the production framework in both clients. See the [offline workflow API](framework-api.md) for phase 1. [Release selection](release-manifest.md) covers phase 2. [Stable identities](stable-identities.md) covers phase 3. Later phases remain planned.
 
 ## Delivery order
 

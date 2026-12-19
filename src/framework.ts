@@ -1,3 +1,4 @@
+import { zeroWeight } from "./pools";
 import { accepts, type EvaluationId } from "./gameContext";
 import type { ActiveKnowledge } from "./knowledge";
 import {
@@ -82,7 +83,12 @@ export function sessionCommand(
     if (
       cmd.op === "target" &&
       cmd.target &&
-      !rollView?.input?.tiers.some((t) => t.group === cmd.target?.group)
+      !rollView?.input?.tiers.some(
+        (t) =>
+          t.group === cmd.target?.group &&
+          !zeroWeight(t) &&
+          t.level <= rollView.input!.level,
+      )
     )
       throw Error("Unavailable target");
     if (cmd.op === "review") {

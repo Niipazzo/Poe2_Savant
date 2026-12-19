@@ -1166,6 +1166,21 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     const rows = z
       .array(z.unknown())
       .parse(JSON.parse(await readFile(file("export"), "utf8")));
+    const renamed = route.pair.replace("Rough Greaves", "Stone Treads");
+    for (const row of rows) {
+      if (
+        z
+          .object({ kind: z.literal("base"), name: z.literal("Rough Greaves") })
+          .safeParse(row).success
+      )
+        Object.assign(row as object, { label: "Stone Treads" });
+      if (
+        z
+          .object({ kind: z.literal("currency"), name: z.literal("Regal Orb") })
+          .safeParse(row).success
+      )
+        Object.assign(row as object, { label: "Crown Token" });
+    }
     const examples = buildSamples();
     const archetype = examples.find((r) => r.kind === "archetype")!;
     archetype.slots[0]!.preferences[1] = {
@@ -1206,7 +1221,7 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       await view.getByRole("button", { name: "Workbench" }).click();
       const panel = await next;
       await panel.getByText("Paste equipment", { exact: true }).click();
-      await panel.getByLabel("Paste item text").fill(route.pair);
+      await panel.getByLabel("Paste item text").fill(renamed);
       await panel.getByRole("button", { name: "Inspect pasted item" }).click();
       await panel.getByText(/Build fit .*2 eligible/).click();
       await expect(panel.getByText("Echo runner")).toBeVisible();
@@ -1217,6 +1232,10 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
         )
         .toBe(true);
       const desktop = await panel.evaluate(() => window.savant.bench());
+      expect(desktop.latest?.item.baseId).toBe("base:Boots:Rough Greaves");
+      expect(
+        desktop.advice?.rows.find((r) => r.actionId === "action:regal")?.label,
+      ).toBe("Crown Token");
       const market = await panel.evaluate(() =>
         window.savant.market({ op: "pin" }),
       );
@@ -1239,7 +1258,7 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
         encoding: "utf8",
         input: JSON.stringify({
           market,
-          text: route.pair,
+          text: renamed,
 
           scanId: desktop.next!.scanId,
         }),

@@ -118,6 +118,9 @@ export function marketBook(
       ...(knowledge?.actions.flatMap((a) => a.inputs.map((i) => i.name)) ?? []),
     ]),
   ].filter((name) => name !== "Exalted Orb" && !knowledge?.blocked.has(name));
+  const resourceIds = Object.fromEntries(
+    [...(knowledge?.currencies ?? [])].map(([id, name]) => [name, id]),
+  );
   const labels = Object.fromEntries(
     supported.map((n) => [n, knowledge?.resources.get(n)?.label ?? n]),
   );
@@ -279,6 +282,7 @@ export function marketBook(
         manifest: selection.id,
         supported: [],
         labels: {},
+        resourceIds: {},
         pin,
         compatible: false,
         scope,
@@ -415,6 +419,7 @@ export function marketBook(
       manifest: selection.id,
       supported: Object.values(labels),
       labels,
+      resourceIds,
       pin,
       compatible,
       scope,

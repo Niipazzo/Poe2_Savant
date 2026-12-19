@@ -252,11 +252,13 @@ export function resolveKnowledge(
   };
   const resources = new Map<string, CurrencyRef>();
   const classes = new Map<string, string>();
+  const classTokens = new Set<string>();
   for (const c of rows)
     if (c.kind === "class") {
       for (const alias of new Set([c.id, c.name, c.label ?? c.name])) {
-        if (classes.has(alias)) throw Error("Duplicate class " + alias);
-        classes.set(alias, c.id);
+        if (classTokens.has(alias)) throw Error("Duplicate class " + alias);
+        classTokens.add(alias);
+        if (alias === c.id || alias === c.name) classes.set(alias, c.id);
       }
     }
   function classId(key: string) {
