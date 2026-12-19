@@ -39,6 +39,7 @@ export function makeSnapshot(
   costs: Record<string, number | null> = {},
   stale = false,
   staleCosts: string[] = [],
+  context?: import("./gameContext").GameContext,
 ) {
   return {
     item,
@@ -52,6 +53,7 @@ export function makeSnapshot(
     decision: result.decision,
     estimate: result.estimate,
     value,
+    ...(context ? { context } : {}),
     engine: 1,
     at: Date.now(),
   };
@@ -206,31 +208,23 @@ export function stage(s: Session, after: Snapshot): Session {
     return s;
   return { ...s, pending: after, revision: s.revision + 1 };
 }
-export function suggest(s: Session) {
+export function suggest(s: Session, key?: string) {
   const before = s.current,
     after = s.pending;
   if (!after || !compatible(before, after)) return null;
+  if (
+    key &&
+    (before.context?.key !== key ||
+      after.context?.key !== key ||
+      before.context.error ||
+      after.context.error)
+  )
+    return null;
   const outcome = compareStep(before.guide, after.guide);
   if (outcome === "unknown" || outcome === "unchanged" || !before.guide.next)
     return null;
-  const action = before.decision.action;
-  if (action && action.endsWith("Essence of the Body")) {
-    const life = after.item.mods.find((m) =>
-      /^\+\d+.* to maximum Life$/.test(m.text),
-    )?.values[0];
-    const min = action.startsWith("Greater ") ? 100 : 80;
-    if (
-      outcome !== "success" ||
-      life === undefined ||
-      life < min ||
-      life > min + 19
-    )
-      return null;
-  }
-  return {
-    currency: action && outcome === "success" ? action : before.guide.next.name,
-    outcome,
-  };
+  if (before.decision.action) return null;
+  return { currency: before.guide.next.name, outcome };
 }
 export function sessionRates(
   costs: Snapshot["costs"],
@@ -315,7 +309,7 @@ const validCost = (n: unknown): n is number =>
 const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
-export function apply(s: Session, cmd: Command): Session {
+export function apply(s: Session, cmd: Command, key?: string): Session {
   if (cmd.op === "target") {
     if (
       s.closed ||
@@ -455,7 +449,7 @@ export function apply(s: Session, cmd: Command): Session {
       event.kind = "gap";
       event.reason = cmd.reason.trim();
     } else if (cmd.op === "confirm") {
-      const proposal = suggest(s);
+      const proposal = suggest(s, key);
       if (
         (!proposal && cmd.explicit !== true) ||
         !currencies.includes(cmd.currency) ||
@@ -526,6 +520,7 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  contextKey?: string;
   rateScope?: Snapshot["scope"];
   rateWarnings?: string[];
   indicative?: Snapshot["costs"];

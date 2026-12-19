@@ -1,3 +1,4 @@
+import { accepts, type Scoped } from "./gameContext";
 import { useEffect, useState } from "react";
 import { type BenchState, type Operation, same, balance } from "./sessions";
 import { routeBudget } from "./craftEvidence";
@@ -95,27 +96,37 @@ export function ReturnPanel({
     const worker = new Worker(new URL("./returns.worker.ts", import.meta.url), {
       type: "module",
     });
+    const id = { key: data.contextKey ?? "", token: data.token };
+    let active = true;
     const timer = setTimeout(() => {
+      active = false;
       worker.terminate();
       setStatus("Search incomplete · time limit.");
     }, 4000);
-    worker.onmessage = (e: MessageEvent<Plan[]>) => {
+    worker.onmessage = (e: MessageEvent<Scoped<Plan[]>>) => {
+      if (!active || !accepts(id, e.data.id)) return;
+      active = false;
       clearTimeout(timer);
-      setPlans(e.data);
-      setStatus(e.data.length ? "" : "No verified upgrade for this item.");
+      setPlans(e.data.payload);
+      setStatus(
+        e.data.payload.length ? "" : "No verified upgrade for this item.",
+      );
       worker.terminate();
     };
     worker.onerror = () => {
+      if (!active) return;
+      active = false;
       clearTimeout(timer);
       setStatus("No simulation available.");
       worker.terminate();
     };
-    worker.postMessage(view);
+    worker.postMessage({ id, payload: view });
     return () => {
+      active = false;
       clearTimeout(timer);
       worker.terminate();
     };
-  }, [view, related]);
+  }, [view, related, data.token, data.contextKey]);
   const sale = context?.sale ?? null,
     band = context?.comparison?.current;
   const budget = routeBudget(session, snap);

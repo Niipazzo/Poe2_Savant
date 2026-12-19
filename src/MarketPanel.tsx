@@ -17,7 +17,7 @@ import type { MarketData } from "./market";
 import {
   materials,
   parsePrices,
-  types,
+  activeTypes as types,
   isUnit,
   decimal,
   type Unit,
@@ -935,7 +935,7 @@ function Display({
               game.build +
               " · Modifier reference " +
               game.patch
-            : "Version unavailable. Enter a matching reference patch manually."}
+            : "Build unverified. Manual patch entries cannot enable advice."}
           {!leagues.length &&
             " Load prices in Currencies to populate the league list."}
         </p>

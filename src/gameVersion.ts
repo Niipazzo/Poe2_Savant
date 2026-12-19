@@ -3,10 +3,10 @@ import { readFile, access } from "node:fs/promises";
 import { win32 } from "node:path";
 import { promisify } from "node:util";
 
-export type GameVersion = { build: string; version: string; patch: string };
+import { release, type GameVersion } from "./gameContext";
+export type { GameVersion } from "./gameContext";
 // Steam build -> client display version and independently supported reference family.
 // https://maxdps.com/poe2/patch-notes/1-0-0c-hotfix-3
-const versions = new Map([["27464856", { version: "1.0.0c", patch: "1.0" }]]);
 export function identify(manifest: string): GameVersion | undefined {
   if (
     !/"appid"\s+"2694490"/i.test(manifest) ||
@@ -14,8 +14,8 @@ export function identify(manifest: string): GameVersion | undefined {
   )
     return;
   const build = manifest.match(/"buildid"\s+"(\d+)"/i)?.[1];
-  const known = build && versions.get(build);
-  if (build && known) return { build, ...known };
+  if (build === release.build)
+    return { build, version: release.version, patch: release.patch };
 }
 export function libraryPaths(vdf: string) {
   return [...vdf.matchAll(/"path"\s+"([a-z]:\\\\[^"]*)"/gi)].map((m) =>

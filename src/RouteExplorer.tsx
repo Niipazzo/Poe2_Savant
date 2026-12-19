@@ -1,3 +1,4 @@
+import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
 import { balance } from "./sessions";
 import type { Search } from "./routes";
@@ -99,26 +100,44 @@ export function Simulation({
       fail("Simulation worker unavailable.");
       return;
     }
+    const id = { key: data.contextKey ?? "", token: data.token };
+    let active = true;
     const timer = setTimeout(() => {
+      active = false;
       worker.terminate();
       fail("Time limit reached. Remaining outcomes unexplored.");
     }, 4000);
-    worker.onmessage = (event: MessageEvent<Results>) => {
+    worker.onmessage = (event: MessageEvent<Scoped<Results>>) => {
+      if (!active || !accepts(id, event.data.id)) return;
+      active = false;
       clearTimeout(timer);
-      show(event.data);
+      show(event.data.payload);
       worker.terminate();
     };
     worker.onerror = () => {
+      if (!active) return;
+      active = false;
       clearTimeout(timer);
       fail("Could not simulate this state.");
       worker.terminate();
     };
-    worker.postMessage({ config, state, action, remaining });
+    worker.postMessage({ id, payload: { config, state, action, remaining } });
     return () => {
+      active = false;
       clearTimeout(timer);
       worker.terminate();
     };
-  }, [config, state, action, cancel, retry, remaining, session?.pending]);
+  }, [
+    data.token,
+    data.contextKey,
+    config,
+    state,
+    action,
+    cancel,
+    retry,
+    remaining,
+    session?.pending,
+  ]);
   function go(path: typeof history) {
     travel(path);
     choose(undefined);

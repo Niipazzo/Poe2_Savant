@@ -86,7 +86,7 @@ function inspect(text: string) {
   if (item.status !== "Item") throw Error();
   return guide(item, analyse(item, catalogue));
 }
-it("compares two guaranteed life tiers on the same boots and withholds uncertain outcomes", () => {
+it("never revives retired guaranteed life odds from historical inputs", () => {
   const boots = inspect(route.pair);
   const costs = { "Essence of the Body": 5, "Greater Essence of the Body": 40 };
   const values = {
@@ -98,11 +98,10 @@ it("compares two guaranteed life tiers on the same boots and withholds uncertain
   };
   const read = (v = values, c = costs, g = boots) =>
     assess(g, policy, v, c, "0.5.5");
-  expect(read().reason).toContain("Essence of the Body");
-  expect(read().reason).not.toContain("Greater");
-  expect(
-    read(values, { ...costs, "Greater Essence of the Body": 2 }).reason,
-  ).toContain("Greater");
+  expect(read().verdict).toBe("Manual Review");
+  expect(assess(boots, policy, values, costs, "1.0").verdict).toBe(
+    "Manual Review",
+  );
   expect(read({ ...values, GreaterHigh: 160 }).verdict).toBe("Manual Review");
   expect(read({ ...values, BodyLow: 110 }).verdict).toBe("Manual Review");
   expect(read(values, costs, inspect(route.start)).verdict).toBe(

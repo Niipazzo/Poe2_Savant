@@ -625,28 +625,25 @@ function Details({
       ) : (
         <p role="status">Preliminary · Checking local evidence…</p>
       )}
-      {expanded &&
-        assessment?.advice &&
-        (result.pool?.input?.patch === "1.0" ||
-          decision?.verdict === "Manual Review") && (
-          <>
-            {result.pool && assessment.next ? (
-              <NextCraft
-                key={assessment.next.scanId}
-                view={result.pool}
-                advice={assessment.advice}
-                context={assessment.next}
-              />
-            ) : (
-              <Glance advice={assessment.advice} />
-            )}
-            {!!assessment.recipeCount && (
-              <small>
-                {assessment.recipeCount} recipe matches · Alt+4 → Recipes
-              </small>
-            )}
-          </>
-        )}
+      {expanded && assessment?.advice && (
+        <>
+          {result.pool && assessment.next ? (
+            <NextCraft
+              key={assessment.next.scanId}
+              view={result.pool}
+              advice={assessment.advice}
+              context={assessment.next}
+            />
+          ) : (
+            <Glance advice={assessment.advice} />
+          )}
+          {!!assessment.recipeCount && (
+            <small>
+              {assessment.recipeCount} recipe matches · Alt+4 → Recipes
+            </small>
+          )}
+        </>
+      )}
       {result.notice && (
         <Discovery key={result.notice.id} notice={result.notice} />
       )}

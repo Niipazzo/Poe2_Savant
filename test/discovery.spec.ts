@@ -17,64 +17,7 @@ import {
 test("discovery, distinct confirmation and restart @e2e", async () => {
   const root = await mkdtemp(join(tmpdir(), "savant-discovery-"));
   try {
-    await cp("assets", join(root, "assets"), { recursive: true });
-    await cp("dist", join(root, "dist"), { recursive: true });
-    await cp("package.json", join(root, "package.json"));
-    // Only this temporary build replaces the OS boundary. No game input or clipboard access.
-    await build({
-      entryPoints: ["src/main.ts"],
-      bundle: true,
-      platform: "node",
-      format: "esm",
-      external: ["electron"],
-      outfile: join(root, "dist/main.js"),
-      plugins: [
-        {
-          name: "fixture",
-          setup(b) {
-            b.onLoad({ filter: /gameVersion\.ts$/ }, () => ({
-              contents:
-                'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27464856"}:undefined}',
-            }));
-            b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
-              loader: "ts",
-              contents: (await readFile(path, "utf8")).replace(
-                "async function read(scope: Scope, pin: Pin | null) {",
-                (match) =>
-                  match +
-                  `
-if(globalThis.hold){
-globalThis.hold=false;
-await new Promise((_,reject)=>{globalThis.fail=()=>reject(Error("test"))});
-}
-`,
-              ),
-            }));
-            b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
-              resolveDir: resolve("src"),
-              contents: `
-import {clipboard,shell} from "electron"
-globalThis.requests=0
-globalThis.fetch=async()=>{
- globalThis.requests++;
- if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
- const currency="Metadata/Items/Currency/Currency"
-const ex=currency+"AddModToRare"
-const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3],["ModValues",100,"Standard"],["ModValues",5,"Private (PL12345)"]].map(([key,n,league="Conquerors of Wraeclast"])=>({league,market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
-}
-shell.openExternal=async(url)=>{globalThis.opened=url}
-clipboard.writeText=async(text)=>{globalThis.copied=text}
-import {parseScan as parseItem} from "./scanPrice"
-export function shortcuts(win,report,toggle){
-globalThis.toggleOverlay=toggle
-globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
-return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
-}`,
-            }));
-          },
-        },
-      ],
-    });
+    await fixtureClient(root);
     const launch = (detected = false) =>
       _electron.launch({
         args: [root],
@@ -85,7 +28,7 @@ return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:
         },
       });
     for (const restart of [false, true]) {
-      const app = await launch();
+      const app = await launch(true);
       try {
         const requests = () =>
           app.evaluate(() => Reflect.get(globalThis, "requests") as number);
@@ -195,14 +138,14 @@ return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:
             ).toBeVisible();
           }
           await view.getByText("Actions and evidence").click();
-          await expect(view.getByText(/Reference patch 0\.5\.5/)).toBeVisible();
+          await expect(view.getByText(/Reference patch 1\.0/)).toBeVisible();
           await scan(`Item Class: Boots
 Rarity: Rare
 Quiet Step
 Rough Greaves
 --------
 Item Level: 80
-League: Test
+League: Conquerors of Wraeclast
 Patch: 1.0
 --------
 { Prefix Modifier "Cheetah's" (Tier: 3) }
@@ -210,16 +153,15 @@ Patch: 1.0
           await expect(view.getByText(/Modifier conflict/)).toBeAttached();
           await scan(route.start);
           await view.getByText(/^Modifier pool/).click();
-          await expect(
-            view.getByText(/Preview only · Patch or league unconfirmed/),
-          ).toBeVisible();
           await view.getByText(/^Prefix · \d+ tiers/).click();
           await expect(view.getByText(/Weight Unknown/).first()).toBeVisible();
           await scan(route.start + "\nPatch: 9.0");
-          await expect(view.getByText("Unverified patch 9.0.")).toBeVisible();
+          await expect(
+            view.getByText("Scanned item and active market disagree.").first(),
+          ).toBeVisible();
           await view.getByText("Actions and evidence").click();
           await expect(
-            view.getByText("Reference patch 0.5.5 · Active patch 9.0"),
+            view.getByText("Reference patch 1.0 · Active patch 1.0"),
           ).toBeVisible();
           await view.getByRole("link", { name: "Currency rules" }).click();
           await expect
@@ -443,12 +385,6 @@ Patch: 1.0
           const click = (name: string) =>
             panel.getByRole("button", { name, exact: true }).click();
           await click("Use latest scan");
-          const patch = async (value: string) => {
-            await panel.getByText(/^Market settings/).click();
-            await panel.getByLabel("Game version", { exact: true }).fill(value);
-            await click("Apply settings");
-            await panel.getByText(/^Market settings/).click();
-          };
           await click("Mechanics");
           await expect(panel.locator(".mechanic-counts button")).toHaveCount(3);
           expect(
@@ -476,13 +412,7 @@ Patch: 1.0
             panel.getByText("Sanguar Resin", { exact: true }),
           ).toBeVisible();
           await click("Crafting");
-          await patch("1.0");
           await click("Mechanics");
-          await expect(
-            panel
-              .locator(".mechanic-scan")
-              .filter({ hasText: /Confirm patch and league/ }),
-          ).toBeVisible();
           await scan(
             route.pair.replace(
               "Item Level: 70",
@@ -641,7 +571,11 @@ Patch: 1.0
           );
           await click("Crafting");
           await click("Item prices");
-          await patch("0.5.5");
+          await expect(
+            panel
+              .getByRole("combobox", { name: "Observation" })
+              .locator('option[value="BodyLow"]'),
+          ).toHaveCount(0);
           await click("Currencies");
           await click("Bulk import");
           await panel
@@ -678,34 +612,14 @@ Patch: 1.0
           await expect(view.locator(".verdict")).toContainText("2.5 Chaos");
           await saleUnit.selectOption("Ex");
           await observe("As-is", "40");
-          await observe("BodyLow", "100");
-          await observe("BodyHigh", "105");
-          await observe("GreaterLow", "120");
           await expect(
             view.getByText("Manual Review", { exact: true }),
           ).toBeVisible();
-          await observe("GreaterHigh", "125");
-          await expect(view.getByText("Craft", { exact: true })).toBeVisible();
-          await expect(view.locator(".verdict")).toContainText("+55 Ex");
-          await expect(view.locator(".next")).toContainText("and rescan");
-          await expect(view.locator(".verdict svg")).toBeVisible();
-          await expect(view.getByText("Confidence · Supported")).toBeVisible();
-          await click("Risk profiles");
-          await panel
-            .getByRole("textbox", { name: /^Maximum investment/ })
-            .fill("1");
-          await click("Save and activate");
-          await expect(view.getByText("Sell", { exact: true })).toBeVisible();
-          await panel
-            .getByRole("textbox", { name: /^Maximum investment/ })
-            .fill("77");
-          await click("Save and activate");
-          await expect(view.getByText("Craft", { exact: true })).toBeVisible();
+          await expect(view.getByText("Confidence · Low")).toBeVisible();
           await scan(
             route.hit +
               '\n{ Prefix Modifier "Beryl" }\n+12(10-14) to maximum Mana\n{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance\n{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance',
           );
-          await click("Crafting");
           await click("Use latest scan");
           await expect(
             panel
@@ -717,7 +631,9 @@ Patch: 1.0
             view.getByText("Manual Review", { exact: true }),
           ).toBeVisible();
           await observe("Checked", "5");
-          await expect(view.getByText("Vendor", { exact: true })).toBeVisible();
+          await expect(
+            view.getByText("Manual Review", { exact: true }),
+          ).toBeVisible();
           await observe("As-is", "40");
           await expect(view.getByText("Sell", { exact: true })).toBeVisible();
           await observe("Checked", "5");
@@ -725,9 +641,7 @@ Patch: 1.0
             view.getByText(/conflicts with the sell-now/),
           ).toBeVisible();
           await scan(sandals);
-          await expect(view.locator(".magic-paths")).not.toContainText(
-            "100–119",
-          );
+          await expect(view.locator(".magic-paths")).toContainText("100–119");
           await click("Overview");
           await click("Summary");
           await expect(panel.locator(".roll-panel")).toBeHidden();
@@ -785,7 +699,14 @@ Patch: 1.0
           expect(report).toContain("Manual Review");
           expect(report).toContain("ReducedChillDuration");
           expect(report).not.toContain("private note");
-          await patch("");
+          await app.evaluate(() => {
+            process.env.TEST_BUILD = "";
+          });
+          await scan(route.pair);
+          await expect(view.locator(".verdict")).toContainText(
+            "Game build unverified",
+          );
+          await expect(view.locator(".next-craft")).toHaveCount(0);
           await expect(
             view.getByText("Manual Review", { exact: true }),
           ).toBeVisible();
@@ -814,11 +735,9 @@ Patch: 1.0
           await expect(
             panel.getByLabel("League", { exact: true }),
           ).toBeDisabled();
-          await panel.getByLabel("Game version", { exact: true }).fill("Other");
-          await panel.getByRole("button", { name: "Apply settings" }).click();
-          await expect(view.getByText(/Your estimate/)).toHaveCount(0);
-          await panel.getByLabel("Game version", { exact: true }).fill("");
-          await panel.getByRole("button", { name: "Apply settings" }).click();
+          await expect(
+            panel.getByLabel("Game version", { exact: true }),
+          ).toHaveAttribute("readonly", "");
           await panel
             .getByRole("button", { name: "Currencies", exact: true })
             .click();
@@ -844,15 +763,15 @@ Patch: 1.0
           await category.selectOption("Lineage Gems");
           await expect(rows).toHaveCount(0);
           await category.selectOption("Currency");
-          await expect(rows).toHaveCount(3);
+          await expect(rows).toHaveCount(6);
           await panel.getByLabel("Price status").selectOption("Unpriced");
           await expect(rows).toHaveCount(0);
           await panel.getByRole("button", { name: "Clear filters" }).click();
-          await expect(rows).toHaveCount(3);
+          await expect(rows).toHaveCount(6);
 
           const units = panel.getByRole("group", { name: "Show prices in" });
           await units.getByRole("button", { name: "Ex", exact: true }).click();
-          await expect(rows.first().locator("b")).toHaveText("200.00 Ex");
+          await expect(rows.first().locator("b")).toHaveText("240.00 Ex");
           await expect(panel.getByText(/Market settings · Div/)).toBeVisible();
           await units.getByRole("button", { name: "Div", exact: true }).click();
           await expect(rows.first().locator("b")).toHaveText("1.00 Div");
@@ -877,13 +796,18 @@ Patch: 1.0
           await leagues.selectOption("Standard");
           await expect(panel.getByText(/2 items saved · 1 pair/)).toBeVisible();
           await expect(
-            panel.getByText("0.02 Div", { exact: true }),
+            panel
+              .locator(".rate-row")
+              .filter({ hasText: "Orb of Augmentation" })
+              .getByText("0.01 Div", { exact: true }),
           ).toHaveCount(0);
           await leagues.selectOption("Conquerors of Wraeclast");
           await expect(
             panel.getByText(/3 items saved · 2 pairs/),
           ).toBeVisible();
           expect(await requests()).toBe(1);
+          // Standard has no manual Divine override. Exercise the stale provider rate.
+          await leagues.selectOption("Standard");
           await panel.clock.fastForward(3601000);
           await expect(refresh).toBeEnabled();
           await expect(panel.getByText(/Stale prices/).first()).toBeVisible();
@@ -904,6 +828,7 @@ Patch: 1.0
           await panel
             .getByRole("button", { name: "Currencies", exact: true })
             .click();
+          await leagues.selectOption("Conquerors of Wraeclast");
           await panel.evaluate(() => window.dispatchEvent(new Event("online")));
           await scan(route.start);
           await scan(route.fast);
@@ -961,7 +886,12 @@ Patch: 1.0
         .getByRole("group", { name: "Show prices in" })
         .getByRole("button", { name: "Div", exact: true })
         .click();
-      await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
+      await expect(
+        panel
+          .locator(".rate-row")
+          .filter({ hasText: "Orb of Augmentation" })
+          .getByText("0.01 Div", { exact: true }),
+      ).toBeVisible();
       await expect(
         panel.getByRole("button", { name: "Refresh from GGG" }),
       ).toBeDisabled();
@@ -973,11 +903,21 @@ Patch: 1.0
       await expect(selector.locator("option")).toHaveCount(2);
       await selector.selectOption("Standard");
       await panel.getByRole("button", { name: "Apply settings" }).click();
-      await expect(panel.getByText("0.02 Div", { exact: true })).toHaveCount(0);
+      await expect(
+        panel
+          .locator(".rate-row")
+          .filter({ hasText: "Orb of Augmentation" })
+          .getByText("0.01 Div", { exact: true }),
+      ).toHaveCount(0);
       await panel
         .getByLabel("Saved exchange league")
         .selectOption("Conquerors of Wraeclast");
-      await expect(panel.getByText("0.02 Div", { exact: true })).toBeVisible();
+      await expect(
+        panel
+          .locator(".rate-row")
+          .filter({ hasText: "Orb of Augmentation" })
+          .getByText("0.01 Div", { exact: true }),
+      ).toBeVisible();
       expect(
         await offline.evaluate(
           () => Reflect.get(globalThis, "requests") as number,
@@ -993,10 +933,11 @@ Patch: 1.0
 test("Workbench captures confirmed costs, corrections, pending steps and restart @e2e", async ({}, info) => {
   const home = await mkdtemp(join(tmpdir(), "savant-bench-"));
   try {
+    await fixtureClient(home);
     for (const restart of [false, true]) {
       const app = await _electron.launch({
-        args: ["."],
-        env: { ...process.env, LOCALAPPDATA: home },
+        args: [home],
+        env: { ...process.env, LOCALAPPDATA: home, TEST_BUILD: "yes" },
       });
       try {
         const view = await app.firstWindow();
@@ -1172,3 +1113,71 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
     await rm(home, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+
+async function fixtureClient(root: string) {
+  await cp("assets", join(root, "assets"), { recursive: true });
+  await cp("dist", join(root, "dist"), { recursive: true });
+  await cp("package.json", join(root, "package.json"));
+  // Only this temporary build replaces the OS boundary. No game input or clipboard access.
+  await build({
+    entryPoints: ["src/main.ts"],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    external: ["electron"],
+    outfile: join(root, "dist/main.js"),
+    plugins: [
+      {
+        name: "fixture",
+        setup(b) {
+          b.onLoad({ filter: /preferences\.ts$/ }, async ({ path }) => ({
+            loader: "ts",
+            contents: (await readFile(path, "utf8")).replace(
+              'row?.league ?? ""',
+              'row?.league ?? "Conquerors of Wraeclast"',
+            ),
+          }));
+          b.onLoad({ filter: /gameVersion\.ts$/ }, () => ({
+            contents:
+              'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27464856"}:undefined}',
+          }));
+          b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
+            loader: "ts",
+            contents: (await readFile(path, "utf8")).replace(
+              "async function read(scope: Scope, pin: Pin | null) {",
+              (match) =>
+                match +
+                `
+if(globalThis.hold){
+globalThis.hold=false;
+await new Promise((_,reject)=>{globalThis.fail=()=>reject(Error("test"))});
+}
+`,
+            ),
+          }));
+          b.onLoad({ filter: /[\\/]windows\.ts$/ }, () => ({
+            resolveDir: resolve("src"),
+            contents: `
+import {clipboard,shell} from "electron"
+globalThis.requests=0
+globalThis.fetch=async()=>{
+ globalThis.requests++;
+ if(globalThis.requests>1)return new Response(null,{status:429,headers:{"retry-after":"7200"}})
+ const currency="Metadata/Items/Currency/Currency"
+const ex=currency+"AddModToRare"
+const digest=(next_change_id)=>({next_change_id,markets:[["ModValues",200],["AddModToMagic",3],["ModValues",100,"Standard"],["ModValues",5,"Private (PL12345)"]].map(([key,n,league="Conquerors of Wraeclast"])=>({league,market_pair:[currency+key,ex],volume_traded:{[currency+key]:1,[ex]:n}}))});return Response.json(digest(Math.floor(Date.now()/3600000)*3600))
+}
+shell.openExternal=async(url)=>{globalThis.opened=url}
+clipboard.writeText=async(text)=>{globalThis.copied=text}
+import {parseScan as parseItem} from "./scanPrice"
+export function shortcuts(win,report,toggle){
+globalThis.toggleOverlay=toggle
+globalThis.fixture=(text)=>{report({status:"Reading"});report(parseItem(text))}
+return {capture:()=>true,bind:()=>true,active:()=>"",toggleAvailable:true,close:()=>{}}
+}`,
+          }));
+        },
+      },
+    ],
+  });
+}

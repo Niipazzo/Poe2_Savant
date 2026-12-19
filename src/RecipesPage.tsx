@@ -253,7 +253,7 @@ export function RecipesPage() {
       <div className="mechanic-heading">
         <h1>Recipes</h1>
         <small>
-          Patch 1.0 · {library.length} recipes ·{" "}
+          Patch {library[0]?.patch} · {library.length} recipes ·{" "}
           {library.filter((r) => !r.reason).length} reviewed
         </small>
       </div>

@@ -55,18 +55,22 @@ Object.assign(ids, {
   UpgradeMagicToRareShard: "Regal Shard",
 });
 export const materials = Object.values(ids).filter((n) => n !== "Exalted Orb");
-export const types = [
+export const activeTypes = [
   "As-is",
   "Listing",
   "Sale",
   "Hit",
   "Miss",
   "Checked",
+] as const;
+export const types = [
+  ...activeTypes,
   "BodyLow",
   "BodyHigh",
   "GreaterLow",
   "GreaterHigh",
 ] as const;
+
 export type Valuation = (typeof types)[number];
 export type Unit = "Ex" | "Div";
 export type Scope = { league: string; patch: string; unit: Unit };
@@ -90,7 +94,8 @@ export type Entry =
       currency: Unit | "Chaos";
       note: string;
     };
-export const exchangeLeague = "Conquerors of Wraeclast";
+import { release } from "./gameContext";
+export const exchangeLeague: string = release.league;
 export type RequestMarket =
   | { op: "exchange" }
   | { op: "pin" }

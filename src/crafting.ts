@@ -1,4 +1,4 @@
-import { exchangeLeague } from "./prices";
+import { release, scopeError } from "./gameContext";
 import type { Summary } from "./catalogue";
 import type { parseItem } from "./parser";
 export type Equipment = Extract<
@@ -6,7 +6,7 @@ export type Equipment = Extract<
   { status: "Item" }
 >;
 export const reference = {
-  patch: "0.5.5",
+  patch: release.patch,
   currency: "https://lockit.gg/poe2/crafting/",
   modifiers: "https://poe2db.tw/us/Boots_str",
   data: "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data",
@@ -37,27 +37,20 @@ export function modifierFloor(action: string | undefined, variant: Variant) {
 }
 export type Currency = (typeof currencies)[number];
 
-export type CraftScope = { patch: string; league: string };
-export const currentPatch = "1.0";
+export type CraftScope = {
+  patch: string;
+  league: string;
+  error?: string | null;
+};
+export const currentPatch: string = release.patch;
 export function ruleScope(item: Equipment, scope?: CraftScope) {
-  const patch = item.patch || scope?.patch || "";
-  const league = item.league || scope?.league || "";
-  let error: string | null = null;
-  if (patch && patch !== currentPatch && patch !== reference.patch)
-    error = "Unverified patch " + patch + ".";
-  else if (
-    (item.patch && scope?.patch && scope.patch !== item.patch) ||
-    (item.league && scope?.league && scope.league !== item.league)
-  )
-    error = "Scanned item and active market disagree.";
-  else if (patch === currentPatch && league && league !== exchangeLeague)
-    error = "Unverified league " + league + ".";
-  return {
-    patch,
-    league,
-    error,
-    preview: !patch || (patch === currentPatch && !league),
-  };
+  const patch = scope?.patch || item.patch || "",
+    league = scope?.league || item.league || "";
+  const preview = !patch || !league;
+  const error =
+    scope?.error ??
+    (preview && !patch && !league ? null : scopeError({ patch, league }, item));
+  return { patch, league, error, preview };
 }
 function uncertainty(item: Equipment, summary: Summary) {
   if (item.restrictions.length)

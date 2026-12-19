@@ -1,3 +1,4 @@
+import { release, scopeError } from "./gameContext";
 import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
 import { exchangeLeague } from "./prices";
@@ -459,7 +460,7 @@ export const library = [
   ...[...early, ...notes].map((n): Recipe => ({ ...n, steps: [] })),
 ].map((r) => ({
   ...r,
-  patch: "1.0",
+  patch: release.patch,
   revision: ["R-EXALT-SIDE-FILL", "R-PERFECT-EXALT-DOUBLE"].includes(r.id)
     ? 2
     : 1,
@@ -487,14 +488,7 @@ export function requirements(r: Entry) {
 }
 export function matchRecipes(view?: View, advice?: Advice): Match[] {
   const input = view?.input;
-  if (
-    !input ||
-    !advice ||
-    view.preview ||
-    advice.preview ||
-    input.patch !== "1.0" ||
-    input.league !== exchangeLeague
-  )
+  if (!input || !advice || view.preview || advice.preview || scopeError(input))
     return [];
   const { installed, rarity, restriction } = input;
   const speed = installed.findIndex((t) => t.group === "MovementVelocity");
