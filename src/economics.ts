@@ -12,6 +12,7 @@ import { returns, rank, type Tree } from "./returns";
 import type { Decision } from "./evaluation";
 import { stateKey, reviewedPaths } from "./valuationState";
 import type { Equipment } from "./crafting";
+import { resolveValue } from "./valueEvidence";
 import { cost } from "./actionPrograms";
 
 export type OutcomeEvidence = {
@@ -21,6 +22,7 @@ export type OutcomeEvidence = {
   at: number;
   model: RollModel;
   values: Record<string, Money>;
+  intervals?: Record<string, NonNullable<ReturnType<typeof resolveValue>>>;
 };
 export function equipmentValue(data: MarketEvidence, now: number) {
   const current = data.items
@@ -39,7 +41,32 @@ export function equipmentValue(data: MarketEvidence, now: number) {
     estimate = rows.find((r) => r.type === "As-is"),
     check = rows.find((r) => r.type === "Checked");
   const source = sale ?? estimate;
-  const amount = source?.converted;
+  const currencyId = data.ledger?.account ?? data.scope.unit;
+  const scope = {
+    context: JSON.stringify(data.scope),
+    state: "current",
+    currencyId,
+  };
+  const exact =
+    source &&
+    resolveValue(scope, now, [
+      () => [
+        {
+          ...scope,
+          kind: sale ? "sale" : "estimate",
+          source: source.type,
+          at: source.at,
+          low: source.converted ?? NaN,
+          high: source.converted ?? NaN,
+          confirmed:
+            !!sale ||
+            (!!check &&
+              check.at >= source.at &&
+              check.converted === source.converted),
+        },
+      ],
+    ]);
+  const amount = exact?.low ?? source?.converted;
   const reason = !data.compatible
     ? "Item scope mismatch"
     : current.some(
@@ -65,7 +92,7 @@ export function equipmentValue(data: MarketEvidence, now: number) {
             : "";
   return {
     amount: amount ?? null,
-    currencyId: data.ledger?.account ?? data.scope.unit,
+    currencyId,
     at: source?.at ?? null,
     source: source?.type ?? null,
     confidence: reason ? "Low" : "Supported",
@@ -202,6 +229,15 @@ export function compareEvidence(
         reason: "Supported sale meets your trade minimum.",
       };
   }
+  if (
+    proofs.some((p) =>
+      Object.values(p.intervals ?? {}).some((r) => r.low !== r.high),
+    )
+  )
+    decision = {
+      verdict: "Manual Review",
+      reason: "Variable outcome bounds require review.",
+    };
   return { valuation, economics, decision };
 }
 
@@ -221,9 +257,23 @@ export function observedOutcomes(
       string,
       Money
     >;
+    const intervals: NonNullable<OutcomeEvidence["intervals"]> = {};
     let at = now;
     for (const tier of pool.rows) {
       const key = stateKey(item, view, { tier, rarity: program.to });
+      const range = stateKey(item, view, { tier, rarity: program.to }, true);
+      const band =
+        range &&
+        resolveValue({ context, currencyId, state: range }, now, [
+          () => market.bounds?.filter((r) => r.kind === "range") ?? [],
+        ]);
+      if (band && !key) {
+        intervals[tier.id] = band;
+        at = Math.min(at, band.at);
+        // The lower endpoint bounds worst-case returns. A range never becomes a sale.
+        values[tier.id] = { currencyId, amount: band.low };
+        continue;
+      }
       if (!key) continue;
       const observed = valuation(
         {
@@ -245,6 +295,7 @@ export function observedOutcomes(
       context,
       at,
       values,
+      intervals,
       model: {
         base: i.base,
         category: i.category,

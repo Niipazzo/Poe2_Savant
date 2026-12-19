@@ -139,3 +139,5 @@ export async function runInspection(
     result: priceInspection(scan.inspection, { ...request, market }),
   };
 }
+
+export * from "./valueEvidence";

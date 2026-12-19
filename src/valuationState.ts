@@ -9,6 +9,7 @@ export function stateKey(
   item: Equipment,
   view: View,
   addition?: { tier: Tier; rarity: string },
+  range = false,
 ) {
   const i = view.input;
   if (
@@ -39,9 +40,18 @@ export function stateKey(
   );
   if (addition) {
     const t = addition.tier;
-    if (!t.bounds.length || t.bounds.some(([a, b]) => a !== b) || t.adds.length)
+    if (
+      !t.bounds.length ||
+      (!range && t.bounds.some(([a, b]) => a !== b)) ||
+      t.adds.length
+    )
       return;
-    rolls.push(JSON.stringify([t.id, t.bounds.map(([n]) => n)]));
+    rolls.push(
+      JSON.stringify([
+        t.id,
+        range ? { bounds: t.bounds } : t.bounds.map(([n]) => n),
+      ]),
+    );
   }
   const groups = new Map<number, number>();
   return JSON.stringify([

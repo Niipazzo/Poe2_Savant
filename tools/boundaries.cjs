@@ -104,7 +104,7 @@ function scan() {
 }
 module.exports = { check, scan, compare };
 if (require.main === module) {
-  for (const e of compare(scan(), inventory, 117)) {
+  for (const e of compare(scan(), inventory, 118)) {
     console.error(
       e.file +
         ":" +
