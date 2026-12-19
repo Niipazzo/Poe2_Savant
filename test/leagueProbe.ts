@@ -1,3 +1,6 @@
+import "../src/startupRelease";
+import { evidenceDirectory } from "../src/releaseStore";
+import { selection } from "../src/release";
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
 import { release, resolveContext } from "../src/gameContext";
@@ -31,7 +34,8 @@ import {
 import { route } from "./item-samples";
 
 const home = process.cwd();
-const active = loadKnowledge(home, catalogue, reference);
+const profile = join(home, "PoE2Savant");
+const active = loadKnowledge(profile, catalogue, reference, release);
 const { league, patch } = release;
 const policy = presets.Balanced;
 function scan(text: string) {
@@ -64,6 +68,11 @@ function scan(text: string) {
       policy,
       { decision, estimate: { price: 50, currency: "Ex", at: 1 } },
       50,
+      "paste",
+      {},
+      false,
+      [],
+      scope,
     ),
   };
 }
@@ -72,6 +81,11 @@ async function probe() {
   const db = await openStorage(
     join(home, "history.sqlite"),
     join(home, "worker.cjs"),
+  );
+  const evidence = await openStorage(
+    join(evidenceDirectory(profile, active.pool.revision), "market.sqlite"),
+    join(home, "worker.cjs"),
+    active.pool.revision,
   );
   try {
     const at = 1797638400000;
@@ -83,8 +97,9 @@ async function probe() {
     const oldBase = scan(route.hit.replace("Rough Greaves", "Iron Greaves"));
     const { view, scope, guidance } = before;
     const digest = "poe2:" + at + ":" + league;
-    if (!(await db.get("digest", digest)))
-      await db.save([
+    const fresh = !(await evidence.get("digest", digest));
+    if (fresh)
+      await evidence.save([
         {
           kind: "digest",
           id: digest,
@@ -98,7 +113,29 @@ async function probe() {
           ],
         },
       ]);
-    const market = marketBook(db, release, active);
+    const market = marketBook(evidence, release, active);
+    const stale = marketBook(
+      { ...evidence, revision: "stale" },
+      release,
+      active,
+    );
+    for (const read of [
+      () => stale.read({ league, patch, unit: "Ex" }, null),
+      () => market.read({ league: "wrong", patch, unit: "Ex" }, null),
+    ]) {
+      if (
+        await read().then(
+          () => true,
+          () => false,
+        )
+      )
+        throw Error("Cross-scope market read");
+    }
+
+    if (!(await db.get("digest", digest))) {
+      const original = await evidence.get("digest", digest);
+      if (original) await db.save([original]);
+    }
     const rate = async (id: string) =>
       (await market.convertAt({ league, at }, 1, id, ex, at))?.amount ?? null;
     const regal = await rate(orb),
@@ -148,6 +185,8 @@ async function probe() {
     if (!oldDigest) throw Error("Lost market evidence");
     const result = {
       league,
+      build: release.build,
+      manifest: selection.id,
       status: active.status,
       revision: active.pool.revision,
       key: scope.key,
@@ -182,6 +221,7 @@ async function probe() {
     };
     writeFileSync(join(home, "observed.json"), JSON.stringify(result, null, 2));
   } finally {
+    await evidence.close();
     await db.close();
   }
 }

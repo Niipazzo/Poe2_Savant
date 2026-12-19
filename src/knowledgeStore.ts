@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { selection as manifest, requireBuild } from "./release";
+import { commitRelease } from "./releaseStore";
 import { release } from "./gameContext";
 import {
   withActions,
@@ -20,8 +22,30 @@ import type { Pool } from "./pools";
 export const hash = (body: string) =>
   createHash("sha256").update(body).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const binding = {
+  league: z.string().min(1).optional(),
+  manifest: digest.optional(),
+};
+const scope = manifest.sequence
+  ? { league: release.league, manifest: manifest.id }
+  : {};
+function belongs(row: {
+  build: string;
+  patch: string;
+  league?: string | undefined;
+  manifest?: string | undefined;
+}) {
+  return (
+    row.build === release.build &&
+    row.patch === release.patch &&
+    (row.league ?? (manifest.sequence ? undefined : release.league)) ===
+      release.league &&
+    row.manifest === scope.manifest
+  );
+}
 const review = z
   .strictObject({
+    ...binding,
     build: z.string().min(1),
     patch: z.string().min(1),
     parent: digest,
@@ -40,6 +64,7 @@ const review = z
   })
   .refine((x) => !(x.replacement && x.rollback));
 const snapshot = z.strictObject({
+  ...binding,
   build: z.literal(release.build),
   patch: z.literal(release.patch),
   source: z.string().min(1),
@@ -94,7 +119,9 @@ export function loadKnowledge(
   home: string,
   book: typeof catalogue,
   pool: Pool,
+  detected?: import("./gameContext").GameVersion,
 ) {
+  requireBuild(detected);
   if (
     pool.patch !== release.patch ||
     pool.league !== null ||
@@ -120,6 +147,7 @@ export function loadKnowledge(
       if (typeof body !== "string" || hash(body) !== id)
         throw Error("Unavailable snapshot");
       const record = snapshot.parse(JSON.parse(body));
+      if (!belongs(record)) throw Error("Cross-release rollback");
       return { ...record, rows: withActions(record.rows) };
     }
     const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
@@ -129,26 +157,39 @@ export function loadKnowledge(
       if (typeof record.body !== "string" || hash(record.body) !== record.id)
         throw Error("Invalid knowledge history");
       const entry = review.parse(JSON.parse(record.body));
-      if (entry.build === release.build && entry.patch === release.patch)
-        last = record;
+      if (belongs(entry)) last = record;
       for (const r of entry.remove) removed.add(r.id);
     }
 
+    const initial = seed(book, pool, registry);
+    if (
+      manifest.sequence &&
+      hash(JSON.stringify(initial)) !== manifest.knowledge
+    )
+      throw Error("Unapproved seed");
     let current = last
       ? read(String(last.active))
       : snapshot.parse({
+          ...scope,
           build: release.build,
           patch: release.patch,
           source: pool.source,
           reuse: pool.reuse,
           checked: pool.checked,
           origin: pool.revision,
-          rows: seed(book, pool, registry),
+          rows: initial,
         });
     let id = save(current);
     let rows = current.rows;
     const key = () =>
-      hash(JSON.stringify([release.build, id, [...removed].sort()]));
+      hash(
+        JSON.stringify([
+          ...(manifest.sequence ? [manifest.id] : []),
+          release.build,
+          id,
+          [...removed].sort(),
+        ]),
+      );
     let status = String(last?.status ?? "Bundled reference");
     let accepted = false;
     const incoming = existsSync(file("review"))
@@ -157,15 +198,15 @@ export function loadKnowledge(
     const approved = existsSync(file("approval"))
       ? readFileSync(file("approval"), "utf8").trim()
       : "";
-    if (incoming && !history.some((record) => record.id === hash(incoming))) {
+    if (
+      !manifest.blocked &&
+      incoming &&
+      !history.some((record) => record.id === hash(incoming))
+    ) {
       try {
         if (hash(incoming) !== approved) throw Error("Not approved");
         const change = review.parse(JSON.parse(incoming));
-        if (
-          change.build !== release.build ||
-          change.patch !== release.patch ||
-          change.parent !== key()
-        )
+        if (!belongs(change) || change.parent !== key())
           throw Error("Stale parent");
         const known = new Set(rows.map((row) => row.id));
         for (const r of change.remove)
@@ -183,6 +224,7 @@ export function loadKnowledge(
                   if (hash(body) !== change.replacement)
                     throw Error("Checksum mismatch");
                   return snapshot.parse({
+                    ...scope,
                     build: change.build,
                     patch: change.patch,
                     source: change.source,
@@ -222,6 +264,8 @@ export function loadKnowledge(
       db.prepare(
         "INSERT INTO reviews(id,body,active,status) VALUES(?,?,?,?)",
       ).run(hash(incoming), incoming, id, status);
+    if (manifest.blocked)
+      status = "Unapproved release or build. Manual Review.";
     const { source, reuse, checked, origin } = current;
     const selection = resolveKnowledge(
       rows,
@@ -229,6 +273,7 @@ export function loadKnowledge(
       { ...pool, source, reuse, checked },
       key(),
     );
+    commitRelease(home, db, manifest);
     db.exec("COMMIT");
     if (existsSync(file("export-request")))
       writeFileSync(file("export"), JSON.stringify(rows, null, 2));
@@ -237,6 +282,10 @@ export function loadKnowledge(
       JSON.stringify(
         {
           status,
+          league: release.league,
+          manifest: scope.manifest,
+          capabilities: manifest.capabilities,
+          knowledge: hash(JSON.stringify(initial)),
           parent: key(),
           snapshot: id,
           build: release.build,
@@ -252,7 +301,11 @@ export function loadKnowledge(
       ),
     );
     markActive(selection.pool);
-    return { ...selection, locked: !!last || accepted, status };
+    return {
+      ...selection,
+      locked: !!last || accepted || !!manifest.sequence || manifest.blocked,
+      status,
+    };
   } finally {
     db.close();
   }

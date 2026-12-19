@@ -15,6 +15,9 @@ ipcRenderer.on("capture:cue", (_, value: unknown) => {
   void playCue(readCue(value)).catch(() => {});
 });
 const bridge = {
+  release: ipcRenderer.sendSync(
+    "release:read",
+  ) as import("./release").Selection,
   captureSound: (input?: Cue) =>
     ipcRenderer.invoke("capture:sound", input) as Promise<Cue>,
   captures: (command?: CaptureCommand) =>

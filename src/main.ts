@@ -1,3 +1,6 @@
+import "./startupRelease";
+import { selection } from "./release";
+import { evidenceDirectory } from "./releaseStore";
 import {
   inspectEquipment,
   inspectionContext,
@@ -22,7 +25,7 @@ import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
 import { loadPools } from "./poolStorage";
 import { gameContext, type ContextSource } from "./gameContext";
-import { selectPool } from "./pools";
+import { reference as bundledPool, selectPool } from "./pools";
 
 import { parseItem, type Inspection } from "./parser";
 import { type Equipment } from "./crafting";
@@ -36,7 +39,7 @@ import {
 } from "./sessions";
 import { loadPrices, savedPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
-import { marketBook, pinItem, readScope } from "./market";
+import { marketAvailable, marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
 import { discoveries, tracker } from "./discovery";
@@ -83,10 +86,30 @@ async function start() {
   );
   const bootstrap = await loadCatalogue(storage);
   const lifecycle: { knowledgeChanged?: () => void } = {};
-  const defaults = await loadPools(home, storage);
-  let active = loadKnowledge(home, bootstrap, defaults[0]!);
+  const defaults = selection.sequence
+    ? [bundledPool]
+    : await loadPools(home, storage);
+  let game = await detectGame();
+  let active = loadKnowledge(home, bootstrap, defaults[0]!, game);
   let pools = [active.pool];
-  if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
+  const evidenceHome =
+    selection.sequence || active.locked
+      ? evidenceDirectory(home, active.pool.revision)
+      : home;
+  const evidence =
+    evidenceHome === home
+      ? storage
+      : await openStorage(
+          join(evidenceHome, "knowledge.sqlite"),
+          join(workerRoot, "storage-worker.js"),
+          active.pool.revision,
+        );
+  if (
+    !selection.sequence &&
+    !selection.blocked &&
+    typeof __SAVANT_BUILDER__ !== "undefined" &&
+    __SAVANT_BUILDER__
+  ) {
     let view: BuilderView = {
       status: "Starting local builder",
       busy: true,
@@ -120,7 +143,7 @@ async function start() {
         const next = selectPool(message.pools, release);
         if (!next) return;
         try {
-          active = loadKnowledge(home, bootstrap, next);
+          active = loadKnowledge(home, bootstrap, next, game);
           pools = [active.pool];
         } catch {
           view = { ...view, status: "Quarantined incompatible knowledge" };
@@ -163,6 +186,9 @@ async function start() {
   }
   const prefs = openPreferences(join(home, "savant.sqlite"));
   const icon = join(app.getAppPath(), "assets", "tray.png");
+  ipcMain.on("release:read", (event) => {
+    event.returnValue = selection;
+  });
   const webPreferences = {
     preload: join(import.meta.dirname, "preload.cjs"),
     contextIsolation: true,
@@ -334,7 +360,12 @@ async function start() {
     if (quitting) return;
     void queue
 
-      .then(() => storage.close())
+      .then(() =>
+        Promise.all([
+          storage.close(),
+          ...(evidence === storage ? [] : [evidence.close()]),
+        ]),
+      )
       .catch(() =>
         dialog.showErrorBox(
           "PoE2 Savant",
@@ -461,21 +492,25 @@ async function start() {
         : undefined;
     },
   };
-  let game = await sourceContext.detect();
-  let market = marketBook(storage, game, active);
-  let leagues = (await savedPrices(storage))?.leagues ?? [];
+
+  let market = marketBook(evidence, game, active);
+  let leagues = marketAvailable(game)
+    ? ((await savedPrices(evidence))?.leagues ?? [])
+    : [];
   function chooseLeague(selected: string) {
     return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
   }
   function currentMarket() {
     const saved = prefs.marketScope();
+    if (selection.sequence)
+      return { league: release.league, patch: release.patch, unit: saved.unit };
     return {
       ...saved,
       league: chooseLeague(saved.league),
       patch: game?.patch ?? saved.patch,
     };
   }
-  const fetchCurrency = loadPrices(storage);
+  const fetchCurrency = loadPrices(evidence);
   const evaluations = evaluationGate(inspectionScope().key);
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
   async function loadSessionRates(token: number) {
@@ -544,7 +579,7 @@ async function start() {
           if (current() && scan && prepared) {
             const now = Date.now(),
               scope = currentMarket();
-            const file = join(home, "captures.sqlite");
+            const file = join(evidenceHome, "captures.sqlite");
             const rollView = prepared.item.pool;
             const result = priceInspection(
               { ...prepared, scope },
@@ -562,7 +597,7 @@ async function start() {
                   ? localAsks(file, scan, scope, now)
                   : undefined,
                 signals:
-                  rollView?.input && !rollView.preview
+                  marketAvailable(game) && rollView?.input && !rollView.preview
                     ? askSignals(file, rollView.input, now)
                     : [],
               },
@@ -640,6 +675,7 @@ async function start() {
     )
       throw Error("Invalid market request");
     if (input.op === "exchange") {
+      if (!marketAvailable(game)) return market.read(currentMarket(), pinned);
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (!feed.failed && (feed.prices.length || feed.leagues?.length)) {
@@ -741,7 +777,7 @@ async function start() {
   screen.on("display-removed", arrange);
   app.on("second-instance", show);
 
-  const journal = tracker((rows) => storage.observe(rows));
+  const journal = tracker((rows) => evidence.observe(rows));
   ipcMain.handle("inspection:distinct", (event, id: unknown) => {
     if (
       quitting ||
@@ -766,7 +802,7 @@ async function start() {
   }
   let inspectionId = 0;
   lifecycle.knowledgeChanged = () => {
-    market = marketBook(storage, game, active);
+    market = marketBook(evidence, game, active);
     if (inspectionScope().key !== evaluations.current.key) refreshEstimate();
   };
   let detecting: Promise<void> | undefined;
@@ -784,7 +820,7 @@ async function start() {
       game?.patch !== detected?.patch
     ) {
       game = detected;
-      market = marketBook(storage, game, active);
+      market = marketBook(evidence, game, active);
       refreshEstimate();
     }
   }
@@ -869,7 +905,7 @@ async function start() {
       };
       refreshEstimate(true);
       const rows =
-        origin === "paste"
+        origin === "paste" || !marketAvailable(game)
           ? []
           : discoveries(result, item.summary, Date.now(), item.checks);
       if (rows.length) {
@@ -892,6 +928,7 @@ async function start() {
       !settings.isMinimized() &&
       compatible(session.current, {
         item: result,
+        context: inspectionScope(),
         source: origin,
         scope: currentMarket(),
       });
@@ -909,10 +946,11 @@ async function start() {
   );
   let cue = prefs.captureSound();
   const captures = captureService(
-    home,
+    evidenceHome,
     workerRoot,
     keys.capture,
     async () => {
+      if (!marketAvailable(game)) throw Error("Unverified release");
       const { league, patch } = currentMarket(),
         at = Date.now();
       const data = await market.read({ league, patch, unit: "Ex" }, null);

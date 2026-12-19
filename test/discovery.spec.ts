@@ -1,3 +1,4 @@
+import { baseline } from "../src/release";
 import { execFileSync } from "node:child_process";
 import { rankNext } from "../src/craftWorkflows";
 import { test, expect, _electron } from "@playwright/test";
@@ -1234,12 +1235,12 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
       ).toEqual([]);
       const output = execFileSync(process.execPath, [script], {
         cwd: home,
+        env: { ...process.env, LOCALAPPDATA: home },
         encoding: "utf8",
         input: JSON.stringify({
           market,
           text: route.pair,
-          rows: JSON.parse(body) as unknown,
-          status: JSON.parse(await readFile(file("status"), "utf8")) as unknown,
+
           scanId: desktop.next!.scanId,
         }),
       });
@@ -1276,6 +1277,86 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     await rm(home, { recursive: true, force: true, maxRetries: 3 });
   }
 });
+test("desktop resolves a reviewed league at restart and blocks tampered rules @e2e", async () => {
+  const home = await mkdtemp(join(tmpdir(), "release-"));
+  try {
+    await fixtureClient(home);
+    const dir = join(home, "PoE2Savant");
+    await mkdir(dir, { recursive: true });
+    for (const [sequence, league, build, installed, tamper] of [
+      [1, "Offline league", "27491293", "27491293", false],
+      [2, "Another league", "27491293", "27491293", false],
+      [3, "Another league", "27491294", "27491293", false],
+      [3, "Another league", "27491294", "27491294", false],
+      [3, "Another league", "27491294", "27491294", true],
+    ] as const) {
+      const approved = installed === build && !tamper;
+      const manifest = JSON.stringify({
+        ...baseline.game,
+        league,
+        build,
+        sequence,
+        knowledge: baseline.knowledge,
+        capabilities: baseline.capabilities,
+        source: "https://example.org/review",
+        checked: "2026-12-17",
+        permission: "private-local",
+        verified: true,
+      });
+      await writeFile(
+        join(dir, "release-approval.sha256"),
+        createHash("sha256").update(manifest).digest("hex"),
+      );
+
+      await writeFile(
+        join(dir, "release.json"),
+        tamper ? manifest + " " : manifest,
+      );
+      const app = await _electron.launch({
+        args: [home],
+        env: { ...process.env, LOCALAPPDATA: home, TEST_BUILD: installed },
+      });
+      try {
+        const view = await app.firstWindow();
+        const next = app.waitForEvent("window");
+        await view.getByRole("button", { name: "Workbench" }).click();
+        const panel = await next;
+        await panel.getByText("Paste equipment", { exact: true }).click();
+        await panel.getByLabel("Paste item text").fill(route.pair);
+        await panel
+          .getByRole("button", { name: "Inspect pasted item" })
+          .click();
+        await expect
+          .poll(
+            async () =>
+              !!(await panel.evaluate(() => window.savant.bench())).latest,
+          )
+          .toBe(true);
+        const data = await panel.evaluate(() => window.savant.bench());
+        expect(await panel.evaluate(() => window.savant.release.blocked)).toBe(
+          !approved,
+        );
+        if (approved) {
+          expect(data.latest?.context?.league).toBe(league);
+          expect(data.latest?.context?.build).toBe(build);
+          expect(data.next).toBeDefined();
+          expect(data.rollView?.input?.league).toBe(league);
+        } else {
+          expect(data.latest?.decision.verdict).toBe("Manual Review");
+          expect(data.next).toBeUndefined();
+          expect(
+            (await panel.evaluate(() => window.savant.market({ op: "pin" })))
+              .compatible,
+          ).toBe(false);
+        }
+      } finally {
+        await app.close();
+      }
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
 async function fixtureClient(root: string) {
   await cp("assets", join(root, "assets"), { recursive: true });
   await cp("dist", join(root, "dist"), { recursive: true });
@@ -1301,12 +1382,12 @@ async function fixtureClient(root: string) {
           }));
           b.onLoad({ filter: /gameVersion\.ts$/ }, () => ({
             contents:
-              'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:"27491293"}:undefined}',
+              'export async function detectGame(){return process.env.TEST_BUILD?{version:"1.0.0c",patch:"1.0",build:process.env.TEST_BUILD==="yes"?"27491293":process.env.TEST_BUILD}:undefined}',
           }));
           b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
             loader: "ts",
             contents: (await readFile(path, "utf8")).replace(
-              "async function read(scope: Scope, pin: Pin | null) {",
+              /async function readActive\([^{}]*\)\s*\{/,
               (match) =>
                 match +
                 `

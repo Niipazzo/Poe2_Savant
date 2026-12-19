@@ -1,3 +1,4 @@
+import { workerName } from "./release";
 import { cost as inputCost } from "./actionPrograms";
 import { blank, targetDefaults } from "./craftTargets";
 import { accepts, type Scoped } from "./gameContext";
@@ -63,6 +64,7 @@ export function ReturnPanel({
     setStatus("Checking eligible actions…");
     const worker = new Worker(new URL("./returns.worker.ts", import.meta.url), {
       type: "module",
+      name: workerName(),
     });
     const id = { key: data.contextKey ?? "", token: data.token };
     let active = true;

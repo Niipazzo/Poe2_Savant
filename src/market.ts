@@ -1,3 +1,4 @@
+import { selection, matchesBuild } from "./release";
 import { release } from "./gameContext";
 import { exchangeAmount, type CurrencyBook, type Snapshot } from "./conversion";
 import { exchangeBook, projectBook, type MarketQuote } from "./consensus";
@@ -87,11 +88,30 @@ function matches(scope: Scope, pin: Pin) {
     (!pin.patch || scope.patch === pin.patch)
   );
 }
+export function marketAvailable(
+  game: import("./gameContext").GameVersion | undefined,
+) {
+  return (
+    !selection.blocked && (game ? matchesBuild(game) : !selection.sequence)
+  );
+}
 export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
   game?: import("./gameContext").GameVersion,
   knowledge?: import("./knowledge").ActiveKnowledge,
 ) {
+  const revision = knowledge?.pool.revision;
+  function check(scope: { league: string; patch?: string }) {
+    if (
+      !marketAvailable(game) ||
+      (db.revision !== undefined && revision !== db.revision) ||
+      (selection.sequence &&
+        (!db.revision ||
+          scope.league !== release.league ||
+          (scope.patch !== undefined && scope.patch !== release.patch)))
+    )
+      throw Error("Market evidence scope mismatch");
+  }
   const supported = [
     ...new Set([
       ...materials,
@@ -148,10 +168,12 @@ export function marketBook(
     to: string,
     asOf: number,
   ) {
+    check(scope);
     const { book } = await snapshot(scope.league, scope.at);
     return book.convert(amount, from, to, asOf);
   }
   async function save(scope: Scope, pin: Pin | null, input: unknown) {
+    check(scope);
     const meta = {
       at: Date.now(),
       ...(scope.league ? { league: scope.league } : {}),
@@ -221,6 +243,7 @@ export function marketBook(
   }
 
   async function estimate(scope: Scope, pin: Pin) {
+    check(scope);
     if (!matches(scope, pin)) return null;
     const rows = await db.find("market", pin.id);
     for (const row of rows) {
@@ -235,7 +258,34 @@ export function marketBook(
     }
     return null;
   }
-  async function read(scope: Scope, pin: Pin | null) {
+  async function read(
+    scope: Scope,
+    pin: Pin | null,
+  ): Promise<Awaited<ReturnType<typeof readActive>>> {
+    if (!marketAvailable(game))
+      return {
+        game,
+        revision,
+        manifest: selection.id,
+        supported: [],
+        pin,
+        compatible: false,
+        scope,
+        items: [],
+        values: {},
+        costs: {},
+        exchange: null,
+        rates: [],
+        quotes: [],
+        snapshotAt: undefined,
+        exchangeSource: undefined,
+        provider: null,
+        feed: null,
+      };
+    return readActive(scope, pin);
+  }
+  async function readActive(scope: Scope, pin: Pin | null) {
+    check(scope);
     const same = (row: Knowledge) =>
       (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
     const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
@@ -346,6 +396,8 @@ export function marketBook(
     });
     return {
       game,
+      revision,
+      manifest: selection.id,
       supported,
       pin,
       compatible,

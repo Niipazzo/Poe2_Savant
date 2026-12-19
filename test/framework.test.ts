@@ -82,6 +82,36 @@ it("withholds recommendations on scope mismatch and preserves explicit parse fai
   expect(priced.value.decision.verdict).toBe("Manual Review");
   expect(compareRoutes(priced)?.first).toBeUndefined();
 });
+it("blocks an unapproved game build and preserves session costs across rulesets", () => {
+  const result = inspectText(route.pair, {
+    ...env,
+    game: { ...release, build: "99999999" },
+  });
+  if (result.status !== "Item") throw Error("fixture");
+  const denied = priceInspection(result.inspection, request);
+  expect(denied.value.decision.verdict).toBe("Manual Review");
+  expect(denied.value.next).toBeUndefined();
+  const prior = priceInspection(inspect(), request);
+  const session = sessionCommand({ op: "start" }, env.active, null, prior);
+  const later = inspect(resolveKnowledge(rows, new Set(), reference, "second"));
+  const refresh = priceInspection(later, {
+    ...request,
+    newScan: false,
+    session,
+    market: { ...request.market, costs: { "Regal Orb": 200 } },
+  });
+  expect(refresh.session).toBe(session);
+  expect(() =>
+    sessionCommand({ op: "route", pin: "old" }, env.active, session, refresh),
+  ).toThrow("Different item");
+  expect(refresh.session?.current.costs["Regal Orb"]).toBe(2);
+  const stale = priceInspection(later, {
+    ...request,
+    market: { ...request.market, revision: "first" },
+  });
+  expect(stale.value.next).toBeUndefined();
+  expect(stale.rates.reliable["Regal Orb"]).toBeUndefined();
+});
 it("rejects late replies from previous scans and previous knowledge", () => {
   const gate = evaluationGate();
   const a = gate.begin(inspect().context.key);
