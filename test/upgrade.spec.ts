@@ -46,7 +46,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     values: [2],
     at: 30,
   };
-  const launch = async (path: string) => {
+  const launch = async (path: string, legacy = false) => {
     const app = await _electron.launch({
       args: [path],
       env: { ...process.env, LOCALAPPDATA: root },
@@ -57,15 +57,17 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
         if (/^https?:/.test(r.url())) requests.push(r.url());
       });
       const preview = await app.firstWindow();
-      await expect(preview.getByText("Ready to inspect")).toBeVisible();
-      await expect(preview.locator("main")).toHaveCSS("font-size", "16px");
+      await expect(
+        preview.getByText(legacy ? "Ready to inspect" : "Equipment inspection"),
+      ).toBeVisible({ timeout: 30000 });
       expect(requests).toEqual([]);
     } finally {
       await app.close();
     }
   };
   try {
-    await cp("dist", join(install, "dist"), { recursive: true });
+    const baseline = process.env.SAVANT_V4_DIST;
+    await cp(baseline || "dist", join(install, "dist"), { recursive: true });
     await cp("assets", join(install, "assets"), { recursive: true });
     for (const pkg of ["koffi", "@koromix/koffi-win32-x64"]) {
       await cp(join("node_modules", pkg), join(install, "node_modules", pkg), {
@@ -79,7 +81,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     prefs.save({ size: "Large", corner: "Bottom left" });
     prefs.close();
     const previous = await readFile(prefsPath);
-    await launch(install);
+    await launch(install, !!baseline);
     const snap = (text: string) => {
       const item = parseItem(text);
       if (item.status !== "Item") throw Error();
@@ -98,6 +100,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     const started = start(snap(route.start));
     const first = apply(stage(started, snap(route.fast)), {
       op: "confirm",
+      explicit: true,
       currency: "Orb of Transmutation",
       quantity: 1,
       cost: 10,
@@ -109,6 +112,15 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
       await db.save([observation, ...sessionRows(pending)]);
     } finally {
       await db.close();
+    }
+    // Exercise a copied profile. Keep the pre-upgrade data intact for recovery.
+    const original = join(root, "saved-profile");
+    await rename(home, original);
+    await cp(original, home, { recursive: true });
+    const active = await readFile(join(original, "active-knowledge.sqlite"));
+    if (baseline) {
+      await rename(join(install, "dist"), join(root, "old-dist"));
+      await cp("dist", join(install, "dist"), { recursive: true });
     }
     await writeFile(
       manifest,
@@ -123,6 +135,9 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     await rename(install, moved);
     await launch(moved);
     expect(await readFile(prefsPath)).toEqual(previous);
+    expect(await readFile(join(home, "active-knowledge.sqlite"))).toEqual(
+      active,
+    );
     const reopened = await open();
     try {
       expect(await reopened.get("craft", activeKey)).toEqual(

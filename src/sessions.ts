@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
 import type { Assessment } from "./evaluation";
@@ -22,7 +23,12 @@ export function sessionTotal(
   for (const [i, n] of names.entries()) {
     const price = costs[n];
     if (!price || price <= 0 || !Number.isFinite(price)) return null;
-    total += price * (i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1));
+    const amount = exchangeAmount(
+      i === 0 ? quantity : (additionalQuantities[i - 1] ?? 1),
+      price,
+    );
+    if (amount === null || !Number.isFinite(total + amount)) return null;
+    total += amount;
   }
   return total;
 }
@@ -39,6 +45,8 @@ export function makeSnapshot(
   costs: Record<string, number | null> = {},
   stale = false,
   staleCosts: string[] = [],
+  context?: import("./gameContext").GameContext,
+  now = Date.now(),
 ) {
   return {
     item,
@@ -52,8 +60,9 @@ export function makeSnapshot(
     decision: result.decision,
     estimate: result.estimate,
     value,
+    ...(context ? { context } : {}),
     engine: 1,
-    at: Date.now(),
+    at: now,
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -89,6 +98,7 @@ export function revealSide(s: Session) {
     : null;
 }
 export type Command =
+  | { op: "route"; pin: string | null }
   | { op: "target"; target: { group: string; label: string } | null }
   | { op: "edit"; step: number; action: StepAction }
   | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
@@ -109,6 +119,8 @@ export type Command =
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
 type EventRow = {
+  payment?: import("./currencyService").Money;
+  currencyIds?: string[];
   estimated?: boolean;
   revisionOfStep?: Pick<
     EventRow,
@@ -138,6 +150,7 @@ type EventRow = {
   deviation: boolean;
 };
 export type Session = {
+  routePin?: string | null;
   target?: { group: string; label: string } | null;
   version: 1;
   id: string;
@@ -163,9 +176,10 @@ export function start(initial: Snapshot): Session {
   };
 }
 export function same(a: Snapshot, b: Snapshot) {
-  const key = ({ item, scope, source }: Snapshot) => [
+  const key = ({ item, scope, source, context }: Snapshot) => [
+    context?.key,
     source,
-    item.name,
+    item.identityName ?? item.name,
     item.category,
     item.base,
     item.level,
@@ -173,6 +187,7 @@ export function same(a: Snapshot, b: Snapshot) {
     item.properties,
     item.restrictions,
     item.mods.map((m) => [m.text, m.type]).sort(),
+    scope.accounting || "Ex",
     scope.league,
     scope.patch,
     item.league,
@@ -182,15 +197,17 @@ export function same(a: Snapshot, b: Snapshot) {
 }
 export function compatible(
   a: Snapshot,
-  b: Pick<Snapshot, "scope" | "source" | "item">,
+  b: Pick<Snapshot, "scope" | "source" | "item" | "context">,
 ) {
   return (
+    a.context?.key === b.context?.key &&
     a.source === b.source &&
     !!a.item.base &&
     a.item.base === b.item.base &&
     a.item.category === b.item.category &&
     a.item.level === b.item.level &&
     a.scope.league === b.scope.league &&
+    (a.scope.accounting || "Ex") === (b.scope.accounting || "Ex") &&
     a.scope.patch === b.scope.patch &&
     a.item.league === b.item.league &&
     a.item.patch === b.item.patch
@@ -206,31 +223,23 @@ export function stage(s: Session, after: Snapshot): Session {
     return s;
   return { ...s, pending: after, revision: s.revision + 1 };
 }
-export function suggest(s: Session) {
+export function suggest(s: Session, key?: string) {
   const before = s.current,
     after = s.pending;
   if (!after || !compatible(before, after)) return null;
+  if (
+    key &&
+    (before.context?.key !== key ||
+      after.context?.key !== key ||
+      before.context.error ||
+      after.context.error)
+  )
+    return null;
   const outcome = compareStep(before.guide, after.guide);
   if (outcome === "unknown" || outcome === "unchanged" || !before.guide.next)
     return null;
-  const action = before.decision.action;
-  if (action && action.endsWith("Essence of the Body")) {
-    const life = after.item.mods.find((m) =>
-      /^\+\d+.* to maximum Life$/.test(m.text),
-    )?.values[0];
-    const min = action.startsWith("Greater ") ? 100 : 80;
-    if (
-      outcome !== "success" ||
-      life === undefined ||
-      life < min ||
-      life > min + 19
-    )
-      return null;
-  }
-  return {
-    currency: action && outcome === "success" ? action : before.guide.next.name,
-    outcome,
-  };
+  if (before.decision.action) return null;
+  return { currency: before.guide.next.name, outcome };
 }
 export function sessionRates(
   costs: Snapshot["costs"],
@@ -315,7 +324,24 @@ const validCost = (n: unknown): n is number =>
 const reason = (v: unknown) =>
   typeof v === "string" && v.trim() && v.length <= 240 && !v.includes("\0");
 export const resetReason = "Session archived after reset";
-export function apply(s: Session, cmd: Command): Session {
+export function apply(
+  s: Session,
+  cmd: Command,
+  key?: string,
+  resources?: ReadonlyMap<string, import("./identities").CurrencyRef>,
+): Session {
+  const known = (name: string) =>
+    currencies.includes(name) || !!resources?.has(name);
+  if (cmd.op === "route") {
+    if (
+      s.closed ||
+      s.pending ||
+      (cmd.pin !== null &&
+        (!cmd.pin || typeof cmd.pin !== "string" || cmd.pin.length > 8192))
+    )
+      throw Error("Invalid route pin");
+    return { ...s, routePin: cmd.pin, revision: s.revision + 1 };
+  }
   if (cmd.op === "target") {
     if (
       s.closed ||
@@ -348,7 +374,7 @@ export function apply(s: Session, cmd: Command): Session {
       events: [],
       closed: null,
     };
-    const row = apply(review, cmd.action).events[0]!;
+    const row = apply(review, cmd.action, undefined, resources).events[0]!;
     const {
       currency,
       quantity,
@@ -455,14 +481,14 @@ export function apply(s: Session, cmd: Command): Session {
       event.kind = "gap";
       event.reason = cmd.reason.trim();
     } else if (cmd.op === "confirm") {
-      const proposal = suggest(s);
+      const proposal = suggest(s, key);
       if (
         (!proposal && cmd.explicit !== true) ||
-        !currencies.includes(cmd.currency) ||
+        !known(cmd.currency) ||
         (cmd.additional !== undefined &&
           (!Array.isArray(cmd.additional) ||
             cmd.additional.length > 8 ||
-            cmd.additional.some((n) => !currencies.includes(n)) ||
+            cmd.additional.some((n) => !known(n)) ||
             (cmd.additional.length > 0 && cmd.explicit !== true))) ||
         (cmd.additionalQuantities !== undefined &&
           (!Array.isArray(cmd.additionalQuantities) ||
@@ -491,6 +517,16 @@ export function apply(s: Session, cmd: Command): Session {
     next.current = after;
     next.pending = null;
   }
+  if (event.cost !== null)
+    event.payment = {
+      amount: event.cost,
+      currencyId:
+        s.initial.scope.accounting || resources?.get("Exalted Orb")?.id || "Ex",
+    };
+  if (resources && event.currency)
+    event.currencyIds = [event.currency, ...(event.additional ?? [])].map(
+      (n) => resources.get(n)?.id ?? n,
+    );
   return { ...next, events: [...s.events, event] };
 }
 
@@ -509,6 +545,12 @@ export function validSession(s: unknown): s is Session {
     validCost(a.policy?.investment);
   return (
     v.version === 1 &&
+    (v.target == null ||
+      (!!reason(v.target.group) && !!reason(v.target.label))) &&
+    (v.routePin == null ||
+      (typeof v.routePin === "string" &&
+        !!v.routePin &&
+        v.routePin.length <= 8192)) &&
     typeof v.id === "string" &&
     (v.closed === null || !!reason(v.closed)) &&
     Number.isSafeInteger(v.revision) &&
@@ -526,7 +568,13 @@ export function validSession(s: unknown): s is Session {
   );
 }
 export type BenchState = {
+  workflow?: import("./pricing").PricedInspection["workflow"];
+  resources?: import("./identities").CurrencyRef[];
+  recipes?: import("./recipes").Entry[];
+  unavailable?: string[];
+  contextKey?: string;
   rateScope?: Snapshot["scope"];
+  conversions?: Record<string, import("./currencyService").Conversion>;
   rateWarnings?: string[];
   indicative?: Snapshot["costs"];
   next?: Assessment["next"];

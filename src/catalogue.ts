@@ -1,3 +1,5 @@
+import { container, layout } from "./identities";
+import { capacity } from "./identities";
 import type { catalogue, Definition } from "./definitions";
 import type { parseItem } from "./parser";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
@@ -42,8 +44,8 @@ export function analyse(item: Item, book: typeof catalogue) {
     lines.push(m);
     instances.set(m.instance, lines);
   }
-  const max = item.rarity === "Rare" ? 3 : item.rarity === "Magic" ? 1 : 0;
-  const remaining = { Prefix: max, Suffix: max };
+  const max = capacity(item, item.rarity);
+  const remaining = { ...max };
   let certain = !!base && !item.restrictions.includes("Unidentified");
   let complete = true;
   const occupied = new Set<string>();
@@ -57,7 +59,11 @@ export function analyse(item: Item, book: typeof catalogue) {
     const definition = match(lines, definitions);
     const side = first.type ?? definition?.side;
     if (side === "Prefix" || side === "Suffix") {
-      if (--remaining[side] < 0) certain = false;
+      if (
+        !(definition && container(item, item.rarity, definition.group)) &&
+        --remaining[side] < 0
+      )
+        certain = false;
     } else certain = false;
     if (!definition) {
       complete = false;
@@ -82,9 +88,15 @@ export function analyse(item: Item, book: typeof catalogue) {
     occupied.add(definition.group);
     details.set(id, { definition, conflict });
   }
-  if (max > 0 && remaining.Prefix === max && remaining.Suffix === max)
+  if (
+    !occupied.size &&
+    max.Prefix + max.Suffix > 0 &&
+    remaining.Prefix === max.Prefix &&
+    remaining.Suffix === max.Suffix
+  )
     certain = false;
-  const open = certain ? remaining : null;
+  const open =
+    layout(item, item.rarity, occupied) && certain ? remaining : null;
   const locked = item.restrictions.some((r) =>
     ["Mirrored", "Unmodifiable", "Sanctified"].includes(r),
   );
@@ -93,7 +105,10 @@ export function analyse(item: Item, book: typeof catalogue) {
     : open && complete
       ? definitions.filter(
           (d) =>
-            item.level >= d.level && open[d.side] > 0 && !occupied.has(d.group),
+            item.level >= d.level &&
+            (container(item, item.rarity, d.group) || open[d.side] > 0) &&
+            layout(item, item.rarity, [...occupied, d.group]) &&
+            !occupied.has(d.group),
         )
       : null;
   const lines = item.mods.map((m) => {
@@ -110,7 +125,7 @@ export function analyse(item: Item, book: typeof catalogue) {
     };
   });
   return {
-    base: base?.name ?? null,
+    base: base ? (item.baseLabel ?? base.name) : null,
     defence: base?.defence ?? null,
     lines,
     open,

@@ -11,19 +11,27 @@ import {
 } from "../src/recipes";
 import { route, sandals } from "./item-samples";
 
-function scan(text: string, costs: Record<string, number> = {}) {
+function scan(
+  text: string,
+  costs: Record<string, number> = {},
+  eligibility: import("../src/identities").Eligibility = {},
+) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("fixture");
   const view = resolvePool([reference], item, {
     league: exchangeLeague,
     patch: "1.0",
   });
-  const advice = techniques(item, view, {
-    costs,
-    quotes: [],
-    stale: false,
-    staleCosts: [],
-  });
+  const advice = techniques(
+    item,
+    { ...view, ...eligibility },
+    {
+      costs,
+      quotes: [],
+      stale: false,
+      staleCosts: [],
+    },
+  );
   return { advice, view, matches: matchRecipes(view, advice) };
 }
 it("accounts for all research candidates and rejects modified or retired packs", () => {
@@ -358,4 +366,28 @@ it("requires releasing the specific at-risk roll", () => {
   expect(rankNext(view, advice, context).first).toBeUndefined();
   const released = view.input!.installed.map((t) => t.side === "Suffix");
   expect(rankNext(view, advice, context, released).first?.row.cost).toBe(3);
+});
+
+it("excludes disabled and retired follow-ups from supported removal advice", () => {
+  const text = route.hit.replace(
+    "Suffix Modifier",
+    "Desecrated Suffix Modifier",
+  );
+  for (const eligibility of [
+    { techniques: ["removal@1"] },
+    { unavailable: ["Preserved Rib"] },
+  ]) {
+    const light = scan(
+      text,
+      { "Preserved Rib": 4 },
+      eligibility,
+    ).advice.rows.find((r) => r.name.includes("Omen of Light"))!;
+    expect(light.detail).not.toContain("Preserved Rib");
+  }
+  const bone = scan(
+    route.hit,
+    {},
+    { unavailable: ["Omen of Abyssal Echoes"] },
+  ).advice.rows.find((r) => r.name === "Preserved Rib")!;
+  expect(bone.detail).not.toContain("Echoes");
 });

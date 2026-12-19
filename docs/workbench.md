@@ -54,4 +54,4 @@ The metadata mapping in src/prices.ts covers 53 previous currency names and two 
 
 ## Knowledge (development builds only)
 
-Open Alt+4 → Knowledge for active patch references, counts, revision IDs and recent changes. Check for updates checks the same upstream source as the daily worker. A matching private reference can produce Unchanged on the first check. Roll back latest restores the previous selection after confirmation. A repeat check of the same upstream revision preserves that choice. Rescan to evaluate against the selected reference. See [modifier references](mod-pools.md).
+Open Alt+4 → Knowledge for active patch references, counts, revision IDs and recent changes. Check for updates checks the same upstream source as the daily worker. A matching private reference can produce Unchanged on the first check. Framework v1 limits confirmed rollback to compatible current revisions that cannot restore removed content. A repeat check of the same upstream revision preserves that choice. Rescan to evaluate against the selected reference. See [modifier references](mod-pools.md).

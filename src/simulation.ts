@@ -1,20 +1,20 @@
+import { container } from "./identities";
+import { supportsTechniques } from "./identities";
+import { excluded } from "./identities";
+import { capacity } from "./identities";
 import { upgrades } from "./essences";
-import {
-  actionPool,
-  chance,
-  scopeBlock,
-  rolls,
-  type View,
-  type Action,
-} from "./actionPools";
+import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
+import { cost, type Program } from "./actionPrograms";
+export { cost };
 import { preview } from "./preview";
 import type { Tier } from "./pools";
-import type { Variant } from "./crafting";
+
 import { bones, marks, direction, sides, bloodvials } from "./resources";
 export type Config = {
   view: View;
   goal: string;
   floor: number;
+  conversions?: Record<string, import("./currencyService").Conversion>;
   prices: Record<string, number | null>;
   uncertain: string[];
   limit: number;
@@ -36,7 +36,23 @@ export type State = {
   stop: string;
   visited: string[];
 };
+type Operation =
+  | {
+      kind:
+        | "stop"
+        | "reveal"
+        | "echo"
+        | "reforge"
+        | "remove"
+        | "program"
+        | "guarantee";
+    }
+  | { kind: "reserve"; side?: Side }
+  | { kind: "mark"; mark: Mark };
 type Choice = {
+  operation: Operation;
+  program?: Program;
+  search?: "roll" | "recovery" | "guaranteed";
   id: string;
   name: string;
   inputs: string[];
@@ -79,15 +95,6 @@ export function startTree(c: Config): State {
     visited: [],
   };
 }
-export function cost(names: string[], prices: Config["prices"]) {
-  let total = 0;
-  for (const name of names) {
-    const n = prices[name];
-    if (!n || n < 0 || !Number.isFinite(n)) return null;
-    total += n;
-  }
-  return total;
-}
 function key(s: State) {
   return JSON.stringify([
     s.rarity,
@@ -100,7 +107,8 @@ function key(s: State) {
 function rebuild(c: Config, s: State): View {
   const input = c.view.input!;
   const occupied = { Prefix: 0, Suffix: 0 };
-  for (const t of s.installed) occupied[t.side]++;
+  for (const t of s.installed)
+    if (!container(input, s.rarity, t.group)) occupied[t.side]++;
   if (s.hidden) occupied[s.hidden]++;
   return {
     ...c.view,
@@ -113,14 +121,30 @@ export function choices(c: Config, s: State) {
   if (s.stop || !c.view.input) return list;
   const view = rebuild(c, s),
     i = view.input!;
-  function add(id: string, name: string, inputs: string[], warning = "") {
-    list.push({ id, name, inputs, cost: cost(inputs, c.prices), warning });
+  function add(
+    operation: Operation,
+    id: string,
+    name: string,
+    inputs: string[],
+    warning = "",
+    extra: Partial<Choice> = {},
+  ) {
+    list.push({
+      operation,
+      id,
+      name,
+      inputs,
+      cost: cost(inputs, c.prices),
+      warning,
+      ...extra,
+    });
   }
   const targets = new Set<string>();
   const rare = s.rarity === "Rare";
   if (!s.marks.length && !s.echo) {
     if (s.hidden)
       add(
+        { kind: "reveal" },
         "reveal",
         "Reveal at the Well",
         [],
@@ -128,32 +152,38 @@ export function choices(c: Config, s: State) {
       );
     if (s.hidden && !s.echo)
       add(
+        { kind: "echo" },
         "echo",
         "Use Echoes before revealing",
         ["Omen of Abyssal Echoes"],
         "One reroll of the offered choices.",
       );
-    for (const variant of ["Base", "Greater", "Perfect"] as const) {
-      for (const rule of rolls) {
-        if (rule.from !== s.rarity) continue;
-        const pool = actionPool(view, rule.id, variant);
-        if (
-          pool.reason ||
-          !pool.rows.some((t) => t.adds.every((tag) => i.tags.includes(tag)))
+    for (const { program, pool, id } of legalPrograms(view)) {
+      if (
+        !program.change &&
+        pool.rows.some(
+          (t) =>
+            t.group === c.goal &&
+            t.level >= c.floor &&
+            t.adds.every((tag) => i.tags.includes(tag)),
         )
-          continue;
-        if (
-          pool.rows.some(
-            (t) =>
-              t.group === c.goal &&
-              t.level >= c.floor &&
-              t.adds.every((tag) => i.tags.includes(tag)),
-          )
-        )
-          targets.add(rule.id + (variant === "Base" ? "" : ":" + variant));
-        const name = (variant === "Base" ? "" : variant + " ") + rule.name;
-        add(rule.id + (variant === "Base" ? "" : ":" + variant), name, [name]);
-      }
+      )
+        targets.add(id);
+      add(
+        { kind: "program" },
+        id,
+        program.name,
+        program.inputs.map((i) => i.name),
+        program.change
+          ? "Protected rolls · verify and rescan"
+          : (program.rescan ?? ""),
+        {
+          program,
+          ...(!program.rescan && !program.change
+            ? { search: "roll" as const }
+            : {}),
+        },
+      );
     }
     if (
       !s.hidden &&
@@ -162,15 +192,18 @@ export function choices(c: Config, s: State) {
       s.installed.some((_, remove) => preview(view, "annul", { remove }).used)
     ) {
       add(
+        { kind: "remove" },
         "annul",
         "Orb of Annulment",
         ["Orb of Annulment"],
         "Random removal can destroy any installed roll.",
+        { search: "recovery" },
       );
     }
     if (s.rarity === "Magic" && !s.hidden) {
-      for (const e of upgrades(i.category, view.blocked, i.occupied)) {
+      for (const e of upgrades(i, view.blocked)) {
         list.push({
+          operation: { kind: "guarantee" },
           id: "essence:" + e.name,
           name: e.name,
           inputs: [e.name],
@@ -181,23 +214,33 @@ export function choices(c: Config, s: State) {
             " · " +
             e.effect,
           essence: e,
+          ...(e.targets.includes(c.goal) && c.floor === 0
+            ? { search: "guaranteed" as const }
+            : {}),
         });
       }
     }
     const bone = bones.find((b) => b.classes.split("|").includes(i.category));
-    const open = sides.filter((side) => i.occupied[side] < 3);
+    const open = sides.filter(
+      (side) => i.occupied[side] < capacity(i, i.rarity)[side],
+    );
     if (rare && !s.hidden && bone && open.length) {
-      add("reserve", "Reserve with " + bone.name, [bone.name]);
+      add({ kind: "reserve" }, "reserve", "Reserve with " + bone.name, [
+        bone.name,
+      ]);
       if (open.length === 2)
         for (const side of open)
-          add("reserve:" + side, "Reserve a " + side.toLowerCase(), [
-            bone.name,
-            "Omen of " + direction(side) + " Necromancy",
-          ]);
+          add(
+            { kind: "reserve", side },
+            "reserve:" + side,
+            "Reserve a " + side.toLowerCase(),
+            [bone.name, "Omen of " + direction(side) + " Necromancy"],
+          );
     }
   }
   if (s.echo)
     add(
+      { kind: "reveal" },
       "reveal",
       "Reveal after Echoes",
       [],
@@ -205,6 +248,7 @@ export function choices(c: Config, s: State) {
     );
   if (s.marks.length)
     add(
+      { kind: "reforge" },
       "reforge",
       "Commit reforge",
       s.marks.map((m) => m.name),
@@ -218,6 +262,7 @@ export function choices(c: Config, s: State) {
         for (const [k, name] of family.names.entries()) {
           if (i.level < [0, 35, 50][k]!) continue;
           add(
+            { kind: "mark", mark: { index, name, blood: false } },
             "mark:" + index + ":" + k,
             "Mark " + t.name + " · " + name,
             [],
@@ -233,6 +278,7 @@ export function choices(c: Config, s: State) {
             b.classes.split("|").includes(i.category),
           ))
             add(
+              { kind: "mark", mark: { index, name: b.name, blood: true } },
               "blood:" + index + ":" + b.name,
               "Mark " + t.name + " · " + b.name,
               [],
@@ -240,20 +286,35 @@ export function choices(c: Config, s: State) {
             );
       });
   }
-  add("stop", "Stop and keep item", []);
+  add({ kind: "stop" }, "stop", "Stop and keep item", []);
   // Match a target directly when possible. Never default to destructive recovery.
   if (!s.hidden && !s.marks.length) {
     const best =
       list.find((a) => targets.has(a.id)) ??
       (s.installed.some((t) => t.group === c.goal) || rare
         ? list.at(-1)
-        : (list.find(
-            (a) =>
-              a.id === "regal" || a.id === "augment" || a.id === "transmute",
-          ) ?? list.at(-1)));
+        : (list.find((a) => a.search === "roll") ?? list.at(-1)));
     if (best) list.unshift(...list.splice(list.indexOf(best), 1));
   }
-  return list;
+  return list.filter(
+    (choice) =>
+      (choice.operation.kind === "program" ||
+        choice.operation.kind === "stop" ||
+        supportsTechniques(
+          view,
+          choice.operation.kind === "mark" ||
+            choice.operation.kind === "reforge"
+            ? "mark@1"
+            : choice.operation.kind === "guarantee"
+              ? "essence@1"
+              : choice.operation.kind === "remove"
+                ? "removal@1"
+                : "reveal@1",
+        )) &&
+      (choice.operation.kind !== "mark" ||
+        !excluded(view, choice.operation.mark.name)) &&
+      choice.inputs.every((name) => !excluded(view, name)),
+  );
 }
 function guidance(c: Config, s: State) {
   if (s.stop) return s.stop;
@@ -268,14 +329,13 @@ function guidance(c: Config, s: State) {
     return "Keep the target roll";
   if (s.installed.some((t) => t.group === c.goal))
     return "Keep partial roll or inspect removal risk";
-  if (s.rarity === "Normal") return "Transmute";
-  if (s.rarity === "Magic")
-    return s.installed.length === 1 ? "Augment or reassess" : "Regal or stop";
+  if (s.rarity !== "Rare")
+    return "Compare eligible actions or keep this result";
   const side = c.view.input?.tiers.find((t) => t.group === c.goal)?.side;
   return side &&
     s.installed.filter((t) => t.side === side).length <
-      (c.view.input?.category === "Jewels" ? 2 : 3)
-    ? "Check Exalted Orb outcomes"
+      (c.view.input ? capacity(c.view.input, s.rarity)[side] : 3)
+    ? "Compare eligible additions"
     : "Target side full · stop or inspect removal risk";
 }
 export function expand(
@@ -302,7 +362,7 @@ export function expand(
   }
   const view = rebuild(c, s),
     i = view.input!;
-  const [id, arg, detail] = action.id.split(":");
+  const op = action.operation;
   const visited = [...s.visited, key(s)];
   const push = (
     label: string,
@@ -330,7 +390,7 @@ export function expand(
     out.unexplored = s.mass;
     return out;
   }
-  if (id === "stop")
+  if (op.kind === "stop")
     push("Keep current state", "Stopped", { stop: "Stopped by player" });
   else if (action.essence) {
     const { effect, side, targets } = action.essence;
@@ -344,18 +404,20 @@ export function expand(
         " · rescan for actual roll" +
         (matches && c.floor > 0 ? " · modifier level unverified" : ""),
     });
-  } else if (id === "echo")
+  } else if (op.kind === "echo")
     push("Reroll choices once", "Prepared", { echo: true });
-  else if (id === "reveal")
+  else if (op.kind === "reveal")
     push(
       "Unverified " + s.hidden + " · rescan chosen roll",
       "Unknown",
       { stop: "Reveal needs a scan · no assumed roll" },
       null,
     );
-  else if (id === "reserve") {
+  else if (op.kind === "reserve") {
     const open = sides.filter(
-      (side) => i.occupied[side] < 3 && (!arg || side === arg),
+      (side) =>
+        i.occupied[side] < capacity(i, i.rarity)[side] &&
+        (!op.side || side === op.side),
     );
     for (const side of open)
       push(
@@ -364,18 +426,12 @@ export function expand(
         { hidden: side },
         open.length === 1 ? 1 : null,
       );
-  } else if (id === "mark" || id === "blood") {
-    const index = Number(arg),
-      blood = id === "blood";
-    const name = blood
-      ? detail!
-      : marks.find((f) => f.classes.split("|").includes(i.category))!.names[
-          Number(detail)
-        ]!;
+  } else if (op.kind === "mark") {
+    const { index, name, blood } = op.mark;
     push("Planned " + name + " on " + s.installed[index]!.name, "Prepared", {
       marks: [...s.marks, { index, name, blood }],
     });
-  } else if (id === "reforge") {
+  } else if (op.kind === "reforge") {
     push(
       "Fractured · replacement tiers unknown",
       "Unknown",
@@ -391,7 +447,7 @@ export function expand(
       },
       null,
     );
-  } else if (id === "annul") {
+  } else if (op.kind === "remove") {
     s.installed.forEach((t, remove) => {
       const p = preview(view, "annul", { remove });
       if (p.used)
@@ -405,8 +461,63 @@ export function expand(
           null,
         );
     });
-  } else {
-    const pool = actionPool(view, id as Action, (arg ?? "Base") as Variant);
+  } else if (action.program?.change) {
+    const { mode } = action.program.change;
+    const stop = "Verify " + mode + " in game and rescan before continuing.";
+    if (mode === "remove" || mode === "replace") {
+      s.installed.forEach((t, remove) => {
+        const p = preview(view, action.id, { remove });
+        if (action.program?.change?.sequential) {
+          for (const choice of p.choices) {
+            const result = preview(view, action.id, {
+              remove,
+              ids: [choice.id],
+            });
+            if (result.used)
+              push(
+                "Replace " + t.name + " with " + choice.name,
+                choice.group === c.goal ? "Hit" : "Recovery",
+                {
+                  stop,
+                  installed: result.after,
+                  original: [
+                    ...s.original.filter((_, k) => k !== remove),
+                    null,
+                  ],
+                },
+                null,
+              );
+          }
+          return;
+        }
+        if (mode === "remove" ? p.used : p.choices.length)
+          push(
+            "Lose " + t.name,
+            "Unknown",
+            {
+              stop,
+              ...(mode === "remove"
+                ? {
+                    installed: p.after,
+                    original: s.original.filter((_, k) => k !== remove),
+                  }
+                : {}),
+            },
+            null,
+          );
+      });
+    } else push(stop, "Unknown", { stop }, null);
+  } else if (action.program?.rescan) {
+    push(
+      action.program.rescan,
+      "Unknown",
+      { stop: action.program.rescan },
+      null,
+    );
+  } else if (action.program) {
+    const pool = legalPrograms(view).find(
+      (entry) => entry.id === action.id,
+    )!.pool;
     const priority = (t: Tier) =>
       t.group !== c.goal ? 2 : t.level >= c.floor ? 0 : 1;
     const sorted = pool.rows
@@ -438,6 +549,13 @@ export function expand(
         break;
       }
       if (t.adds.some((tag) => !i.tags.includes(tag))) continue;
+      // Commit only a choice the interactive transition accepts.
+      const transition = preview(view, action.id, { ids: [t.id] });
+      if (!transition.used) {
+        out.reason = transition.reason;
+        out.unknown = s.mass;
+        continue;
+      }
       const odds = known
         ? chance(pool, t.group, i.model, undefined, t.id)
         : undefined;
@@ -455,9 +573,9 @@ export function expand(
         t.name + " · " + t.lines.join(" / "),
         result,
         {
-          installed: [...s.installed, t],
+          installed: transition.after,
           original: [...s.original, null],
-          rarity: rolls.find((r) => r.id === id)!.to,
+          rarity: transition.rarity ?? action.program.to,
           estimated: s.estimated || odds?.kind === "Estimated",
           stop: result === "Hit" ? "Stop · target reached" : "",
         },
@@ -469,4 +587,43 @@ export function expand(
       out.unexplored = s.mass === null ? null : Math.max(0, 1 - shown) * s.mass;
   }
   return out;
+}
+
+export function preferredGoal(
+  groups: string[],
+  blocked: string[],
+  targets: import("./buildKnowledge").BuildFit["targets"] = [],
+) {
+  return (
+    [
+      ...targets.map((t) => t.group),
+      "MovementVelocity",
+      "LocalEnergyShieldPercent",
+      "IncreasedLife",
+    ].find((g) => groups.includes(g) && !blocked.includes(g)) ??
+    groups[0] ??
+    ""
+  );
+}
+export function openSlots(
+  state: State,
+  category: string,
+  side: string,
+  rareSlots?: number,
+  states?: import("./identities").ItemState[],
+) {
+  const cap = capacity(
+    {
+      category,
+      ...(rareSlots ? { rareSlots } : {}),
+      ...(states ? { states } : {}),
+    },
+    state.rarity,
+  )[side === "Prefix" ? "Prefix" : "Suffix"];
+  return (
+    cap -
+    state.installed.filter((t) => t.side === side).length -
+    Number(state.hidden === side) -
+    Number(state.forced?.side === side)
+  );
 }

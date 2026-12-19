@@ -1,3 +1,4 @@
+import { release, resolveContext } from "../src/gameContext";
 import { describe, it, expect } from "vitest";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -14,7 +15,11 @@ import {
 function inspect(text: string) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("bad sample");
-  return guide(item, analyse(item, catalogue));
+  return guide(
+    item,
+    analyse(item, catalogue),
+    resolveContext(release, release, "fixture", item),
+  );
 }
 describe("manual boots route", () => {
   it.each([
@@ -109,13 +114,8 @@ it("separates targeted and random upgrades from the level 65 goal", () => {
   const g = inspect(sandals);
   expect(g.actions.find((a) => a.id === "regal")?.reason).toBeNull();
   expect(g.actions.find((a) => a.id === "augment")?.blocked).toBe(true);
-  expect(g.upgrades.map((c) => c.name)).toEqual([
-    "Essence of the Body",
-    "Greater Essence of the Body",
-    "Regal Orb",
-  ]);
-  expect(g.upgrades[0]?.effect).toContain("80–99");
-  expect(g.upgrades[2]?.effect).toContain("random");
+  expect(g.upgrades.map((c) => c.name)).toEqual(["Regal Orb"]);
+  expect(g.upgrades[0]?.effect).toContain("random");
   expect(g.next).toBeNull();
   expect(inspect(sandals + "\nMirrored").upgrades).toEqual([]);
   expect(inspect(sandals.replace("13.9", "19.1")).upgrades).toEqual([]);

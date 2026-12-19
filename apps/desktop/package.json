@@ -1,0 +1,6 @@
+{
+  "name": "@savant/desktop",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

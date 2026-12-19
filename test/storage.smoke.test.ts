@@ -1,3 +1,11 @@
+import { release } from "../src/gameContext";
+import { captureRates, capturedAmount } from "../src/captureRates";
+import { quote } from "../src/techniques";
+import { sessionRates, sessionTotal } from "../src/sessions";
+import { returns } from "../src/returns";
+import { priceScan } from "../src/scanPrice";
+import { compareAsks } from "../src/comparables";
+import { type Evidence } from "../src/capture";
 import { evidenceJournal, evaluateEvidence } from "../src/evidence";
 import { reference } from "../src/pools";
 import { assessMarket } from "../src/evaluation";
@@ -512,7 +520,127 @@ Item Level: 80
       await after.close();
     }
   });
-  it("revalues a #30 digest offline and stops when the selected craft depends on the price path", async () => {
+  it("shares one historical conversion across craft, session, return, scan and comparable prices", async () => {
+    const db = await open();
+    try {
+      const item = parseItem(route.hit);
+      if (item.status !== "Item") throw Error();
+      const scope = {
+        league: exchangeLeague,
+        patch: release.patch,
+        unit: "Ex",
+      } as const;
+      const at = Math.floor(Date.now() / 3600000) * 3600000;
+      const prefix = "Metadata/Items/Currency/Currency";
+
+      const ex = prefix + "AddModToRare",
+        chaos = prefix + "RerollRare",
+        regal = prefix + "UpgradeMagicToRare";
+      const book = marketBook(db);
+      const snapshot = { league: scope.league, at };
+      expect(await book.convertAt(snapshot, 1, regal, ex, at)).toBeNull();
+      await db.save([
+        {
+          kind: "feed",
+          id: "ggg:poe2:currency:" + exchangeLeague,
+          league: exchangeLeague,
+          items: 3,
+          at,
+          next: at + 3600000,
+          failed: false,
+          etag: "",
+          prices: [],
+        },
+        {
+          kind: "digest",
+          id: "poe2:" + at + ":" + exchangeLeague,
+          at,
+          league: exchangeLeague,
+          pairs: [
+            [chaos, regal, 20, 10],
+            [ex, chaos, 300, 100],
+          ],
+        },
+      ]);
+      expect(await book.convertAt(snapshot, 1, regal, ex, at)).toMatchObject({
+        amount: 6,
+        trusted: true,
+      });
+      expect(
+        await book.convertAt(
+          { ...snapshot, at: at - 3600000 },
+          1,
+          regal,
+          ex,
+          at,
+        ),
+      ).toBeNull();
+      const data = await book.read(scope, null);
+      const name = "Regal Orb";
+      const cost = quote([name], {
+        ...data,
+        staleCosts: [],
+        stale: false,
+      }).cost;
+      expect(cost).toBe(6);
+      expect(
+        sessionTotal([name], 1, sessionRates(data.costs, data.quotes).rates),
+      ).toBe(6);
+      expect(
+        returns(10, {
+          cost: cost!,
+          branches: [{ p: 1, next: { value: 30, success: true } }],
+        })?.spend,
+      ).toBe(6);
+      expect(
+        priceScan({ status: "Trade", name, level: null }, data, new Map(), at)
+          ?.price,
+      ).toBe("6.00 Ex");
+      const ctx = { ...scope, at, rates: captureRates(data, at) };
+      const ask = {
+        context: ctx,
+        base: item.base,
+        level: item.level,
+        mods: item.mods.map((m) => m.text.replace(/\([\d.-]+\)/g, "")),
+        tiers: ["P2", "S1", "P1"],
+        reviewed: true,
+        amount: 20,
+        unit: "Regal",
+      } as unknown as Evidence;
+      const rows = [1, 2, 3].map((amount, i) => ({
+        ...ask,
+        name: "Item" + i,
+        amount,
+      }));
+
+      await book.save(scope, null, {
+        kind: "rates",
+        raw: "Regal Orb,99,Ex",
+        source: "manual",
+      });
+      expect((await book.read(scope, null)).costs[name]).toBe(99);
+      expect(compareAsks(item, ctx, rows, at + 1).current?.median).toBe(12);
+      expect(capturedAmount(ctx, 11, "Regal")).toBeNull();
+      expect(capturedAmount({ ...ctx, rates: [] }, 1, "Regal")).toBeNull();
+      for (const change of [
+        { at: at + 1 },
+        { expiresAt: at },
+        { at: at - 3600000 },
+        { trusted: false },
+      ]) {
+        expect(
+          capturedAmount(
+            { ...ctx, rates: ctx.rates.map((r) => ({ ...r, ...change })) },
+            1,
+            "Regal",
+          ),
+        ).toBeNull();
+      }
+    } finally {
+      await db.close();
+    }
+  });
+  it("revalues a #30 digest offline without reactivating historical crafting odds", async () => {
     const db = await open();
     try {
       const item = parseItem(route.pair);
@@ -556,10 +684,6 @@ Item Level: 80
       const book = marketBook(db);
       for (const [type, value] of Object.entries({
         "As-is": 40,
-        BodyLow: 100,
-        BodyHigh: 105,
-        GreaterLow: 120,
-        GreaterHigh: 125,
       })) {
         await book.save(scope, pin, {
           kind: "item",
@@ -575,13 +699,13 @@ Item Level: 80
       expect(data.costs["Essence of the Body"]).toBe(5);
       const verdict = async () =>
         assessMarket(await read(), g, presets.Balanced, Date.now()).decision;
-      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      expect((await verdict()).verdict).toBe("Manual Review");
       await book.save(scope, pin, {
         kind: "rates",
         raw: "Essence of the Body,5,Ex",
         source: "manual",
       });
-      expect((await verdict()).verdict).toBe("Craft");
+      expect((await verdict()).verdict).toBe("Manual Review");
       await book.save(scope, pin, {
         kind: "item",
         id: pin.id,
@@ -590,7 +714,7 @@ Item Level: 80
         currency: "Div",
         note: "Independent check",
       });
-      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      expect((await verdict()).verdict).toBe("Manual Review");
       expect((await read()).quotes.find((q) => q.id === life)?.units).toBe(
         1020,
       );

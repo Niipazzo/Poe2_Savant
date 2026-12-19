@@ -34,7 +34,7 @@ export function discoveries(
   const scope = [category, league, patch];
   const fingerprint = hash([
     ...scope,
-    name,
+    item.identityName ?? name,
     rarity === "Magic" ? null : base,
     level,
     rarity,

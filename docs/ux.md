@@ -1,5 +1,7 @@
 # Desktop overlay
 
+For [Application v1](application-v1.md), preserve this visual direction and review the inspection, dismissal and recovery flows before building full screens. Treat existing layouts as references. Show preliminary results distinctly. A Craft verdict must explain the next action and rescan condition even without a recipe. Follow [ADR 0010](adr/0010-application-v1.md).
+
 ## Look and feel
 
 A compact, dark desktop overlay with strong typography, restrained game-inspired styling and clearly distinguishable verdicts.
@@ -51,3 +53,9 @@ Overview starts in Summary. Show the item, rolled values, affix tiers, verdict a
 Choose Ex / Div or Chaos / Div in Overlay settings. Use PriceDisplay for user-facing amounts. Switch at one Divine using the unrounded amount and local league rates. Retain the source amount when the required rate is missing. Keep financial comparisons in Ex, and keep explicit input units, exchange ratios and diagnostic data identifiable. The currency list defaults to Auto and allows temporary single-unit comparisons.
 
 GGG refresh stays manual. The next hourly digest has its own URL. Allow another manual request one hour after a successful check, subject to explicit Retry-After instructions. Preserve older quotes on failure and mark them stale.
+
+## Application v1 interaction review
+
+The player needs to inspect immediately, return focus to the game and understand a blocked decision. Keep the compact non-focusing overlay for hotkey use. A focusable workspace offers manual paste, full reasons, limits and release diagnostics. Keep specialist session and market controls reachable without forcing a player to fill out a form before inspection.
+
+Preserve charcoal surfaces, warm gold accents, a serif display face and Segoe UI body text. Pair each verdict with an icon and label. Use blue for review, green for sale, red for Vendor and gold for Craft. Reserve the strongest contrast for the current action. Long item names wrap, focus remains visible and the two-column view stacks on narrow displays. Exercise these states with synthetic data during desktop verification.

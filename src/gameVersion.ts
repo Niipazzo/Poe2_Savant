@@ -3,10 +3,10 @@ import { readFile, access } from "node:fs/promises";
 import { win32 } from "node:path";
 import { promisify } from "node:util";
 
-export type GameVersion = { build: string; version: string; patch: string };
+import { release, type GameVersion } from "./gameContext";
+export type { GameVersion } from "./gameContext";
 // Steam build -> client display version and independently supported reference family.
-// https://maxdps.com/poe2/patch-notes/1-0-0c-hotfix-3
-const versions = new Map([["27464856", { version: "1.0.0c", patch: "1.0" }]]);
+// https://maxdps.com/poe2/patch-notes/1-0-0c-hotfix-4
 export function identify(manifest: string): GameVersion | undefined {
   if (
     !/"appid"\s+"2694490"/i.test(manifest) ||
@@ -14,8 +14,10 @@ export function identify(manifest: string): GameVersion | undefined {
   )
     return;
   const build = manifest.match(/"buildid"\s+"(\d+)"/i)?.[1];
-  const known = build && versions.get(build);
-  if (build && known) return { build, ...known };
+  const target = manifest.match(/"TargetBuildID"\s+"(\d+)"/i)?.[1];
+  if (target && target !== "0" && target !== build) return;
+  if (build === release.build)
+    return { build, version: release.version, patch: release.patch };
 }
 export function libraryPaths(vdf: string) {
   return [...vdf.matchAll(/"path"\s+"([a-z]:\\\\[^"]*)"/gi)].map((m) =>
@@ -43,9 +45,9 @@ async function steamRoot() {
     "Steam",
   );
 }
-export async function detectGame() {
+export async function detectGame(library?: string) {
   if (process.platform !== "win32") return;
-  const root = await steamRoot();
+  const root = library ?? (await steamRoot());
   const vdf = await readFile(
     win32.join(root, "steamapps", "libraryfolders.vdf"),
     "utf8",
@@ -66,5 +68,16 @@ export async function detectGame() {
       /* Ignore libraries without the game. */
     }
   }
-  if (manifests.length === 1) return identify(manifests[0]!);
+  if (manifests.length === 1) return installedGame(manifests[0]!);
+}
+
+// Keep an unsupported installation distinct from an offline profile.
+export function installedGame(manifest: string): GameVersion {
+  return (
+    identify(manifest) ?? {
+      build: manifest.match(/"buildid"\s+"(\d+)"/i)?.[1] ?? "",
+      version: "",
+      patch: "",
+    }
+  );
 }

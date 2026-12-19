@@ -20,7 +20,7 @@ export type Stat = {
   ranges: [number, number][];
 };
 type Quote = { source: string; at: number };
-export type TradePair = [string, string, number, number];
+export type TradePair = import("./conversion").Pair;
 export type Feed = {
   leagues?: string[];
   pairs?: number;
@@ -65,13 +65,21 @@ export type Knowledge = {
     }
   | ({
       kind: "market";
+      currencyId?: string;
       equipment: string;
+      stateKey?: string;
       purpose?: string;
       note?: string;
       price: number;
       currency: string;
     } & Quote)
-  | ({ kind: "currency"; pair: string; rate: number } & Quote)
+  | ({
+      kind: "currency";
+      resourceId?: string;
+      quoteId?: string;
+      pair: string;
+      rate: number;
+    } & Quote)
   | {
       kind: "session";
       initial: string;
@@ -99,6 +107,7 @@ export type EvidencePage = {
 export type Request =
   | { op: "recheck"; patch: string; revision: string }
   | { op: "page"; mode: string; offset: number }
+  | { op: "sales"; keys: string[] }
   | { op: "rates"; league: string; patch: string }
   | { op: "ready" | "close" }
   | { op: "observe"; rows: Observation[] }
@@ -220,16 +229,24 @@ export function isRecord(input: unknown): input is Knowledge {
     case "market":
       return (
         text(r.equipment) &&
+        (r.stateKey === undefined || text(r.stateKey)) &&
         (r.purpose === undefined || text(r.purpose)) &&
         (r.note === undefined || text(r.note)) &&
         amount(r.price) &&
+        (r.currencyId === undefined || text(r.currencyId)) &&
         text(r.currency) &&
         text(r.source) &&
         dated
       );
     case "currency":
       return (
-        text(r.pair) && amount(r.rate) && r.rate > 0 && text(r.source) && dated
+        (r.quoteId === undefined || text(r.quoteId)) &&
+        (r.resourceId === undefined || text(r.resourceId)) &&
+        text(r.pair) &&
+        amount(r.rate) &&
+        r.rate > 0 &&
+        text(r.source) &&
+        dated
       );
     case "session":
       return (

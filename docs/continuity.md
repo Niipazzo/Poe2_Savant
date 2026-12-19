@@ -1,5 +1,9 @@
 # Savant session handoff
 
+Current priority is [Application v2](application-v2.md) on application-v2 from 05c0272. Start with #132. Verify the public framework independently through #138 before expanding Studio. Follow [ADR 0011](adr/0011-application-v2.md).
+
+Application v1 work through #131 lives on application-v1. See [transition evidence](application-v1-transition.md) before changing the workspace. The legacy desktop was removed after #131 by explicit request. Build missing workflows directly on the public workspace API. Preserve the separate #62 worktree and framework-v4 reference.
+
 Start by checking the current branch, worktrees, open PRs and their linked issues. An open issue can already have merged code. Use Git history and tests to verify shipped behavior. This is a dated handoff, not a live status board.
 
 ## Where decisions live
@@ -8,7 +12,11 @@ Start by checking the current branch, worktrees, open PRs and their linked issue
 - [Pending decisions](gaps/) carry forward ticket-specific decisions until reconciled with product docs. See [conventions](conventions.md).
 - [GitHub issues](https://github.com/Niipazzo/Poe2_Savant/issues) hold acceptance criteria and planned work. When an agreement changes behavior, record it in the appropriate ticket or project doc and explicitly distinguish proposals from implemented behavior. Update this handoff when priorities or durable preferences change.
 
-## Checkpoint · 2026-12-18
+## Current priority · 2026-12-19
+
+Start [#122](https://github.com/Niipazzo/Poe2_Savant/issues/122) on application-v1 from ba379fd, including #112–#121. Read the [roadmap and backlog](application-v1.md), [ADR 0010](adr/0010-application-v1.md), [v4 evidence](framework-v4-transition.md) and [exit checks](quality.md#application-v1). Keep the reference client runnable through #130. PRs #70 and #75 merged to master. Keep separate local #62 edits intact. Application and framework work stay off master until explicitly promoted.
+
+## Historical checkpoint · 2026-12-18
 
 Market Capture merged in #68. Check [PR #70](https://github.com/Niipazzo/Poe2_Savant/pull/70) for [#58](https://github.com/Niipazzo/Poe2_Savant/issues/58), branch codex/58-next-craft. At this checkpoint it awaits player verification. Do not merge without approval. See [#58 decisions](gaps/58.md).
 

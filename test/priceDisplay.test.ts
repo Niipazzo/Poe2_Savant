@@ -28,12 +28,12 @@ it("persists the selected small currency independently of market inputs", () => 
   }
 });
 
-it("keeps historical price age separate from the next manual refresh", () => {
+it("expires old observations even when a provider check was recent", () => {
   const feed = { failed: false, staleAt: 7200000 };
-  expect(PriceDisplay.isStale({ source: "GGG", at: 0 }, feed, 4000000)).toBe(
+  expect(PriceDisplay.isStale({ source: "GGG", at: 0 }, feed, 3599999)).toBe(
     false,
   );
-  expect(PriceDisplay.isStale({ source: "GGG", at: 0 }, feed, 7200000)).toBe(
+  expect(PriceDisplay.isStale({ source: "GGG", at: 0 }, feed, 4000000)).toBe(
     true,
   );
   expect(

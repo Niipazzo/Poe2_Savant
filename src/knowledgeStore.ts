@@ -1,0 +1,438 @@
+import { reviewedSource, markActive } from "./poolStorage";
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { selection as manifest, requireBuild, blockRelease } from "./release";
+import { commitRelease, packageBody } from "./releaseStore";
+import { release } from "./gameContext";
+import {
+  withActions,
+  withClasses,
+  facts,
+  resolveKnowledge,
+  seed,
+  type Entity,
+} from "./knowledge";
+import { names } from "./exchangeCatalogue";
+import { resourceNames } from "./resources";
+import type { catalogue } from "./definitions";
+import type { Pool } from "./pools";
+
+export const hash = (body: string) =>
+  createHash("sha256").update(body).digest("hex");
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const binding = {
+  league: z.string().min(1).optional(),
+  manifest: digest.optional(),
+};
+const scope = manifest.sequence
+  ? { league: release.league, manifest: manifest.id }
+  : {};
+function belongs(row: {
+  build: string;
+  patch: string;
+  league?: string | undefined;
+  manifest?: string | undefined;
+}) {
+  return (
+    row.build === release.build &&
+    row.patch === release.patch &&
+    (row.league ?? (manifest.sequence ? undefined : release.league)) ===
+      release.league &&
+    row.manifest === scope.manifest
+  );
+}
+const review = z
+  .strictObject({
+    ...binding,
+    build: z.string().min(1),
+    patch: z.string().min(1),
+    parent: digest,
+    source: z.url({ protocol: /^https$/ }),
+    checked: z.iso.date(),
+    permission: z.literal("private-local"),
+    verified: z.literal(true),
+    remove: z.array(
+      z.strictObject({
+        id: z.string().min(1),
+        reason: z.enum(["removed", "deprecated"]),
+      }),
+    ),
+    delta: digest.optional(),
+    replacement: digest.optional(),
+    rollback: digest.optional(),
+  })
+  .refine(
+    (x) => [x.delta, x.replacement, x.rollback].filter(Boolean).length <= 1,
+  );
+const snapshot = z.strictObject({
+  ...binding,
+  build: z.literal(release.build),
+  patch: z.literal(release.patch),
+  source: z.string().min(1),
+  checked: z.iso.date(),
+  reuse: z.string().min(1),
+  rules: digest.optional(),
+  origin: z.string().min(1),
+  exclusions: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        name: z.string(),
+        category: z.string().optional(),
+        label: z.string().optional(),
+      }),
+    )
+    .optional(),
+  rows: facts,
+});
+type Snapshot = z.infer<typeof snapshot>;
+function identity(row: Entity) {
+  switch (row.kind) {
+    case "interaction":
+    case "archetype":
+    case "build":
+    case "strategy":
+    case "recipe":
+    case "action":
+      return [row.kind, row.id];
+    case "modifier":
+      return [
+        row.kind,
+        row.tier?.id,
+        row.tier?.group,
+        row.tier?.side,
+        row.tier?.name,
+        row.definition?.side,
+        row.definition?.group,
+        row.definition?.name,
+      ];
+    case "class":
+      return [row.kind, row.name, row.grammar, row.rareSlots];
+    case "base":
+      return [row.kind, row.category, row.name];
+    default:
+      return [row.kind, row.name];
+  }
+}
+function rules(rows: Entity[]) {
+  return JSON.stringify(
+    facts.parse(rows).map((row) => {
+      if ("label" in row) delete row.label;
+      return row;
+    }),
+  );
+}
+function complete(old: Entity[], next: Entity[], removed: ReadonlySet<string>) {
+  const map = new Map(next.map((row) => [row.id, row]));
+  for (const prior of old) {
+    const row = map.get(prior.id);
+    if (!row && removed.has(prior.id)) continue;
+    if (
+      !row ||
+      JSON.stringify(identity(prior)) !== JSON.stringify(identity(row))
+    )
+      throw Error("Missing or reassigned identity " + prior.id);
+    if (
+      prior.kind === "base" &&
+      row.kind === "base" &&
+      ((prior.defence && !row.defence) ||
+        (prior.tags.length && !row.tags.length))
+    )
+      throw Error("Incomplete base");
+  }
+}
+import { operations } from "./actionPrograms";
+export function unsupportedEffect(rows: readonly Entity[]) {
+  for (const row of rows)
+    if (row.kind === "action")
+      for (const effect of row.effects) {
+        const v = effect.version ?? 1;
+        if (!operations.has(v === 1 ? effect.op : effect.op + "@" + v)) {
+          const id = /^[a-z0-9._:-]{1,100}$/i.test(row.id) ? row.id : "Action";
+          return (
+            id +
+            " requires unsupported effect " +
+            effect.op.slice(0, 80) +
+            " version " +
+            v +
+            ". Install a compatible client or restore a reviewed package."
+          );
+        }
+      }
+  return "";
+}
+const registry = new Map([...resourceNames, ...names]);
+export function loadKnowledge(
+  home: string,
+  book: typeof catalogue,
+  pool: Pool,
+  detected?: import("./gameContext").GameVersion,
+) {
+  requireBuild(detected);
+  if (
+    !manifest.format &&
+    (pool.patch !== release.patch ||
+      pool.league !== null ||
+      !reviewedSource(pool))
+  )
+    throw Error("Incompatible knowledge");
+  const file = (name: string) => join(home, "knowledge-" + name + ".json");
+  const db = new DatabaseSync(join(home, "active-knowledge.sqlite"));
+  try {
+    db.exec(
+      "BEGIN IMMEDIATE; CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS reviews(n INTEGER PRIMARY KEY,id TEXT UNIQUE,body TEXT NOT NULL,active TEXT NOT NULL,status TEXT NOT NULL)",
+    );
+    function save(value: Snapshot) {
+      const body = JSON.stringify(value),
+        id = hash(body);
+      db.prepare("INSERT OR IGNORE INTO snapshots VALUES(?,?)").run(id, body);
+      return id;
+    }
+    function read(id: string) {
+      const body = db
+        .prepare("SELECT body FROM snapshots WHERE id=?")
+        .get(id)?.body;
+      if (typeof body !== "string" || hash(body) !== id)
+        throw Error("Unavailable snapshot");
+      const record = snapshot.parse(JSON.parse(body));
+      if (!belongs(record)) throw Error("Cross-release rollback");
+      return {
+        ...record,
+        rows: manifest.format
+          ? record.rows
+          : withClasses(withActions(record.rows)),
+      };
+    }
+    const history = db.prepare("SELECT * FROM reviews ORDER BY n").all();
+    const removed = new Set<string>();
+    let last: (typeof history)[number] | undefined;
+    for (const record of history) {
+      if (typeof record.body !== "string" || hash(record.body) !== record.id)
+        throw Error("Invalid knowledge history");
+      const entry = review.parse(JSON.parse(record.body));
+      if (belongs(entry)) last = record;
+      for (const r of entry.remove) removed.add(r.id);
+    }
+
+    let diagnostic = "";
+    let initial: Entity[] = [];
+    if (manifest.format) {
+      try {
+        const candidate = facts.nonempty().parse(packageBody(home, manifest));
+        diagnostic = unsupportedEffect(candidate);
+        resolveKnowledge(candidate, removed, pool, "validation");
+        initial = candidate;
+        diagnostic = "";
+      } catch {
+        // A reviewed digest alone cannot establish semantic compatibility.
+        // Leave the previous release untouched and disable the rejected scope.
+        diagnostic ||=
+          "Package validation failed. Check the reviewed package and installed build before restarting.";
+        blockRelease();
+        last = undefined;
+      }
+    } else initial = seed(book, pool, registry);
+    if (
+      !manifest.format &&
+      manifest.sequence &&
+      hash(JSON.stringify(initial)) !== manifest.knowledge
+    )
+      throw Error("Unapproved seed");
+    const starter = snapshot.parse({
+      ...scope,
+      build: release.build,
+      patch: release.patch,
+      source: pool.source,
+      reuse: pool.reuse,
+      checked: pool.checked,
+      origin: manifest.format ? manifest.knowledge : pool.revision,
+      ...manifest.provenance,
+      rows: initial,
+    });
+    const starterId = hash(JSON.stringify(starter));
+    let current = last ? read(String(last.active)) : starter;
+    let id = last
+      ? String(last.active)
+      : manifest.blocked
+        ? starterId
+        : save(current);
+    let rows = manifest.format ? current.rows : withClasses(current.rows);
+    const key = (snapshotId = id) =>
+      hash(
+        JSON.stringify([
+          ...(manifest.sequence ? [manifest.id] : []),
+          release.build,
+          snapshotId,
+          [...removed].sort(),
+        ]),
+      );
+    let status = String(last?.status ?? "Bundled reference");
+    let accepted = false;
+    const incoming = existsSync(file("review"))
+      ? readFileSync(file("review"), "utf8")
+      : "";
+    const approved = existsSync(file("approval"))
+      ? readFileSync(file("approval"), "utf8").trim()
+      : "";
+    if (
+      !manifest.blocked &&
+      incoming &&
+      !history.some((record) => record.id === hash(incoming))
+    ) {
+      try {
+        if (hash(incoming) !== approved) throw Error("Not approved");
+        const change = review.parse(JSON.parse(incoming));
+        if (!belongs(change) || change.parent !== key())
+          throw Error("Stale parent");
+        const known = new Set(rows.map((row) => row.id));
+        for (const r of change.remove)
+          if (!known.delete(r.id) || removed.has(r.id))
+            throw Error("Unknown or duplicate removal");
+        // Confirmations are independent of the replacement. Never roll them back with a bad payload.
+        for (const r of change.remove) removed.add(r.id);
+        status = "Confirmed exclusions";
+        try {
+          if (change.delta || change.replacement || change.rollback) {
+            const proposed = change.rollback
+              ? read(change.rollback)
+              : (() => {
+                  const body = readFileSync(
+                    file(change.delta ? "delta" : "replacement"),
+                    "utf8",
+                  );
+                  const origin = change.delta ?? change.replacement;
+                  if (hash(body) !== origin) throw Error("Checksum mismatch");
+                  const incoming = facts.parse(JSON.parse(body));
+                  const keys = new Set(incoming.map((r) => r.id));
+                  if (keys.size !== incoming.length)
+                    throw Error("Duplicate update");
+                  const merged = change.delta
+                    ? [...rows.filter((r) => !keys.has(r.id)), ...incoming]
+                    : incoming;
+                  return snapshot.parse({
+                    ...scope,
+                    build: change.build,
+                    patch: change.patch,
+                    source: change.source,
+                    reuse: change.permission,
+                    checked: change.checked,
+                    origin,
+                    rows: merged,
+                  });
+                })();
+            complete(rows, proposed.rows, removed);
+            if (!change.rollback) {
+              const excluded = new Map(
+                current.exclusions?.map((x) => [x.id, x]),
+              );
+              for (const old of rows)
+                if (
+                  removed.has(old.id) &&
+                  (old.kind === "currency" || old.kind === "base")
+                )
+                  excluded.set(old.id, {
+                    id: old.id,
+                    name: old.name,
+                    label: old.label,
+                    ...(old.kind === "base" ? { category: old.category } : {}),
+                  });
+              if (excluded.size) proposed.exclusions = [...excluded.values()];
+            }
+            diagnostic = unsupportedEffect(proposed.rows);
+            const next = resolveKnowledge(
+              proposed.rows,
+              removed,
+              pool,
+              "validation",
+            );
+            diagnostic = "";
+            if (change.rollback) {
+              const prior = resolveKnowledge(rows, removed, pool, "prior");
+              for (const excluded of prior.retired)
+                if (!next.retired.has(excluded)) throw Error("Unsafe rollback");
+            }
+            // Display changes update review history without invalidating evidence or sessions.
+            if (!change.rollback && rules(rows) === rules(proposed.rows))
+              proposed.rules = current.rules ?? id;
+            id = change.rollback ?? save(proposed);
+            current = proposed;
+            rows = current.rows;
+            status = change.rollback ? "Rolled back" : "Activated";
+          }
+        } catch {
+          status = "Quarantined replacement or unsafe rollback";
+        }
+        if (change.remove.length || !status.startsWith("Quarantined"))
+          accepted = true;
+      } catch {
+        status = "Quarantined review";
+      }
+    }
+    if (accepted)
+      db.prepare(
+        "INSERT INTO reviews(id,body,active,status) VALUES(?,?,?,?)",
+      ).run(hash(incoming), incoming, id, status);
+    if (manifest.blocked)
+      status = "Unapproved release or build. Manual Review.";
+    const { source, reuse, checked, origin } = current;
+    const selection = resolveKnowledge(
+      rows,
+      removed,
+      { ...pool, source, reuse, checked },
+      key(current.rules ?? id),
+    );
+    for (const x of current.exclusions ?? []) {
+      if (x.category) selection.blockedBases.add(x.category + ":" + x.name);
+      else {
+        selection.blocked.add(x.name);
+        if (x.label) selection.blocked.add(x.label);
+      }
+    }
+    commitRelease(home, db, manifest);
+    db.exec("COMMIT");
+    if (existsSync(file("export-request")))
+      writeFileSync(file("export"), JSON.stringify(rows, null, 2));
+    writeFileSync(
+      file("status"),
+      JSON.stringify(
+        {
+          status,
+          league: release.league,
+          manifest: scope.manifest,
+          ...(diagnostic ? { diagnostic } : {}),
+          capabilities: manifest.capabilities,
+          knowledge: hash(JSON.stringify(initial)),
+          parent: key(),
+          revision: selection.pool.revision,
+          snapshot: id,
+          build: release.build,
+          patch: release.patch,
+          removed: [...removed],
+          source,
+          reuse,
+          checked,
+          origin,
+        },
+        null,
+        2,
+      ),
+    );
+    markActive(selection.pool);
+    return {
+      ...selection,
+      diagnostic,
+      bundledEvidence:
+        !manifest.sequence &&
+        !manifest.blocked &&
+        !removed.size &&
+        (current.rules ?? id) === starterId,
+      locked: !!last || accepted || !!manifest.sequence || manifest.blocked,
+      status,
+    };
+  } finally {
+    db.close();
+  }
+}

@@ -1,4 +1,16 @@
-import { priceMarkets, type MarketQuote } from "./consensus";
+import { legacyUnits } from "./currencyDefaults";
+import { selection, matchesBuild } from "./release";
+import { release } from "./gameContext";
+import { names as defaults } from "./exchangeCatalogue";
+import {
+  currencyService,
+  abbreviations,
+  type Ledger,
+  type CurrencyProvider,
+  type Conversion,
+} from "./currencyService";
+import { type CurrencyBook, type Snapshot } from "./conversion";
+import { exchangeBook, projectBook, type MarketQuote } from "./consensus";
 import { savedPrices, feedStatus, projectPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
 import { createHash, randomUUID } from "node:crypto";
@@ -6,18 +18,22 @@ import type { Equipment } from "./crafting";
 import type { openStorage } from "./storage";
 import type { Knowledge } from "./records";
 import {
-  convert,
   decimal,
   isUnit,
-  materials,
   parsePrices,
+  activeTypes,
   types,
   type Pin,
   type Scope,
   type Valuation,
 } from "./prices";
 
-export function pinItem(item: Equipment): Pin {
+import { stateKey, comparableKeys } from "./valuationState";
+export function pinItem(
+  item: Equipment,
+  view?: import("./actionPools").View,
+): Pin {
+  const key = view && stateKey(item, view);
   const {
     name,
     category,
@@ -34,7 +50,7 @@ export function pinItem(item: Equipment): Pin {
   const digest = createHash("sha256")
     .update(
       JSON.stringify([
-        name,
+        item.identityName ?? name,
         category,
         level,
         base,
@@ -47,6 +63,9 @@ export function pinItem(item: Equipment): Pin {
     .digest("hex");
   return {
     id: "scan:1:" + digest,
+    ...(key && view
+      ? { stateKey: key, comparableKeys: comparableKeys(item, view) }
+      : {}),
     rarity,
     name,
     level,
@@ -60,7 +79,10 @@ function valid(value: unknown, limit: number): value is string {
     typeof value === "string" && value.length <= limit && !value.includes("\0")
   );
 }
-export function readScope(input: unknown): Scope {
+export function readScope(
+  input: unknown,
+  registered?: ReadonlyMap<string, string>,
+): Scope {
   if (
     !input ||
     typeof input !== "object" ||
@@ -69,13 +91,20 @@ export function readScope(input: unknown): Scope {
     !("unit" in input) ||
     !valid(input.league, 64) ||
     !valid(input.patch, 32) ||
-    !isUnit(input.unit)
+    (!isUnit(input.unit) &&
+      !(valid(input.unit, 512) && registered?.has(input.unit)))
   )
     throw Error("Invalid market settings");
   return {
     league: input.league.trim(),
     patch: input.patch.trim(),
     unit: input.unit,
+    ...("accounting" in input && valid(input.accounting, 512)
+      ? { accounting: input.accounting }
+      : {}),
+    ...("display" in input && valid(input.display, 512)
+      ? { display: input.display }
+      : {}),
   };
 }
 function matches(scope: Scope, pin: Pin) {
@@ -84,26 +113,113 @@ function matches(scope: Scope, pin: Pin) {
     (!pin.patch || scope.patch === pin.patch)
   );
 }
+export function marketAvailable(
+  game: import("./gameContext").GameVersion | undefined,
+) {
+  return (
+    !selection.blocked && (game ? matchesBuild(game) : !selection.sequence)
+  );
+}
 export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
-  game?: import("./gameVersion").GameVersion,
+  game?: import("./gameContext").GameVersion,
+  knowledge?: import("./knowledge").ActiveKnowledge,
+  adapter?: CurrencyProvider,
+  policy: Pick<Ledger, "bridges" | "maxHops"> = {},
 ) {
-  let cache: { key: string; quotes: MarketQuote[] } | undefined;
-  async function exchangeQuotes(league: string, at: number) {
+  const revision = knowledge?.pool.revision;
+  function check(scope: { league: string; patch?: string }) {
+    if (
+      !marketAvailable(game) ||
+      (db.revision !== undefined && revision !== db.revision) ||
+      (selection.sequence &&
+        (!db.revision ||
+          scope.league !== release.league ||
+          (scope.patch !== undefined && scope.patch !== release.patch)))
+    )
+      throw Error("Market evidence scope mismatch");
+  }
+  const resourceIds = Object.fromEntries(
+    [...(knowledge?.currencies ?? defaults)].map(([id, name]) => [name, id]),
+  );
+  const supported = Object.keys(resourceIds);
+  const labels = Object.fromEntries(
+    supported.map((n) => [n, knowledge?.resources.get(n)?.label ?? n]),
+  );
+  const units = Object.fromEntries(
+    supported.map((n) => [resourceIds[n]!, labels[n]!]),
+  );
+  const lookup = (token: string) =>
+    Object.hasOwn(units, token)
+      ? token
+      : resourceIds[
+          Object.hasOwn(abbreviations, token) ? abbreviations[token]! : token
+        ];
+  const removed = (id: string) => knowledge?.retired.has(id);
+  const blocked = (name: string) => knowledge?.blocked.has(name);
+  function eligible(name: string) {
+    return Object.hasOwn(resourceIds, name) && !blocked(name);
+  }
+  let cache:
+    | {
+        key: string;
+        book: CurrencyBook;
+        pairs: import("./conversion").Pair[];
+        quotes: MarketQuote[];
+      }
+    | undefined;
+  async function snapshot(league: string, at: number) {
     const key = "poe2:" + at + ":" + league;
-    if (cache?.key === key) return cache.quotes;
+    if (cache?.key === key) return cache;
     const [digest, catalogue] = await Promise.all([
       db.get("digest", key),
       db.get("catalogue", "poe2:" + league),
     ]);
-    const quotes = priceMarkets(
-      digest?.kind === "digest" ? digest.pairs : [],
-      catalogue?.kind === "catalogue" ? catalogue.lastSeen : {},
+    const pairs =
+      digest?.kind === "digest" && digest.league === league && digest.at === at
+        ? digest.pairs.filter(([a, b]) => !removed(a) && !removed(b))
+        : [];
+    const book = exchangeBook(pairs, { league, at });
+    const quotes = projectBook(
+      book,
+      catalogue?.kind === "catalogue" && catalogue.league === league
+        ? Object.fromEntries(
+            Object.entries(catalogue.lastSeen).filter(([id]) => !removed(id)),
+          )
+        : {},
+      at,
+      knowledge?.currencies,
     );
-    cache = { key, quotes };
-    return quotes;
+    const result = { key, quotes, book, pairs };
+    if (
+      digest?.kind === "digest" &&
+      digest.league === league &&
+      digest.at === at
+    )
+      cache = result;
+    return result;
+  }
+  // Only the requested digest can resolve a historical quote, even if a newer feed exists.
+  async function convertAt(
+    scope: Snapshot,
+    amount: number,
+    from: string,
+    to: string,
+    asOf: number,
+  ) {
+    check(scope);
+    const { book } = await snapshot(scope.league, scope.at);
+    return book.convert(
+      amount,
+      from,
+      to,
+      asOf,
+      policy.bridges ? new Set(policy.bridges) : undefined,
+      policy.maxHops ?? 4,
+    );
   }
   async function save(scope: Scope, pin: Pin | null, input: unknown) {
+    check(scope);
     const meta = {
       at: Date.now(),
       ...(scope.league ? { league: scope.league } : {}),
@@ -119,16 +235,35 @@ export function marketBook(
       (input.source === "manual" || input.source === "paste")
     ) {
       const source = input.source;
-      const rows = parsePrices(input.raw).map(
-        ({ name, price, currency }): Knowledge => ({
-          ...meta,
-          kind: "currency",
-          id: randomUUID(),
-          pair: name + "/" + currency,
-          rate: price,
-          source,
-        }),
+      const rows = parsePrices(input.raw, Object.values(labels), units).map(
+        ({ name: label, price, currency }): Knowledge => {
+          const resource = knowledge?.resources.get(label);
+          const name = resource?.name ?? label;
+          const quoteId = lookup(currency);
+          if (
+            !quoteId ||
+            !Object.hasOwn(units, quoteId) ||
+            quoteId === resourceIds[name]
+          )
+            throw Error("Invalid currency pair");
+          return {
+            resourceId: resourceIds[name]!,
+            quoteId,
+            ...meta,
+            kind: "currency",
+            id: randomUUID(),
+            pair: name + "/" + currency,
+            rate: price,
+            source,
+          };
+        },
       );
+      if (
+        rows.some(
+          (r) => r.kind === "currency" && blocked(r.pair.split("/")[0]!),
+        )
+      )
+        throw Error("Retired currency");
       return db.save(rows);
     }
     if (
@@ -141,13 +276,13 @@ export function marketBook(
       !("note" in input) ||
       !valid(input.note, 240) ||
       !("currency" in input) ||
-      (!isUnit(input.currency) &&
-        !(input.type === "As-is" && input.currency === "Chaos")) ||
+      !valid(input.currency, 512) ||
+      !Object.hasOwn(units, lookup(input.currency) ?? "") ||
       !("value" in input) ||
       !valid(input.value, 32)
     )
       throw Error("Invalid or changed item");
-    const purpose = types.find((t) => t === input.type);
+    const purpose = activeTypes.find((t) => t === input.type);
     const note = input.note.trim();
     if (!purpose || (!note && purpose !== "As-is"))
       throw Error("Missing observation details");
@@ -157,16 +292,19 @@ export function marketBook(
         kind: "market",
         id: randomUUID(),
         equipment: pin.id,
+        ...(pin.stateKey ? { stateKey: pin.stateKey } : {}),
         source: "manual",
         purpose,
         price: decimal(input.value),
         currency: input.currency,
+        currencyId: lookup(input.currency)!,
         ...(note ? { note } : {}),
       },
     ]);
   }
 
   async function estimate(scope: Scope, pin: Pin) {
+    check(scope);
     if (!matches(scope, pin)) return null;
     const rows = await db.find("market", pin.id);
     for (const row of rows) {
@@ -175,29 +313,69 @@ export function marketBook(
         row.purpose === "As-is" &&
         (row.league ?? "") === scope.league &&
         (row.patch ?? "") === scope.patch &&
-        (isUnit(row.currency) || row.currency === "Chaos")
+        Object.hasOwn(units, row.currencyId ?? lookup(row.currency) ?? "")
       )
         return { price: row.price, currency: row.currency, at: row.at };
     }
     return null;
   }
-  async function read(scope: Scope, pin: Pin | null) {
+  async function read(
+    scope: Scope,
+    pin: Pin | null,
+  ): Promise<Awaited<ReturnType<typeof readActive>>> {
+    if (!marketAvailable(game))
+      return {
+        game,
+        revision,
+        manifest: selection.id,
+        supported: [],
+        units: {},
+        ledger: null,
+        conversions: {},
+        labels: {},
+        resourceIds: {},
+        pin,
+        compatible: false,
+        scope,
+        items: [],
+        sales: [],
+        values: {},
+        costs: {},
+        exchange: null,
+        rates: [],
+        quotes: [],
+        snapshotAt: undefined,
+        exchangeSource: undefined,
+        provider: null,
+        feed: null,
+      };
+    return readActive(scope, pin);
+  }
+  async function readActive(scope: Scope, pin: Pin | null) {
+    check(scope);
     const same = (row: Knowledge) =>
       (row.league ?? "") === scope.league && (row.patch ?? "") === scope.patch;
     const manual = (await db.rates(scope.league, scope.patch)).flatMap((r) => {
       if (r.kind !== "currency") return [];
-      const [name, currency, ...rest] = r.pair.split("/");
+      const [legacy, token] = r.pair.split("/");
+      const currency =
+        r.quoteId && (!isUnit(token) || lookup(token) !== r.quoteId)
+          ? r.quoteId
+          : token;
+      const name =
+        r.resourceId && knowledge
+          ? knowledge.currencies.get(r.resourceId)
+          : legacy;
       if (
         !name ||
-        !materials.includes(name) ||
-        !isUnit(currency) ||
-        rest.length ||
-        (name === "Divine Orb" && currency !== "Ex")
+        !eligible(name) ||
+        !currency ||
+        !Object.hasOwn(units, r.quoteId ?? lookup(currency) ?? "")
       )
         return [];
       return [{ name, currency, price: r.rate, at: r.at, source: r.source }];
     });
-    const primary = await savedPrices(db);
+    const primary = adapter ? undefined : await savedPrices(db);
     const selected =
       primary?.leagues?.includes(scope.league) &&
       scope.league !== exchangeLeague
@@ -209,16 +387,22 @@ export function marketBook(
         : primary;
     const feed =
       scope.league === saved?.league &&
-      (!scope.patch || scope.patch === (game?.patch ?? "1.0"))
+      (!scope.patch || scope.patch === (game?.patch ?? release.patch))
         ? saved
         : undefined;
     // Reprice #30 digests locally, including upgrades made while offline.
     const quotes = feed?.items
-      ? await exchangeQuotes(feed.league, feed.at)
+      ? (await snapshot(feed.league, feed.at)).quotes
       : [];
     const computed = projectPrices(quotes);
     const current = new Set(computed.map((p) => p.name));
-    const stored = (feed?.prices ?? []).filter((p) => !current.has(p.name));
+    const stored = (feed?.prices ?? []).filter(
+      (p) =>
+        !knowledge?.blocked.size &&
+        !current.has(p.name) &&
+        !blocked(p.name) &&
+        !knowledge?.retired.has(p.name),
+    );
     const providerPrices: NonNullable<typeof feed>["prices"] = [
       ...computed,
       ...stored,
@@ -235,35 +419,90 @@ export function marketBook(
         at: r.retainedAt ?? feed?.at ?? 0,
       })),
     ].sort((a, b) => b.at - a.at);
-    const rate = rates.find((r) => r.name === "Divine Orb");
-    const exchange = rate?.price ?? null;
-    const costs: Record<string, number | null> = {
-      "Exalted Orb": convert(1, "Ex", scope.unit, exchange),
+    const rate = rates.find(
+      (r) => r.name === legacyUnits.Div && r.currency === "Ex",
+    );
+    let exchange = rate?.price ?? null;
+    const provider = adapter
+      ? await adapter(scope)
+      : feed?.items
+        ? {
+            league: scope.league,
+            patch: scope.patch,
+            at: feed.at,
+            pairs: (await snapshot(feed.league, feed.at)).pairs,
+            failed: feed.failed,
+            expiresAt: feedStatus(feed).staleAt,
+          }
+        : null;
+    const account =
+      lookup(scope.accounting || scope.unit) || scope.accounting || scope.unit;
+    const ledger: Ledger = {
+      ...policy,
+      league: scope.league,
+      patch: scope.patch,
+      account,
+      names: resourceIds,
+      labels,
+      provider: provider
+        ? {
+            ...provider,
+            pairs: provider.pairs.filter(
+              ([a, b]) => Object.hasOwn(units, a) && Object.hasOwn(units, b),
+            ),
+          }
+        : null,
+      manual: manual.map((r) => ({
+        from: resourceIds[r.name]!,
+        to: lookup(r.currency)!,
+        price: r.price,
+        at: r.at,
+      })),
     };
-    if (scope.unit === "Div") costs["Divine Orb"] = 1;
-    for (const r of rates)
-      if (materials.includes(r.name) && !(r.name in costs))
-        costs[r.name] = convert(r.price, r.currency, scope.unit, exchange);
+    const fx = currencyService(ledger),
+      now = Date.now();
+    const costs: Record<string, number | null> = {},
+      conversions: Record<string, Conversion> = {};
+    for (const [name, id] of Object.entries(resourceIds)) {
+      const q = fx.quote(1, id, account, now);
+      conversions[name] = q;
+      if (q.amount !== null) costs[name] = q.amount;
+    }
+    if (adapter || ledger.manual.length)
+      exchange = fx.quote(1, "Div", "Ex", now).amount;
+    if (provider)
+      for (const [name, id] of Object.entries(resourceIds)) {
+        if (rates.some((r) => r.name === name) || id === fx.resolve("Ex"))
+          continue;
+        const q = fx.quote(1, id, account, now);
+        if (q.amount !== null && q.route.length > 1)
+          rates.push({
+            name,
+            price: q.amount,
+            currency: account,
+            source: adapter ? "Provider" : "GGG",
+            at: q.at,
+          });
+      }
     const compatible = !!pin && matches(scope, pin);
     const records = pin && compatible ? await db.find("market", pin.id) : [];
     const values: Partial<Record<Valuation, number | null>> = {};
-    const items = records.flatMap((r) => {
+    const project = (r: Knowledge) => {
       if (
         r.kind !== "market" ||
         !same(r) ||
-        (!isUnit(r.currency) &&
-          !(r.currency === "Chaos" && r.purpose === "As-is"))
+        !Object.hasOwn(units, r.currencyId ?? lookup(r.currency) ?? "")
       )
         return [];
       const type = types.find((t) => t === r.purpose);
       if (!type) return [];
-      const chaos = costs["Chaos Orb"];
-      const converted =
-        r.currency === "Chaos"
-          ? chaos && Number.isFinite(chaos * r.price)
-            ? chaos * r.price
-            : null
-          : convert(r.price, r.currency, scope.unit, exchange);
+      const conversion = fx.quote(
+        r.price,
+        r.currencyId ?? r.currency,
+        account,
+        now,
+      );
+      const converted = conversion.amount;
       if (type !== "Sale" && type !== "Listing" && !(type in values))
         values[type] = converted;
       return [
@@ -271,21 +510,36 @@ export function marketBook(
           type,
           converted,
           original: r.price,
-          currency:
-            r.currency === "Chaos"
-              ? ("Chaos" as const)
-              : r.currency === "Div"
-                ? ("Div" as const)
-                : ("Ex" as const),
+          currency: r.currency,
+          currencyId: r.currencyId ?? lookup(r.currency)!,
+          conversion,
           note: r.note,
           at: r.at,
           source: r.source,
           id: r.id,
         },
       ];
-    });
+    };
+    const items = records.flatMap(project);
+    const sales =
+      compatible && pin?.comparableKeys?.length
+        ? (await db.sales(pin.comparableKeys)).flatMap((r) =>
+            r.kind === "market" && r.stateKey
+              ? project(r).map((x) => ({ ...x, state: r.stateKey! }))
+              : [],
+          )
+        : [];
     return {
+      sales,
       game,
+      revision,
+      manifest: selection.id,
+      supported: Object.values(labels),
+      units,
+      ledger: ledger as Ledger | null,
+      conversions,
+      labels,
+      resourceIds,
       pin,
       compatible,
       scope,
@@ -294,7 +548,31 @@ export function marketBook(
       costs,
       exchange,
       rates,
-      quotes,
+      quotes:
+        adapter || scope.accounting || policy.bridges || policy.maxHops
+          ? projectBook(
+              exchangeBook(ledger.provider?.pairs ?? [], {
+                league: scope.league,
+                at: ledger.provider?.at ?? 0,
+              }),
+              {},
+              now,
+              knowledge?.currencies,
+              {
+                reference: account,
+                ...(policy.bridges ? { bridges: new Set(policy.bridges) } : {}),
+                maxHops: policy.maxHops ?? 4,
+              },
+            ).map((row) => {
+              const q = fx.quote(1, row.id, account, now);
+              return {
+                ...row,
+                price: q.trusted ? q.amount : null,
+                confidence: q.confidence as MarketQuote["confidence"],
+                liquidity: q.liquidity,
+              };
+            })
+          : quotes,
       snapshotAt: feed?.at,
       exchangeSource: rate?.source,
       provider: saved
@@ -307,7 +585,7 @@ export function marketBook(
         feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };
   }
-  return { save, read, estimate };
+  return { save, read, estimate, convertAt };
 }
 export type MarketData = Awaited<
   ReturnType<ReturnType<typeof marketBook>["read"]>

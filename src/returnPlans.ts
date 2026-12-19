@@ -1,14 +1,11 @@
-import {
-  actionPool,
-  chance,
-  rolls,
-  scopeBlock,
-  type View,
-} from "./actionPools";
+import { supportsTechniques } from "./identities";
+import { excluded } from "./identities";
+import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import { upgrades } from "./essences";
 import type { Tree } from "./returns";
 
 export type Plan = {
+  inputs?: string[];
   name: string;
   group: string;
   effect: string;
@@ -20,12 +17,9 @@ export function plans(view: View) {
   const input = view.input;
   const list: Plan[] = [];
   if (!input || scopeBlock(view)) return list;
-  if (input.rarity === "Magic")
-    for (const e of upgrades(input.category, view.blocked, input.occupied)) {
-      const group =
-        e.targets.find((g) =>
-          input.tiers.some((t) => t.group === g && t.side === e.side),
-        ) ?? e.targets[0]!;
+  if (supportsTechniques(view, "essence@1") && input.rarity === "Magic")
+    for (const e of upgrades(input, view.blocked)) {
+      const group = e.targets[0]!;
       list.push({
         name: e.name,
         group,
@@ -34,56 +28,61 @@ export function plans(view: View) {
         verified: !view.preview,
       });
     }
-  for (const r of rolls) {
-    if (input.rarity !== r.from) continue;
-    for (const grade of ["Base", "Greater", "Perfect"] as const) {
-      const pool = actionPool(view, r.id, grade);
-      if (pool.reason) continue;
-      const name = (grade === "Base" ? "" : grade + " ") + r.name;
-      for (const group of new Set(
-        pool.rows
-          .filter((t) => t.adds.every((tag) => input.tags.includes(tag)))
-          .map((t) => t.group),
-      )) {
-        const odds = chance(pool, group);
-        if (odds.value === 0) continue;
-        const p = odds.value;
-        const option = {
-          name,
-          group,
-          p,
-          effect: "Any eligible tier",
-          verified: odds.kind === "Verified" || odds.kind === "Guaranteed",
-        };
-        list.push(option);
-        // Transmutation leaves one Magic roll. An Essence may recover every miss
-        // only when none of those rolls conflicts with its target or changes tags.
-        if (r.id === "transmute" && p !== 1) {
-          for (const e of upgrades(
-            input.category,
-            view.blocked,
-            input.occupied,
-          )) {
-            if (
-              !e.targets.includes(group) ||
-              pool.rows.some(
-                (t) =>
-                  t.group !== group &&
-                  (e.targets.includes(t.group) || t.adds.length),
-              )
+  for (const { program, pool } of legalPrograms(view)) {
+    if (program.change || program.rescan) continue;
+    const name = program.name;
+    for (const group of new Set(
+      pool.rows
+        .filter((t) => t.adds.every((tag) => input.tags.includes(tag)))
+        .map((t) => t.group),
+    )) {
+      const odds = chance(pool, group);
+      if (odds.value === 0) continue;
+      const p = odds.value;
+      const option = {
+        name,
+        inputs: program.inputs.map((i) => i.name),
+        group,
+        p,
+        effect: program.force
+          ? "Guaranteed " + program.force
+          : "Any eligible tier",
+        verified: odds.kind === "Verified" || odds.kind === "Guaranteed",
+      };
+      list.push(option);
+      // Transmutation leaves one Magic roll. An Essence may recover every miss
+      // only when none of those rolls conflicts with its target or changes tags.
+      if (
+        supportsTechniques(view, "essence@1") &&
+        program.to === "Magic" &&
+        program.from === "Normal" &&
+        p !== 1
+      ) {
+        for (const e of upgrades(input, view.blocked)) {
+          if (
+            !e.targets.includes(group) ||
+            pool.rows.some(
+              (t) =>
+                t.group !== group &&
+                (e.targets.includes(t.group) || t.adds.length),
             )
-              continue;
-            list.push({
-              ...option,
-              effect: "Miss → " + e.name + " · " + e.effect,
-              recovery: e.name,
-            });
-          }
+          )
+            continue;
+          list.push({
+            ...option,
+            effect: "Miss → " + e.name + " · " + e.effect,
+            recovery: e.name,
+          });
         }
       }
     }
   }
-  return list;
+  return list.filter(
+    (p) =>
+      ![...(p.inputs ?? [p.name]), ...(p.recovery ? [p.recovery] : [])].some(
+        (n) => excluded(view, n),
+      ),
+  );
 }
 export function outcomeTree(
   plan: Plan,

@@ -1,9 +1,10 @@
 import { alternativeReason } from "./craftTargets";
 import type { View } from "./actionPools";
-import { library, matchRecipes } from "./recipes";
+import { availableRecipes, matchRecipes } from "./recipes";
 import { price, type Advice } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 export type Context = {
+  routePin?: string | null;
   comparison?: import("./comparables").Comparison | undefined;
   saleUncertain?: boolean;
   scanId: number;
@@ -27,6 +28,7 @@ export function rankNext(
   released: boolean[] = [],
 ) {
   const input = view.input;
+  const library = availableRecipes(view.unavailable, view.recipes);
   const rolls =
     input?.installed.map((t, i) => {
       const text = input.original[i] ?? t.name;
@@ -34,9 +36,14 @@ export function rankNext(
         ? "Expendable by choice"
         : c.signals.includes(normalized(text))
           ? "Valuable candidate · same roll in a reviewed ask"
-          : input.category === "Boots" &&
-              t.group === "MovementVelocity" &&
-              (input.rolled[i]?.[0] ?? 0) >= 25
+          : t.group === "MovementVelocity" &&
+              library.some(
+                (r) =>
+                  !r.reason &&
+                  r.category === input.category &&
+                  r.speed &&
+                  (input.rolled[i]?.[0] ?? 0) >= r.speed,
+              )
             ? "Valuable · speed target"
             : input.grades?.[i]?.tier === 1
               ? "Valuable candidate · top tier"
@@ -45,16 +52,17 @@ export function rankNext(
     }) ?? [];
   const all = rolls.map((_, i) => i);
   const seen = new Set<string>();
+
   const options = matchRecipes(view, advice)
     .flatMap((m) => {
       const recipe = library.find((r) => r.id === m.id)!;
       return m.options.map((row) => {
         const permanent = recipe.guard === "mark";
-        const chosen = permanent && m.id !== "R-UPGRADE-FORGEMARK-LEVELING";
+        const chosen = permanent && recipe.mark !== "upgrade";
         const targets = all.filter(
           (i) =>
             !input?.grades?.[i]?.marked &&
-            (m.id !== "R-BLOODMARK-EXCLUSIVE" ||
+            (recipe.mark !== "suffix" ||
               input?.installed[i]?.side === "Suffix"),
         );
         const risk = chosen
@@ -80,18 +88,26 @@ export function rankNext(
             : row.kind === "Quality"
               ? "Replaces other quality."
               : row.caution;
-        const hybrid = alternativeReason(row.name, advice.alternatives);
-        const reason = hybrid
-          ? hybrid
-          : blocked
-            ? "Protected rolls at risk"
-            : row.cost === null
-              ? price(row)
-              : c.budget === null
-                ? "Unknown remaining budget"
-                : row.cost > c.budget
-                  ? "Over budget"
-                  : "";
+        const hybrid = alternativeReason(row.inputs, advice.alternatives);
+        const preference = view.goals?.preferred.find((p) =>
+          p.id
+            ? p.id === row.actionId
+            : row.inputs.length === 1 && row.inputs[0]?.name === p.inputs[0],
+        );
+        const reason =
+          view.goals?.personal && !preference
+            ? "Outside personal target"
+            : hybrid
+              ? hybrid
+              : blocked
+                ? "Protected rolls at risk"
+                : row.cost === null
+                  ? price(row)
+                  : c.budget === null
+                    ? "Unknown remaining budget"
+                    : row.cost > c.budget
+                      ? "Over budget"
+                      : "";
         const priority = hybrid
           ? 10
           : permanent
@@ -100,30 +116,59 @@ export function rankNext(
               ? 8
               : row.kind === "Quality"
                 ? 7
-                : recipe.category || recipe.base || recipe.required
-                  ? 0
-                  : m.id === "R-OPEN-ALCH-JUNK-BASE"
-                    ? 6
-                    : m.id === "R-ESSENCE-MAGIC-TO-RARE"
-                      ? 4
-                      : row.inputs.length > 1
-                        ? 5
-                        : 2;
-        return { recipe, row, warning, reason, priority };
+                : (recipe.priority ??
+                  (recipe.category || recipe.base || recipe.required
+                    ? 0
+                    : row.inputs.length > 1
+                      ? 5
+                      : 2));
+        const key = JSON.stringify([
+          recipe.id,
+          recipe.revision,
+          m.step,
+          row.actionId,
+          ...row.inputs.map((i) => i.id),
+        ]);
+        return {
+          key,
+          recipe,
+          row,
+          warning,
+          reason,
+          priority,
+          preference: preference?.weight ?? 0,
+        };
       });
     })
+    .filter((o) => !c.routePin || o.key === c.routePin)
     .sort(
       (a, b) =>
         Number(!!a.reason) - Number(!!b.reason) ||
         Number(a.row.stale || !!a.row.warning) -
           Number(b.row.stale || !!b.row.warning) ||
+        b.preference - a.preference ||
         a.priority - b.priority ||
         (a.row.cost ?? Infinity) - (b.row.cost ?? Infinity),
     )
-    .filter((o) => !seen.has(o.row.name) && seen.add(o.row.name));
+    .filter(
+      (o) =>
+        !seen.has(
+          JSON.stringify([o.row.actionId, ...o.row.inputs.map((i) => i.id)]),
+        ) &&
+        seen.add(
+          JSON.stringify([o.row.actionId, ...o.row.inputs.map((i) => i.id)]),
+        ),
+    );
   const money = new PriceDisplay(advice.rows[0]?.display);
   const stop =
+    view.goals?.reason ||
     c.block ||
+    (c.routePin && view.preview
+      ? "Confirm the league and patch before using this route."
+      : "") ||
+    (c.routePin && !options.length
+      ? "Pinned route unavailable. Unpin to compare alternatives."
+      : "") ||
     (c.saleUncertain ? "Recheck the Divine exchange rate." : "") ||
     (c.sale !== null && c.sale >= c.trade
       ? "sell-now estimate " +
@@ -188,11 +233,9 @@ export function quickCheck(
   const eligible = options.filter(
     (o) => !o.reason && !o.row.stale && !o.row.warning && o.row.cost !== null,
   );
-  const essence = eligible.find(
-    (o) => o.row.kind === "Guaranteed" && o.row.name.includes("Essence of "),
-  );
-  const regal = eligible.find((o) => o.row.name === "Regal Orb");
-  const option = essence ?? regal;
+  const option = eligible
+    .filter((o) => o.recipe.quick)
+    .sort((a, b) => a.recipe.quick! - b.recipe.quick!)[0];
   if (!option) return;
   const money = new PriceDisplay(a.display);
   return (

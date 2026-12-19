@@ -1,11 +1,7 @@
 import type { Guidance } from "./strategies";
 import type { Notice } from "./discovery";
 import type { Summary } from "./catalogue";
-const supportedClasses = new Set(
-  "Helmets|Body Armours|Gloves|Boots|Shields|Bucklers|Foci|Quivers|Belts|Rings|Amulets|Bows|Crossbows|Quarterstaves|Staves|Wands|Sceptres|Spears|Flails|Daggers|Claws|One Hand Maces|Two Hand Maces|One Hand Swords|Two Hand Swords|One Hand Axes|Two Hand Axes|Talismans|Jewels|Life Flasks|Mana Flasks|Charms|Waystones|Traps".split(
-    "|",
-  ),
-);
+import { supportedClasses, baseKey, type Acquisition } from "./identities";
 type Modifier = {
   instance: number;
   text: string;
@@ -14,7 +10,7 @@ type Modifier = {
   values: number[];
   evidence: string | null;
 };
-export function parseItem(input: string) {
+export function parseItem(input: string, index?: Acquisition) {
   const invalid = { status: "Invalid" } as const;
   const unsupported = { status: "Unsupported" } as const;
   if (!input.trim() || input.length > 32768 || input.includes("\0"))
@@ -29,18 +25,22 @@ export function parseItem(input: string) {
     return /[:：]/.test(first) && /[:：]/.test(second)
       ? ({ status: "Language" } as const)
       : invalid;
-  const category = first.slice(12);
+  const token = first.slice(12);
+  const record = index?.classes.get(token);
+  const category = record?.name ?? token;
   const rarity = second.match(/^Rarity: (.+)$/)?.[1];
+  const custom = record?.states?.find((s) => s.rarity === rarity);
+  const named = custom?.named ?? rarity === "Rare";
   if (!rarity || !name || name === "--------") return invalid;
   if (
-    !supportedClasses.has(category) ||
-    !["Normal", "Magic", "Rare"].includes(rarity) ||
+    (index ? !record : !supportedClasses.has(category)) ||
+    (!custom && !["Normal", "Magic", "Rare"].includes(rarity)) ||
     lines.some((l) => /^(?:Twice )?Corrupted$/.test(l))
   )
     return unsupported;
   if (
-    lines[rarity === "Rare" ? 4 : 3] !== "--------" ||
-    (rarity === "Rare" && (!other || other === "--------"))
+    lines[named ? 4 : 3] !== "--------" ||
+    (named && (!other || other === "--------"))
   )
     return invalid;
   const levelIndex = lines.findIndex((l) => /^Item Level: \d+$/.test(l));
@@ -56,7 +56,7 @@ export function parseItem(input: string) {
     requirements: string[] = [],
     restrictions: string[] = [],
     mods: Modifier[] = [];
-  let base = rarity === "Rare" ? other : name;
+  let base = named ? other : name;
   let header = 0;
   let awaitingStat = false;
   let evidence: string | null = null;
@@ -66,7 +66,7 @@ export function parseItem(input: string) {
   let requires = false;
   let league: string | undefined, patch: string | undefined;
   for (const [i, line] of lines.entries()) {
-    if (i < (rarity === "Rare" ? 4 : 3) || !line || i === levelIndex) continue;
+    if (i < (named ? 4 : 3) || !line || i === levelIndex) continue;
     if (line.startsWith("League: ")) {
       league = line.slice(8).trim();
       continue;
@@ -134,6 +134,11 @@ export function parseItem(input: string) {
       }
       tier = Number(line.match(/Tier: (\d+)/)?.[1]) || null;
       const affix = line.match(/"([^"]+)"/)?.[1];
+      if (affix && index?.modifiers.has(affix))
+        evidence = line.replace(
+          '"' + affix + '"',
+          () => '"' + index.modifiers.get(affix)! + '"',
+        );
       if (affix && type === "Prefix" && base.startsWith(affix + " ")) {
         base = base.slice(affix.length + 1);
         hasAffix = true;
@@ -167,6 +172,10 @@ export function parseItem(input: string) {
   }
   if (awaitingStat) return invalid;
   const unresolved = rarity === "Magic" && !hasAffix;
+  const printed = base.replace(/^Superior /, "");
+  const resolved = unresolved
+    ? undefined
+    : index?.bases.get(baseKey(category, printed));
   return {
     status: "Item" as const,
     itemText: input.trim(),
@@ -175,7 +184,21 @@ export function parseItem(input: string) {
     category,
     rarity,
     name,
-    base: unresolved ? null : base.replace(/^Superior /, ""),
+    ...(record
+      ? {
+          classId: record.id,
+          rareSlots: record.rareSlots,
+          ...(record.states ? { states: record.states } : {}),
+        }
+      : {}),
+    ...(resolved
+      ? {
+          baseId: resolved.id,
+          baseLabel: resolved.label,
+          identityName: named ? name : name.replace(printed, resolved.name),
+        }
+      : {}),
+    base: unresolved ? null : (resolved?.name ?? printed),
     level,
     properties,
     requirements,

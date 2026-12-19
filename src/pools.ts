@@ -1,3 +1,6 @@
+import { container, layout } from "./identities";
+import { capacity } from "./identities";
+import { release } from "./gameContext";
 import { catalogue, type Side } from "./definitions";
 import type { Equipment } from "./crafting";
 
@@ -32,6 +35,7 @@ export function weight(w: Weight) {
   }
 }
 export type Tier = {
+  label?: string;
   id: string;
   side: Side;
   name: string;
@@ -44,6 +48,9 @@ export type Tier = {
   bounds: [number, number][];
   weight: Weight;
 };
+export function zeroWeight(t: Tier) {
+  return t.weight.kind === "confirmed" && t.weight.value === 0;
+}
 export type Pool = {
   activated?: true;
   patch: string;
@@ -56,7 +63,7 @@ export type Pool = {
   mods: Tier[];
 };
 export const reference: Pool = {
-  patch: "1.0",
+  patch: release.patch,
   league: null,
   revision: "boots-2",
   source: "Path of Building 732031fad4a21147c6f15c3d18cb553a32c1d537",
@@ -154,6 +161,9 @@ export function fits(t: Tier, lines: Equipment["mods"]) {
   );
 }
 type RollInput = Scope & {
+  quality?: number;
+  rareSlots?: number;
+  states?: import("./identities").ItemState[];
   base: string;
   category: string;
   level: number;
@@ -229,8 +239,8 @@ export function resolvePool(
     return stop("Modification restricted or item unidentified.");
   if (conflict) return stop("Conflicting modifier evidence.");
   const occupied = new Set<string>();
-  const max = item.rarity === "Magic" ? 1 : item.category === "Jewels" ? 2 : 3;
-  const left = { Prefix: max, Suffix: max };
+  const max = capacity(item, item.rarity === "Normal" ? "Rare" : item.rarity);
+  const left = { ...max };
   const groups = new Map<number, Equipment["mods"]>();
   for (const mod of item.mods) {
     if (["Implicit", "Enchant", "Rune"].includes(mod.type ?? "")) continue;
@@ -262,7 +272,7 @@ export function resolvePool(
     const mod = found[0]!;
     if (
       occupied.has(mod.group) ||
-      --left[mod.side] < 0 ||
+      (!container(item, item.rarity, mod.group) && --left[mod.side] < 0) ||
       mod.level > item.level
     )
       return stop("Conflicting evidence · " + name);
@@ -270,6 +280,8 @@ export function resolvePool(
     occupied.add(mod.group);
     for (const tag of mod.adds) tags.add(tag);
   }
+  if (!layout(item, item.rarity, occupied))
+    return stop("Conflicting container evidence.");
   for (const mod of installed) {
     const others = new Set(matches[0]!.tags);
     for (const other of installed)
@@ -298,9 +310,10 @@ export function resolvePool(
     .filter(
       (m) =>
         m.level <= item.level &&
-        left[m.side] > 0 &&
+        (container(item, item.rarity, m.group) || left[m.side] > 0) &&
+        layout(item, item.rarity, [...occupied, m.group]) &&
         !occupied.has(m.group) &&
-        !(m.weight.kind === "confirmed" && m.weight.value === 0),
+        !zeroWeight(m),
     )
     .sort(
       (a, b) =>
@@ -311,13 +324,23 @@ export function resolvePool(
   return {
     ...details,
     input: {
+      quality: Number(
+        item.properties
+          .find((p) => /^Quality/i.test(p))
+          ?.match(/(\d+)%/)?.[1] ?? 0,
+      ),
       base: matches[0]!.name,
       category: item.category,
+      ...(item.states ? { states: item.states } : {}),
+      ...(item.rareSlots ? { rareSlots: item.rareSlots } : {}),
       level: item.level,
       rarity: item.rarity,
       patch,
       league,
-      occupied: { Prefix: max - left.Prefix, Suffix: max - left.Suffix },
+      occupied: {
+        Prefix: max.Prefix - left.Prefix,
+        Suffix: max.Suffix - left.Suffix,
+      },
       tiers,
       installed,
       baseTags: matches[0]!.tags,

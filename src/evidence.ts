@@ -1,4 +1,5 @@
-import { versions } from "./poolStorage";
+import { slots } from "./identities";
+import { reviewedSource, isActivated } from "./poolTrust";
 import { createHash } from "node:crypto";
 import { parseItem } from "./parser";
 import {
@@ -42,36 +43,8 @@ const ranks = new Map([
   ["Gazelle's", 3],
   ["of the Walrus", 4],
 ]);
-// Pools are immutable snapshots. Hash each loaded object once, never infer a
-// display rank from a modifier ID or from the number of eligible tiers.
-const fingerprints = new WeakMap<Pool, string>();
-function fingerprint(book: Pool) {
-  let digest = fingerprints.get(book);
-  if (!digest) {
-    digest = hash({ bases: book.bases, mods: book.mods });
-    fingerprints.set(book, digest);
-  }
-  return digest;
-}
 function reviewed(book: Pool) {
-  if (book.league !== null || !book.reuse || !book.checked) return false;
-  if (book.revision === reference.revision)
-    return (
-      book.patch === reference.patch &&
-      book.source === reference.source &&
-      fingerprint(book) === fingerprint(reference)
-    );
-  const pin = versions.find(([patch]) => patch === book.patch);
-
-  const source =
-    "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/" +
-    book.revision +
-    "/src/Data";
-  return (
-    book.source === source &&
-    /^[a-f0-9]{40}$/.test(book.revision) &&
-    (book.activated || (!!pin && fingerprint(book) === pin[2]))
-  );
+  return isActivated(book) || reviewedSource(book);
 }
 function invalidRange(lines: Item["mods"]) {
   for (const line of lines)
@@ -207,7 +180,7 @@ export function evaluateEvidence(
           ? "T" + rank + " confirmed"
           : "T" + first.tier + " observed");
   }
-  const max = item.rarity === "Magic" ? 1 : item.category === "Jewels" ? 2 : 3;
+  const max = item.rarity === "Magic" ? 1 : slots(item);
   for (const [c, t] of matched) {
     const others = [...matched]
       .filter(([other]) => other !== c)

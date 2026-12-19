@@ -176,6 +176,8 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
         "PRAGMA user_version=1; CREATE TABLE asks(id INTEGER PRIMARY KEY,payload TEXT NOT NULL)",
       );
       const insert = db.prepare("INSERT INTO asks(payload) VALUES (?)");
+      // Seed a single fixture without 206 separate disk commits.
+
       db.exec("BEGIN");
       for (let i = 0; i < 206; i++) {
         const extra = i >= 3 && i < 6;
@@ -186,7 +188,13 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
               league: "L",
               at: 100,
               rates: [
-                { name: "Divine Orb", price: 10, currency: "Ex", at: 90 },
+                {
+                  name: "Divine Orb",
+                  currency: "Ex",
+                  source: "manual",
+                  at: 90,
+                  price: 10,
+                },
               ],
             },
             name: "Name " + i,
@@ -212,6 +220,9 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
     expect(result?.current?.median).toBe(20);
     expect(result?.added["+#% to cold resistance"]?.median).toBe(50);
     expect(localAsks(file, item, scope, 99)?.current).toBeNull();
+    expect(
+      localAsks(file, item, { ...scope, league: "other" }, 200)?.current,
+    ).toBeNull();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -242,7 +253,15 @@ it("uses frozen asks, separates weaker rolls and checks distinct later asks", ()
       context: {
         ...scope,
         at,
-        rates: [{ name: "Divine Orb", price: 10, currency: "Ex", at }],
+        rates: [
+          {
+            name: "Divine Orb",
+            price: 10,
+            currency: "Ex",
+            source: "manual",
+            at,
+          },
+        ],
       },
     } as unknown as Evidence;
   };

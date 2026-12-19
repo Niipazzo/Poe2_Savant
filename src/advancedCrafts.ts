@@ -1,3 +1,4 @@
+import { exchangeAmount } from "./conversion";
 import { PriceDisplay } from "./priceDisplay";
 import type { Tier } from "./pools";
 import { bloodvials, bones, direction, sides } from "./resources";
@@ -38,28 +39,30 @@ export function boneOptions(
   installed: Tier[],
   estimate: Estimate,
   format: (q: ReturnType<typeof quote>) => string,
+  echoAvailable = true,
 ): Offer[] {
   const bone = bones.find((b) => b.classes.split("|").includes(category));
   if (!bone) return [];
   const available = sides.filter((side) => open[side] > 0);
   const full = !available.length;
-  const echo = estimate(["Omen of Abyssal Echoes"]);
-  const reveal =
-    "At the Well of Souls choose one of three. Optional Abyssal Echoes before revealing allows one reroll (extra " +
-    format(echo) +
-    "). Rescan after choosing.";
+  const echo = echoAvailable && estimate(["Omen of Abyssal Echoes"]);
+  const reveal = !echo
+    ? "Choose at the Well of Souls and rescan."
+    : "At the Well of Souls choose one of three. Optional Abyssal Echoes before revealing allows one reroll (extra " +
+      format(echo) +
+      "). Rescan after choosing.";
   const options: string[][] = [[bone.name]];
   if (available.length === 2)
     for (const side of available)
       options.push([bone.name, "Omen of " + direction(side) + " Necromancy"]);
-  return options.map((names) => ({
+  return options.map((names, index) => ({
     ...estimate(names),
     name: names.join(" + "),
     kind: full ? "Removal" : "Random",
     effect: full
       ? "Full gear · lose a random modifier before desecrating"
       : names.length === 2
-        ? "Reserve a " + (names[1]!.includes("Sinistral") ? "prefix" : "suffix")
+        ? "Reserve a " + available[index - 1]!.toLowerCase()
         : available.length === 1
           ? "Only a " + available[0]!.toLowerCase() + " is open · skip the omen"
           : "Reserve a random open side",
@@ -74,15 +77,11 @@ export function boneOptions(
 
 export function compareDouble(row: Offer) {
   const [orb, omen] = row.inputs;
-  if (
-    !orb ||
-    omen?.name !== "Omen of Greater Exaltation" ||
-    row.inputs.length !== 2 ||
-    !orb.name.endsWith("Exalted Orb")
-  )
-    return;
+  if (!orb || !omen || row.inputs.length !== 2) return;
   row.detail += " Two separate uses let you stop after the first roll.";
   if (orb.price === null || omen.price === null) return;
+  const twice = exchangeAmount(2, orb.price);
+  if (twice === null) return;
   const delta = orb.price - omen.price;
   const amount = Math.abs(delta);
   const display = new PriceDisplay(row.display);
@@ -90,7 +89,7 @@ export function compareDouble(row: Offer) {
     " " +
     (row.warning || row.stale ? "Estimate · " : "") +
     "Two separately · " +
-    display.format(2 * orb.price) +
+    display.format(twice) +
     " · " +
     (!amount
       ? "same rounded price"

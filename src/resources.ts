@@ -24,11 +24,10 @@ const families: Record<string, string> = {
   Opulence: "Rarity",
   Command: "Ally",
 };
-for (const { name } of essences) {
-  const [tier, family] = name.split("Essence of ");
-  const key = families[family!];
+for (const { name, grade: tier, family } of essences) {
+  const key = families[family];
   if (!key) throw Error("Unknown essence family");
-  resourceNames.set(base + "Currency" + tier!.trim() + "Essence" + key, name);
+  resourceNames.set(base + "Currency" + tier + "Essence" + key, name);
 }
 export const catalysts = Object.entries({
   Life: "Flesh",

@@ -1,6 +1,9 @@
+import { legacyUnits } from "./currencyDefaults";
+import { exchangeAmount } from "./conversion";
+export const divineName = legacyUnits.Div;
 export const ids: Record<string, string> = {
-  ModValues: "Divine Orb",
-  RerollRare: "Chaos Orb",
+  ModValues: divineName,
+  RerollRare: legacyUnits.Chaos,
   EssenceLife: "Essence of the Body",
   GreaterEssenceLife: "Greater Essence of the Body",
   UpgradeToRare: "Orb of Alchemy",
@@ -16,8 +19,8 @@ for (const [key, name] of Object.entries({
   UpgradeToMagic: "Orb of Transmutation",
   AddModToMagic: "Orb of Augmentation",
   UpgradeMagicToRare: "Regal Orb",
-  AddModToRare: "Exalted Orb",
-  RerollRare: "Chaos Orb",
+  AddModToRare: legacyUnits.Ex,
+  RerollRare: legacyUnits.Chaos,
 })) {
   ids[key] = name;
   ids[key + "2"] = "Greater " + name;
@@ -54,23 +57,35 @@ Object.assign(ids, {
   IncursionMutateCorruptionEnchantJewel: "Yugul's Orb of Sacrifice",
   UpgradeMagicToRareShard: "Regal Shard",
 });
-export const materials = Object.values(ids).filter((n) => n !== "Exalted Orb");
-export const types = [
+export const materials = Object.values(ids).filter((n) => n !== legacyUnits.Ex);
+export const activeTypes = [
   "As-is",
   "Listing",
   "Sale",
   "Hit",
   "Miss",
   "Checked",
+] as const;
+export const types = [
+  ...activeTypes,
   "BodyLow",
   "BodyHigh",
   "GreaterLow",
   "GreaterHigh",
 ] as const;
+
 export type Valuation = (typeof types)[number];
-export type Unit = "Ex" | "Div";
-export type Scope = { league: string; patch: string; unit: Unit };
+export type Unit = string;
+export type Scope = {
+  league: string;
+  patch: string;
+  unit: Unit;
+  accounting?: string;
+  display?: string;
+};
 export type Pin = {
+  stateKey?: string;
+  comparableKeys?: string[];
   rarity?: string;
   id: string;
   name: string;
@@ -87,10 +102,11 @@ export type Entry =
       confirmAgainst?: string;
       type: Valuation;
       value: string;
-      currency: Unit | "Chaos";
+      currency: Unit;
       note: string;
     };
-export const exchangeLeague = "Conquerors of Wraeclast";
+import { release } from "./gameContext";
+export const exchangeLeague: string = release.league;
 export type RequestMarket =
   | { op: "exchange" }
   | { op: "pin" }
@@ -105,18 +121,22 @@ export function convert(
   to: Unit,
   rate: number | null,
 ) {
-  if (!Number.isFinite(amount) || amount < 0) return null;
-  if (from === to) return amount;
-  if (rate === null || !Number.isFinite(rate) || rate <= 0) return null;
-  const n = from === "Div" ? amount * rate : amount / rate;
-  return Number.isFinite(n) && (n > 0 || amount === 0) ? n : null;
+  if (from === to) return exchangeAmount(amount, 1);
+  if (!isUnit(from) || !isUnit(to)) return null;
+  return from === "Div"
+    ? exchangeAmount(amount, rate)
+    : exchangeAmount(amount, 1, rate);
 }
 export function decimal(text: string) {
   if (!/^(?:\d{1,12}(?:\.\d{1,10})?|\.\d{1,10})$/.test(text.trim()))
     throw Error("Enter a non-negative decimal amount.");
   return Number(text);
 }
-export function parsePrices(raw: string): Price[] {
+export function parsePrices(
+  raw: string,
+  supported: readonly string[] = materials,
+  units?: Record<string, string>,
+): Price[] {
   if (raw.length > 8192 || !raw.trim())
     throw Error("Paste up to 8,192 characters.");
   const seen = new Set<string>();
@@ -126,26 +146,33 @@ export function parsePrices(raw: string): Price[] {
     .map((line, i) => {
       const parts = line.split(/[,\t]/).map((s) => s.trim());
       const [key, amount = "", unit] = parts;
-      const name = materials.find(
+      const name = supported.find(
         (m) => m.toLowerCase() === key?.toLowerCase(),
       );
       const currency =
-        unit?.toLowerCase() === "div"
+        (unit && units
+          ? Object.entries(units).find(([key, value]) =>
+              [key, value].some((x) => x.toLowerCase() === unit.toLowerCase()),
+            )?.[0]
+          : undefined) ??
+        (unit?.toLowerCase() === "div"
           ? "Div"
           : unit?.toLowerCase() === "ex"
             ? "Ex"
-            : null;
+            : null);
       if (
         parts.length !== 3 ||
         !name ||
         !currency ||
         seen.has(name) ||
-        (name === "Divine Orb" && currency !== "Ex")
+        (!units && name === legacyUnits.Div && currency !== "Ex")
       )
         throw Error(
           "Row " +
             (i + 1) +
-            " needs a unique supported name, price and Ex or Div. Quote Divine Orb in Ex.",
+            (units
+              ? " needs a unique supported name, price and registered unit."
+              : " needs a unique supported name, price and Ex or Div. Quote Divine Orb in Ex."),
         );
       seen.add(name);
       let price = 0;
@@ -164,7 +191,7 @@ const displayRate = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-export function currencyPrice(n: number | null, unit: Unit | "Chaos") {
+export function currencyPrice(n: number | null, unit: Unit) {
   if (n === null) return "Rate missing";
   return (n > 0 && n < 0.005 ? "<0.01" : displayRate.format(n)) + " " + unit;
 }

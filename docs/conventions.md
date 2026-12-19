@@ -37,6 +37,13 @@ For unresolved decisions, stop the affected work and report the options. Do the 
 
 ## Project rules
 
+- Apply [ADR 0006](adr/0006-framework-v1.md) to all new work. Review for named content in engines, duplicate rules, stale scope and unverified evidence. Require a data-only change test for each migrated content type.
+- Apply [ADR 0007](adr/0007-framework-v2.md) to framework and client changes. Verify headless behavior, one source of decisions, stable identities and scope. Check the [v2 exit criteria](quality.md#framework-v2).
+- Apply [ADR 0008](adr/0008-framework-v3.md). Require data-only content tests, one interpretation of item changes, scoped financial evidence and decisions returned by the framework. Check [v3 exit criteria](quality.md#framework-v3).
+- Apply [ADR 0009](adr/0009-framework-v4.md). Review capability compatibility, shared transitions, evidence quality and client independence against the [v4 checks](quality.md#framework-v4).
+- Apply [ADR 0010](adr/0010-application-v1.md) to desktop replacement work. Require public contracts, validated IPC, manual acquisition and preserved user data. Check [Application v1 criteria](quality.md#application-v1).
+- Target application-v2 for [Application v2](application-v2.md). Apply [ADR 0011](adr/0011-application-v2.md) and [phase checks](quality.md#application-v2). Require the external public consumer in #138 before new screens. Preserve application-v1 and framework-v4 as references. Keep master promotion separate.
+
 - For routine choices above 90% confidence, take the recommended option and mark it Self-approved with a reason. Surface lower-confidence questions for a decision. Explicit approval gates remain in force.
 - Work test-first to make valuation and risk rules independently checkable.
-- Use GitHub Issues and target master. Automated delivery may merge eligible changes subject to approvals and required checks.
+- Use GitHub Issues. Outside Application v2, Application v1 and the framework milestones, target master. Automated delivery may merge eligible changes subject to approvals and required checks.

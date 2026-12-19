@@ -1,5 +1,15 @@
 # PoE2 Savant documentation
 
+- [Application v2 priority and backlog](application-v2.md) · [API rules](adr/0011-application-v2.md) · [Exit checks](quality.md#application-v2)
+- [Application v1 baseline](application-v1.md), [migration inventory and verification](application-v1-transition.md) and [binding rules](adr/0010-application-v1.md)
+- [Framework v4 baseline](framework-v4.md) and [binding rules](adr/0009-framework-v4.md)
+- [Framework v4 Windows verification and limits](framework-v4-transition.md)
+- [Framework v3 baseline](framework-v3.md) and [binding rules](adr/0008-framework-v3.md)
+- [Framework v3 Windows replay and financial results](framework-v3-transition.md)
+- [Framework v2 baseline](framework-v2.md)
+- [Framework ownership and client rules](adr/0007-framework-v2.md)
+- [Framework v1 baseline](framework-v1.md) and [current game rules](adr/0006-framework-v1.md)
+
 - [Technology decision](adr/0001-tech-selection.md)
 - [Local persistence and recovery](adr/0002-local-persistence.md)
 - [SQLite persistence and backups](adr/0003-sqlite.md)

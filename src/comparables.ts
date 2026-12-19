@@ -1,3 +1,4 @@
+import { capturedAmount } from "./captureRates";
 import { reviewState, type Evidence } from "./capture";
 import type { Equipment } from "./crafting";
 const canon = (s: string) =>
@@ -35,32 +36,6 @@ type Sample = {
   shown: number | null;
 };
 const day = 86400000;
-function frozenRate(row: Evidence) {
-  if (row.unit === "Exalted") return 1;
-  const name =
-    (
-      {
-        Alchemy: "Orb of Alchemy",
-        Annulment: "Orb of Annulment",
-        Mirror: "Mirror of Kalandra",
-      } as Record<string, string>
-    )[row.unit] ?? row.unit + " Orb";
-  const lookup = (key: string) =>
-    row.context.rates?.find(
-      (r) =>
-        r.name === key &&
-        !/stale/i.test(r.source) &&
-        r.at <= row.context.at &&
-        row.context.at - r.at < day &&
-        r.price > 0,
-    );
-  const rate = lookup(name);
-  if (rate?.currency === "Ex") return rate.price;
-  const div = lookup("Divine Orb");
-  if (rate?.currency === "Div" && div?.currency === "Ex")
-    return rate.price * div.price;
-  return undefined;
-}
 export type Comparison = {
   nearby: Band | null;
   previous: Band | null;
@@ -70,7 +45,7 @@ export type Comparison = {
 };
 export function compareAsks(
   item: Equipment,
-  scope: { league: string; patch: string },
+  scope: { league: string; patch: string; accounting?: string },
   rows: Evidence[],
   now: number,
 ): Comparison {
@@ -118,14 +93,9 @@ export function compareAsks(
       row.mods.length > item.mods.length + 2
     )
       continue;
-    const rate = frozenRate(row);
-    if (
-      !rate ||
-      rate <= 0 ||
-      !Number.isFinite(rate * row.amount) ||
-      row.amount <= 0
-    )
-      continue;
+    const price = capturedAmount(ctx, row.amount, row.unit, scope.accounting);
+    if (price === null || price <= 0) continue;
+
     const rest = row.mods.map((m, i) => ({
       line: canon(m),
       tier: Number(row.tiers[i]?.slice(1)),
@@ -188,7 +158,7 @@ export function compareAsks(
     ]);
     if (!bucket.has(fingerprint) || bucket.get(fingerprint)!.at < ctx.at)
       bucket.set(fingerprint, {
-        price: rate * row.amount,
+        price,
         at: ctx.at,
         amount: row.amount,
         unit: row.unit,
@@ -208,10 +178,10 @@ export function compareAsks(
       low,
       high,
       count,
-      median:
-        (values[Math.floor(count / 2)]!.price +
-          values[Math.floor((count - 1) / 2)]!.price) /
-        2,
+      median: midpoint(
+        values[Math.floor(count / 2)]!.price,
+        values[Math.floor((count - 1) / 2)]!.price,
+      ),
       oldest: Math.min(...values.map((v) => v.at)),
       wide: high > low * 2,
       examples: [...values]
@@ -246,4 +216,8 @@ export function compareAsks(
       };
   }
   return out;
+}
+
+function midpoint(a: number, b: number) {
+  return b + (a - b) / 2;
 }

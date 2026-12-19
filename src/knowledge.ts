@@ -1,0 +1,640 @@
+import { selection } from "./release";
+import {
+  interactionSchema,
+  archetypeSchema,
+  buildSchema,
+  dependencies,
+  supported,
+  isBuildFact,
+  resolveBuilds,
+} from "./buildKnowledge";
+import {
+  recipeSchema,
+  strategySchema,
+  routeSeed,
+  checkStrategy,
+  compileRecipe,
+} from "./routeData";
+import { resourceNames } from "./resources";
+import {
+  compileAction,
+  defaults,
+  operations,
+  type OperationRegistry,
+  type Program,
+} from "./actionPrograms";
+import { z } from "zod";
+import type { catalogue } from "./definitions";
+import { release } from "./gameContext";
+import type { Pool } from "./pools";
+
+const text = z.string().trim().min(1).max(1024);
+const strings = z.array(text);
+const ranges = z.array(
+  z.tuple([z.number(), z.number()]).refine(([lo, hi]) => lo <= hi),
+);
+import {
+  techniqueContracts,
+  validateContainers,
+  supportedClasses,
+  baseKey,
+  type Acquisition,
+  type CurrencyRef,
+} from "./identities";
+const common = { id: text, requires: strings };
+const modifier = {
+  name: text,
+  group: text,
+  side: z.enum(["Prefix", "Suffix"]),
+  level: z.int().positive(),
+  tags: strings,
+};
+const definition = z
+  .strictObject({
+    ...modifier,
+    classes: strings.min(1),
+    pattern: text,
+    ranges,
+    requiresArmour: z.boolean().optional(),
+  })
+  .refine((m) => m.pattern.split("#").length === m.ranges.length + 1);
+const tier = z.strictObject({
+  ...modifier,
+  id: text,
+  adds: strings,
+  rules: z.array(z.tuple([text, z.boolean()])).min(1),
+  lines: strings.min(1),
+  bounds: ranges,
+  weight: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("unknown") }),
+    z.strictObject({
+      kind: z.literal("confirmed"),
+      value: z.number().nonnegative(),
+    }),
+  ]),
+});
+
+const entity = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...common,
+    kind: z.literal("class"),
+    name: text,
+    label: text.optional(),
+    grammar: z.literal("equipment"),
+    techniques: z
+      .array(z.enum(techniqueContracts))
+      .refine((v) => new Set(v).size === v.length)
+      .optional(),
+    states: z
+      .array(
+        z.strictObject({
+          rarity: text,
+          Prefix: z.int().min(0).max(12),
+          Suffix: z.int().min(0).max(12),
+          containers: z
+            .array(
+              z.strictObject({
+                id: text,
+                groups: strings.min(1),
+                limit: z.int().min(1).max(12),
+                requires: text.optional(),
+              }),
+            )
+            .max(32)
+            .optional(),
+          named: z.boolean(),
+          transitions: strings,
+        }),
+      )
+      .max(32)
+      .optional(),
+    rareSlots: z.union([z.literal(2), z.literal(3)]),
+  }),
+  interactionSchema,
+  archetypeSchema,
+  buildSchema,
+  recipeSchema,
+  strategySchema,
+  z.strictObject({
+    ...common,
+    kind: z.literal("action"),
+    id: z.string().regex(/^action:[A-Za-z0-9_-]+(:Greater|:Perfect)?$/),
+    name: text,
+    from: text,
+    conditions: z.strictObject({
+      level: z.int().positive(),
+      categories: strings,
+      tags: strings,
+    }),
+    costs: strings.min(1).max(32),
+    coverage: z
+      .strictObject({
+        source: text,
+        ids: strings.min(1),
+        follow: z.strictObject({ tier: text, action: text }).optional(),
+      })
+      .optional(),
+    effects: z
+      .array(
+        z.strictObject({
+          op: text.regex(/^[a-z][a-z0-9._-]*$/i),
+          version: z.int().positive().optional(),
+          value: z.union([text, z.number()]),
+        }),
+      )
+      .min(1)
+      .max(8),
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("base"),
+    label: text.optional(),
+    name: text,
+    category: text,
+    defence: text.optional(),
+    tags: strings,
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("modifier"),
+    label: text.optional(),
+    definition: definition.optional(),
+    tier: tier.optional(),
+  }),
+  z.strictObject({
+    ...common,
+    kind: z.literal("currency"),
+    priority: z.int().optional(),
+    name: text,
+    label: text.optional(),
+  }),
+  z.strictObject({ ...common, kind: z.literal("tag"), name: text }),
+]);
+export type Entity = z.infer<typeof entity>;
+export const facts = z.array(entity);
+export const tagId = (tag: string) => "tag:" + tag;
+export function seed(
+  book: typeof catalogue,
+  pool: Pool,
+  currencies: Map<string, string>,
+): Entity[] {
+  const rows = new Map<string, Entity>();
+  function add(row: Entity) {
+    if (rows.has(row.id)) throw Error("Duplicate seed ID " + row.id);
+    rows.set(row.id, row);
+  }
+  const key = (b: { category: string; name: string }) =>
+    "base:" + b.category + ":" + b.name;
+  for (const b of book.bases)
+    add({
+      kind: "base",
+      id: key(b),
+      requires: [],
+      name: b.name,
+      category: b.category,
+      defence: b.defence,
+      tags: [],
+    });
+  // Legacy exports lack IDs for colliding display names. Preserve their existing unavailable state.
+  const counts = new Map<string, number>();
+  for (const b of pool.bases) counts.set(key(b), (counts.get(key(b)) ?? 0) + 1);
+  for (const b of pool.bases) {
+    const id = key(b);
+    if (counts.get(id) !== 1) continue;
+    const existing = rows.get(id);
+    if (existing?.kind === "base") existing.tags = b.tags;
+    else
+      add({
+        kind: "base",
+        id,
+        requires: [],
+        name: b.name,
+        category: b.category,
+        tags: b.tags,
+      });
+  }
+  const modKey = (m: { group: string; name: string }) =>
+    "mod:" + m.group + ":" + m.name;
+  for (const d of book.mods)
+    add({ kind: "modifier", id: modKey(d), requires: [], definition: d });
+  for (const input of pool.mods) {
+    const t = tier.parse(input);
+    const row = rows.get(modKey(t));
+    if (row?.kind === "modifier" && !row.tier) row.tier = t;
+    else add({ kind: "modifier", id: "tier:" + t.id, requires: [], tier: t });
+  }
+  for (const [id, name] of new Map([...resourceNames, ...currencies]))
+    add({ kind: "currency", id, name, requires: [] });
+  for (const row of rows.values())
+    for (const name of tags(row))
+      if (!rows.has(tagId(name)))
+        add({ kind: "tag", name, id: tagId(name), requires: [] });
+  return withActions(facts.parse([...rows.values()]));
+}
+// Bootstrap snapshots created before actions were a first-class entity.
+export function withActions(rows: Entity[]): Entity[] {
+  if (!rows.some((row) => row.kind === "strategy" || row.kind === "recipe"))
+    rows = [...rows, ...routeSeed()];
+  if (rows.some((row) => row.kind === "action")) return rows;
+  const ids = new Map(
+    rows.flatMap((r) =>
+      r.kind === "currency" ? [[r.name, r.id] as const] : [],
+    ),
+  );
+  return [
+    ...rows,
+    ...defaults.flatMap((row) => {
+      const id = ids.get(row.name);
+      return id
+        ? [{ ...row, kind: "action" as const, requires: [], costs: [id] }]
+        : [];
+    }),
+  ];
+}
+function tags(row: Entity) {
+  if (row.kind === "archetype") return row.slots.flatMap((s) => s.tags);
+  if (row.kind === "action") return row.conditions.tags;
+  if (row.kind === "base") return row.tags;
+  if (row.kind !== "modifier") return [];
+  const t = row.tier;
+  return [
+    ...(row.definition?.tags ?? []),
+    ...(t?.tags ?? []),
+    ...(t?.adds ?? []),
+    ...(t?.rules.map(([tag]) => tag) ?? []),
+  ];
+}
+// Supply class records to pre-identity inventories without changing their signed bytes.
+export function withClasses(rows: Entity[]): Entity[] {
+  const ids = new Set(rows.map((r) => r.id));
+  return [
+    ...rows,
+    ...[...supportedClasses]
+      .filter((name) => !ids.has("class:" + name))
+      .map((name): Entity => ({
+        kind: "class",
+        id: "class:" + name,
+        name,
+        grammar: "equipment",
+        techniques: [...techniqueContracts],
+        rareSlots: name === "Jewels" ? 2 : 3,
+        requires: [],
+      })),
+  ];
+}
+export function resolveKnowledge(
+  rows: Entity[],
+  removed: ReadonlySet<string>,
+  pool: Pool,
+  revision: string,
+  registry: OperationRegistry = operations,
+) {
+  if (!selection.format) rows = withClasses(rows);
+  const acquisition: Acquisition = {
+    modifiers: new Map(),
+    classes: new Map(),
+    bases: new Map(),
+  };
+  const resources = new Map<string, CurrencyRef>();
+  const classes = new Map<string, string>();
+  const classTokens = new Set<string>();
+  for (const c of rows)
+    if (c.kind === "class") {
+      const allowed = new Set<string>();
+      for (const s of c.states ?? []) {
+        validateContainers(s.containers ?? []);
+        if (
+          allowed.has(s.rarity) ||
+          (s.rarity === "Normal"
+            ? s.Prefix + s.Suffix !== 0 || !!s.containers?.length
+            : s.Prefix + s.Suffix === 0 && !s.containers?.length) ||
+          (["Normal", "Magic", "Rare"].includes(s.rarity) &&
+            s.named !== (s.rarity === "Rare"))
+        )
+          throw Error("Invalid state");
+        allowed.add(s.rarity);
+      }
+      for (const s of c.states ?? [])
+        if (
+          s.transitions.some(
+            (t) => !allowed.has(t) && t !== "Magic" && t !== "Rare",
+          )
+        )
+          throw Error("Invalid transition");
+      for (const alias of new Set([c.id, c.name, c.label ?? c.name])) {
+        if (classTokens.has(alias)) throw Error("Duplicate class " + alias);
+        classTokens.add(alias);
+        if (alias === c.id || alias === c.name) classes.set(alias, c.id);
+      }
+    }
+  function classId(key: string) {
+    const id = classes.get(key);
+    if (!id) throw Error("Unknown class " + key);
+    return id;
+  }
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  function canonical(key: string) {
+    const c = byId.get(classId(key));
+    if (c?.kind !== "class") throw Error("Invalid class");
+    return c.name;
+  }
+  rows = rows.map((r): Entity => {
+    switch (r.kind) {
+      case "recipe":
+        return r.category ? { ...r, category: canonical(r.category) } : r;
+      case "base":
+      case "strategy":
+        return { ...r, category: canonical(r.category) };
+      case "modifier":
+        return r.definition
+          ? {
+              ...r,
+              definition: {
+                ...r.definition,
+                classes: r.definition.classes.map(canonical),
+              },
+            }
+          : r;
+      case "action":
+        return {
+          ...r,
+          conditions: {
+            ...r.conditions,
+            categories: r.conditions.categories.map(canonical),
+          },
+        };
+      case "archetype":
+        return {
+          ...r,
+          slots: r.slots.map((s) => ({
+            ...s,
+            category: canonical(s.category),
+          })),
+        };
+      default:
+        return r;
+    }
+  });
+  const index = new Map<string, Entity>(),
+    unique = new Set<string>();
+  function claim(key: string) {
+    if (unique.has(key)) throw Error("Conflicting identity " + key);
+    unique.add(key);
+  }
+  for (const row of rows) {
+    claim("id:" + row.id);
+    index.set(row.id, row);
+    if (row.kind === "tag" && row.id !== tagId(row.name))
+      throw Error("Invalid tag identity");
+    if (row.kind === "base") {
+      if (!row.defence && !row.tags.length) throw Error("Empty base");
+      for (const token of new Set([row.name, row.label ?? row.name])) {
+        const key = baseKey(row.category, token);
+        claim("base:" + key);
+        acquisition.bases.set(key, {
+          id: row.id,
+          name: row.name,
+          label: row.label ?? row.name,
+        });
+      }
+    }
+    if (row.kind === "action") claim("action:" + row.name);
+    if (row.kind === "currency") {
+      const ref = {
+        id: row.id,
+        name: row.name,
+        label: row.label ?? row.name,
+        ...(row.priority !== undefined ? { priority: row.priority } : {}),
+      };
+      for (const key of new Set(
+        [ref.id, ref.name, ref.label].map((t) => t.toLowerCase()),
+      ))
+        claim("currency:" + key);
+      for (const token of new Set([ref.id, ref.name, ref.label])) {
+        resources.set(token, ref);
+      }
+    }
+    if (row.kind === "modifier") {
+      const { tier: t, definition: d } = row;
+      if (!t && !d) throw Error("Empty modifier");
+      const key = t?.name ?? d!.name;
+      for (const token of [key, row.label ?? key]) {
+        const prior = acquisition.modifiers.get(token);
+        if (prior && prior !== key) throw Error("Ambiguous modifier label");
+        acquisition.modifiers.set(token, key);
+      }
+      if (t) claim("tier:" + t.id);
+      if (d) claim("mod:" + d.group + ":" + d.name);
+      if (
+        t &&
+        d &&
+        (t.side !== d.side ||
+          t.name !== d.name ||
+          t.group !== d.group ||
+          t.level !== d.level)
+      )
+        throw Error("Conflicting modifier");
+    }
+  }
+  const disabled = new Set(removed);
+  const retired = new Set(removed),
+    done = new Set<string>(),
+    path = new Set<string>();
+  function visit(id: string) {
+    if (done.has(id)) return;
+    const row = index.get(id);
+    if (!row && removed.has(id)) return;
+    if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
+    path.add(id);
+    if (!supported(row)) disabled.add(id);
+    for (const tag of tags(row))
+      if (index.get(tagId(tag))?.kind !== "tag")
+        throw Error("Missing tag " + tag);
+    for (const ref of [
+      ...row.requires,
+      ...(row.kind === "action" && row.coverage?.follow
+        ? [row.coverage.follow.action]
+        : []),
+      ...(row.kind === "base" || row.kind === "strategy"
+        ? [classId(row.category)]
+        : []),
+      ...dependencies(row),
+      ...(row.kind === "recipe" && row.category ? [classId(row.category)] : []),
+      ...(row.kind === "action" ? row.costs : []),
+      ...tags(row).map(tagId),
+    ]) {
+      visit(ref);
+      if (index.has(ref) && isBuildFact(index.get(ref)!) && !isBuildFact(row))
+        throw Error("Mechanics cannot require build evidence");
+      if (disabled.has(ref)) disabled.add(id);
+      if (retired.has(ref)) retired.add(id);
+    }
+    path.delete(id);
+    done.add(id);
+  }
+  for (const id of index.keys()) visit(id);
+  const actions: Program[] = [];
+  for (const row of rows)
+    if (row.kind === "action") {
+      if (
+        retired.has(row.id) &&
+        row.costs.some((id) => !index.has(id) && removed.has(id))
+      )
+        continue;
+      const follow = row.coverage?.follow;
+      if (follow && !retired.has(row.id)) {
+        const child = index.get(follow.action);
+        if (
+          !row.coverage?.ids.includes(follow.tier) ||
+          child?.kind !== "action" ||
+          !child.coverage ||
+          child.coverage.follow
+        )
+          throw Error("Unsupported recovery chain");
+      }
+      const program = compileAction(
+        row,
+        (id) => {
+          const input = index.get(id);
+          if (input?.kind !== "currency")
+            throw Error("Invalid action cost " + id);
+          return input.name;
+        },
+        registry,
+      );
+      for (const rarity of [program.from, program.to])
+        if (
+          !["Normal", "Magic", "Rare"].includes(rarity) &&
+          !rows.some(
+            (r) =>
+              r.kind === "class" &&
+              (!program.conditions.categories.length ||
+                program.conditions.categories.includes(r.name)) &&
+              r.states?.some((s) => s.rarity === rarity),
+          )
+        )
+          throw Error("Unknown rarity");
+      if (!retired.has(row.id)) actions.push(program);
+    }
+  const book: typeof catalogue = { bases: [], mods: [] };
+  const active: Pool = {
+    ...pool,
+    revision,
+    patch: release.patch,
+    bases: [],
+    mods: [],
+  };
+  const currencies = new Map<string, string>(),
+    blocked = new Set<string>(),
+    blockedBases = new Set<string>();
+  for (const row of rows) {
+    if (retired.has(row.id)) {
+      if (row.kind === "currency") {
+        blocked.add(row.name);
+        if (row.label) blocked.add(row.label);
+      }
+      if (row.kind === "base") blockedBases.add(row.category + ":" + row.name);
+      continue;
+    }
+    if (row.kind === "class")
+      for (const token of [row.name, row.label ?? row.name])
+        acquisition.classes.set(token, {
+          id: row.id,
+          name: row.name,
+          rareSlots: row.rareSlots,
+          techniques: row.techniques ?? [],
+          ...(row.states ? { states: row.states } : {}),
+        });
+    if (row.kind === "currency") currencies.set(row.id, row.name);
+    if (row.kind === "base") {
+      const { name, category, defence, tags } = row;
+      if (defence) book.bases.push({ name, category, defence });
+      if (tags.length) active.bases.push({ name, category, tags });
+    }
+    if (row.kind === "modifier") {
+      if (row.definition) {
+        const { requiresArmour, ...definition } = row.definition;
+        book.mods.push(
+          requiresArmour === undefined
+            ? definition
+            : { ...definition, requiresArmour },
+        );
+      }
+      if (row.tier)
+        active.mods.push(
+          row.label ? { ...row.tier, label: row.label } : row.tier,
+        );
+    }
+  }
+  const knownActions = new Set(
+    rows.filter((r) => r.kind === "action").map((r) => r.id),
+  );
+  const knownInputs = new Set(
+    rows.filter((r) => r.kind === "currency").map((r) => r.id),
+  );
+  for (const id of removed) {
+    knownInputs.add(id);
+    knownActions.add(id);
+  }
+  const programs = new Map(actions.map((a) => [a.id, a]));
+  const strategies = rows.filter((r) => r.kind === "strategy");
+
+  const groups = new Set(
+    rows.flatMap((r) =>
+      r.kind === "modifier"
+        ? [r.tier?.group, r.definition?.group].filter((g): g is string => !!g)
+        : [],
+    ),
+  );
+  const liveGroups = new Set(
+    [...active.mods, ...book.mods].map((m) => m.group),
+  );
+  for (const row of rows)
+    if (row.kind === "class" && !retired.has(row.id))
+      for (const state of row.states ?? [])
+        for (const rule of state.containers ?? [])
+          if (rule.groups.some((group) => !groups.has(group)))
+            throw Error("Unknown container group");
+  for (const a of actions)
+    if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
+  for (const s of strategies) checkStrategy(s, groups, knownActions);
+  const ranked = strategies
+    .filter(
+      (s) =>
+        !retired.has(s.id) &&
+        s.goals.every((g) => g.groups.some((id) => liveGroups.has(id))),
+    )
+    .sort(
+      (a, b) =>
+        (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id),
+    );
+  const strategy = ranked[0] ?? null;
+  const recipes = rows
+    .filter((r) => r.kind === "recipe")
+    .flatMap((r) => {
+      const compiled = compileRecipe(
+        r,
+        knownActions,
+        knownInputs,
+        programs,
+        currencies,
+      );
+      return retired.has(r.id) ? [] : [compiled];
+    });
+  return {
+    acquisition,
+    resources,
+    builds: resolveBuilds(index, disabled, groups, liveGroups),
+    strategies: ranked,
+    strategy,
+    recipes,
+    actions,
+    book,
+    pool: active,
+    currencies,
+    blocked,
+    blockedBases,
+    retired,
+  };
+}
+export type ActiveKnowledge = ReturnType<typeof resolveKnowledge>;

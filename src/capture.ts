@@ -45,7 +45,7 @@ export function joinWrapped(lines: Line[], tiers: Line[]) {
   }
   return result;
 }
-export function listings(input: Line[]) {
+export function listings(input: Line[], extra: string[] = []) {
   const lines = input.map((l) => ({
     ...l,
     text: clean(l.text)
@@ -90,11 +90,14 @@ export function listings(input: Line[]) {
         continue;
       }
       if (l.text.includes("ITEM LEVEL")) break;
-      const ask = /^[~“\- ]*B[{JF/|\\][O0]\s+(\d+(?:\.\d+)?)\s+([A-Z]+)$/.exec(
-        l.text,
-      );
+      const ask =
+        /^[~“\- ]*B[{JF/|\\][O0]\s+(\d+(?:\.\d+)?)\s+([A-Z][A-Z ]*)$/.exec(
+          l.text,
+        );
       if (ask) {
-        const unit = units.find((u) => u.toUpperCase() === ask[2]);
+        const unit = [...units, ...extra].find(
+          (u) => u.toUpperCase() === ask[2],
+        );
         if (!unit || !Number(ask[1]) || !mods.length || l.y - y > 850) break;
         return [
           {
@@ -147,10 +150,14 @@ export function identity(a: Ask) {
   ]);
 }
 export type Context = {
+  ledger?: import("./currencyService").Ledger;
   league: string;
   patch: string;
   at: number;
   rates: {
+    trusted?: boolean;
+    liquidity?: number;
+    expiresAt?: number;
     name: string;
     price: number;
     currency: string;

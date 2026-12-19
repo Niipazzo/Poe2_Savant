@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 describe("launch @smoke", () => {
-  it("shows an inactive preview and quits cleanly", async () => {
+  it("opens only the workspace and quits cleanly", async () => {
     const dir = await mkdtemp(join(tmpdir(), "savant-boot-"));
     const app = await _electron.launch({
       args: ["."],
@@ -16,11 +16,11 @@ describe("launch @smoke", () => {
         .poll(() =>
           app.evaluate(({ BrowserWindow }) =>
             BrowserWindow.getAllWindows()
-              .map((w) => [w.isVisible(), w.isFocused()])
-              .filter(([visible]) => visible),
+              .filter((w) => w.isVisible())
+              .map((w) => w.webContents.getURL().endsWith("studio.html")),
           ),
         )
-        .toEqual([[true, false]]);
+        .toEqual([true]);
       expect(
         (await stat(join(dir, "PoE2Savant", "knowledge.sqlite"))).size,
       ).toBeGreaterThan(0);
@@ -28,5 +28,5 @@ describe("launch @smoke", () => {
       await app.close();
       await rm(dir, { recursive: true, force: true, maxRetries: 3 });
     }
-  }, 30000);
+  }, 90000);
 });

@@ -1,20 +1,10 @@
+import { versions } from "./poolTrust";
+export { versions, reviewedSource, markActive, isActivated } from "./poolTrust";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Pool, reference } from "./pools";
 import type { openStorage } from "./storage";
-export const versions = [
-  [
-    "1.0",
-    "732031fad4a21147c6f15c3d18cb553a32c1d537",
-    "36620264c4d9e0b15935407d1a22e2160badb235619d98db50d9f15f0351f9c4",
-  ],
-  [
-    "0.5.5",
-    "49e93925dcb79024175c58d25befadab67b4dd44",
-    "44c6e3bf7ceee39388d1c872899676a7f0063c77a15c60082f2c45b8db996b96",
-  ],
-] as const;
 export async function loadPools(
   home: string,
   db: Awaited<ReturnType<typeof openStorage>>,

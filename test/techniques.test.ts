@@ -1,4 +1,4 @@
-import { highlights } from "../src/Advice";
+import { highlights } from "../src/techniques";
 import { it, expect } from "vitest";
 import { techniques, quote, type Prices } from "../src/techniques";
 import { essences, catalysts, resourceId } from "../src/resources";
@@ -150,4 +150,22 @@ it("uses the scanned quality cap and never suggests a belt catalyst", () => {
   );
   expect(capped.rows.some((r) => r.kind === "Quality")).toBe(false);
   expect(capped.limits.join(" ")).toContain("cap");
+});
+
+it("ranks guarantees by reviewed priority even after relabeling and reordering", () => {
+  const option = (name: string, priority: number) => ({
+    name,
+    priority,
+    kind: "Guaranteed" as const,
+    inputs: [],
+    cost: null,
+    warning: "",
+    display: undefined,
+    stale: false,
+    effect: "",
+    detail: "",
+  });
+  const rows = [option("Greater distraction", 5), option("A", 1)];
+  expect(highlights(rows)[0]?.name).toBe("A");
+  expect(highlights(rows.reverse())[0]?.name).toBe("A");
 });

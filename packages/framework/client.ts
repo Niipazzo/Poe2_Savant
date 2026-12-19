@@ -1,0 +1,316 @@
+import { PriceDisplay } from "../../src/priceDisplay";
+import { cost } from "../../src/actionPrograms";
+import type { PricedInspection } from "../../src/pricing";
+import type { Profiles, Limits, Profile } from "../../src/financial";
+import type { Session } from "../../src/sessions";
+import { z } from "zod";
+const token = z.int().nonnegative();
+const text = z.string().trim().min(1).max(512);
+const envelope = { version: z.literal(1) };
+const command = z.discriminatedUnion("op", [
+  z.strictObject({ ...envelope, op: z.literal("check") }),
+  z.strictObject({ ...envelope, op: z.literal("read") }),
+  z.strictObject({
+    ...envelope,
+    op: z.literal("inspect"),
+    text: z.string().trim().min(1).max(64000),
+  }),
+
+  z.strictObject({
+    ...envelope,
+    op: z.literal("profile"),
+    token,
+    profile: z.enum(["Balanced", "Conservative", "Aggressive"]),
+    account: text,
+    display: text,
+    limits: z.strictObject({
+      trade: z.number().nonnegative(),
+      investment: z.number().nonnegative(),
+      profit: z.number().nonnegative(),
+      loss: z.number().min(0).max(100),
+      roi: z.number().nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    op: z.literal("session"),
+    token,
+    id: text.nullable(),
+    revision: token,
+    action: z.enum(["start", "stop", "ignore"]),
+  }),
+  z.strictObject({ ...envelope, op: z.literal("cancel"), token }),
+]);
+export type Request = z.infer<typeof command>;
+export function decodeRequest(value: unknown) {
+  const result = command.safeParse(value);
+  return result.success ? result.data : null;
+}
+export type Plan = {
+  id: string;
+  name: string;
+  inputs: string[];
+  cost: number | null;
+  expected: number | null;
+  maximum: number | null;
+  formatted: {
+    cost: string;
+    profit: string;
+    expected: string;
+    maximum: string;
+  };
+  profit: number | null;
+  loss: number | null;
+  reason: string;
+  recovery: null | { tier: string; name: string; inputs: string[] };
+};
+export type InspectionCard = {
+  name: string;
+  base: string;
+  category: string;
+  level: number;
+  rarity: string;
+  modifiers: string[];
+  verdict: "Sell" | "Vendor" | "Manual Review" | "Craft";
+  reason: string;
+  confidence: string;
+  source: string | null;
+  amount: number | null;
+  price: string;
+  unit: string;
+  at: number | null;
+  stale: boolean;
+  action: string | null;
+  plans: Plan[];
+  stop: string;
+  restrictions: string[];
+  ranges: { label: string; low: number; high: number; source: string }[];
+};
+export type KnowledgeStatus = {
+  version: string;
+  build: string;
+  patch: string;
+  league: string;
+  revision: string;
+  source: string;
+  checked: string;
+  status: string;
+  blocked: boolean;
+  detail: string;
+};
+export type ClientState = {
+  version: 1;
+  token: number;
+  scope: string;
+  pending: string | null;
+  result: InspectionCard | null;
+  error: string | null;
+  knowledge: KnowledgeStatus;
+  profile: Profile;
+  profiles: Profiles;
+  limits: Limits;
+  account: string;
+  display: string;
+  units: { id: string; label: string }[];
+  unresolved: boolean;
+  options: {
+    profile: Profile;
+    values: Limits;
+    sources: Record<"trade" | "profit" | "investment", string>;
+  }[];
+  session: {
+    id: string;
+    revision: number;
+    pending: boolean;
+    steps: number;
+  } | null;
+};
+export type Reply =
+  | { ok: true; state: ClientState }
+  | {
+      ok: false;
+      code: "invalid" | "stale" | "unavailable" | "unsupported";
+      message: string;
+    };
+export type Client = {
+  request: (input: Request) => Promise<Reply>;
+  subscribe: (listener: (s: ClientState) => void) => () => void;
+};
+export function sessionInfo(
+  s: Session | null | undefined,
+): ClientState["session"] {
+  return s && !s.closed
+    ? {
+        id: s.id,
+        revision: s.revision,
+        pending: !!s.pending,
+        steps: s.events.length,
+      }
+    : null;
+}
+export function inspectionCard(p: PricedInspection): InspectionCard {
+  const {
+    workflow: w,
+    candidate: { item },
+  } = p;
+  const display = new PriceDisplay(p.display);
+  function amounts(
+    first: number | null,
+    profit: number | null = null,
+    expected: number | null = null,
+    maximum: number | null = null,
+  ) {
+    return {
+      cost: first,
+      expected,
+      maximum,
+      formatted: {
+        cost: display.format(first),
+        profit: display.format(profit),
+        expected: display.format(expected),
+        maximum: display.format(maximum),
+      },
+    };
+  }
+  const rows = p.advice?.rows ?? [];
+  const plans: Plan[] = w.economics.map((entry) => {
+    const a = p.view.actions?.find((x) => x.id === entry.id);
+    const next = w.recoveries.find((r) => r.first === entry.id);
+    const follow = next && p.view.actions?.find((x) => x.id === next.follow);
+    return {
+      id: entry.id,
+      name: a?.name ?? entry.id,
+      inputs: a?.inputs.map((x) => x.name) ?? [],
+      ...amounts(
+        rows.find((x) => x.actionId === entry.id)?.cost ??
+          (a?.inputs.length
+            ? cost(
+                a.inputs.map((x) => x.name),
+                p.rates.reliable,
+              )
+            : null),
+        entry.stats?.profit,
+        entry.stats?.spend,
+        entry.stats?.max,
+      ),
+      profit: entry.stats?.profit ?? null,
+      loss: entry.stats?.loss ?? null,
+      reason: entry.reason,
+      recovery:
+        follow && a?.coverage?.follow
+          ? {
+              tier: a.coverage.follow.tier,
+              name: follow.name,
+              inputs: follow.inputs.map((x) => x.name),
+            }
+          : null,
+    };
+  });
+  const action = w.decision.action ?? null;
+  if (action && !plans.some((x) => x.id === action)) {
+    const row = rows.find((x) => x.actionId === action || x.name === action);
+    if (row)
+      plans.unshift({
+        id: action,
+        name: row.label ?? row.name,
+        inputs: row.inputs.map((x) => x.name),
+        ...amounts(row.cost),
+        profit: null,
+        loss: null,
+        reason: row.caution ?? "",
+        recovery: null,
+      });
+  }
+  return {
+    name: item.name,
+    base: item.base ?? item.name,
+    category: item.category,
+    level: item.level,
+    rarity: item.rarity,
+    modifiers: item.mods.map((m) => m.text),
+    verdict: w.decision.verdict,
+    reason: w.decision.reason,
+    action,
+    price: display.format(w.valuation.amount, w.valuation.currencyId),
+    amount: w.valuation.amount,
+    unit: w.valuation.currencyId,
+    at: w.valuation.at,
+    source: w.valuation.source,
+    confidence: w.valuation.confidence,
+    stale: p.candidate.stale,
+    plans,
+    stop: w.stop,
+    restrictions: w.rankings.flatMap((x) =>
+      [x.reason, x.warning].filter(Boolean),
+    ),
+    ranges: w.intervals.map(({ range: r }) => ({
+      label:
+        display.format(r.low, w.valuation.currencyId) +
+        " to " +
+        display.format(r.high, w.valuation.currencyId),
+      low: r.low,
+      high: r.high,
+      source: r.sources.join(", "),
+    })),
+  };
+}
+
+import { limits as resolveLimits } from "../../src/financial";
+export function policyState(
+  profiles: Profiles,
+  units: ClientState["units"],
+  legacy: string,
+  account = legacy,
+  display = account,
+) {
+  const available = (id: string) => !!id && units.some((u) => u.id === id);
+  const options = (["Balanced", "Conservative", "Aggressive"] as const).map(
+    (profile) => {
+      const sources = profiles.units?.[profile];
+      return {
+        profile,
+        values: resolveLimits({ ...profiles, active: profile }),
+        sources: {
+          trade: sources?.trade ?? legacy,
+          investment: sources?.investment ?? legacy,
+          profit: sources?.profit ?? legacy,
+        },
+      };
+    },
+  );
+  return {
+    units,
+    options,
+    account,
+    display,
+    unresolved:
+      !available(account) ||
+      !available(display) ||
+      options.some(
+        (o) =>
+          o.profile === profiles.active &&
+          Object.values(o.sources).some((s) => !available(s)),
+      ),
+  };
+}
+export function changePolicy(
+  old: Profiles,
+  cmd: Extract<Request, { op: "profile" }>,
+  units: ClientState["units"],
+) {
+  if (![cmd.account, cmd.display].every((id) => units.some((u) => u.id === id)))
+    throw Error("Unavailable unit");
+  return {
+    ...old,
+    active: cmd.profile,
+    [cmd.profile]: cmd.limits,
+    units: {
+      ...old.units,
+      [cmd.profile]: {
+        profit: cmd.account,
+        trade: cmd.account,
+        investment: cmd.account,
+      },
+    },
+  };
+}

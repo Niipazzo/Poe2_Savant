@@ -1,4 +1,16 @@
-import { actionPool, scopeBlock, rolls, type View } from "./actionPools";
+import { container, layout } from "./identities";
+import { supportsTechniques } from "./identities";
+import { excluded } from "./identities";
+import {
+  changeTargets,
+  replacementChoices,
+  selectedProgram,
+  rollOptions,
+  actionPool,
+  scopeBlock,
+  rolls,
+  type View,
+} from "./actionPools";
 import { type Tier, allowed } from "./pools";
 import { type Variant } from "./crafting";
 
@@ -9,7 +21,18 @@ export const actions = [
   { id: "annul", name: "Orb of Annulment", from: "Magic or Rare", to: "Same" },
   { id: "divine", name: "Divine Orb", from: "Magic or Rare", to: "Same" },
 ] as const;
-export type Step = (typeof actions)[number]["id"];
+export type Step = string;
+export function previewActions(view: View) {
+  return [
+    ...rollOptions(view),
+    ...actions.filter(
+      (a) =>
+        supportsTechniques(view, a.id === "alchemy" ? "omen@1" : "removal@1") &&
+        !rolls.some((r) => r.id === a.id) &&
+        !excluded(view, a.name),
+    ),
+  ];
+}
 export type Selection = {
   variant?: Variant;
   remove?: number | undefined;
@@ -23,14 +46,28 @@ export function tiered(step: Step) {
 export function preview(view: View, step: Step, selection: Selection = {}) {
   const { input } = view;
   const { variant = "Base", remove, ids = [], edge } = selection;
-  const rule = actions.find((r) => r.id === step)!;
-  const currency = (variant === "Base" ? "" : variant + " ") + rule.name;
+  const custom = selectedProgram(view, step, variant);
+  const rule =
+    custom ??
+    actions.find((r) => r.id === step && !rolls.some((t) => t.id === step));
+  const currency =
+    custom?.name ??
+    (variant === "Base" ? "" : variant + " ") + (rule?.name ?? "");
+  const mode =
+    custom?.change?.mode ??
+    (step === "annul"
+      ? "remove"
+      : step === "chaos"
+        ? "replace"
+        : step === "divine"
+          ? "reroll"
+          : undefined);
   const before = input?.installed ?? [];
   const after = [...before];
   let tiers = input?.tiers ?? [];
   let activeTags = input?.tags ?? [];
   const originalIndices: (number | null)[] = before.map((_, i) => i);
-  const rarity = rule.to === "Same" ? input?.rarity : rule.to;
+  const rarity = !rule || rule.to === "Same" ? input?.rarity : rule.to;
   const values: number[] = [];
   const result = (reason = "", choices: Tier[] = []) => ({
     currency,
@@ -42,7 +79,23 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     values,
     rarity,
     used: reason ? 0 : 1,
+    inputs: custom?.inputs.map((i) => i.name) ?? [currency],
+    selectRange: mode === "reroll",
+    selectRemoval: mode === "replace" || mode === "remove",
   });
+  if (
+    !rule ||
+    (!supportsTechniques(view, step === "alchemy" ? "omen@1" : "removal@1") &&
+      !custom)
+  )
+    return result("Action unavailable in active knowledge.");
+  if (custom?.rescan) return result(custom.rescan);
+  if (
+    custom
+      ? custom.inputs.some((i) => excluded(view, i.name, i.id))
+      : excluded(view, currency)
+  )
+    return result("Currency unavailable in active knowledge.");
   if (!input) return result(view.reason);
   const block = scopeBlock(view);
   if (block) return result(block);
@@ -54,7 +107,19 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     );
   if (!tiered(step) && variant !== "Base") return result("No tier variant.");
 
-  if (step === "divine") {
+  if (custom?.change) {
+    const p = actionPool(view, step, variant);
+    if (p.reason) return result(p.reason);
+    if (mode === "catalyst") return result();
+    if (
+      remove !== undefined &&
+      !changeTargets(input, custom.change, custom.side).includes(
+        before[remove]!,
+      )
+    )
+      return result("Protected or ineligible loss.");
+  }
+  if (mode === "reroll") {
     if (before.some((t) => t.bounds.length !== 1 || t.lines.length !== 1))
       return result("Linked or missing ranges · Divine preview unavailable.");
     if (!before.some((t) => t.bounds[0]![0] !== t.bounds[0]![1]))
@@ -64,7 +129,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
     return result();
   }
-  if (step === "annul" || step === "chaos") {
+  if (mode === "remove" || mode === "replace") {
     if (before.length < 2) return result("Last-affix removal unverified.");
     if (
       remove === undefined ||
@@ -73,7 +138,27 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       !before[remove]
     )
       return result("Choose the affix that was removed.");
+    if (custom?.change?.sequential) {
+      const options = replacementChoices(view, custom, before[remove]);
+      if (!ids.length) return result("Choose a replacement.", options);
+      const selected = options.find((t) => t.id === ids[0]);
+      if (ids.length !== 1 || !selected)
+        return result("Ineligible replacement.");
+      after.splice(remove, 1);
+      originalIndices.splice(remove, 1);
+      after.push(selected);
+      originalIndices.push(null);
+      return result();
+    }
     after.splice(remove, 1);
+    if (
+      !layout(
+        input,
+        input.rarity,
+        after.map((t) => t.group),
+      )
+    )
+      return result("Removal breaks container requirement.");
     originalIndices.splice(remove, 1);
     const tags = new Set([...input.baseTags, ...after.flatMap((t) => t.adds)]);
     if (
@@ -89,7 +174,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
       )
     )
       return result("Removal breaks a required spawn tag.");
-    if (step === "annul") return result();
+    if (mode === "remove") return result();
     activeTags = [...tags];
     tiers = [...input.tiers, ...input.removalExtras].filter((t) =>
       allowed(t, tags),
@@ -99,24 +184,35 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   if (ids.length > count) return result("Too many additions.");
   for (let i = 0; i < count; i++) {
     const occupied = { Prefix: 0, Suffix: 0 };
-    for (const t of after) occupied[t.side]++;
+    for (const t of after)
+      if (!container(input, input.rarity, t.group)) occupied[t.side]++;
     const add = step === "alchemy" || step === "chaos" ? "exalt" : step;
+    const replacement =
+      custom?.change?.mode === "replace" ? { ...custom } : undefined;
+    if (replacement) {
+      delete replacement.change;
+      delete replacement.side;
+    }
     const pool = actionPool(
       {
         ...view,
+        ...(replacement ? { actions: [replacement] } : {}),
         blocked: after.map((t) => t.group),
         input: {
           ...input,
           occupied,
+          installed: after,
           tiers,
           tags: activeTags,
-          rarity: add === "exalt" ? "Rare" : input.rarity,
+          rarity:
+            step === "chaos" || step === "alchemy" ? "Rare" : input.rarity,
         },
       },
       add,
       variant,
     );
-    if (pool.reason) return result(pool.reason);
+    if (pool.reason || pool.program?.rescan)
+      return result(pool.reason || pool.program?.rescan);
     const choices = pool.rows.filter((t) =>
       t.adds.every((tag) => activeTags.includes(tag)),
     );

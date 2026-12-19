@@ -1,5 +1,7 @@
+import { release, resolveContext } from "../src/gameContext";
 import { it, expect } from "vitest";
 import {
+  validSession,
   start,
   apply,
   balance,
@@ -18,7 +20,11 @@ function snap(text: string) {
   if (item.status !== "Item") throw Error();
   return makeSnapshot(
     item,
-    guide(item, analyse(item, catalogue)),
+    guide(
+      item,
+      analyse(item, catalogue),
+      resolveContext(release, release, "fixture", item),
+    ),
     { league: "Test", patch: "0.5.5", unit: "Ex" },
     presets.Balanced,
     {
@@ -91,7 +97,7 @@ it("isolates replacements and gaps, records misses and never spends on a scan", 
   expect(balance(reconciled).remaining).toBe(144);
   expect(reconciled.current).toEqual(pair);
 });
-it("only suggests the recommended essence when the observed range fits", () => {
+it("does not infer actions from retired financial recommendations", () => {
   const before = {
     ...pair,
     decision: {
@@ -104,9 +110,18 @@ it("only suggests the recommended essence when the observed range fits", () => {
   const high = route.hit
     .replace("Robust", "Rotund")
     .replace("90(80-99)", "110(100-119)");
-  expect(suggest(stage(start(before), snap(high)))?.currency).toBe(
-    "Greater Essence of the Body",
-  );
+  expect(suggest(stage(start(before), snap(high)))).toBeNull();
+});
+it("keeps historical spending and scope without suggesting a stale action", () => {
+  const pending = stage(start(first), fast);
+  expect(suggest(pending, "new-revision")).toBeNull();
+  const paid = apply(pending, { ...confirm, explicit: true }, "new-revision");
+  expect(paid.events[0]?.before.scope).toEqual({
+    league: "Test",
+    patch: "0.5.5",
+    unit: "Ex",
+  });
+  expect(paid.events[0]?.cost).toBe(5);
 });
 it("does not mix test and live scans or replace unresolved steps", () => {
   const pending = stage(start(first), { ...fast, source: "paste" });
@@ -349,4 +364,29 @@ it("ties a profit target to a single confirmed session", () => {
   expect(confirmed.events).toHaveLength(1);
   expect(apply(confirmed, { op: "target", target: null }).target).toBeNull();
   expect(start(first).target).toBeUndefined();
+});
+
+it("preserves route selection through session serialization until explicit release", () => {
+  const pinned = apply(start(pair), { op: "route", pin: "branch" });
+  const loaded = JSON.parse(JSON.stringify(pinned)) as unknown;
+  if (!validSession(loaded)) throw Error("invalid saved pin");
+  expect(loaded.routePin).toBe("branch");
+  expect(apply(loaded, { op: "route", pin: null }).routePin).toBeNull();
+});
+
+it("keeps historical spending in its original account when rates or units change", () => {
+  const account = (s: typeof first, accounting: string) => ({
+    ...s,
+    scope: { ...s.scope, accounting },
+  });
+  const paid = apply(
+    stage(start(account(first, "moon")), account(fast, "moon")),
+    confirm,
+  );
+  expect(paid.events[0]?.payment).toEqual({ amount: 5, currencyId: "moon" });
+  expect(stage(paid, account(pair, "dust"))).toBe(paid);
+  expect(balance(structuredClone(paid))).toEqual({
+    spent: 5,
+    remaining: 145,
+  });
 });

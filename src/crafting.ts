@@ -1,4 +1,4 @@
-import { exchangeLeague } from "./prices";
+import { release, scopeError } from "./gameContext";
 import type { Summary } from "./catalogue";
 import type { parseItem } from "./parser";
 export type Equipment = Extract<
@@ -6,7 +6,7 @@ export type Equipment = Extract<
   { status: "Item" }
 >;
 export const reference = {
-  patch: "0.5.5",
+  patch: release.patch,
   currency: "https://lockit.gg/poe2/crafting/",
   modifiers: "https://poe2db.tw/us/Boots_str",
   data: "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/732031fad4a21147c6f15c3d18cb553a32c1d537/src/Data",
@@ -37,27 +37,15 @@ export function modifierFloor(action: string | undefined, variant: Variant) {
 }
 export type Currency = (typeof currencies)[number];
 
-export type CraftScope = { patch: string; league: string };
-export const currentPatch = "1.0";
+export type CraftScope = import("./gameContext").GameContext;
+export const currentPatch: string = release.patch;
 export function ruleScope(item: Equipment, scope?: CraftScope) {
-  const patch = item.patch || scope?.patch || "";
-  const league = item.league || scope?.league || "";
-  let error: string | null = null;
-  if (patch && patch !== currentPatch && patch !== reference.patch)
-    error = "Unverified patch " + patch + ".";
-  else if (
-    (item.patch && scope?.patch && scope.patch !== item.patch) ||
-    (item.league && scope?.league && scope.league !== item.league)
-  )
-    error = "Scanned item and active market disagree.";
-  else if (patch === currentPatch && league && league !== exchangeLeague)
-    error = "Unverified league " + league + ".";
-  return {
-    patch,
-    league,
-    error,
-    preview: !patch || (patch === currentPatch && !league),
-  };
+  const patch = scope?.patch ?? "",
+    league = scope?.league ?? "";
+  const error = scope
+    ? (scope.error ?? scopeError(scope, item))
+    : "Game context unverified.";
+  return { patch, league, error, preview: !patch || !league };
 }
 function uncertainty(item: Equipment, summary: Summary) {
   if (item.restrictions.length)
@@ -80,27 +68,30 @@ export function mechanics(
   const issue =
     context.error ??
     (conflict ? "Conflicting modifier evidence." : uncertainty(item, summary));
-  const actions = currencies.map((currency) => {
-    let reason = issue;
-    if (!reason) {
-      if (item.rarity !== currency.from)
-        reason = "Requires " + currency.from + " equipment.";
-      else if (
-        currency.id === "augment" &&
-        !summary.open?.Prefix &&
-        !summary.open?.Suffix
-      )
-        reason = "Both magic slots are filled.";
-      else if (currency.id === "augment" && !summary.eligible?.length)
-        reason = "No eligible modifier confirmed for this slot.";
-    }
-    const blocked =
-      !issue &&
-      (item.rarity !== currency.from ||
-        (currency.id === "augment" &&
+  const actions = (scope?.legalActions ?? currencies)
+    .filter((c) => !scope?.unavailable?.includes(c.name))
+    .map((currency) => {
+      let reason = issue;
+      if (!reason && !scope?.legalActions) {
+        if (item.rarity !== currency.from)
+          reason = "Requires " + currency.from + " equipment.";
+        else if (
+          currency.id === "augment" &&
           !summary.open?.Prefix &&
-          !summary.open?.Suffix));
-    return { ...currency, reason, blocked };
-  });
+          !summary.open?.Suffix
+        )
+          reason = "Both magic slots are filled.";
+        else if (currency.id === "augment" && !summary.eligible?.length)
+          reason = "No eligible modifier confirmed for this slot.";
+      }
+      const blocked =
+        !scope?.legalActions &&
+        !issue &&
+        (item.rarity !== currency.from ||
+          (currency.id === "augment" &&
+            !summary.open?.Prefix &&
+            !summary.open?.Suffix));
+      return { ...currency, reason, blocked };
+    });
   return { actions, issue, context };
 }

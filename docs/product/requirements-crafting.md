@@ -19,7 +19,7 @@ R1–R39 · [Milestones and all requirements](requirements.md)
 - **R10 (M1)** Determine available prefix and suffix capacity — done when results match verified supported item states (verify: test).
 - **R11 (M1)** Identify conflicting and blocked modifiers — done when known incompatible modifiers are excluded from eligible outcomes (verify: test).
 - **R12 (M2)** Maintain modifier spawn weights with source information and reliability classification — done when estimated and confirmed probabilities are distinguishable (verify: test).
-- **R13 (M2)** Maintain patch-specific and league-specific knowledge — done when incompatible definitions cannot silently influence current calculations (verify: test).
+- **R13 (M2)** Allow one active ruleset for the latest verified game version and league. Withhold affected advice when the current build is unverified — done when incompatible definitions cannot silently influence current calculations (verify: test).
 
 ## Automatic modifier discovery
 
