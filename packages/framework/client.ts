@@ -102,6 +102,32 @@ export type Plan = {
   recovery: null | { tier: string; name: string; inputs: string[] };
 };
 export type InspectionCard = {
+  strategy: string | null;
+  fit: string[];
+  targets: { group: string; weight: number }[];
+  recipes: string[];
+  goals: string[];
+  routes: { key: string; reason: string; warning: string }[];
+  options: {
+    id: string;
+    name: string;
+    inputs: string[];
+    cost: number | null;
+    effect: string;
+    detail: string;
+  }[];
+  simulation: null | {
+    id: string;
+    cost: number | null;
+    reason: string;
+    branches: {
+      result: string;
+      mass: number | null;
+      stop: string;
+      rarity: string;
+    }[];
+  };
+
   name: string;
   base: string;
   category: string;
@@ -285,6 +311,42 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
       });
   }
   return {
+    strategy: p.candidate.guide.strategy?.id ?? null,
+    fit: p.view.fit.matches.map((x) => x.name),
+    targets: p.view.goals.targets.map(({ group, weight }) => ({
+      group,
+      weight,
+    })),
+    goals: [...new Set(p.view.input?.tiers.map((t) => t.group) ?? [])],
+    recipes: p.matches.map((x) => x.id),
+    routes: w.rankings.map(({ key, reason, warning }) => ({
+      key,
+      reason,
+      warning,
+    })),
+    options: rows.map((x) => ({
+      id: x.actionId ?? x.name,
+      name: x.label ?? x.name,
+      inputs: x.inputs.map((i) => i.name),
+      cost: x.cost,
+      effect: x.effect,
+      detail: x.detail,
+    })),
+    simulation: w.simulation
+      ? {
+          id: w.simulation.actionId,
+          cost: w.simulation.cost,
+          reason: w.simulation.reason,
+          branches: w.simulation.branches.map(
+            ([result, mass, stop, rarity]) => ({
+              result: String(result),
+              mass: typeof mass === "number" ? mass : null,
+              stop: String(stop ?? ""),
+              rarity: String(rarity),
+            }),
+          ),
+        }
+      : null,
     name: item.name,
     base: item.base ?? item.name,
     category: item.category,
