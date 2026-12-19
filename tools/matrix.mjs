@@ -612,9 +612,91 @@ async function patch(risk = false, clean = false) {
       sale: 40,
     };
     assert.deepEqual(decision, expected);
+    const plan = () => s.result.plans.find((x) => x.id === "action:light");
+    // 75% hit at 200, otherwise recover for 25. Spend 10 plus 25% of 10.
+    assert.equal(plan().profit, 103.75);
+    assert.equal(plan().expected, 12.5);
+    if (!page) {
+      const sdk = await import("@savant/runtime");
+      const scoped = {
+        manifest: s.manifest,
+        league: s.knowledge.league,
+        patch: s.knowledge.patch,
+        revision: s.knowledge.revision,
+      };
+      const standalone = sdk.evaluateBuilds(
+        scoped,
+        "maps",
+        10,
+        ["Ward"],
+        [
+          {
+            id: "build:star",
+            stage: "maps",
+            budget: 10,
+            unit: "moon",
+            goals: [{ alternatives: ["Spark", "Ward"], weight: 5 }],
+            state: "nerfed",
+            factor: 0.6,
+          },
+        ],
+        [],
+        at,
+        "moon",
+      );
+      assert.deepEqual(
+        standalone.map(({ id, score, missing }) => ({ id, score, missing })),
+        decision.fit,
+      );
+      const craft = sdk.simulate(
+        {
+          rarity: "Tempered",
+          category: "Relics",
+          tags: ["relic"],
+          level: 70,
+          containers: state.containers.map((c) => ({ ...c, installed: [] })),
+        },
+        {
+          id: light.id,
+          name: light.name,
+          from: light.from,
+          costs: light.costs,
+          conditions: light.conditions,
+          effects: light.effects,
+        },
+        { solar: 10 },
+        { Spark: 3, Shade: 1 },
+      );
+      assert.equal(craft.cost, decision.cost);
+      assert.deepEqual(
+        craft.outcomes.map((x) => x.mass),
+        [0.75, 0.25],
+      );
+      assert.equal(
+        sdk.valueMarket(
+          [
+            {
+              kind: "sale",
+              id: "receipt",
+              source: "fixture",
+              at,
+              unit: "moon",
+              value: 40,
+            },
+          ],
+          "moon",
+          at,
+          "net",
+          0.1,
+        ).amount,
+        36,
+      );
+    }
     assert.throws(() => assert.deepEqual({ ...decision, cost: 11 }, expected));
     await command("valuation", { policy: "net", fee: 0.1 });
     assert.equal(s.result.amount, 36);
+    assert.equal(plan().profit, 92.125);
+    assert.equal(plan().expected, 12.5);
     await command("valuation", { policy: "gross", fee: 0 });
     assert.equal(s.result.amount, 40);
     assert.equal(s.result.verdict, "Craft");
@@ -746,6 +828,35 @@ async function patch(risk = false, clean = false) {
       1,
     );
     replace(6);
+    if (!page) {
+      const sdk = await import("@savant/runtime");
+      const body = fs.readFileSync(join(home, "release.json"), "utf8");
+      const pack = fs.readFileSync(
+        join(home, "knowledge-package.json"),
+        "utf8",
+      );
+      const compare = (confirmed = []) =>
+        sdk.compareRelease(
+          payload,
+          body,
+          pack,
+          { sequence: 4, id: status.manifest },
+          confirmed,
+        );
+      assert.ok(compare().missing.includes("moon"));
+      const effects = compare(["moon"]);
+      assert.deepEqual(effects.removed, ["moon"]);
+      assert.ok(effects.changed.includes("class:relic"));
+      assert.ok(effects.missing.includes("action:heavy"));
+      assert.ok(effects.affected.includes("base:relic"));
+      assert.throws(() => compare(["solar"]));
+      assert.throws(() =>
+        sdk.compareRelease(payload, body, pack + " ", {
+          sequence: 4,
+          id: status.manifest,
+        }),
+      );
+    }
     await restart();
     assert.ok(s.unresolved);
     await scan(input);

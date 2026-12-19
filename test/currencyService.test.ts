@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { currencyService, type Ledger } from "../src/currencyService";
 import { capturedAmount } from "../src/captureRates";
+import { PriceDisplay } from "../src/priceDisplay";
 const ledger: Ledger = {
   league: "L",
   patch: "P",
@@ -18,6 +19,26 @@ const ledger: Ledger = {
     ],
   },
 };
+it("defaults ledger captures and unconfigured display to the explicit account", () => {
+  const ctx = {
+    ledger,
+    league: ledger.league,
+    patch: ledger.patch,
+    rates: [],
+    at: 100,
+  };
+  expect(capturedAmount(ctx, 2, "coin")).toBe(6);
+  expect(
+    capturedAmount(
+      { ...ctx, ledger: { ...ledger, provider: null } },
+      2,
+      "coin",
+    ),
+  ).toBeNull();
+  expect(
+    PriceDisplay.from({ ledger, rates: [], exchange: null }).format(6),
+  ).toBe("6 Dawn Dust");
+});
 it("freezes direct, inverse and bridged evidence in the selected unit", () => {
   const fx = currencyService(ledger);
   expect(fx.quote(3, "coin", "dust", 100)).toMatchObject({

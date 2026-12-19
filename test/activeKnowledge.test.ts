@@ -80,6 +80,8 @@ it.each(["before", "after"])(
         ["--input-type=module", "-", f.home, when],
         { input: source, encoding: "utf8" },
       );
+      expect(child.status).not.toBe(0);
+      expect(child.error).toBeUndefined();
       expect(child.stderr).not.toContain("Error:");
       const count = () => {
         const db = new DatabaseSync(join(f.home, "active-knowledge.sqlite"));
@@ -102,6 +104,36 @@ it.each(["before", "after"])(
   },
   30000,
 );
+it("distinguishes unconfirmed omissions, changed facts and additions before approval @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows();
+    const index = rows.findIndex(
+      (x) => x.kind === "currency" && x.name === "Regal Orb",
+    );
+    const [removed] = rows.splice(index, 1);
+    const currency = rows.find((x) => x.kind === "currency")!;
+    currency.label = "Renamed";
+    rows.push({ ...currency, id: "fixture:new", name: "New", label: "New" });
+    f.apply({}, rows, false);
+    const review = reviewInfo(f.home)!;
+    expect(review.removed).toEqual([]);
+    expect(review.changes).toEqual(
+      expect.arrayContaining([
+        "Missing evidence · " + removed!.id,
+        "Changed · currency · " + currency.id,
+        "Added · currency · fixture:new",
+        "Affected · action:regal",
+      ]),
+    );
+    approveReview(f.home, review.digest);
+    const rejected = f.open();
+    expect(rejected.accepted).toBe(false);
+    expect(rejected.currencies.has(removed!.id)).toBe(true);
+  } finally {
+    f.close();
+  }
+});
 function fixture() {
   const home = mkdtempSync(join(tmpdir(), "active-"));
   const file = (id: string) => join(home, "knowledge-" + id + ".json");

@@ -29,7 +29,10 @@ export class PriceDisplay {
     const chaos = data.rates.find((r) => r.name === legacyUnits.Chaos);
     const l = data.ledger,
       account = data.scope?.accounting || l?.account || "Ex",
-      target = data.scope?.display || data.scope?.accounting || l?.account;
+      target =
+        data.scope?.display ||
+        data.scope?.accounting ||
+        (l?.account === legacyUnits.reference ? undefined : l?.account);
     const factors: NonNullable<DisplayRates["factors"]> = {};
     if (l) {
       const fx = currencyService(l);

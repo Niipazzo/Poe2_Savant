@@ -14,7 +14,7 @@ import {
 import { type Tier, allowed } from "./pools";
 import { type Variant } from "./crafting";
 
-import { canChange } from "./actionPrograms";
+import { rollExample, canChange } from "./actionPrograms";
 import content from "./bundledCrafting.json" with { type: "json" };
 import { z } from "zod";
 export const specialized = z
@@ -91,7 +91,10 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   if (
     !rule ||
     view.retired?.includes("action:" + step) ||
-    (!supportsTechniques(view, step === "alchemy" ? "omen@1" : "removal@1") &&
+    (!supportsTechniques(
+      view,
+      specialized.find((x) => x.id === step)?.contract ?? "removal@1",
+    ) &&
       !custom)
   )
     return result("Action unavailable in active knowledge.");
@@ -139,8 +142,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
         const previous = input.rolled[i]?.[0];
         if (previous === undefined) return result("Missing protected roll.");
         values.push(previous);
-      } else
-        values.push((edge === "low" ? Math.min : Math.max)(...t.bounds[0]!));
+      } else values.push(rollExample(t.bounds[0]!, edge));
     }
     return result();
   }

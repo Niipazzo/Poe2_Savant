@@ -141,6 +141,20 @@ assert.deepEqual(
   [["Sun", 1]],
 );
 assert.equal(run(item, bounded).eligible, false);
+const uncertain = run(
+  { ...tiered, level: 2 },
+  {
+    ...action,
+    effects: [
+      { op: "side", value: "Prefix" },
+      { op: "add", value: 2 },
+    ],
+  },
+);
+assert.deepEqual(
+  uncertain.outcomes.map((x) => [x.group, x.mass]),
+  [["Rain", null]],
+);
 const occupied = structuredClone(item);
 occupied.containers[0].installed = ["Sun"];
 occupied.containers[1].installed = ["Wind"];
@@ -151,6 +165,27 @@ const removal = {
     { op: "remove", value: "any" },
   ],
 };
+const ranges = run(
+  {
+    ...occupied,
+    rolls: {
+      Sun: { value: 5, range: [1, 9] },
+      Wind: { value: 6, range: [2, 8] },
+    },
+  },
+  { ...removal, effects: [removal.effects[0], { op: "reroll", value: "any" }] },
+);
+assert.deepEqual(
+  ranges.outcomes.map((x) => [
+    x.item.rolls.Sun.value,
+    x.item.rolls.Wind.value,
+    x.mass,
+  ]),
+  [
+    [5, 2, null],
+    [5, 8, null],
+  ],
+);
 const loss = run(occupied, removal);
 assert.deepEqual(
   loss.outcomes.map((x) => [x.group, x.mass]),

@@ -649,7 +649,13 @@ export function techniques(
       program.side ??
       (!pool.open.Prefix ? "Suffix" : !pool.open.Suffix ? "Prefix" : undefined);
     const changed =
-      program.change && changeTargets(input, program.change, program.side);
+      program.change &&
+      changeTargets(
+        input,
+        program.change,
+        program.side,
+        program.protectedGroups,
+      );
     const effect = program.change
       ? program.change.sequential
         ? "Replace after removal · " + (program.force ?? "eligible modifier")

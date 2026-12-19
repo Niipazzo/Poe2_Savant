@@ -4,6 +4,81 @@ import { reference, resolvePool } from "../src/pools";
 import { preview } from "../src/preview";
 import { route, sandals } from "./item-samples";
 import { exchangeLeague } from "../src/prices";
+import { compileAction } from "../src/actionPrograms";
+import {
+  changeTargets,
+  actionPool,
+  replacementChoices,
+} from "../src/actionPools";
+import { simulate } from "../packages/adapters/capabilities";
+it("shares protected losses across manual preview, strategy pool and public outcomes", () => {
+  const view = read(route.pair),
+    input = view.input!;
+  const [a, b] = input.installed.map((t) => t.group) as [string, string];
+  const action = {
+    id: "action:keep",
+    name: "Keep",
+    conditions: { level: 1, categories: [], tags: [] },
+    costs: ["charge", "charge"],
+    from: input.rarity,
+    effects: [
+      { op: "protect", value: a },
+      { op: "remove", value: "any" },
+    ],
+  };
+  const program = compileAction(action, (x) => x);
+  const active = { ...view, actions: [program] };
+  expect(actionPool(active, program.id).reason).toBe("");
+  expect(
+    changeTargets(
+      input,
+      program.change!,
+      program.side,
+      program.protectedGroups,
+    ).map((t) => t.group),
+  ).toEqual([b]);
+  expect(preview(active, program.id, { remove: 0 }).used).toBe(0);
+  const result = preview(active, program.id, { remove: 1 });
+  expect(result.used).toBe(1);
+  const projection = simulate(
+    {
+      rarity: input.rarity,
+      level: input.level,
+      category: input.category,
+      tags: input.tags,
+      containers: [
+        { id: "glyph", groups: [a, b], installed: [a, b], limit: 2 },
+      ],
+    },
+    action,
+    { charge: 3 },
+    {},
+  );
+  expect(
+    projection.outcomes.map((x) => x.item.containers[0]!.installed),
+  ).toEqual([result.after.map((t) => t.group)]);
+  expect(projection.cost).toBe(6);
+  const replace = compileAction(
+    { ...action, effects: [...action.effects, { op: "add", value: 0 }] },
+    (x) => x,
+  );
+  expect(replacementChoices(active, replace, input.installed[0]!)).toEqual([]);
+  expect(
+    preview({ ...active, retired: [program.id] }, program.id, { remove: 1 })
+      .used,
+  ).toBe(0);
+  const reroll = compileAction(
+    {
+      ...action,
+      effects: [action.effects[0]!, { op: "reroll", value: "any" }],
+    },
+    (x) => x,
+  );
+  const example = preview({ ...view, actions: [reroll] }, program.id, {
+    edge: "low",
+  });
+  expect(example.values[0]).toBe(input.rolled[0]![0]);
+});
 function read(text: string, book = reference) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("fixture");

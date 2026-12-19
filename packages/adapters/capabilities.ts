@@ -13,8 +13,90 @@ export function proceeds(
 import { validateContainers } from "../../src/identities";
 import { z } from "zod";
 import { currencyService } from "../../src/currencyService";
-import { compileAction, canChange, tierLimit } from "../../src/actionPrograms";
+import {
+  cost,
+  rollExample,
+  compileAction,
+  canChange,
+  tierLimit,
+} from "../../src/actionPrograms";
 
+import { approveRelease } from "../../src/releaseStore";
+import { facts, impactedFacts } from "../../src/knowledge";
+import { createHash } from "node:crypto";
+export function compareRelease(
+  activeExport: string,
+  manifestBody: string,
+  packageBody: string,
+  prior: { sequence: number; id: string },
+  confirmed?: string[],
+): {
+  digest: string;
+  parent: string;
+  source: string;
+  checked: string;
+  added: string[];
+  changed: string[];
+  missing: string[];
+  removed: string[];
+  affected: string[];
+} {
+  const sha = (bytes: string) =>
+    createHash("sha256").update(bytes).digest("hex");
+  const digest = sha(manifestBody);
+  // This is a preview. No approval file or release sequence is written.
+  const candidate = approveRelease(
+    manifestBody,
+    digest,
+    z
+      .strictObject({ sequence: z.int().nonnegative(), id: z.string().min(1) })
+      .parse(prior),
+  );
+  if (
+    !candidate.format ||
+    !candidate.provenance ||
+    candidate.knowledge !== sha(packageBody)
+  )
+    throw Error("Unverified catalogue");
+  function rows(bytes: string) {
+    const list = facts.nonempty().parse(JSON.parse(bytes));
+    const index = new Map(list.map((row) => [row.id, row]));
+    if (index.size !== list.length) throw Error("Duplicate identity");
+    return index;
+  }
+  const old = rows(activeExport),
+    next = rows(packageBody);
+  confirmed ??= [];
+  const removed = new Set(z.array(z.string().min(1)).parse(confirmed));
+  if (
+    removed.size !== confirmed.length ||
+    confirmed.some((x) => !old.has(x) || next.has(x))
+  )
+    throw Error("Invalid withdrawal");
+  const missing = [...old.keys()].filter(
+    (x) => !removed.has(x) && !next.has(x),
+  );
+  const added = [...next.keys()].filter((x) => !old.has(x));
+  const changed = [...next.keys()].filter(
+    (x) =>
+      old.has(x) && JSON.stringify(old.get(x)) !== JSON.stringify(next.get(x)),
+  );
+  const affected = impactedFacts(
+    [...old.values(), ...next.values()],
+    new Set([...added, ...changed, ...missing, ...confirmed]),
+  );
+  return {
+    digest,
+    parent: sha(activeExport),
+    source: new URL(candidate.provenance.source).origin,
+    checked: candidate.provenance.checked,
+    added,
+    changed,
+    missing,
+    removed: [...removed],
+    affected,
+  };
+}
 const id = z.string().trim().min(1).max(512);
 const time = z.int().nonnegative();
 const pos = z.number().positive();
@@ -179,6 +261,8 @@ export function bindProvider(
   };
 }
 export type ItemState = {
+  rolls?:
+    Record<string, { value: number; range: [number, number] }> | undefined;
   protectedGroups?: string[] | undefined;
   tiers?:
     Record<string, { level: number; side: "Prefix" | "Suffix" }> | undefined;
@@ -217,6 +301,21 @@ export function simulate(
 ): Projection {
   const s = z
     .strictObject({
+      rolls: z
+        .record(
+          id,
+          z
+            .strictObject({
+              value: z.number(),
+              range: z.tuple([z.number(), z.number()]),
+            })
+            .refine(
+              (r) =>
+                r.value >= Math.min(...r.range) &&
+                r.value <= Math.max(...r.range),
+            ),
+        )
+        .optional(),
       protectedGroups: z.array(id).optional(),
       tiers: z
         .record(
@@ -288,8 +387,7 @@ export function simulate(
   )
     return blocked("Ineligible");
   if (plan.rescan) return blocked(plan.rescan);
-  const cost = a.costs.reduce((n, x) => n + (paid[x] ?? NaN), 0);
-  const charge = Number.isFinite(cost) ? cost : null;
+  const charge = cost(a.costs, paid);
   const populated = (name: string) =>
     s.containers.some((x) => x.id === name && x.installed.length);
   if (
@@ -315,10 +413,34 @@ export function simulate(
         (!plan.side || s.tiers?.[g]?.side === plan.side),
     );
     if (!targets.length) return blocked("No verified targets for " + mode);
-    if (mode === "reroll")
-      return blocked("Roll ranges required for " + targets.join(", "));
+    if (mode === "reroll") {
+      if (available.some((g) => !s.rolls?.[g]))
+        return blocked("Missing roll ranges");
+      if (
+        !targets.some((g) => {
+          const [a, b] = s.rolls![g]!.range;
+          return a !== b;
+        })
+      )
+        return blocked("No variable explicit rolls.");
+      return {
+        id: a.id,
+        cost: charge,
+        eligible: true,
+        reason: "Range examples only. Rescan manually",
+        outcomes: (["low", "high"] as const).map((edge) => {
+          const item = structuredClone(s);
+          for (const g of targets) {
+            const roll = item.rolls![g]!;
+            roll.value = rollExample(roll.range, edge);
+          }
+          return { group: edge, item, mass: null };
+        }),
+      };
+    }
     const outcomes = targets.map((group) => {
       const item = structuredClone(s);
+      if (item.rolls) delete item.rolls[group];
       for (const x of item.containers)
         x.installed = x.installed.filter((g) => g !== group);
       return { item, group, mass: null };
@@ -357,6 +479,7 @@ export function simulate(
   )
     return blocked("Detailed tier evidence required");
   const installed = new Set(s.containers.flatMap((x) => x.installed));
+  let uncertain = false;
   const choices = s.containers.flatMap((x, index) =>
     (x.requires && !populated(x.requires)) ||
     (plan.container && x.id !== plan.container) ||
@@ -367,11 +490,11 @@ export function simulate(
             if (installed.has(g) || (plan.force && plan.force !== g))
               return false;
             const t = s.tiers?.[g];
-            return (
-              !t ||
-              ((!plan.side || t.side === plan.side) &&
-                !tierLimit(plan, t.level, s.level))
-            );
+            if (!t) return true;
+            if (plan.side && t.side !== plan.side) return false;
+            const limit = tierLimit(plan, t.level, s.level);
+            if (limit === "Below verified floor") uncertain = true;
+            return !limit;
           })
           .map((group) => ({ index, group })),
   );
@@ -383,7 +506,9 @@ export function simulate(
   return {
     id: a.id,
     eligible: true,
-    reason: "Rescan manually",
+    reason: uncertain
+      ? "Minimum-level exceptions unresolved."
+      : "Rescan manually",
     cost: charge,
     outcomes: choices.map(({ index, group }) => {
       const item = structuredClone(s);
@@ -394,7 +519,7 @@ export function simulate(
         group,
         mass: plan.force
           ? 1
-          : Number.isFinite(total)
+          : !uncertain && Number.isFinite(total)
             ? odds[group]! / total
             : null,
       };

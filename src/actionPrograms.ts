@@ -234,6 +234,9 @@ export function compileAction(
     throw Error("Unsupported protection");
   return plan;
 }
+export function rollExample(range: readonly number[], edge: "low" | "high") {
+  return (edge === "low" ? Math.min : Math.max)(...range);
+}
 export function canChange(
   group: string,
   protectedGroups: readonly string[] = [],

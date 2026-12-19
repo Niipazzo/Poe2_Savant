@@ -64,7 +64,9 @@ export function rollOptions(view: View) {
   return (view.actions ?? defaultPrograms)
     .filter(
       (p) =>
-        !p.rescan && !p.inputs.some((i) => unavailable(view, i.name, i.id)),
+        !view.retired?.includes(p.id) &&
+        !p.rescan &&
+        !p.inputs.some((i) => unavailable(view, i.name, i.id)),
     )
     .flatMap((program) => {
       const id = selectionId(program);
@@ -271,6 +273,7 @@ export function legalPrograms(view: View) {
   )
     return [];
   return (view.actions ?? defaultPrograms).flatMap((program) => {
+    if (view.retired?.includes(program.id)) return [];
     const id = selectionId(program);
     const [base, grade] = id.split(":");
     const variant = grade === "Greater" || grade === "Perfect" ? grade : "Base";
@@ -444,7 +447,12 @@ export function replacementChoices(
   if (
     !input ||
     !program.change ||
-    !changeTargets(input, program.change, program.side).includes(removed)
+    !changeTargets(
+      input,
+      program.change,
+      program.side,
+      program.protectedGroups,
+    ).includes(removed)
   )
     return [];
   const installed = input.installed.filter((t) => t !== removed);

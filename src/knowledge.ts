@@ -292,6 +292,7 @@ function requiredFacts(row: Entity, classId: (name: string) => string) {
       ? [classId(row.category)]
       : []),
     ...dependencies(row),
+    ...(row.kind === "build" && row.profile ? [row.profile.unit] : []),
     ...(row.kind === "recipe" && row.category ? [classId(row.category)] : []),
     ...(row.kind === "action" ? row.costs : []),
     ...tags(row).map(tagId),
@@ -492,6 +493,13 @@ export function resolveKnowledge(
     if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
     path.add(id);
     if (!supported(row)) disabled.add(id);
+    if (
+      row.kind === "build" &&
+      row.profile &&
+      !removed.has(row.profile.unit) &&
+      index.get(row.profile.unit)?.kind !== "currency"
+    )
+      throw Error("Unknown build budget currency");
     for (const tag of tags(row))
       if (index.get(tagId(tag))?.kind !== "tag")
         throw Error("Missing tag " + tag);
@@ -643,6 +651,9 @@ export function resolveKnowledge(
         for (const rule of state.containers ?? [])
           if (rule.groups.some((group) => !groups.has(group)))
             throw Error("Unknown container group");
+  for (const a of actions)
+    if (a.protectedGroups?.some((g) => !groups.has(g)))
+      throw Error("Unknown protected group");
   for (const a of actions)
     if (a.force && !groups.has(a.force)) throw Error("Unknown forced modifier");
   for (const s of strategies) checkStrategy(s, groups, knownActions);

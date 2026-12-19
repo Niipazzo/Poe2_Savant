@@ -12,6 +12,25 @@ import { blank, targetDefaults } from "../src/craftTargets";
 import { preferredGoal } from "../src/simulation";
 const initial = seed(catalogue, reference, names);
 const sample = () => facts.parse(buildSamples());
+it("withdraws staged builds when their budget currency is retired", () => {
+  const rows = sample(),
+    target = rows.find((x) => x.kind === "build")!;
+  const unit = initial.find((x) => x.kind === "currency")!.id;
+  target.profile = { stage: "maps", unit, budget: 10 };
+  const resolve = (removed: string[]) =>
+    resolveKnowledge(
+      [...initial, ...rows],
+      new Set(removed),
+      reference,
+      "fixture",
+    );
+  expect(resolve([]).builds.some((x) => x.build.id === target.id)).toBe(true);
+  expect(resolve([unit]).builds.some((x) => x.build.id === target.id)).toBe(
+    false,
+  );
+  target.profile.unit = target.archetype;
+  expect(() => resolve([])).toThrow(/budget currency/);
+});
 function scan(
   rows = sample(),
   removed: string[] = [],

@@ -83,13 +83,11 @@ function check(file, source) {
     if (
       client &&
       ts.isBinaryExpression(n) &&
-      ["*", "/", "??", "||"].includes(n.operatorToken.getText(tree)) &&
+      ["*", "/"].includes(n.operatorToken.getText(tree)) &&
       /\b(score|price|converted|sale|amount|profit|weight|fitScore)\b/i.test(
         raw,
       ) &&
-      !/[<>]/.test(raw) &&
-      !/(?:\?\?|\|\|)\s*["']/.test(raw) &&
-      !["??", "||"].includes(n.operatorToken.getText(tree))
+      !/[<>]/.test(raw)
     )
       fail("client decision arithmetic", "workflows", 167);
     if (
