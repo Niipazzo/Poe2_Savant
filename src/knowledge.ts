@@ -130,6 +130,13 @@ const entity = z.discriminatedUnion("kind", [
       tags: strings,
     }),
     costs: strings.min(1).max(32),
+    sequence: z
+      .strictObject({
+        count: z.int().min(1).max(12),
+        follow: text,
+        contract: z.enum(["omen@1", "removal@1"]),
+      })
+      .optional(),
     coverage: z
       .strictObject({
         source: text,
@@ -288,6 +295,7 @@ export function withClasses(rows: Entity[]): Entity[] {
 function requiredFacts(row: Entity, classId: (name: string) => string) {
   return [
     ...row.requires,
+    ...(row.kind === "action" && row.sequence ? [row.sequence.follow] : []),
     ...(row.kind === "action" && row.coverage?.follow
       ? [row.coverage.follow.action]
       : []),
@@ -793,6 +801,19 @@ export function resolveKnowledge(
         );
     }
   }
+  for (const a of actions)
+    if (a.sequence) {
+      const follow = actions.find((x) => x.id === a.sequence!.follow);
+      if (
+        !follow ||
+        follow.sequence ||
+        follow.change ||
+        follow.rescan ||
+        follow.from !== a.to ||
+        follow.to !== a.to
+      )
+        throw Error("Unsupported follow-up roll");
+    }
   const knownActions = new Set(
     rows.filter((r) => r.kind === "action").map((r) => r.id),
   );

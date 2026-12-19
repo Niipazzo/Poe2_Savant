@@ -14,7 +14,13 @@ type Coverage = {
   source: string;
   ids: string[];
 };
+export type Sequence = {
+  count: number;
+  follow: string;
+  contract: "omen@1" | "removal@1";
+};
 export type Definition = {
+  sequence?: Sequence | undefined;
   coverage?: Coverage | undefined;
   id: string;
   name: string;
@@ -124,6 +130,7 @@ export type Program = Pick<
   Definition,
   "id" | "name" | "from" | "conditions"
 > & {
+  sequence?: Sequence;
   inputs: { id: string; name: string }[];
   to: Rarity;
   coverage?: Coverage;
@@ -149,6 +156,7 @@ export function compileAction(
     from,
     conditions,
     inputs,
+    ...(d.sequence ? { sequence: d.sequence } : {}),
     ...(d.coverage ? { coverage: d.coverage } : {}),
     to: from,
     floor: 0,
@@ -232,6 +240,20 @@ export function compileAction(
     throw Error("Incompatible level ceiling");
   if (plan.protectedGroups && (!plan.change || plan.change.mode === "catalyst"))
     throw Error("Unsupported protection");
+  if (
+    d.sequence &&
+    (plan.rescan ||
+      plan.force ||
+      plan.side ||
+      plan.container ||
+      plan.floor ||
+      plan.ceiling ||
+      plan.protectedGroups ||
+      (plan.change &&
+        (plan.change.mode !== "replace" || plan.change.sequential)) ||
+      !["omen@1", "removal@1"].includes(d.sequence.contract))
+  )
+    throw Error("Unsupported roll sequence");
   return plan;
 }
 export function rollExample(range: readonly number[], edge: "low" | "high") {
@@ -257,7 +279,15 @@ export function actionKey(id: string, variant: Variant = "Base") {
   return "action:" + id + (variant === "Base" ? "" : ":" + variant);
 }
 import content from "./bundledCrafting.json" with { type: "json" };
-export const defaults: Definition[] = content.actions;
+export const defaults: Definition[] = content.actions.map(
+  ({ sequence, ...row }) => {
+    if (!sequence) return row;
+    const { contract } = sequence;
+    if (contract !== "omen@1" && contract !== "removal@1")
+      throw Error("Unsupported sequence contract");
+    return { ...row, sequence: { ...sequence, contract } };
+  },
+);
 export const defaultPrograms = defaults.map((row) =>
   compileAction(row, (id) => id),
 );

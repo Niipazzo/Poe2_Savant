@@ -4,7 +4,12 @@ import { excluded } from "./identities";
 import { capacity } from "./identities";
 import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
-import { cost, type Program } from "./actionPrograms";
+import {
+  defaultPrograms,
+  selectionId,
+  cost,
+  type Program,
+} from "./actionPrograms";
 export { cost };
 import { specialized, preview } from "./preview";
 import type { Tier } from "./pools";
@@ -187,6 +192,27 @@ export function choices(c: Config, s: State) {
         },
       );
     }
+    if (!s.hidden)
+      for (const program of view.actions ?? defaultPrograms) {
+        if (!program.sequence) continue;
+        const id = selectionId(program);
+        if (
+          program.change
+            ? !s.installed.some(
+                (_, remove) => preview(view, id, { remove }).choices.length,
+              )
+            : !preview(view, id).choices.length
+        )
+          continue;
+        add(
+          { kind: "program" },
+          id,
+          program.name,
+          program.inputs.map((i) => i.name),
+          "Verify the completed action and rescan.",
+          { program },
+        );
+      }
     for (const removal of specialized.filter((x) => x.mode === "remove"))
       if (
         !s.hidden &&
@@ -466,6 +492,45 @@ export function expand(
           null,
         );
     });
+  } else if (action.program?.sequence) {
+    const limit = Math.min(160, c.limit);
+    let work = 0;
+    const walk = (ids: string[], remove?: number): boolean => {
+      if (
+        cancelled() ||
+        out.branches.length >= limit ||
+        ++work > Math.max(32, limit * 16)
+      ) {
+        out.reason = cancelled() ? "Cancelled" : "Branch limit";
+        out.unexplored = null;
+        return false;
+      }
+      const p = preview(view, action.id, { ids, remove });
+      if (p.used) {
+        const added = p.after.filter((_, k) => p.originalIndices[k] === null);
+        push(
+          added.map((t) => t.name).join(" + "),
+          added.some((t) => t.group === c.goal && t.level >= c.floor)
+            ? "Hit"
+            : "Unknown",
+          {
+            installed: p.after,
+            rarity: p.rarity ?? s.rarity,
+            stop: p.stop,
+            original: p.originalIndices.map((k) =>
+              k === null ? null : (s.original[k] ?? null),
+            ),
+          },
+          p.mass,
+        );
+      } else
+        for (const choice of p.choices)
+          if (!walk([...ids, choice.id], remove)) return false;
+      return true;
+    };
+    if (action.program.change) {
+      for (const index of s.installed.keys()) if (!walk([], index)) break;
+    } else walk([]);
   } else if (action.program?.change) {
     const { mode } = action.program.change;
     const stop = "Verify " + mode + " in game and rescan before continuing.";

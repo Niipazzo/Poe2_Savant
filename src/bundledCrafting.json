@@ -1,22 +1,6 @@
 {
   "specialized": [
     {
-      "id": "chaos",
-      "name": "Chaos Orb",
-      "from": "Rare",
-      "to": "Rare",
-      "mode": "replace",
-      "contract": "removal@1"
-    },
-    {
-      "id": "alchemy",
-      "name": "Orb of Alchemy",
-      "from": "Normal",
-      "to": "Rare",
-      "mode": "upgrade",
-      "contract": "omen@1"
-    },
-    {
       "id": "annul",
       "name": "Orb of Annulment",
       "from": "Magic or Rare",
@@ -1277,6 +1261,98 @@
         {
           "op": "add",
           "value": 50
+        }
+      ]
+    },
+    {
+      "id": "action:chaos",
+      "name": "Chaos Orb",
+      "from": "Rare",
+      "costs": ["Chaos Orb"],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "sequence": {
+        "count": 1,
+        "follow": "action:exalt",
+        "contract": "removal@1"
+      },
+      "effects": [
+        {
+          "op": "replace",
+          "value": "any"
+        }
+      ]
+    },
+    {
+      "id": "action:chaos:Greater",
+      "name": "Greater Chaos Orb",
+      "from": "Rare",
+      "costs": ["Greater Chaos Orb"],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "sequence": {
+        "count": 1,
+        "follow": "action:exalt:Greater",
+        "contract": "removal@1"
+      },
+      "effects": [
+        {
+          "op": "replace",
+          "value": "any"
+        }
+      ]
+    },
+    {
+      "id": "action:chaos:Perfect",
+      "name": "Perfect Chaos Orb",
+      "from": "Rare",
+      "costs": ["Perfect Chaos Orb"],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "sequence": {
+        "count": 1,
+        "follow": "action:exalt:Perfect",
+        "contract": "removal@1"
+      },
+      "effects": [
+        {
+          "op": "replace",
+          "value": "any"
+        }
+      ]
+    },
+    {
+      "id": "action:alchemy",
+      "name": "Orb of Alchemy",
+      "from": "Normal",
+      "costs": ["Orb of Alchemy"],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "sequence": {
+        "count": 4,
+        "follow": "action:exalt",
+        "contract": "omen@1"
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Rare"
+        },
+        {
+          "op": "add",
+          "value": 0
         }
       ]
     }

@@ -17,6 +17,83 @@ import { discover } from "../src/routes";
 import { techniques } from "../src/techniques";
 import { plans } from "../src/returnPlans";
 import { operations, type OperationRegistry } from "../src/actionPrograms";
+import { readFileSync } from "node:fs";
+it("keeps action identity dispatch out of the detailed engine", () => {
+  for (const file of ["preview", "simulation", "actionPools", "actionPrograms"])
+    expect(readFileSync("src/" + file + ".ts", "utf8")).not.toMatch(
+      /alchemy|chaos/i,
+    );
+});
+it.each([
+  ["alchemy", route.start, 4],
+  ["chaos", route.hit, 1],
+] as const)(
+  "executes a renamed and repriced %s independently of its old display name",
+  (key, scan, count) => {
+    const rows = structuredClone(base);
+    const old = rows.find((x) => x.id === "action:" + key);
+    if (old?.kind !== "action") throw Error("Missing reviewed action");
+    const other = { ...action, id: "action:other", name: old.name };
+    for (const row of rows)
+      if (row.kind === "recipe")
+        for (const step of row.steps)
+          for (const alt of step.alternatives)
+            if (alt.action === old.id) alt.action = "action:revised";
+    old.id = "action:revised";
+    old.name = "Revised";
+    old.costs = [token.id, token.id];
+    const body = JSON.stringify([...rows, token, other]);
+    const ids: string[] = [];
+    const run = (
+      removed: string[] = [],
+      variant: "Base" | "Perfect" = "Base",
+    ) =>
+      simulateDetailed(
+        body,
+        scan,
+        old.id,
+        { ids, remove: 0, variant },
+        { [token.id]: 3 },
+        removed,
+      );
+    for (let i = 0; i < count; i++) ids.push(run().choices[0]!);
+    expect(run()).toMatchObject({ eligible: true, cost: 6, rarity: "Rare" });
+    const active = resolveKnowledge(
+      facts.parse(JSON.parse(body)),
+      new Set(),
+      reference,
+      "test",
+    );
+    const equipment = parseItem(scan, active.acquisition);
+    if (equipment.status !== "Item") throw Error();
+    const config = {
+      view: {
+        ...resolvePool([active.pool], equipment, release),
+        actions: active.actions,
+      },
+      prices: { [token.name]: 3 },
+      limit: 4,
+      uncertain: [],
+      goal: "unreachable",
+      floor: 0,
+    };
+    const expanded = expand(config, startTree(config), old.id);
+    expect(
+      expanded.branches.some(
+        (b) =>
+          b.state.spent === 6 &&
+          b.state.stop === run().stop &&
+          b.state.installed.map((t) => t.id).join() === run().after.join(),
+      ),
+    ).toBe(true);
+    expect(run([], "Perfect").eligible).toBe(false);
+    expect(run([old.id]).eligible).toBe(false);
+    expect(simulateDetailed(body, scan, key, {}, {}).choices).toEqual([]);
+    expect(
+      simulateDetailed(body, route.start, other.id, {}, {}).choices.length,
+    ).toBeGreaterThan(0);
+  },
+);
 const item = parseItem(route.start);
 if (item.status !== "Item") throw Error();
 const base = seed(catalogue, reference, names);

@@ -1,4 +1,4 @@
-import { container } from "./identities";
+import { permits, container } from "./identities";
 import { supportsTechniques } from "./identities";
 import { excluded } from "./identities";
 import {
@@ -52,9 +52,7 @@ export type Selection = {
   ids?: string[];
   edge?: "low" | "high";
 };
-export function tiered(step: Step) {
-  return step === "chaos" || rolls.some((r) => r.id === step);
-}
+
 // A selection describes a possible result, never a request to modify the live item.
 export function preview(view: View, step: Step, selection: Selection = {}) {
   const { input } = view;
@@ -89,7 +87,11 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     used: reason ? 0 : 1,
     stop:
       reason ||
-      (mode ? "Verify " + mode + " in game and rescan before continuing." : ""),
+      (custom?.sequence
+        ? "Rescan after the completed action."
+        : mode
+          ? "Verify " + mode + " in game and rescan before continuing."
+          : ""),
     mass: reason ? null : mass,
     inputIds: custom?.inputs.map((i) => i.id) ?? [
       view.resources?.find((r) => r.name === currency)?.id ?? currency,
@@ -120,11 +122,18 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   if (block) return result(block);
   if (!rule.from.split(" or ").includes(input.rarity))
     return result(
-      step === "alchemy" && input.rarity === "Magic"
-        ? "Magic Alchemy replacement rules unverified."
-        : "Requires " + rule.from + " equipment.",
+      "Requires " + rule.from + " equipment. Received " + input.rarity + ".",
     );
-  if (!tiered(step) && variant !== "Base") return result("No tier variant.");
+  if (!custom && variant !== "Base") return result("No tier variant.");
+  const sequence = custom?.sequence;
+  if (sequence && custom) {
+    if (!supportsTechniques(view, sequence.contract))
+      return result("Action unavailable in active knowledge.");
+    if (!permits(input, input.rarity, custom.to))
+      return result("Unsupported rarity transition.");
+    const check = actionPool(view, step, variant);
+    if (check.reason) return result(check.reason);
+  }
 
   if (custom?.change) {
     const p = actionPool(view, step, variant);
@@ -185,15 +194,17 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     activeTags = [...remaining.tags];
     tiers = remaining.tiers;
   }
-  const count = step === "alchemy" ? 4 : 1;
+  const count = sequence?.count ?? 1;
   if (ids.length > count) return result("Too many additions.");
   for (let i = 0; i < count; i++) {
     const occupied = { Prefix: 0, Suffix: 0 };
     for (const t of after)
       if (!container(input, input.rarity, t.group)) occupied[t.side]++;
-    const add = step === "alchemy" || step === "chaos" ? "exalt" : step;
+    const add = sequence?.follow ?? step;
     const replacement =
-      custom?.change?.mode === "replace" ? { ...custom } : undefined;
+      !sequence && custom?.change?.mode === "replace"
+        ? { ...custom }
+        : undefined;
     if (replacement) {
       delete replacement.change;
       delete replacement.side;
@@ -209,12 +220,11 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
           installed: after,
           tiers,
           tags: activeTags,
-          rarity:
-            step === "chaos" || step === "alchemy" ? "Rare" : input.rarity,
+          rarity: sequence && custom ? custom.to : input.rarity,
         },
       },
       add,
-      variant,
+      sequence ? "Base" : variant,
     );
     if (pool.reason || pool.program?.rescan)
       return result(pool.reason || pool.program?.rescan);
@@ -228,12 +238,14 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     if (!ids[i])
       return result(
         "Choose " +
-          (count === 1 ? "an outcome." : "affix " + (i + 1) + " of 4."),
+          (count === 1
+            ? "an outcome."
+            : "affix " + (i + 1) + " of " + count + "."),
         choices,
       );
     const chosen = choices.find((t) => t.id === ids[i]);
     if (!chosen) return result("Ineligible modifier.");
-    if (count === 1 && !mode)
+    if (!sequence && count === 1 && !mode)
       mass = chance(
         pool,
         chosen.group,

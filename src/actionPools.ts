@@ -57,7 +57,8 @@ export function selectedProgram(
   return (view.actions ?? defaultPrograms).find(
     (a) =>
       !view.retired?.includes(a.id) &&
-      (a.id === id || a.id === actionKey(id, variant)),
+      (a.id === (variant === "Base" ? id : id + ":" + variant) ||
+        a.id === actionKey(id, variant)),
   );
 }
 export function rollOptions(view: View) {
@@ -273,7 +274,7 @@ export function legalPrograms(view: View) {
   )
     return [];
   return (view.actions ?? defaultPrograms).flatMap((program) => {
-    if (view.retired?.includes(program.id)) return [];
+    if (program.sequence || view.retired?.includes(program.id)) return [];
     const id = selectionId(program);
     const [base, grade] = id.split(":");
     const variant = grade === "Greater" || grade === "Perfect" ? grade : "Base";
