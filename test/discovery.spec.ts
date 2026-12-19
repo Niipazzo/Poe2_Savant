@@ -1147,7 +1147,11 @@ test("reviewed builds change Workbench fit and simulation defaults on restart @e
     await writeFile(file("export-request"), "");
     const first = await launch();
     try {
-      await first.firstWindow();
+      await (
+        await first.firstWindow()
+      )
+        .getByRole("button", { name: "Workbench" })
+        .waitFor();
     } finally {
       await first.close();
     }

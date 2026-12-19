@@ -5,6 +5,7 @@ import {
   classifyRates,
   evaluationGate,
   sessionCommand,
+  saveEvaluation,
   type PricedInspection,
   type InspectionResult,
 } from "./framework";
@@ -492,11 +493,13 @@ async function start() {
     clearTimeout(ageTimer);
     const context = inspectionScope();
     const switched = context.key !== evaluations.current.key;
+    const ticket = inspectionId;
     const id = evaluations.begin(context.key);
     const { token } = id;
 
     priced = undefined;
     const current = () =>
+      ticket === inspectionId &&
       evaluations.accepts(id) &&
       context.key === inspectionScope().key &&
       !quitting &&
@@ -552,7 +555,7 @@ async function start() {
                 profiles: prefs.profiles(),
                 small: prefs.read().small,
                 now,
-                scanId: inspectionId,
+                scanId: ticket,
                 newScan,
                 pinnedMatches: pinned?.id === data.pin?.id,
                 comparison: data.compatible
@@ -564,8 +567,17 @@ async function start() {
                     : [],
               },
             );
-            if (result.session && result.session !== session) {
-              await persist(result.session);
+            if (session && result.session && result.session !== session) {
+              if (
+                !(await saveEvaluation(
+                  session,
+                  result.session,
+                  current,
+                  (next) => storage.save(sessionRows(next)),
+                ))
+              )
+                return;
+              session = result.session;
               if (!current()) return;
             }
             priced = result;

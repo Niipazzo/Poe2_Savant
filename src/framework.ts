@@ -79,3 +79,18 @@ export function sessionCommand(
     } else return apply(session, cmd, activeKeyForScan);
   }
 }
+
+// Call under the same serial queue as player edits. A superseded valuation
+// must leave both the live session and its restart snapshot untouched.
+export async function saveEvaluation(
+  previous: Session,
+  next: Session,
+  current: () => boolean,
+  write: (session: Session) => Promise<void>,
+) {
+  if (!current()) return false;
+  await write(next);
+  if (current()) return true;
+  await write(previous);
+  return false;
+}

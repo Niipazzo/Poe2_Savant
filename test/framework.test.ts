@@ -11,6 +11,7 @@ import {
   evaluationGate,
   compareRoutes,
   sessionCommand,
+  saveEvaluation,
   type PricingRequest,
 } from "../src/framework";
 import { route } from "./item-samples";
@@ -124,4 +125,30 @@ it("stages manual changes and applies corrections to the remaining budget", () =
   const priced = priceInspection(changed, { ...refresh, session: fixed });
   expect(priced.budget?.spent).toBe(2);
   expect(priced.value.next?.budget).toBe(first.value.next!.budget! - 2);
+});
+
+it("restores the saved session when a newer scan overtakes a pending save", async () => {
+  const gate = evaluationGate();
+  const id = gate.begin("a");
+  const first = priceInspection(inspect(), request);
+  const session = sessionCommand({ op: "start" }, env.active, null, first);
+  const pending = priceInspection(inspect(env.active, route.hit), {
+    ...request,
+    scanId: 2,
+    session,
+  }).session!;
+  expect(pending.pending).toBeTruthy();
+  const writes: (typeof session)[] = [];
+  const saving = saveEvaluation(
+    session,
+    pending,
+    () => gate.accepts(id),
+    (s) => {
+      writes.push(s);
+      return Promise.resolve();
+    },
+  );
+  gate.begin("b");
+  expect(await saving).toBe(false);
+  expect(writes).toEqual([pending, session]);
 });
