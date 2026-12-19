@@ -26,8 +26,8 @@ export function Knowledge({
           ))}
           <p>
             Recheck the installed game locally. To change knowledge, review the
-            package for this build and restart Savant. Keep confirmed exclusions
-            when rolling back.
+            package for this build and activate it here or restart Savant. Keep
+            confirmed exclusions when rolling back.
           </p>
           <div>
             <button onClick={() => void send({ version: 1, op: "check" })}>
@@ -79,19 +79,18 @@ export function Knowledge({
               fails.
             </p>
             <button
-              disabled={review.approved}
               onClick={() =>
                 void send({
                   version: 1,
-                  op: "approve",
+                  op: review.approved ? "activate" : "approve",
                   token,
                   digest: review.digest,
                 })
               }
             >
               {review.approved
-                ? "Approved · restart to activate"
-                : "Approve for next startup"}
+                ? "Activate approved changes"
+                : "Approve reviewed changes"}
             </button>
           </div>
         ) : (

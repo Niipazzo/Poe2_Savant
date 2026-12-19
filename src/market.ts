@@ -434,7 +434,7 @@ export function marketBook(
     const rate = rates.find(
       (r) => r.name === legacyUnits.Div && r.currency === "Ex",
     );
-    let exchange = rate?.price ?? null;
+    let exchange = selection.format ? null : (rate?.price ?? null);
     const provider = adapter
       ? await adapter(scope)
       : feed?.items
@@ -480,12 +480,11 @@ export function marketBook(
       conversions[name] = q;
       if (q.amount !== null) costs[name] = q.amount;
     }
-    if (adapter || ledger.manual.length)
+    if (!selection.format && (adapter || ledger.manual.length))
       exchange = fx.quote(1, "Div", "Ex", now).amount;
     if (provider)
       for (const [name, id] of Object.entries(resourceIds)) {
-        if (rates.some((r) => r.name === name) || id === fx.resolve("Ex"))
-          continue;
+        if (rates.some((r) => r.name === name) || id === account) continue;
         const q = fx.quote(1, id, account, now);
         if (q.amount !== null && q.route.length > 1)
           rates.push({

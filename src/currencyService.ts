@@ -23,11 +23,8 @@ export type Ledger = {
   manual: { from: string; to: string; price: number; at: number }[];
   provider: ProviderSnapshot | null;
 };
-export const abbreviations: Record<string, string> = {
-  Ex: "Exalted Orb",
-  Div: "Divine Orb",
-  Chaos: "Chaos Orb",
-};
+import { historicalAliases as abbreviations } from "./currencyDefaults";
+export { abbreviations };
 export function currencyService(l: Ledger) {
   const ids = new Set(Object.values(l.names));
   const aliases = new Map<string, string>();
@@ -38,9 +35,10 @@ export function currencyService(l: Ledger) {
   function resolve(token: string) {
     return ids.has(token)
       ? token
-      : aliases.get(
-          Object.hasOwn(abbreviations, token) ? abbreviations[token]! : token,
-        );
+      : (aliases.get(token) ??
+          aliases.get(
+            Object.hasOwn(abbreviations, token) ? abbreviations[token]! : token,
+          ));
   }
   const provider =
     l.provider?.league === l.league && l.provider.patch === l.patch

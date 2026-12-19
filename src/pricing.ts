@@ -1,4 +1,4 @@
-import { legacyUnits } from "./currencyDefaults";
+import { legacyUnits, historicalAccount } from "./currencyDefaults";
 import { inspectEquipment } from "./equipmentInspection";
 import {
   compareEvidence,
@@ -229,14 +229,14 @@ export function priceInspection(
       (ledger.league !== scope.league ||
         ledger.patch !== scope.patch ||
         ledger.account !==
-          currencyService(ledger).resolve(scope.accounting || "Ex"))
+          currencyService(ledger).resolve(historicalAccount(scope)))
     ) ||
     ((selection.sequence > 0 || request.market.manifest !== undefined) &&
       request.market.manifest !== selection.id) ||
     ((selection.sequence > 0 || request.market.revision !== undefined) &&
       request.market.revision !== active.pool.revision) ||
     !sameScope(request.market.scope, scope) ||
-    (request.market.scope.accounting || "Ex") !== (scope.accounting || "Ex") ||
+    historicalAccount(request.market.scope) !== historicalAccount(scope) ||
     (!request.market.ledger && request.market.scope.unit !== "Ex");
   const data: PricingEvidence = wrongMarket
     ? {
@@ -275,8 +275,9 @@ export function priceInspection(
   if (scope.accounting || profiles.units?.[profiles.active] || data.ledger) {
     const fx = data.ledger && currencyService(data.ledger);
     for (const key of ["trade", "investment", "profit"] as const) {
-      const source = profiles.units?.[profiles.active]?.[key] ?? "Ex";
-      const q = fx?.quote(policy[key], source, scope.accounting || "Ex", now);
+      const source =
+        profiles.units?.[profiles.active]?.[key] ?? historicalAccount({});
+      const q = fx?.quote(policy[key], source, historicalAccount(scope), now);
       if (!q?.trusted || q.amount === null) {
         missingLimits = true;
         break;
@@ -499,7 +500,7 @@ export function priceInspection(
       verdict: value.decision,
       profile: profiles.active,
       limits: policy,
-      accounting: data.ledger?.account ?? "Ex",
+      accounting: data.ledger?.account ?? historicalAccount(scope),
       market: scope,
       game,
       compatible: data.compatible,

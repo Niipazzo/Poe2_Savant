@@ -170,6 +170,7 @@ export function loadKnowledge(
   book: typeof catalogue,
   pool: Pool,
   detected?: import("./gameContext").GameVersion,
+  expected?: string,
 ) {
   requireBuild(detected);
   if (
@@ -219,14 +220,19 @@ export function loadKnowledge(
 
     let diagnostic = "";
     let initial: Entity[] = [];
-    if (manifest.format) {
+    {
       try {
-        const candidate = facts.nonempty().parse(packageBody(home, manifest));
+        const input = manifest.format
+          ? packageBody(home, manifest)
+          : seed(book, pool, registry);
+        const candidate = facts.nonempty().parse(input);
         diagnostic = unsupportedEffect(candidate);
         resolveKnowledge(candidate, removed, pool, "validation");
-        initial = candidate;
+        // Historical seed pins hash the original object order before schema normalization.
+        initial = manifest.format ? candidate : (input as Entity[]);
         diagnostic = "";
       } catch {
+        if (!manifest.format) throw Error("Invalid bundled catalogue");
         // A reviewed digest alone cannot establish semantic compatibility.
         // Leave the previous release untouched and disable the rejected scope.
         diagnostic ||=
@@ -234,7 +240,7 @@ export function loadKnowledge(
         blockRelease();
         last = undefined;
       }
-    } else initial = seed(book, pool, registry);
+    }
     if (
       !manifest.format &&
       manifest.sequence &&
@@ -277,6 +283,14 @@ export function loadKnowledge(
     const approved = existsSync(file("approval"))
       ? readFileSync(file("approval"), "utf8").trim()
       : "";
+    if (
+      expected &&
+      (manifest.blocked ||
+        hash(incoming) !== expected ||
+        approved !== expected ||
+        review.parse(JSON.parse(incoming)).parent !== key())
+    )
+      throw Error("Stale activation");
     if (
       !manifest.blocked &&
       incoming &&

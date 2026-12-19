@@ -1,3 +1,4 @@
+import { historicalAccount, legacyUnits } from "./currencyDefaults";
 import { exchangeAmount } from "./conversion";
 import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
@@ -187,7 +188,7 @@ export function same(a: Snapshot, b: Snapshot) {
     item.properties,
     item.restrictions,
     item.mods.map((m) => [m.text, m.type]).sort(),
-    scope.accounting || "Ex",
+    historicalAccount(scope),
     scope.league,
     scope.patch,
     item.league,
@@ -207,7 +208,7 @@ export function compatible(
     a.item.category === b.item.category &&
     a.item.level === b.item.level &&
     a.scope.league === b.scope.league &&
-    (a.scope.accounting || "Ex") === (b.scope.accounting || "Ex") &&
+    historicalAccount(a.scope) === historicalAccount(b.scope) &&
     a.scope.patch === b.scope.patch &&
     a.item.league === b.item.league &&
     a.item.patch === b.item.patch
@@ -521,7 +522,9 @@ export function apply(
     event.payment = {
       amount: event.cost,
       currencyId:
-        s.initial.scope.accounting || resources?.get("Exalted Orb")?.id || "Ex",
+        s.initial.scope.accounting ||
+        resources?.get(legacyUnits.Ex)?.id ||
+        historicalAccount(s.initial.scope),
     };
   if (resources && event.currency)
     event.currencyIds = [event.currency, ...(event.additional ?? [])].map(

@@ -66,7 +66,29 @@ const api = [
   'type Limits=Record<"trade"|"profit"|"investment"|"roi"|"loss",number>;',
   "type Profiles={active:Profile;units?:Partial<Record<Profile,Partial<Record<keyof Limits,string>>>>}&Record<Profile,Partial<Limits>>;",
   ...types,
-  "export type Runtime=Client & {close():Promise<void>};",
+  ...ts
+    .createSourceFile(
+      "capabilities.ts",
+      fs.readFileSync("packages/adapters/capabilities.ts", "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+    )
+    .statements.filter((s) =>
+      s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
+    )
+    .map((s) => {
+      if (ts.isTypeAliasDeclaration(s)) return s.getText();
+      if (!ts.isFunctionDeclaration(s) || !s.type)
+        throw Error("Explicit public type required");
+      return (
+        s
+          .getText()
+          .split(s.body.getText())[0]
+          .trim()
+          .replace("export function", "export declare function") + ";"
+      );
+    }),
+  "export type Runtime=Client & {supply(token:number,snapshot:Snapshot|null):Promise<Reply>;close():Promise<void>};",
   "export declare function openClient(options:{root:string;replay?:boolean}):Promise<Runtime>;",
 ].join("\n");
 if (/import\(|\.\.\/|\bz\.|Electron|PricedInspection|BenchState/.test(api))

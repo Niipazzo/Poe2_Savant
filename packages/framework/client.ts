@@ -58,6 +58,17 @@ const command = z.discriminatedUnion("op", [
   z.strictObject({ ...scoped, op: z.literal("preview") }),
   z.strictObject({
     ...scoped,
+    op: z.literal("valuation"),
+    policy: z.enum(["gross", "net"]),
+    fee: z.number().min(0).lt(1),
+  }),
+  z.strictObject({
+    ...scoped,
+    op: z.literal("activate"),
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
+  z.strictObject({
+    ...scoped,
     op: z.literal("reference"),
     account: text,
     display: text,
@@ -256,6 +267,10 @@ export type Receipt = {
   }[];
 };
 export type ClientState = {
+  manifest: string;
+  capabilities: string[];
+  valuation: "gross" | "net";
+  fee: number;
   capture?: {
     enabled: boolean;
     busy: boolean;

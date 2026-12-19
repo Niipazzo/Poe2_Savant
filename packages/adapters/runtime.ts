@@ -1,3 +1,4 @@
+import { validatedSnapshot, type Snapshot } from "./capabilities";
 import { changePolicy, policyState } from "../framework";
 import {
   inspectionCard,
@@ -19,11 +20,7 @@ import {
   saveEvaluation,
   type PricedInspection,
 } from "../../src/framework";
-import {
-  approveReview,
-  reviewInfo,
-  loadKnowledge,
-} from "../../src/knowledgeStore";
+import { approveReview, reviewInfo } from "../../src/knowledgeStore";
 import { openStorage } from "../../src/storage";
 import { marketBook, pinItem } from "../../src/market";
 import { askSignals, localAsks } from "../../src/askSignals";
@@ -41,12 +38,16 @@ import { openCaptures } from "../../src/captureStore";
 import { reviewState, type CaptureView } from "../../src/capture";
 import { captureRates } from "../../src/captureRates";
 import { marketAvailable } from "../../src/market";
+import { legacyUnits, historicalAccount } from "../../src/currencyDefaults";
 import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openPreferences } from "../../src/preferences";
 import { loadCatalogue } from "../../src/definitions";
 import type { Request, Reply } from "../framework";
+import { permits, scopedKnowledge, evidenceStore } from "./releaseScope";
+import { blockRelease } from "../../src/release";
+import { proceeds, type ValuationPolicy } from "./capabilities";
 export async function createRuntime(
   root: string,
   workerRoot: string,
@@ -68,19 +69,15 @@ export async function createRuntime(
 
   const detect = () => detectGame(replay && join(replay, "Steam"));
   let game = await detect();
-  const active = loadKnowledge(home, bootstrap, defaults[0]!, game);
+  let active = scopedKnowledge(home, bootstrap, defaults[0]!, game);
   const pools = [active.pool];
-  const evidenceHome = !active.bundledEvidence
+  let evidenceHome = !active.bundledEvidence
     ? evidenceDirectory(home, active.pool.revision)
     : home;
-  const evidence =
+  let evidence =
     evidenceHome === home
       ? storage
-      : await openStorage(
-          join(evidenceHome, "knowledge.sqlite"),
-          join(workerRoot, "storage-worker.js"),
-          active.pool.revision,
-        );
+      : await evidenceStore(evidenceHome, workerRoot, active.pool.revision);
   const prefs = openPreferences(join(home, "savant.sqlite"));
   let quitting = false;
   let queue = Promise.resolve();
@@ -189,18 +186,24 @@ export async function createRuntime(
     },
   };
 
+  let supplied: Snapshot | undefined;
   const createMarket = () =>
     marketBook(
       evidence,
       game,
       active,
-      offlineProvider(replay, {
-        revision: active.pool.revision,
-        manifest: selection.id,
-      }),
+      supplied
+        ? () => Promise.resolve(supplied ?? null)
+        : offlineProvider(replay, {
+            revision: active.pool.revision,
+            manifest: selection.id,
+          }),
     );
   let market = createMarket();
-  const refresh = loadPrices(evidence);
+  let refresh = loadPrices(evidence);
+  let valuation: ValuationPolicy = "gross";
+  let fee = 0;
+  let activating = false;
   let quote: ClientState["quote"] = null;
   const cached = marketAvailable(game)
     ? await savedPrices(evidence)
@@ -224,7 +227,7 @@ export async function createRuntime(
   }
   function accountingScope() {
     const scope = currentMarket();
-    return { ...scope, unit: scope.accounting || "Ex" };
+    return { ...scope, unit: historicalAccount(scope) };
   }
   const evaluations = evaluationGate(inspectionScope().key);
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -245,6 +248,13 @@ export async function createRuntime(
 
   function publish() {
     if (!quitting) push(clientState());
+  }
+  function net<T extends { type: string; converted: number | null }>(
+    row: T,
+  ): T {
+    return row.type === "Sale" && row.converted !== null && row.converted > 0
+      ? { ...row, converted: proceeds(row.converted, valuation, fee) }
+      : row;
   }
   function refreshEstimate(newScan = false) {
     quote = null;
@@ -278,7 +288,14 @@ export async function createRuntime(
             const result = finishInspection(
               { ...prepared, scope },
               {
-                market: data,
+                market:
+                  valuation === "gross"
+                    ? data
+                    : {
+                        ...data,
+                        items: data.items.map(net),
+                        sales: data.sales.map(net),
+                      },
                 source,
                 session,
                 profiles: prefs.profiles(),
@@ -356,6 +373,10 @@ export async function createRuntime(
       }));
     return {
       version: 1,
+      manifest: selection.id,
+      capabilities: selection.blocked ? [] : [...selection.capabilities],
+      valuation,
+      fee,
       scope: ctx.key,
       review: reviewInfo(home),
       builds: active.builds.map((x) => ({
@@ -395,7 +416,9 @@ export async function createRuntime(
       ...policyState(
         profiles,
         units,
-        active.resources.get("Exalted Orb")?.id ?? "",
+        active.currencies.has(legacyUnits.reference)
+          ? legacyUnits.reference
+          : "",
         scope.accounting,
         scope.display,
       ),
@@ -422,7 +445,73 @@ export async function createRuntime(
         code: "stale",
         message: "This evaluation has changed.",
       };
-    if (cmd.op === "capture") {
+    if (!permits(cmd.op) || (activating && cmd.op !== "read"))
+      return {
+        ok: false,
+        code: "unsupported",
+        message: "Capability unavailable for this release.",
+      };
+    if (cmd.op === "valuation") {
+      valuation = cmd.policy;
+      fee = cmd.policy === "net" ? cmd.fee : 0;
+      refreshEstimate();
+    } else if (cmd.op === "activate") {
+      await serial(async () => {
+        const review = reviewInfo(home);
+        if (
+          !review?.approved ||
+          review.digest !== cmd.digest ||
+          !live() ||
+          quitting ||
+          cmd.token !== publicToken()
+        )
+          throw Error("Stale approval");
+        const item = scan?.itemText;
+        activating = true;
+        clearInspection();
+        try {
+          const next = scopedKnowledge(
+            home,
+            bootstrap,
+            defaults[0]!,
+            game,
+            cmd.digest,
+          );
+          const nextHome = next.bundledEvidence
+            ? home
+            : evidenceDirectory(home, next.pool.revision);
+          const prior = evidence;
+          const store =
+            nextHome === evidenceHome
+              ? prior
+              : nextHome === home
+                ? storage
+                : await evidenceStore(nextHome, workerRoot, next.pool.revision);
+          supplied = undefined;
+          active = next;
+          pools.splice(0, pools.length, next.pool);
+          evidenceHome = nextHome;
+          evidence = store;
+          capture = undefined;
+          quote = null;
+          feed = null;
+          leagues = [];
+          market = createMarket();
+          refresh = loadPrices(evidence);
+          if (prior !== storage && prior !== store) await prior.close();
+          history = await completed(0);
+          historyOffset = 0;
+          const parsed = item && parseItem(item, active.acquisition);
+          scan = parsed && parsed.status === "Item" ? parsed : undefined;
+        } catch (error) {
+          blockRelease();
+          throw error;
+        } finally {
+          activating = false;
+          refreshEstimate();
+        }
+      });
+    } else if (cmd.op === "capture") {
       if (cmd.command && "enable" in cmd.command)
         return {
           ok: false,
@@ -481,7 +570,7 @@ export async function createRuntime(
                       (p.to === q.route[i] && p.from === id),
                   )
                     ? "Manual"
-                    : "Exchange",
+                    : (supplied?.source ?? "Exchange"),
                 )
                 .join(" + "),
       };
@@ -553,7 +642,7 @@ export async function createRuntime(
             source: "manual",
           });
         else {
-          if (replay || !marketAvailable(game))
+          if (replay || supplied || !marketAvailable(game))
             throw Error("Refresh unavailable");
           const row = await refresh();
           feed = { at: row.at, next: row.next, failed: !!row.failed };
@@ -659,7 +748,47 @@ export async function createRuntime(
   }, 30000);
   return {
     read: clientState,
-    evidenceHome,
+    async supply(token: number, input: unknown): Promise<Reply> {
+      await serial(async () => {
+        if (
+          quitting ||
+          activating ||
+          token !== publicToken() ||
+          !permits("quote") ||
+          !marketAvailable(game)
+        )
+          throw Error("Stale provider");
+        const { league, patch } = currentMarket();
+        const next =
+          input === null
+            ? undefined
+            : validatedSnapshot(
+                {
+                  league,
+                  patch,
+                  manifest: selection.id,
+                  revision: active.pool.revision,
+                },
+                input,
+                Date.now(),
+              );
+        if (
+          next?.pairs.some(
+            ([a, b]) => !active.currencies.has(a) || !active.currencies.has(b),
+          )
+        )
+          throw Error("Unknown currency");
+        supplied = next;
+        market = createMarket();
+        refreshEstimate();
+        await Promise.resolve();
+      });
+      return { ok: true, state: clientState() };
+    },
+    get evidenceHome() {
+      return evidenceHome;
+    },
+    permits,
     acceptCaptures,
     refreshEstimate,
     async captureContext() {

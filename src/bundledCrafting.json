@@ -1,0 +1,1704 @@
+{
+  "recipes": [
+    {
+      "id": "S-BOOTS-LIFE",
+      "quick": 1,
+      "title": "Keep movement speed and add Life",
+      "category": "Boots",
+      "speed": 25,
+      "goal": "Keep 25%+ movement speed. Add at least 80 maximum Life.",
+      "source": "https://poe2db.tw/us/Essence_of_the_Body",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Choose Body for 80–99 Life or Greater Body for 100–119. Both keep your current rolls.",
+          "choices": [
+            [
+              "Essence of the Body"
+            ],
+            [
+              "Greater Essence of the Body"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop at Rare. Check the actual Life roll and remaining slots before spending again."
+    },
+    {
+      "id": "R-BOOTS-MS-RES",
+      "title": "Build a second resistance on fast boots",
+      "category": "Boots",
+      "minimum": 82,
+      "speed": 30,
+      "resistance": true,
+      "goal": "Keep 30%+ movement speed and one elemental resistance. Add a different resistance of at least 31%.",
+      "source": "https://poe2db.tw/us/Essence",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Pick one missing element. Use its Greater essence to upgrade without losing speed.",
+          "choices": [
+            [
+              "Greater Essence of Insulation"
+            ],
+            [
+              "Greater Essence of Thawing"
+            ],
+            [
+              "Greater Essence of Grounding"
+            ]
+          ]
+        }
+      ],
+      "stop": "Check the new resistance. Reassess Life and defence prefixes on the Rare scan. Socket and finishing steps are unverified."
+    },
+    {
+      "id": "S-RING-LIFE",
+      "quick": 1,
+      "title": "Keep a resistance ring and add Life",
+      "category": "Rings",
+      "resistance": true,
+      "goal": "Retain an explicit elemental resistance and add 80–99 maximum Life.",
+      "source": "https://poe2db.tw/us/Essence_of_the_Body",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Use regular Body. Greater Body does not apply to rings.",
+          "choices": [
+            [
+              "Essence of the Body"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop at Rare. Verify Life and the preserved resistance before considering catalyst quality."
+    },
+    {
+      "id": "S-CASTER",
+      "required": "IncreasedCastSpeed",
+      "title": "Keep cast speed and add spell damage",
+      "goal": "Preserve a cast speed suffix on caster gear and gain a spell damage prefix.",
+      "source": "https://poe2db.tw/us/Essence_of_Sorcery",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Compare the supported Sorcery tiers. Pick one only if the shown damage range is useful.",
+          "choices": [
+            [
+              "Essence of Sorcery"
+            ],
+            [
+              "Greater Essence of Sorcery"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after one upgrade. Check the spell damage roll and retained cast speed."
+    },
+    {
+      "id": "R-CAMPAIGN-WEAPON",
+      "title": "Add flat damage to a levelling weapon",
+      "minimum": 16,
+      "goal": "Keep a useful Magic weapon roll and add physical or elemental damage.",
+      "source": "https://poe2db.tw/us/Essence",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Pick one Lesser essence that matches the damage your skill uses.",
+          "choices": [
+            [
+              "Lesser Essence of Abrasion"
+            ],
+            [
+              "Lesser Essence of Flames"
+            ],
+            [
+              "Lesser Essence of Ice"
+            ],
+            [
+              "Lesser Essence of Electricity"
+            ]
+          ]
+        }
+      ],
+      "stop": "Compare the Rare weapon with your equipped weapon. Socket, rune and finishing steps are outside this check."
+    },
+    {
+      "id": "S-GOLD-RING",
+      "base": "Gold Ring",
+      "title": "Add rarity to a Gold Ring",
+      "category": "Rings",
+      "goal": "Keep the Gold Ring base and add 15–18% item rarity.",
+      "source": "https://poe2db.tw/us/Greater_Essence_of_Opulence",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Use Greater Opulence if the current rolls suit your build.",
+          "choices": [
+            [
+              "Greater Essence of Opulence"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after the upgrade. Check the actual rarity. This makes no prediction about resale."
+    },
+    {
+      "id": "R-OPEN-TRANS-AUG-REGAL",
+      "quick": 2,
+      "title": "Inspect each roll before Regal",
+      "goal": "Build two useful Magic affixes before paying for a random Rare upgrade.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": [
+        {
+          "rarity": "Normal",
+          "instruction": "Use Transmutation once. Keep the base only if you want the first roll.",
+          "choices": [
+            [
+              "Orb of Transmutation"
+            ]
+          ]
+        },
+        {
+          "rarity": "Magic",
+          "count": 1,
+          "instruction": "If the first roll is worth keeping, fill the other side with Augmentation.",
+          "choices": [
+            [
+              "Orb of Augmentation"
+            ]
+          ]
+        },
+        {
+          "rarity": "Magic",
+          "instruction": "Only if you want both rolls, use Regal for one random extra affix.",
+          "choices": [
+            [
+              "Regal Orb"
+            ]
+          ],
+          "count": 2
+        }
+      ],
+      "stop": "Stop on any unwanted roll or at Rare. Never assume a rescan confirms a craft."
+    },
+    {
+      "id": "R-OPEN-PERFECT-TRANS-AUG",
+      "title": "Open a high-level base with Perfect orbs",
+      "minimum": 70,
+      "goal": "Target higher-level modifiers on a valuable base. Whole-type exceptions can still roll below level 70.",
+      "source": "https://poe2db.tw/us/Minimum_Modifier_Level",
+      "steps": [
+        {
+          "rarity": "Normal",
+          "instruction": "Use Perfect Transmutation only if the base justifies the cost.",
+          "choices": [
+            [
+              "Perfect Orb of Transmutation"
+            ]
+          ]
+        },
+        {
+          "rarity": "Magic",
+          "count": 1,
+          "instruction": "If the first roll is useful, add the second with Perfect Augmentation.",
+          "choices": [
+            [
+              "Perfect Orb of Augmentation"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after two rolls or immediately on a miss. Compare an essence with Regal separately."
+    },
+    {
+      "id": "R-OPEN-ALCH-JUNK-BASE",
+      "priority": 6,
+      "title": "Roll four affixes on a spare base",
+      "goal": "Create a Rare in one action on a disposable Normal base.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": [
+        {
+          "rarity": "Normal",
+          "instruction": "Use one Alchemy only if a random result is acceptable. No specific prefix split is assumed.",
+          "choices": [
+            [
+              "Orb of Alchemy"
+            ]
+          ]
+        }
+      ],
+      "stop": "Reassess all four rolls. Magic replacement behaviour is outside this recipe."
+    },
+    {
+      "id": "R-ESSENCE-MAGIC-TO-RARE",
+      "priority": 4,
+      "quick": 1,
+      "title": "Choose a guaranteed Rare upgrade",
+      "goal": "Keep the Magic rolls and add a specific compatible modifier.",
+      "source": "https://poe2db.tw/us/Essence",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Compare the guaranteed ranges below. Use only one essence. Check crafted modifier restrictions first.",
+          "choices": [
+            [
+              "Lesser Essence of the Body"
+            ],
+            [
+              "Essence of the Body"
+            ],
+            [
+              "Greater Essence of the Body"
+            ],
+            [
+              "Lesser Essence of the Mind"
+            ],
+            [
+              "Essence of the Mind"
+            ],
+            [
+              "Greater Essence of the Mind"
+            ],
+            [
+              "Lesser Essence of Enhancement"
+            ],
+            [
+              "Essence of Enhancement"
+            ],
+            [
+              "Greater Essence of Enhancement"
+            ],
+            [
+              "Lesser Essence of Abrasion"
+            ],
+            [
+              "Essence of Abrasion"
+            ],
+            [
+              "Greater Essence of Abrasion"
+            ],
+            [
+              "Lesser Essence of Flames"
+            ],
+            [
+              "Essence of Flames"
+            ],
+            [
+              "Greater Essence of Flames"
+            ],
+            [
+              "Lesser Essence of Ice"
+            ],
+            [
+              "Essence of Ice"
+            ],
+            [
+              "Greater Essence of Ice"
+            ],
+            [
+              "Lesser Essence of Electricity"
+            ],
+            [
+              "Essence of Electricity"
+            ],
+            [
+              "Greater Essence of Electricity"
+            ],
+            [
+              "Lesser Essence of Insulation"
+            ],
+            [
+              "Essence of Insulation"
+            ],
+            [
+              "Greater Essence of Insulation"
+            ],
+            [
+              "Lesser Essence of Thawing"
+            ],
+            [
+              "Essence of Thawing"
+            ],
+            [
+              "Greater Essence of Thawing"
+            ],
+            [
+              "Lesser Essence of Grounding"
+            ],
+            [
+              "Essence of Grounding"
+            ],
+            [
+              "Greater Essence of Grounding"
+            ],
+            [
+              "Lesser Essence of Ruin"
+            ],
+            [
+              "Essence of Ruin"
+            ],
+            [
+              "Greater Essence of Ruin"
+            ],
+            [
+              "Lesser Essence of Battle"
+            ],
+            [
+              "Essence of Battle"
+            ],
+            [
+              "Greater Essence of Battle"
+            ],
+            [
+              "Lesser Essence of Sorcery"
+            ],
+            [
+              "Essence of Sorcery"
+            ],
+            [
+              "Greater Essence of Sorcery"
+            ],
+            [
+              "Lesser Essence of Haste"
+            ],
+            [
+              "Essence of Haste"
+            ],
+            [
+              "Greater Essence of Haste"
+            ],
+            [
+              "Lesser Essence of Seeking"
+            ],
+            [
+              "Essence of Seeking"
+            ],
+            [
+              "Greater Essence of Seeking"
+            ],
+            [
+              "Lesser Essence of Alacrity"
+            ],
+            [
+              "Essence of Alacrity"
+            ],
+            [
+              "Greater Essence of Alacrity"
+            ],
+            [
+              "Lesser Essence of Opulence"
+            ],
+            [
+              "Essence of Opulence"
+            ],
+            [
+              "Greater Essence of Opulence"
+            ],
+            [
+              "Lesser Essence of Command"
+            ],
+            [
+              "Essence of Command"
+            ],
+            [
+              "Greater Essence of Command"
+            ],
+            [
+              "Lesser Essence of the Infinite"
+            ],
+            [
+              "Essence of the Infinite"
+            ],
+            [
+              "Greater Essence of the Infinite"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after the upgrade. Confirm the new modifier before planning a follow-up."
+    },
+    {
+      "id": "S-REGAL-SIDE",
+      "title": "Choose the side of a Regal upgrade",
+      "goal": "Retain both Magic rolls and constrain the extra affix to one side.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Activate the chosen Coronation omen before using Regal. The specific modifier is random.",
+          "choices": [
+            [
+              "Regal Orb",
+              "Omen of Sinistral Coronation"
+            ],
+            [
+              "Regal Orb",
+              "Omen of Dextral Coronation"
+            ]
+          ],
+          "count": 2
+        }
+      ],
+      "stop": "Stop at Rare and inspect the new affix. No second omen is assumed."
+    },
+    {
+      "id": "R-EXALT-SIDE-FILL",
+      "version": 2,
+      "title": "Fill one side without removing rolls",
+      "goal": "Spend one open prefix or suffix slot while preserving the other side.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Use one Exalted Orb. Activate a side omen only when both sides have space and you want to force one.",
+          "choices": [
+            [
+              "Exalted Orb"
+            ],
+            [
+              "Exalted Orb",
+              "Omen of Sinistral Exaltation"
+            ],
+            [
+              "Exalted Orb",
+              "Omen of Dextral Exaltation"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after one addition. If the roll misses, review the risk before removing anything."
+    },
+    {
+      "id": "R-PERFECT-EXALT-DOUBLE",
+      "version": 2,
+      "double": true,
+      "title": "Add two high-level affixes on one side",
+      "minimum": 50,
+      "goal": "Fill two free slots on the same side. The level 50 floor has exceptions.",
+      "source": "https://mobalytics.gg/poe-2/guides/omen-crafting",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Activate Greater Exaltation and, only if both sides are open, the chosen side omen, then use one Perfect Exalted Orb.",
+          "choices": [
+            [
+              "Perfect Exalted Orb",
+              "Omen of Greater Exaltation"
+            ],
+            [
+              "Perfect Exalted Orb",
+              "Omen of Sinistral Exaltation",
+              "Omen of Greater Exaltation"
+            ],
+            [
+              "Perfect Exalted Orb",
+              "Omen of Dextral Exaltation",
+              "Omen of Greater Exaltation"
+            ]
+          ]
+        }
+      ],
+      "stop": "Rescan both additions. This uses two slots even if neither roll is useful."
+    },
+    {
+      "id": "S-QUALITY",
+      "parallel": true,
+      "title": "Scale a matching modifier with quality",
+      "goal": "Improve a matching explicit tag on jewellery or a jewel.",
+      "source": "https://poe2db.tw/us/Catalysts",
+      "steps": [
+        {
+          "rarity": "Magic",
+          "instruction": "Check the current quality first. Use one matching catalyst only if replacing the old quality is acceptable.",
+          "choices": [
+            [
+              "Flesh Catalyst"
+            ],
+            [
+              "Refined Flesh Catalyst"
+            ],
+            [
+              "Neural Catalyst"
+            ],
+            [
+              "Refined Neural Catalyst"
+            ],
+            [
+              "Carapace Catalyst"
+            ],
+            [
+              "Refined Carapace Catalyst"
+            ],
+            [
+              "Uul-Netol's Catalyst"
+            ],
+            [
+              "Refined Uul-Netol's Catalyst"
+            ],
+            [
+              "Xoph's Catalyst"
+            ],
+            [
+              "Refined Xoph's Catalyst"
+            ],
+            [
+              "Tul's Catalyst"
+            ],
+            [
+              "Refined Tul's Catalyst"
+            ],
+            [
+              "Esh's Catalyst"
+            ],
+            [
+              "Refined Esh's Catalyst"
+            ],
+            [
+              "Chayula's Catalyst"
+            ],
+            [
+              "Refined Chayula's Catalyst"
+            ],
+            [
+              "Reaver Catalyst"
+            ],
+            [
+              "Refined Reaver Catalyst"
+            ],
+            [
+              "Sibilant Catalyst"
+            ],
+            [
+              "Refined Sibilant Catalyst"
+            ],
+            [
+              "Skittering Catalyst"
+            ],
+            [
+              "Refined Skittering Catalyst"
+            ],
+            [
+              "Adaptive Catalyst"
+            ],
+            [
+              "Refined Adaptive Catalyst"
+            ],
+            [
+              "Necrotic Catalyst"
+            ],
+            [
+              "Refined Necrotic Catalyst"
+            ]
+          ]
+        },
+        {
+          "rarity": "Rare",
+          "instruction": "Check the current quality first. Use one matching catalyst only if replacing the old quality is acceptable.",
+          "choices": [
+            [
+              "Flesh Catalyst"
+            ],
+            [
+              "Refined Flesh Catalyst"
+            ],
+            [
+              "Neural Catalyst"
+            ],
+            [
+              "Refined Neural Catalyst"
+            ],
+            [
+              "Carapace Catalyst"
+            ],
+            [
+              "Refined Carapace Catalyst"
+            ],
+            [
+              "Uul-Netol's Catalyst"
+            ],
+            [
+              "Refined Uul-Netol's Catalyst"
+            ],
+            [
+              "Xoph's Catalyst"
+            ],
+            [
+              "Refined Xoph's Catalyst"
+            ],
+            [
+              "Tul's Catalyst"
+            ],
+            [
+              "Refined Tul's Catalyst"
+            ],
+            [
+              "Esh's Catalyst"
+            ],
+            [
+              "Refined Esh's Catalyst"
+            ],
+            [
+              "Chayula's Catalyst"
+            ],
+            [
+              "Refined Chayula's Catalyst"
+            ],
+            [
+              "Reaver Catalyst"
+            ],
+            [
+              "Refined Reaver Catalyst"
+            ],
+            [
+              "Sibilant Catalyst"
+            ],
+            [
+              "Refined Sibilant Catalyst"
+            ],
+            [
+              "Skittering Catalyst"
+            ],
+            [
+              "Refined Skittering Catalyst"
+            ],
+            [
+              "Adaptive Catalyst"
+            ],
+            [
+              "Refined Adaptive Catalyst"
+            ],
+            [
+              "Necrotic Catalyst"
+            ],
+            [
+              "Refined Necrotic Catalyst"
+            ]
+          ]
+        }
+      ],
+      "stop": "Check the rounded change and the cap. Stop if the stat does not improve."
+    },
+    {
+      "id": "S-LIGHT",
+      "title": "Remove a single desecrated modifier",
+      "guard": "desecrated",
+      "goal": "Preserve ordinary affixes while removing one unwanted desecrated roll.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Confirm that the listed roll is expendable. Activate Light before Annulment.",
+          "choices": [
+            [
+              "Orb of Annulment",
+              "Omen of Light"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop after removal and check the freed slot."
+    },
+    {
+      "id": "R-FORGEMARK-NEAR-FINISHED",
+      "title": "Replace a weak affix with a Forgemark",
+      "guard": "mark",
+      "goal": "Trade one ordinary roll for a random permanent replacement, even on full gear. Direct tier upgrades require item level 35 or lower.",
+      "source": "https://poe2db.tw/us/Forgemarks",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Check the selected affix in game. Each price covers one mark. Reforge only if you accept losing the original roll.",
+          "choices": [
+            [
+              "Scarlet Hide"
+            ],
+            [
+              "Incurable Hide"
+            ],
+            [
+              "Undying Hide"
+            ],
+            [
+              "Crimson Iron"
+            ],
+            [
+              "Sanguine Iron"
+            ],
+            [
+              "Sovereign Iron"
+            ],
+            [
+              "Vermilion Gold"
+            ],
+            [
+              "Auric Gold"
+            ],
+            [
+              "Eternal Gold"
+            ]
+          ]
+        }
+      ],
+      "stop": "Check the fractured result. Further marks are blocked."
+    },
+    {
+      "id": "R-UPGRADE-FORGEMARK-LEVELING",
+      "mark": "upgrade",
+      "title": "Upgrade a levelling affix",
+      "guard": "mark",
+      "goal": "Raise a non-top tier on item level 35 or lower.",
+      "source": "https://poe2db.tw/us/Upgrading_Forgemarks",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Choose an eligible ordinary modifier and confirm the upgrade at the bench.",
+          "choices": [
+            [
+              "Sanguar Thread"
+            ],
+            [
+              "Sanguar Resin"
+            ],
+            [
+              "Sanguar Oil"
+            ]
+          ]
+        }
+      ],
+      "stop": "Rescan the fractured item."
+    },
+    {
+      "id": "R-BLOODMARK-EXCLUSIVE",
+      "mark": "suffix",
+      "title": "Replace an ordinary suffix with a Bloodmark",
+      "minimum": 65,
+      "guard": "mark",
+      "goal": "Trade one chosen ordinary suffix for a random exclusive Bloodforged roll. Check for an existing mark or fracture first.",
+      "source": "https://poe2db.tw/us/Bloodmarks",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Confirm that the bench accepts the chosen suffix before committing. Apply one compatible vial only.",
+          "choices": [
+            [
+              "Bloodvial of Komaki"
+            ],
+            [
+              "Bloodvial of Eldra"
+            ],
+            [
+              "Bloodvial of Rithva"
+            ],
+            [
+              "Bloodvial of Sevira"
+            ]
+          ]
+        }
+      ],
+      "stop": "Check all marks before reforging. Even a poor outcome is permanent."
+    },
+    {
+      "id": "R-DESECRATE-LAST-SLOT",
+      "slots": "open",
+      "title": "Desecrate an open affix",
+      "goal": "Reserve an open slot and choose a roll at the Well of Souls.",
+      "source": "https://mobalytics.gg/poe-2/guides/abyss-crafting",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Use one compatible bone. Activate Necromancy first only when both sides are open and you need a specific side.",
+          "choices": [
+            [
+              "Preserved Rib"
+            ],
+            [
+              "Preserved Rib",
+              "Omen of Sinistral Necromancy"
+            ],
+            [
+              "Preserved Rib",
+              "Omen of Dextral Necromancy"
+            ],
+            [
+              "Preserved Collarbone"
+            ],
+            [
+              "Preserved Collarbone",
+              "Omen of Sinistral Necromancy"
+            ],
+            [
+              "Preserved Collarbone",
+              "Omen of Dextral Necromancy"
+            ],
+            [
+              "Preserved Jawbone"
+            ],
+            [
+              "Preserved Jawbone",
+              "Omen of Sinistral Necromancy"
+            ],
+            [
+              "Preserved Jawbone",
+              "Omen of Dextral Necromancy"
+            ]
+          ]
+        }
+      ],
+      "stop": "Reveal at the Well. If the result disappoints, rescan and price Light plus Annulment before committing to a retry."
+    },
+    {
+      "id": "R-DESECRATE-FULL-SWAP",
+      "slots": "full",
+      "title": "Risk a random loss on full gear",
+      "goal": "Exchange one random modifier for a hidden roll. Every current affix is at risk.",
+      "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Use a bone only if losing any one existing roll is acceptable.",
+          "choices": [
+            [
+              "Preserved Rib"
+            ],
+            [
+              "Preserved Collarbone"
+            ],
+            [
+              "Preserved Jawbone"
+            ]
+          ]
+        }
+      ],
+      "stop": "Reveal at the Well and rescan. Removing the new roll cannot restore the lost one."
+    },
+    {
+      "id": "S-SIDE-WHITTLING",
+      "tie": true,
+      "title": "Check the lowest modifier on one side",
+      "goal": "Isolate a different affix than Whittling alone. Confirm the in-game highlight before spending.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Activate the listed side omen and Whittling. Hover Chaos before use.",
+          "choices": [
+            [
+              "Chaos Orb",
+              "Omen of Sinistral Erasure",
+              "Omen of Whittling"
+            ],
+            [
+              "Chaos Orb",
+              "Omen of Dextral Erasure",
+              "Omen of Whittling"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop on any mismatch or multiple highlighted modifiers. Rescan after one replacement."
+    },
+    {
+      "id": "S-DOUBLE-EXALT",
+      "title": "Compare two Exalts with a double roll",
+      "goal": "Compare two separate uses against one orb with Greater Exaltation, grade for grade.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "For a bundle activate Greater Exaltation before the orb. For separate rolls leave it off and reassess after the first.",
+          "choices": [
+            [
+              "Exalted Orb",
+              "Omen of Greater Exaltation"
+            ],
+            [
+              "Greater Exalted Orb",
+              "Omen of Greater Exaltation"
+            ],
+            [
+              "Perfect Exalted Orb",
+              "Omen of Greater Exaltation"
+            ]
+          ]
+        }
+      ],
+      "stop": "Only bundle if committed to both rolls. Stop on a valuable first hit when rolling separately."
+    },
+    {
+      "id": "R-ANNUL-SIDE",
+      "title": "Remove a lone affix on one side",
+      "guard": "isolated",
+      "goal": "Free one slot without removing a roll from the opposite side.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Only if the named affix is unwanted, activate the matching Annulment omen before using Annulment.",
+          "choices": [
+            [
+              "Orb of Annulment",
+              "Omen of Sinistral Annulment"
+            ],
+            [
+              "Orb of Annulment",
+              "Omen of Dextral Annulment"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop if you want to keep the named roll. After removal, check the open slot."
+    },
+    {
+      "id": "R-CHAOS-ERASURE-LONE-MOD",
+      "title": "Replace a lone affix with Chaos",
+      "guard": "isolated",
+      "goal": "Constrain which roll is lost. The replacement can land on either available side.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Only if the named roll is disposable, activate the matching Erasure omen before using Chaos.",
+          "choices": [
+            [
+              "Chaos Orb",
+              "Omen of Sinistral Erasure"
+            ],
+            [
+              "Chaos Orb",
+              "Omen of Dextral Erasure"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop on an unwanted replacement. Do not repeat without checking the new sides."
+    },
+    {
+      "id": "R-CHAOS-WHITTLING",
+      "title": "Replace the lowest-level affix",
+      "guard": "lowest",
+      "goal": "Replace a unique lowest spawn level. Modifier tier numbers do not determine the target.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": [
+        {
+          "rarity": "Rare",
+          "instruction": "Confirm the named affix is worth losing. Activate Whittling before using Chaos.",
+          "choices": [
+            [
+              "Chaos Orb",
+              "Omen of Whittling"
+            ]
+          ]
+        }
+      ],
+      "stop": "Stop if the lowest roll is valuable or tied. Check the replacement before considering any further spend."
+    },
+    {
+      "id": "R-CHANCE-SNIPE",
+      "title": "Target a Unique base",
+      "goal": "Consider Chance on a compatible Normal base.",
+      "reason": "Conversion eligibility and destruction risk need a verified Unique pool.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-PERFECT-ESSENCE-SIDE-SWAP",
+      "title": "Replace a roll with a Perfect essence",
+      "goal": "Control the side that loses a modifier.",
+      "reason": "The crafted slot, conflicts and replacement need verification.",
+      "source": "https://poe2db.tw/us/Essence",
+      "steps": []
+    },
+    {
+      "id": "R-ALLOY-SIDE-SWAP",
+      "title": "Use an Alloy on one side",
+      "goal": "Protect the opposite affix side with Crystallisation.",
+      "reason": "The anvil state and replacement groups are unavailable.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "R-WAND-PERFECT-SORCERY",
+      "title": "Finish a caster weapon with spell levels",
+      "goal": "Retain cast speed and add spell levels.",
+      "reason": "Perfect Sorcery needs a verified crafted slot and safe removal. Foci are excluded.",
+      "source": "https://poe2db.tw/us/Perfect_Essence_of_Sorcery",
+      "steps": []
+    },
+    {
+      "id": "R-PERFECT-EXALT-ANNUL-LOOP",
+      "title": "Retry an affix with Perfect Exalted Orbs",
+      "goal": "Alternate additions and removals to pursue a tier.",
+      "reason": "Repeated losses, budgets and recovery require branching validation.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-FRACTURE-SNIPE",
+      "title": "Protect a valuable affix",
+      "goal": "Lock a desired roll among eligible Rare modifiers.",
+      "reason": "The full fracture eligibility set and miss outcomes are unverified.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-FRACTURE-ISOLATE-CHAOS",
+      "title": "Isolate a fractured roll",
+      "goal": "Preserve one roll through Chaos replacements.",
+      "reason": "Repeated replacements on fractured items lack validated stop conditions.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-FRACTURE-BREACH-JEWELLERY",
+      "title": "Breach quality jewellery",
+      "goal": "Raise the quality ceiling with a locked modifier.",
+      "reason": "Exceptional quality caps and fracture interactions are unresolved.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "R-FORGEMARK-THEN-CHAOS",
+      "title": "Reforge before Chaos",
+      "goal": "Protect reforged rolls during later replacements.",
+      "reason": "The engine cannot derive removable groups after reforging.",
+      "source": "https://exilewise.com/poe2/reforging",
+      "steps": []
+    },
+    {
+      "id": "R-FORGEMARK-TIER-MIX",
+      "title": "Mix Forgemark tiers",
+      "goal": "Spend higher-tier materials selectively.",
+      "reason": "Combined mark floors and resulting groups need validation.",
+      "source": "https://exilewise.com/poe2/reforging",
+      "steps": []
+    },
+    {
+      "id": "R-FORGEMARK-CAMPAIGN",
+      "title": "Campaign reforging",
+      "goal": "Replace weak rolls on levelling gear.",
+      "reason": "Material and item-level requirements need independent fixtures.",
+      "source": "https://exilewise.com/poe2/reforging",
+      "steps": []
+    },
+    {
+      "id": "R-DESECRATE-FACTION",
+      "title": "Faction desecration",
+      "goal": "Narrow weapon or jewellery reveals to one faction.",
+      "reason": "Faction pools and omen combinations lack validation.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "R-PUTREFACTION-JEWELS",
+      "title": "Putrefaction jewels",
+      "goal": "Evaluate an irreversible jewel transformation.",
+      "reason": "Corruption and full replacement outcomes are unsupported.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "INV-DESECRATE-4TH-FRACTURE",
+      "title": "Desecration as a fourth roll",
+      "goal": "Count a desecrated roll toward fracture eligibility.",
+      "reason": "Four fracturable modifiers are required. Desecrated rolls do not qualify.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "INV-BREACH-QUALITY-STACK",
+      "title": "Legacy Breach quality stack",
+      "goal": "Retain the quality bonus after removal.",
+      "reason": "The bonus is fractured and cannot be removed as assumed.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "INV-FIVE-MOD-JEWEL",
+      "title": "Legacy jewel slot trick",
+      "goal": "Remove the extra-slot modifier while keeping capacity.",
+      "reason": "The Contempt slot modifier is fractured.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "INV-FLUX-MULTI",
+      "title": "Legacy multi-resistance conversion",
+      "goal": "Convert several resistances in one operation.",
+      "reason": "Multiple conversions and stacked Chaos resistance are unsupported.",
+      "source": "https://www.poe2wiki.net/wiki/Void_Flux",
+      "steps": []
+    },
+    {
+      "id": "INV-HOMOG-TAG-SLAM",
+      "title": "Homogenising omens",
+      "goal": "Constrain an addition to an existing modifier type.",
+      "reason": "Drops disabled. Standard exchange access does not establish league availability.",
+      "source": "https://poe2db.tw/us/Version_0.5.0",
+      "steps": []
+    },
+    {
+      "id": "INV-RECOMBINATOR",
+      "title": "Legacy Recombinator",
+      "goal": "Merge desirable modifiers from two bases.",
+      "reason": "The Recombinator was disabled in 0.5.0.",
+      "source": "https://poe2db.tw/us/Version_0.5.0",
+      "steps": []
+    },
+    {
+      "id": "INV-OMEN-CORRUPTION",
+      "title": "Legacy forced corruption",
+      "goal": "Force a change during corruption.",
+      "reason": "The omen became unobtainable in 0.5.0.",
+      "source": "https://poe2db.tw/us/Version_0.5.0",
+      "steps": []
+    },
+    {
+      "id": "INV-PRE05-SANCTIFY",
+      "title": "Legacy Sanctification reroll",
+      "goal": "Randomise values independently of existing rolls.",
+      "reason": "Sanctification scales current values since 0.5.0.",
+      "source": "https://poe2db.tw/us/Version_0.5.0",
+      "steps": []
+    },
+    {
+      "id": "INV-SPELL-SUFFIX-STAFF",
+      "title": "Legacy staff spell suffix",
+      "goal": "Target the historical high spell-level suffix.",
+      "reason": "Current staff spell levels use a prefix. The legacy suffix is unavailable.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "INV-FOCUS-PERFECT-SORCERY",
+      "title": "Perfect Sorcery on a focus",
+      "goal": "Add spell levels to a focus.",
+      "reason": "The listed classes are wands and staves.",
+      "source": "https://poe2db.tw/us/Perfect_Essence_of_Sorcery",
+      "steps": []
+    },
+    {
+      "id": "R-CATALYST-EXALT-JEWELLERY",
+      "title": "Bias a jewellery addition",
+      "goal": "Use matching catalyst quality to favour a modifier type on an Exalted addition.",
+      "reason": "Catalysing Exaltation spends quality. The scan cannot verify the bias or the proposed omen stack.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "R-GOLD-RING-PROFIT",
+      "title": "Build a Gold Ring for resale",
+      "goal": "Retain useful Magic rolls and compare rarity upgrades before finishing.",
+      "reason": "The full sequence needs catalyst and desecration checks plus current resale evidence.",
+      "source": "https://poe2db.tw/us/Gold_Ring",
+      "steps": []
+    },
+    {
+      "id": "R-AMULET-SPIRIT-PLUS3",
+      "title": "Preserve Spirit and skill levels",
+      "goal": "Protect a fractured Spirit roll and a skill bonus while improving resistance.",
+      "reason": "Fracture, desecration and final Sanctification interactions remain unverified.",
+      "source": "https://poe2db.tw/us/Gold_Amulet",
+      "steps": []
+    },
+    {
+      "id": "R-JEWEL-FORGEMARK",
+      "title": "Reforge a jewel",
+      "goal": "Investigate replacing a weak jewel modifier with a Raw Bloodstone.",
+      "reason": "Jewel eligibility and bench outcomes are not modelled.",
+      "source": "https://poe2db.tw/us/Raw_Bloodstone",
+      "steps": []
+    },
+    {
+      "id": "R-JEWEL-BUDGET-BUY",
+      "title": "Compare buying a jewel",
+      "goal": "Compare a finished jewel with the cost of improving a weaker one.",
+      "reason": "A market comparison needs matching listings and a defined build target.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "R-FLUX-RES-FIX",
+      "title": "Convert elemental resistance",
+      "goal": "Change one eligible resistance to a desired element.",
+      "reason": "Flux target eligibility and equivalent roll conversion need validation.",
+      "source": "https://poe2db.tw/us/Blazing_Flux",
+      "steps": []
+    },
+    {
+      "id": "R-VOID-FLUX-CHAOS-RES",
+      "title": "Convert to chaos resistance",
+      "goal": "Use Void Flux to address a chaos resistance gap.",
+      "reason": "Conversion eligibility and duplicate chaos resistance conflicts need validation.",
+      "source": "https://poe2db.tw/us/Void_Flux",
+      "steps": []
+    },
+    {
+      "id": "R-QUALITY-50",
+      "title": "Explore exceptional quality",
+      "goal": "Compare ordinary quality with exceptional sources and corruption risk.",
+      "reason": "The 50% item cap does not establish an attainable outcome for this base.",
+      "source": "https://poe2db.tw/us/Version_1.0.0",
+      "steps": []
+    },
+    {
+      "id": "R-DIVINE-THEN-SANCTIFY",
+      "title": "Finish a Rare with Sanctification",
+      "goal": "Compare current rolls with a possible final Sanctification.",
+      "reason": "Rounding, downside and the final lock are not modelled.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "R-VAAL-FINISH",
+      "title": "Consider final corruption",
+      "goal": "Weigh possible Vaal Orb outcomes on a completed item.",
+      "reason": "The simulator cannot price losses from irreversible corruption.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-HINEKORA-PREVIEW",
+      "title": "Inspect a protected preview",
+      "goal": "Evaluate the next currency outcome shown by Hinekora’s Lock.",
+      "reason": "Savant cannot read the in-game forecast. Changing the item invalidates it.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-DOUBLE-CORRUPT-ARCHITECT",
+      "title": "Assess a second corruption",
+      "goal": "Evaluate the risk of using an Architect’s Orb on corrupted equipment.",
+      "reason": "Corrupted scans are unsupported and the item can be destroyed.",
+      "source": "https://poe2db.tw/us/Stackable_Currency",
+      "steps": []
+    },
+    {
+      "id": "R-BLESSED-IMPLICIT",
+      "title": "Reroll an implicit",
+      "goal": "Target implicit values with Omen of the Blessed and a Divine Orb.",
+      "reason": "Implicit ranges and eligible targets need validation. Explicit Divine previews cannot verify this step.",
+      "source": "https://poe2db.tw/us/Omen",
+      "steps": []
+    },
+    {
+      "id": "R-SALVAGE-FAILED",
+      "title": "Salvage a failed base",
+      "goal": "Compare recoverable socket or quality materials with selling the item.",
+      "reason": "Exact salvage yields and alternative bench results are unverified.",
+      "source": "https://poe2db.tw/us/Salvage_Bench",
+      "steps": []
+    },
+    {
+      "id": "R-SELL-INTERMEDIATE",
+      "title": "Sell at a checkpoint",
+      "goal": "Compare the current sale value against the next craft after costs.",
+      "reason": "A stopping decision needs comparable prices and weighted outcome evidence.",
+      "source": "https://poe2db.tw/us/Currency_Exchange",
+      "steps": []
+    },
+    {
+      "id": "R-BUDGET-GEAR-ESS-DESEC",
+      "title": "Finish budget gear with desecration",
+      "goal": "Preserve useful Magic rolls with an essence and evaluate a final desecrated affix.",
+      "reason": "Essence upgrades are supported separately. Desecration pools and follow-up costs remain unverified.",
+      "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+      "steps": []
+    },
+    {
+      "id": "R-HOARD-CHAOS",
+      "title": "Review a Chaos reserve",
+      "goal": "Compare projected Chaos Orb demand against present exchange costs.",
+      "reason": "This is a speculative market idea. Exchange quotes alone cannot predict future demand.",
+      "source": "https://poe2db.tw/us/Currency_Exchange",
+      "steps": []
+    }
+  ],
+  "starter": {
+    "kind": "strategy",
+    "id": "boots.speed-resist-life",
+    "requires": [],
+    "revision": 1,
+    "name": "Speed, resistance and life",
+    "category": "Boots",
+    "minimumLevel": 65,
+    "goals": [
+      {
+        "id": "speed",
+        "groups": [
+          "MovementVelocity"
+        ],
+        "minimum": 30,
+        "label": "movement speed",
+        "unit": "%"
+      },
+      {
+        "id": "resist",
+        "groups": [
+          "FireResistance",
+          "ColdResistance",
+          "LightningResistance"
+        ],
+        "minimum": 30,
+        "label": "in one elemental resistance",
+        "unit": "%"
+      },
+      {
+        "id": "life",
+        "groups": [
+          "IncreasedLife"
+        ],
+        "minimum": 80,
+        "label": "life",
+        "unit": ""
+      }
+    ],
+    "rules": [
+      {
+        "rarity": "Rare",
+        "met": [
+          "speed",
+          "resist",
+          "life"
+        ],
+        "missing": [],
+        "outcome": "success",
+        "reason": "All three targets met. This route is complete."
+      },
+      {
+        "rarity": "Rare",
+        "met": [
+          "speed",
+          "resist"
+        ],
+        "missing": [
+          "life"
+        ],
+        "outcome": "partial",
+        "reason": "Speed and resistance met. Life is below target. This route ends at Rare."
+      },
+      {
+        "rarity": "Rare",
+        "met": [],
+        "missing": [],
+        "outcome": "failure",
+        "reason": "Missing target speed or resistance. This route ends at Rare."
+      },
+      {
+        "rarity": "Normal",
+        "met": [],
+        "missing": [],
+        "outcome": "progress",
+        "action": "action:transmute",
+        "reason": "Aim for speed or an elemental resistance on the first roll."
+      },
+      {
+        "rarity": "Magic",
+        "met": [
+          "speed",
+          "resist"
+        ],
+        "missing": [],
+        "outcome": "progress",
+        "action": "action:regal",
+        "reason": "Both magic targets met. The final roll targets {life}+ life."
+      },
+      {
+        "rarity": "Magic",
+        "met": [
+          "speed"
+        ],
+        "missing": [
+          "resist"
+        ],
+        "open": "Suffix",
+        "outcome": "progress",
+        "action": "action:augment",
+        "reason": "Aim for {resist}%+ fire, cold or lightning resistance."
+      },
+      {
+        "rarity": "Magic",
+        "met": [
+          "resist"
+        ],
+        "missing": [
+          "speed"
+        ],
+        "open": "Prefix",
+        "outcome": "progress",
+        "action": "action:augment",
+        "reason": "Aim for {speed}%+ movement speed."
+      },
+      {
+        "rarity": "Magic",
+        "met": [],
+        "missing": [
+          "speed"
+        ],
+        "outcome": "failure",
+        "reason": "The prefix missed {speed}% movement speed. This route ends here."
+      },
+      {
+        "rarity": "Magic",
+        "met": [],
+        "missing": [],
+        "outcome": "failure",
+        "reason": "The suffix missed {resist}% elemental resistance. This route ends here."
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "action:transmute",
+      "name": "Orb of Transmutation",
+      "from": "Normal",
+      "costs": [
+        "Orb of Transmutation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Magic"
+        },
+        {
+          "op": "add",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "action:augment",
+      "name": "Orb of Augmentation",
+      "from": "Magic",
+      "costs": [
+        "Orb of Augmentation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "action:regal",
+      "name": "Regal Orb",
+      "from": "Magic",
+      "costs": [
+        "Regal Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Rare"
+        },
+        {
+          "op": "add",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "action:exalt",
+      "name": "Exalted Orb",
+      "from": "Rare",
+      "costs": [
+        "Exalted Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "action:transmute:Greater",
+      "name": "Greater Orb of Transmutation",
+      "from": "Normal",
+      "costs": [
+        "Greater Orb of Transmutation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Magic"
+        },
+        {
+          "op": "add",
+          "value": 44
+        }
+      ]
+    },
+    {
+      "id": "action:augment:Greater",
+      "name": "Greater Orb of Augmentation",
+      "from": "Magic",
+      "costs": [
+        "Greater Orb of Augmentation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 44
+        }
+      ]
+    },
+    {
+      "id": "action:regal:Greater",
+      "name": "Greater Regal Orb",
+      "from": "Magic",
+      "costs": [
+        "Greater Regal Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Rare"
+        },
+        {
+          "op": "add",
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "action:exalt:Greater",
+      "name": "Greater Exalted Orb",
+      "from": "Rare",
+      "costs": [
+        "Greater Exalted Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "action:transmute:Perfect",
+      "name": "Perfect Orb of Transmutation",
+      "from": "Normal",
+      "costs": [
+        "Perfect Orb of Transmutation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Magic"
+        },
+        {
+          "op": "add",
+          "value": 70
+        }
+      ]
+    },
+    {
+      "id": "action:augment:Perfect",
+      "name": "Perfect Orb of Augmentation",
+      "from": "Magic",
+      "costs": [
+        "Perfect Orb of Augmentation"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 70
+        }
+      ]
+    },
+    {
+      "id": "action:regal:Perfect",
+      "name": "Perfect Regal Orb",
+      "from": "Magic",
+      "costs": [
+        "Perfect Regal Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "rarity",
+          "value": "Rare"
+        },
+        {
+          "op": "add",
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": "action:exalt:Perfect",
+      "name": "Perfect Exalted Orb",
+      "from": "Rare",
+      "costs": [
+        "Perfect Exalted Orb"
+      ],
+      "conditions": {
+        "level": 1,
+        "categories": [],
+        "tags": []
+      },
+      "effects": [
+        {
+          "op": "add",
+          "value": 50
+        }
+      ]
+    }
+  ]
+}

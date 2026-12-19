@@ -1,4 +1,4 @@
-import { currencies, modifierFloor, type Variant } from "./crafting";
+import { currencies, type Variant } from "./crafting";
 export const rolls = [
   ...currencies,
   { id: "exalt", name: "Exalted Orb", from: "Rare", to: "Rare" },
@@ -25,6 +25,7 @@ export type Definition = {
 };
 export type Change = "remove" | "replace" | "reroll" | "catalyst";
 export type Instruction =
+  | { kind: "place"; container: string }
   | { kind: "force"; group: string }
   | { kind: "change"; mode: Change; target: string }
   | { kind: "rarity"; to: string }
@@ -36,6 +37,14 @@ export type Instruction =
 type Operation = (value: Effect["value"]) => Instruction;
 export type OperationRegistry = ReadonlyMap<string, Operation>;
 export const operations: OperationRegistry = new Map<string, Operation>([
+  [
+    "place@2",
+    (value) => {
+      if (typeof value !== "string" || !value.trim())
+        throw Error("Missing container group");
+      return { kind: "place", container: value };
+    },
+  ],
   [
     "force",
     (v) => {
@@ -110,6 +119,7 @@ export type Program = Pick<
   to: Rarity;
   coverage?: Coverage;
   floor: number;
+  container?: string;
   ceiling?: number;
   side?: "Prefix" | "Suffix";
   force?: string;
@@ -167,6 +177,11 @@ export function compileAction(
         if (plan.side) throw Error("Duplicate side restriction");
         plan.side = instruction.side;
         break;
+      case "place":
+        if (plan.to === "Normal" || plan.side) throw Error("Invalid placement");
+        plan.container = instruction.container;
+        terminal = true;
+        break;
       case "force":
         if (plan.to === "Normal") throw Error("Cannot force a Normal roll");
         plan.force = instruction.group;
@@ -207,24 +222,8 @@ export function compileAction(
 export function actionKey(id: string, variant: Variant = "Base") {
   return "action:" + id + (variant === "Base" ? "" : ":" + variant);
 }
-export const defaults: Definition[] = (
-  ["Base", "Greater", "Perfect"] as const
-).flatMap((variant) =>
-  rolls.map((rule) => {
-    const name = (variant === "Base" ? "" : variant + " ") + rule.name;
-    return {
-      id: actionKey(rule.id, variant),
-      name,
-      from: rule.from,
-      costs: [name],
-      conditions: { level: 1, categories: [], tags: [] },
-      effects: [
-        ...(rule.from === rule.to ? [] : [{ op: "rarity", value: rule.to }]),
-        { op: "add", value: modifierFloor(rule.id, variant) },
-      ],
-    };
-  }),
-);
+import content from "./bundledCrafting.json";
+export const defaults: Definition[] = content.actions;
 export const defaultPrograms = defaults.map((row) =>
   compileAction(row, (id) => id),
 );

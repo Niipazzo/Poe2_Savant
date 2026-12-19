@@ -204,26 +204,30 @@ function programPool(
     return result("Both affix sides are full.");
   for (const tier of input.tiers) {
     const reason =
-      program.force && tier.group !== program.force
-        ? "Outside forced group"
-        : program.side && program.side !== tier.side
-          ? "Restricted affix side"
-          : pool.blocked.includes(tier.group)
-            ? "Occupied modifier group"
-            : !layout(input, program.to, [
-                  ...input.installed.map((t) => t.group),
-                  tier.group,
-                ])
-              ? "Container unavailable"
-              : !container(input, program.to, tier.group) && !open[tier.side]
-                ? tier.side + " slots full"
-                : program.ceiling !== undefined && tier.level > program.ceiling
-                  ? "Above modifier level ceiling"
-                  : tier.level > input.level
-                    ? "Requires item level " + tier.level
-                    : zeroWeight(tier)
-                      ? "Confirmed zero weight"
-                      : "";
+      program.container &&
+      container(input, program.to, tier.group)?.id !== program.container
+        ? "Outside requested container"
+        : program.force && tier.group !== program.force
+          ? "Outside forced group"
+          : program.side && program.side !== tier.side
+            ? "Restricted affix side"
+            : pool.blocked.includes(tier.group)
+              ? "Occupied modifier group"
+              : !layout(input, program.to, [
+                    ...input.installed.map((t) => t.group),
+                    tier.group,
+                  ])
+                ? "Container unavailable"
+                : !container(input, program.to, tier.group) && !open[tier.side]
+                  ? tier.side + " slots full"
+                  : program.ceiling !== undefined &&
+                      tier.level > program.ceiling
+                    ? "Above modifier level ceiling"
+                    : tier.level > input.level
+                      ? "Requires item level " + tier.level
+                      : zeroWeight(tier)
+                        ? "Confirmed zero weight"
+                        : "";
     if (reason) excluded.push({ tier, reason });
     // PoB groups are blocking groups. They do not prove the game's exception type.
     else if (tier.level < floor) uncertain.push(tier);

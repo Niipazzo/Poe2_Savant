@@ -13,16 +13,25 @@ async function receive({
   id,
   input,
   close,
+  supply,
 }: {
   id: number;
   input: unknown;
   close?: boolean;
+  supply?: { token: number; snapshot: unknown };
 }) {
   try {
     if (close) {
       await runtime.close();
       port.postMessage({ id, closed: true });
       port.close();
+      return;
+    }
+    if (supply) {
+      port.postMessage({
+        id,
+        reply: await runtime.supply(supply.token, supply.snapshot),
+      });
       return;
     }
     const cmd = decodeRequest(input);

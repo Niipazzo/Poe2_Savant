@@ -22,6 +22,7 @@ run(
   process.cwd(),
 );
 for (const name of [
+  "tools/capabilities.mjs",
   "tools/consumer.mts",
   "tools/example.mjs",
   "tools/matrix.mjs",
@@ -42,6 +43,7 @@ run([
   "es2023",
   "tools/consumer.mts",
 ]);
+run(["tools/capabilities.mjs"]);
 run(["tools/example.mjs"]);
 for (const env of [{}, { CEILING: "enabled" }, { NO_EX: "1" }])
   run(["tools/matrix.mjs"], { CEILING: "", NO_EX: "", ...env });

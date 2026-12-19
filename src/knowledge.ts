@@ -514,6 +514,21 @@ export function resolveKnowledge(
           )
         )
           throw Error("Unknown rarity");
+      if (
+        program.container &&
+        !rows.some(
+          (c) =>
+            c.kind === "class" &&
+            (!program.conditions.categories.length ||
+              program.conditions.categories.includes(c.name)) &&
+            c.states?.some(
+              (s) =>
+                s.rarity === program.to &&
+                s.containers?.some((x) => x.id === program.container),
+            ),
+        )
+      )
+        throw Error("Unknown target container " + program.id);
       if (!retired.has(row.id)) actions.push(program);
     }
   const book: typeof catalogue = { bases: [], mods: [] };

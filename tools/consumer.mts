@@ -8,3 +8,23 @@ export async function inspect(root: string, text: string): Promise<Reply> {
     await api.close();
   }
 }
+
+import {
+  convert,
+  simulate,
+  evaluateBuilds,
+  valueMarket,
+  exchange,
+  type Snapshot,
+  type QuoteInput,
+} from "@savant/runtime";
+export const publicOperations = {
+  convert,
+  simulate,
+  evaluateBuilds,
+  valueMarket,
+  exchange,
+};
+export function independentQuote(input: QuoteInput, snapshot: Snapshot) {
+  return convert(input, snapshot).amount;
+}

@@ -32,16 +32,20 @@ async function start() {
     studio.publish(),
   );
   let generation = 0;
-  const service = captureService(
-    runtime.evidenceHome,
-    workerRoot,
-    (cb) => keys?.capture(cb) ?? false,
-    () => runtime.captureContext(),
-    () => {
-      void update().catch(() => {});
-    },
-  );
+  const createService = () =>
+    captureService(
+      runtime.evidenceHome,
+      workerRoot,
+      (cb) => keys?.capture(cb) ?? false,
+      () => runtime.captureContext(),
+      () => {
+        void update().catch(() => {});
+      },
+    );
+  let service = createService();
+  let switching = false;
   async function update(command?: unknown) {
+    if (switching) return;
     const ticket = ++generation;
     const result = await service.request(command);
     if (ticket !== generation || quitting) return;
@@ -65,6 +69,31 @@ async function start() {
     icon,
     read,
     async (cmd, live) => {
+      if (!runtime.permits(cmd.op) || (switching && cmd.op !== "read"))
+        return {
+          ok: false,
+          code: "unsupported",
+          message: "Capability unavailable for this release.",
+        };
+      if (cmd.op === "activate") {
+        const before = runtime.read();
+        if (
+          cmd.token !== before.token ||
+          !before.review?.approved ||
+          before.review.digest !== cmd.digest
+        )
+          throw Error("Stale");
+        switching = true;
+        generation++;
+        service.stop();
+        try {
+          return await runtime.dispatch(cmd, live);
+        } finally {
+          service = createService();
+          switching = false;
+          studio.publish();
+        }
+      }
       if (cmd.op === "capture") {
         if (cmd.token !== runtime.read().token || !live()) throw Error("Stale");
         await update(cmd.command ?? undefined);
@@ -107,7 +136,7 @@ async function start() {
     keys = shortcuts(
       studio.overlay(),
       (result) => {
-        if (result?.status === "Item") {
+        if (result?.status === "Item" && runtime.permits("inspect")) {
           studio.overlay().hide();
           void runtime
             .dispatch(
@@ -132,7 +161,7 @@ async function start() {
       runtime.acquisition,
     );
     const saved = runtime.read().settings.shortcut;
-    if (saved && !keys.bind(saved, () => {}))
+    if (saved && runtime.permits("inspect") && !keys.bind(saved, () => {}))
       warning =
         "Saved shortcut unavailable. Use paste or select a new shortcut.";
   }

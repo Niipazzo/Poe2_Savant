@@ -69,6 +69,18 @@ function Workspace() {
     void send({ version: 1, op: "read" });
     return off;
   }, []);
+  const requires: Partial<Record<keyof typeof pages, string>> = {
+    Market: "market",
+    Limits: "market",
+    Capture: "market",
+    Crafting: "crafting",
+    Inspect: "inspection",
+  };
+  const enabled = (p: keyof typeof pages) =>
+    !state || !requires[p] || state.capabilities.includes(requires[p]);
+  useEffect(() => {
+    if (!enabled(page)) go("Knowledge");
+  }, [state, page]);
   return (
     <div
       className="shell"
@@ -86,6 +98,7 @@ function Workspace() {
         </div>
         {(Object.keys(pages) as (keyof typeof pages)[]).map((p) => (
           <button
+            disabled={!enabled(p)}
             key={p}
             aria-current={page === p ? "page" : undefined}
             onClick={() => {

@@ -432,6 +432,52 @@ async function patch(risk = false, clean = false) {
     inventory.push({ ...decoy, requires: [] });
     state.containers[0].groups.push("Glare");
   }
+  if (clean) {
+    for (const a of inventory.filter((x) => x.kind === "action"))
+      a.effects = [
+        {
+          op: "place",
+          version: 2,
+          value: a.id === "action:recover" ? "recovery" : "primary",
+        },
+      ];
+    const common = {
+      league: "Replay 4",
+      patch: "2.0",
+      gameBuild: "27491296",
+      requires: [],
+      interactions: [],
+      evidence: {
+        verified: true,
+        checked: "2026-12-17",
+        source: "https://example.org/relic",
+      },
+    };
+    inventory.push(
+      {
+        ...common,
+        kind: "archetype",
+        id: "archetype:star",
+        name: "Star",
+        slots: [
+          {
+            category: "Relics",
+            tags: ["relic"],
+            minimumLevel: 1,
+            preferences: [{ all: [{ group: "Ward" }], weight: 5 }],
+          },
+        ],
+      },
+      {
+        ...common,
+        kind: "build",
+        id: "build:star",
+        name: "Stargazer",
+        archetype: "archetype:star",
+        viability: { state: "nerfed", factor: 0.6 },
+      },
+    );
+  }
   const payload = JSON.stringify(inventory);
   write("knowledge-package.json", payload);
   select(risk ? 5 : 4, {
@@ -439,7 +485,12 @@ async function patch(risk = false, clean = false) {
     version: "2.0.0",
     format: "catalogue-v1",
     knowledge: digest(payload),
-    capabilities: ["inspection", "market", "crafting"],
+    capabilities: [
+      "inspection",
+      "market",
+      "crafting",
+      ...(clean ? ["builds"] : []),
+    ],
   });
   const input = [
     "Item Class: Relics",
@@ -530,11 +581,45 @@ async function patch(risk = false, clean = false) {
     await restart();
     await scan(input);
     assert.equal(s.result.price, "4 Solar Flake");
+    assert.equal(s.builds[0].factor, 0.6);
+    assert.ok(s.result.fit.includes("Stargazer"));
+    await command("valuation", { policy: "net", fee: 0.1 });
+    assert.equal(s.result.amount, 36);
+    await command("valuation", { policy: "gross", fee: 0 });
+    assert.equal(s.result.amount, 40);
     assert.equal(s.result.verdict, "Craft");
     await command("quote", { from: "solar", to: "moon", amount: 2 });
     assert.equal(s.quote.amount, 20);
     await command("quote", { from: "moon", to: "solar", amount: 20 });
     assert.equal(s.quote.amount, 2);
+    if (!page) {
+      const provider = {
+        manifest: s.manifest,
+        league: s.knowledge.league,
+        patch: s.knowledge.patch,
+        revision: s.knowledge.revision,
+        at,
+        expiresAt: at + 3600000,
+        source: "Alternate",
+        pairs,
+      };
+      assert.equal(
+        (await client.supply(s.token, { ...provider, manifest: "obsolete" }))
+          .ok,
+        false,
+      );
+      const swapped = await client.supply(s.token, provider);
+      assert.ok(swapped.ok);
+      s = swapped.state;
+      await command("quote", { from: "solar", to: "moon", amount: 2 });
+      assert.equal(s.quote.source, "Alternate");
+      assert.equal(s.quote.amount, 20);
+    } else {
+      observe(true);
+      await restart();
+      await scan(input);
+      assert.equal(s.result.amount, 40);
+    }
     if (page) {
       const nav = page.getByRole("navigation");
       await nav.getByText("Market").click();
@@ -582,6 +667,11 @@ async function patch(risk = false, clean = false) {
       });
     };
     inventory.splice(
+      0,
+      inventory.length,
+      ...inventory.filter((x) => !["archetype", "build"].includes(x.kind)),
+    );
+    inventory.splice(
       inventory.findIndex((x) => x.id === "moon"),
       1,
     );
@@ -595,6 +685,30 @@ async function patch(risk = false, clean = false) {
     await restart();
     assert.ok(s.knowledge.blocked);
     assert.match(s.knowledge.detail, /999/);
+    const marketOnly = JSON.stringify(
+      inventory.filter((x) => x.kind === "currency"),
+    );
+    write("knowledge-package.json", marketOnly);
+    select(8, {
+      patch: "2.0",
+      version: "2.0.0",
+      format: "catalogue-v1",
+      knowledge: digest(marketOnly),
+      capabilities: ["market"],
+    });
+    await restart();
+    assert.deepEqual(s.capabilities, ["market"]);
+    assert.equal(
+      (await client.request({ version: 1, op: "inspect", text: input })).code,
+      "unsupported",
+    );
+    if (page)
+      assert.ok(
+        await page
+          .getByRole("navigation")
+          .getByText("Inspect", { exact: true })
+          .isDisabled(),
+      );
     return;
   }
   if (risk) {
@@ -714,11 +828,19 @@ async function run() {
   if (page) {
     await page.getByRole("navigation").getByText("Knowledge").click();
     await page.getByText("Recheck build").click();
-    await page.getByText("Approve for next startup").click();
-    await page.getByText(/Approved .*restart to activate/).waitFor();
+    await page.getByText("Approve reviewed changes").click();
+    await page.getByText("Activate approved changes").waitFor();
+    await command("read");
   } else await command("approve", { digest: s.review.digest });
 
-  await restart();
+  const before = s.token;
+  await command("activate", { digest: s.review.digest });
+  assert.notEqual(s.token, before);
+  assert.equal(
+    (await client.request({ version: 1, op: "cancel", token: before })).code,
+    "stale",
+  );
+  assert.equal(s.knowledge.status, "Activated");
   const revised = read("status");
   observations(revised, true);
   await restart();

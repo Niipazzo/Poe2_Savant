@@ -1,9 +1,14 @@
+export * from "./capabilities";
 import { Worker } from "node:worker_threads";
 import { resolve, basename } from "node:path";
 import { mkdirSync } from "node:fs";
 import type { Client, ClientState, Reply } from "../framework";
 export type { ClientState, Request, Reply } from "../framework";
-export type Runtime = Client & { close: () => Promise<void> };
+import type { Snapshot } from "./capabilities";
+export type Runtime = Client & {
+  supply: (token: number, snapshot: Snapshot | null) => Promise<Reply>;
+  close: () => Promise<void>;
+};
 export async function openClient(options: {
   root: string;
   replay?: boolean;
@@ -72,6 +77,7 @@ export async function openClient(options: {
     });
   }
   return {
+    supply: (token, snapshot) => send({ supply: { token, snapshot } }),
     request: (input) => send({ input }),
     subscribe: (fn) => {
       listeners.add(fn);

@@ -98,6 +98,39 @@ export function Market({ state: s, send }: ScreenProps) {
           )}
         </form>
       </Panel>
+      <Panel title="Sale valuation">
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fee = Number(new FormData(e.currentTarget).get("fee")) / 100;
+            void send({
+              ...base,
+              op: "valuation",
+              policy: fee ? "net" : "gross",
+              fee,
+            });
+          }}
+        >
+          <label>
+            Assumed sale costs (%)
+            <input
+              type="number"
+              step="any"
+              min="0"
+              max="99.99"
+              name="fee"
+              required
+              defaultValue={s.fee * 100}
+            />
+          </label>
+          <button>Apply for this run</button>
+          <small>
+            {s.valuation === "gross" ? "Gross sales" : "Net proceeds"} ·
+            original observations stay unchanged
+          </small>
+        </form>
+      </Panel>
       <Panel title="Exchange and local rates">
         <div className="stack">
           <div className="row">
