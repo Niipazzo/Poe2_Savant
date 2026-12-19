@@ -40,6 +40,7 @@ export function makeSnapshot(
   stale = false,
   staleCosts: string[] = [],
   context?: import("./gameContext").GameContext,
+  now = Date.now(),
 ) {
   return {
     item,
@@ -55,7 +56,7 @@ export function makeSnapshot(
     value,
     ...(context ? { context } : {}),
     engine: 1,
-    at: Date.now(),
+    at: now,
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;

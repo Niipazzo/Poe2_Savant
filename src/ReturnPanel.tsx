@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { type BenchState, type Operation, same, balance } from "./sessions";
 import { routeBudget } from "./craftEvidence";
 import { usePriceDisplay } from "./PriceContext";
-import { rank, breakEven } from "./returns";
+import { compareReturns as rank } from "./craftWorkflows";
+import { breakEven } from "./returns";
 import { outcomeTree, type Plan } from "./returnPlans";
 import type { Band } from "./comparables";
 const pct = (n: number | null) =>

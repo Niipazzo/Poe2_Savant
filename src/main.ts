@@ -1,39 +1,35 @@
-import { buildFit } from "./buildKnowledge";
-import { rankNext } from "./nextCraft";
-import { guidanceActions } from "./actionPools";
+import {
+  inspectEquipment,
+  inspectionContext,
+  priceInspection,
+  classifyRates,
+  evaluationGate,
+  sessionCommand,
+  saveEvaluation,
+  type PricedInspection,
+  type InspectionResult,
+} from "./framework";
 import { release } from "./gameContext";
 import { loadKnowledge } from "./knowledgeStore";
 import { captureRates } from "./captureRates";
 import { captureService } from "./captureService";
-import { PriceDisplay } from "./priceDisplay";
 import { askSignals, localAsks } from "./askSignals";
-import { matchRecipes, library } from "./recipes";
-import { techniques } from "./techniques";
+import { library } from "./recipes";
 import { sourceURLs } from "./coverage";
 import { detectGame } from "./gameVersion";
-import { evaluateEvidence } from "./evidence";
 import { Worker } from "node:worker_threads";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
 import { loadPools } from "./poolStorage";
 import { gameContext, type ContextSource } from "./gameContext";
-import { resolvePool, selectPool } from "./pools";
-import { assessMarket, chaosConversion } from "./evaluation";
-import { limits } from "./financial";
+import { selectPool } from "./pools";
 
 import { parseItem, type Inspection } from "./parser";
 import { type Equipment } from "./crafting";
 import {
   activeKey,
-  apply,
-  balance,
   compatible,
-  sessionRates as getSessionRates,
-  makeSnapshot,
-  same,
   sessionRows,
-  stage,
-  start as startSession,
   type BenchState,
   type Operation,
   type Session,
@@ -43,7 +39,6 @@ import { exchangeLeague } from "./prices";
 import { marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
-import { guide } from "./strategies";
 import { discoveries, tracker } from "./discovery";
 import {
   app,
@@ -64,7 +59,6 @@ import { overlaySize, position, trayMenu } from "./desktop";
 
 import { openStorage } from "./storage";
 
-import { analyse } from "./catalogue";
 import { loadCatalogue } from "./definitions";
 import { shortcuts } from "./windows";
 
@@ -356,18 +350,18 @@ async function start() {
   app.on("will-quit", () => {
     prefs.close();
   });
-  let scanDetails = "";
-  let report = "";
+  let prepared: InspectionResult | undefined;
+  let priced: PricedInspection | undefined;
   ipcMain.handle("report:copy", async (event, id: unknown) => {
     if (
       event.sender !== overlay.webContents ||
       event.senderFrame !== overlay.webContents.mainFrame ||
-      id !== revision ||
-      !report
+      id !== evaluations.current.token ||
+      !priced?.report
     )
       return false;
     try {
-      await clipboard.writeText(report);
+      await clipboard.writeText(priced.report);
       return true;
     } catch {
       return false;
@@ -378,14 +372,10 @@ async function start() {
   let scan: Equipment | undefined;
   let tradeScan: import("./scanPrice").TradeScan | undefined;
   let source: "game" | "paste" = "game";
-  let advice: BenchState["advice"];
-  let rollView: BenchState["rollView"];
-  let nextPlan: BenchState["next"];
-  let candidate: BenchState["latest"] = null;
   let rateWarnings: string[] = [];
   let sessionRates: BenchState["costs"] = {},
     indicative: BenchState["costs"] = {};
-  let prices: BenchState["costs"] = {};
+
   let stale = false;
 
   function serial(fn: () => Promise<void>) {
@@ -402,18 +392,18 @@ async function start() {
       recipes: active.recipes,
       unavailable: [...active.blocked],
       session,
-      latest: candidate,
-      next: candidate ? nextPlan : undefined,
-      ...(candidate && advice ? { advice } : {}),
-      ...(candidate && rollView ? { rollView } : {}),
+      latest: priced?.candidate ?? null,
+      next: priced?.value.next,
+      ...(priced?.advice ? { advice: priced.advice } : {}),
+      ...(priced ? { rollView: priced.view } : {}),
       ...(game ? { gameVersion: game.version } : {}),
       costs: sessionRates,
       rateWarnings,
       rateScope: currentMarket(),
       indicative,
-      contextKey: activeKeyForScan,
-      token: revision,
-      report,
+      contextKey: evaluations.current.key,
+      token: evaluations.current.token,
+      report: priced?.report ?? "",
       stale,
     };
   }
@@ -421,7 +411,7 @@ async function start() {
     if (settings && !settings.isDestroyed())
       settings.webContents.send("bench:state", state());
   }
-  let modifierConflict = false;
+
   let refreshInspection: (() => void) | undefined;
 
   let latest: Pin | null = null;
@@ -486,73 +476,42 @@ async function start() {
     };
   }
   const fetchCurrency = loadPrices(storage);
-  let revision = 0;
-  let activeKeyForScan = gameContext(sourceContext, game, currentMarket()).key;
+  const evaluations = evaluationGate(inspectionScope().key);
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
   async function loadSessionRates(token: number) {
     const data = await market.read({ ...currentMarket(), unit: "Ex" }, null);
-    if (token !== revision || latest) return;
-    updateRates(data);
+    if (token !== evaluations.current.token || latest) return;
+    useRates(classifyRates(data, active, Date.now()));
   }
-  function updateRates(data: Awaited<ReturnType<typeof market.read>>) {
-    const prices = { ...data.costs };
-    const uncertain = new Set(
-      data.quotes
-        .filter((q) => q.confidence === "Thin" || q.confidence === "Conflict")
-        .map((q) => q.name),
-    );
-    const uncertainDiv =
-      uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
-    const selected = new Set<string>();
-    for (const r of data.rates) {
-      if (selected.has(r.name)) continue;
-      selected.add(r.name);
-      if (
-        (r.source === "GGG" && uncertain.has(r.name)) ||
-        (uncertainDiv && r.currency === "Div")
-      )
-        delete prices[r.name];
-    }
-    stale =
-      !!data.feed &&
-      (data.feed.failed || Date.now() >= data.feed.staleAt || data.feed.legacy);
-    const staleCosts = data.rates
-      .filter((r) => Object.hasOwn(prices, r.name))
-      .filter(
-        (r, i, rows) =>
-          rows.findIndex((other) => other.name === r.name) === i &&
-          PriceDisplay.isStale(r, data.feed, Date.now()),
-      )
-      .map((r) => r.name);
-    const classified = getSessionRates(prices, data.quotes);
-
-    sessionRates = classified.rates;
-    indicative = classified.indicative;
-    for (const name of selected)
-      if (prices[name] == null && data.costs[name] != null) {
-        delete sessionRates[name];
-        indicative[name] = data.costs[name];
-      }
-    rateWarnings = staleCosts;
-    return { reliable: prices, staleCosts };
+  function useRates(r: ReturnType<typeof classifyRates>) {
+    sessionRates = r.sessionRates;
+    indicative = r.indicative;
+    rateWarnings = r.staleCosts;
+    stale = r.stale;
   }
   function refreshEstimate(newScan = false) {
     clearTimeout(ageTimer);
-    const token = ++revision;
     const context = inspectionScope();
-    const switched = context.key !== activeKeyForScan;
-    activeKeyForScan = context.key;
-    advice = undefined;
+    const switched = context.key !== evaluations.current.key;
+    const ticket = inspectionId;
+    const id = evaluations.begin(context.key);
+    const { token } = id;
+
+    priced = undefined;
+    const current = () =>
+      ticket === inspectionId &&
+      evaluations.accepts(id) &&
+      context.key === inspectionScope().key &&
+      !quitting &&
+      !overlay.isDestroyed();
+
     if (switched) {
-      prices = {};
       sessionRates = {};
       indicative = {};
       rateWarnings = [];
       stale = true;
     }
-    report = "";
-    candidate = null;
-    nextPlan = undefined;
+
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
     if (switched && tradeScan) {
@@ -572,7 +531,7 @@ async function start() {
       if (session)
         void loadSessionRates(token)
           .then(() => {
-            if (token === revision && !quitting) publish();
+            if (evaluations.accepts(id) && !quitting) publish();
           })
           .catch(() => {});
       return;
@@ -582,279 +541,58 @@ async function start() {
       .read({ ...currentMarket(), unit: "Ex" }, latest)
       .then((data) =>
         serial(async () => {
-          if (
-            token === revision &&
-            context.key === inspectionScope().key &&
-            !quitting &&
-            !overlay.isDestroyed()
-          ) {
-            const profiles = prefs.profiles();
-            const policy = limits(profiles);
-            if (!scan) return;
-            const currentGuide = guide(
-              scan,
-              analyse(scan, active.book),
-              actionScope(context),
-              modifierConflict,
-              active.strategy,
-            );
-            const scope = currentMarket();
-            const { reliable, staleCosts } = updateRates(data);
-            prices = reliable;
-            const current = () =>
-              makeSnapshot(
-                scan!,
-                currentGuide,
-                scope,
-                policy,
-                value,
-                data.values["As-is"] ?? null,
+          if (current() && scan && prepared) {
+            const now = Date.now(),
+              scope = currentMarket();
+            const file = join(home, "captures.sqlite");
+            const rollView = prepared.item.pool;
+            const result = priceInspection(
+              { ...prepared, scope },
+              {
+                market: data,
                 source,
-                prices,
-                stale,
-                staleCosts,
-                context,
-              );
-            const display = PriceDisplay.from(data, prefs.read().small);
-            const value = assessMarket(
-              data,
-              currentGuide,
-              policy,
-              Date.now(),
-              display,
-            );
-            if (
-              session &&
-              !session.closed &&
-              compatible(session.current, current())
-            ) {
-              const budget = balance(session);
-              if (budget.remaining === null)
-                value.decision = {
-                  verdict: "Manual Review",
-                  reason: "Resolve unknown spending before continuing.",
-                };
-              else
-                value.decision = assessMarket(
-                  data,
-                  currentGuide,
-                  {
-                    ...policy,
-                    investment: Math.max(
-                      0,
-                      Math.min(
-                        policy.investment - budget.spent,
-                        budget.remaining,
-                      ),
-                    ),
-                  },
-                  Date.now(),
-                ).decision;
-            }
-            if (
-              context.error ||
-              modifierConflict ||
-              ["Vendor", "Craft"].includes(value.decision.verdict)
-            ) {
-              value.decision = {
-                verdict: "Manual Review",
-                reason:
-                  context.error ??
-                  (modifierConflict
-                    ? "Resolve conflicting modifier evidence before acting."
-                    : "Crafting outcomes are unverified for this scope."),
-              };
-            }
-            advice =
-              !context.error && rollView
-                ? techniques(scan, rollView, {
-                    costs: prices,
-                    quotes: data.quotes,
-                    display: display.rates,
-                    stale,
-                    staleCosts,
-                  })
-                : undefined;
-            if (advice)
-              advice.rows = advice.rows.filter((row) =>
-                row.inputs.every(
-                  (input) =>
-                    !active.retired.has(input.id) &&
-                    !active.blocked.has(input.name),
-                ),
-              );
-            candidate = current();
-            if (
-              session &&
-              !session.closed &&
-              !session.pending &&
-              !context.error &&
-              session.current.context?.key === context.key &&
-              same(session.current, candidate) &&
-              compatible(session.current, candidate)
-            ) {
-              if (!newScan)
-                await persist({
-                  ...session,
-                  current: { ...candidate, at: session.current.at },
-                });
-            }
-            if (token !== revision || quitting) return;
-            if (
-              session?.pending &&
-              !context.error &&
-              session.pending.context?.key === context.key &&
-              same(session.pending, candidate) &&
-              !newScan
-            ) {
-              await persist({
-                ...session,
-                pending: { ...candidate, at: session.pending.at },
-              });
-            }
-            if (token !== revision || quitting) return;
-            if (newScan && session && !session.closed) {
-              const proposed = stage(session, candidate);
-              if (proposed !== session) await persist(proposed);
-            }
-            if (token !== revision || quitting) return;
-            const tracking =
-              !!session &&
-              !session.closed &&
-              compatible(session.current, candidate);
-            if (
-              tracking &&
-              session?.pending &&
-              compatible(session.current, session.pending)
-            )
-              value.decision = {
-                verdict: "Manual Review",
-                reason:
-                  "Reconcile the latest change in Workbench before spending.",
-              };
-
-            const seen = new Set<string>();
-            const observations = data.items
-              .filter((r) => !seen.has(r.type) && seen.add(r.type))
-              .map((r) => [
-                r.type,
-                r.original,
-                r.currency,
-                r.converted,
-                new Date(r.at).toISOString(),
-              ]);
-            report =
-              scanDetails +
-              "\n" +
-              JSON.stringify({
-                verdict: value.decision,
-                profile: profiles.active,
-                limitsEx: policy,
-                market: currentMarket(),
-                game,
-                compatible: data.compatible,
-                observations,
-                bodyEx: data.costs["Essence of the Body"],
-                greaterBodyEx: data.costs["Greater Essence of the Body"],
-                divineEx: data.exchange,
+                session,
+                profiles: prefs.profiles(),
+                small: prefs.read().small,
+                now,
+                scanId: ticket,
+                newScan,
                 pinnedMatches: pinned?.id === data.pin?.id,
-              });
-            const budget = tracking && session ? balance(session) : null;
-            const sell = data.items.find((r) => r.type === "As-is");
-            const checked = data.items.find((r) => r.type === "Checked");
-            const conflict =
-              sell &&
-              checked &&
-              checked.at >= sell.at &&
-              (checked.converted === null ||
-                checked.converted !== sell.converted);
-            const comparison = data.compatible
-              ? localAsks(
-                  join(home, "captures.sqlite"),
-                  scan,
-                  scope,
-                  Date.now(),
-                )
-              : undefined;
-            const chaos =
-              sell?.currency === "Chaos"
-                ? chaosConversion(data, Date.now())
-                : null;
-            value.next = {
-              routePin: tracking ? (session?.routePin ?? null) : null,
-              comparison,
-              saleUncertain:
-                !!chaos?.reason ||
-                (!!sell &&
-                  sell.currency === "Div" &&
-                  (stale ||
-                    staleCosts.includes("Divine Orb") ||
-                    !prices["Divine Orb"])),
-              scanId: inspectionId,
-              trade: policy.trade,
-              budget:
-                budget?.remaining === null
-                  ? null
-                  : Math.min(
-                      Math.max(0, policy.investment - (budget?.spent ?? 0)),
-                      Math.max(0, budget?.remaining ?? policy.investment),
-                    ),
-              sale:
-                data.compatible &&
-                sell &&
-                sell.at <= Date.now() &&
-                Date.now() - sell.at < 3600000
-                  ? sell.converted
-                  : null,
-              signals:
-                rollView?.input && !rollView.preview
-                  ? askSignals(
-                      join(home, "captures.sqlite"),
-                      rollView.input,
-                      Date.now(),
-                    )
-                  : [],
-              block: modifierConflict
-                ? "Conflicting modifier evidence."
-                : tracking && session?.pending
-                  ? "Reconcile the change in Workbench first."
-                  : conflict
-                    ? "Recheck conflicting sale estimates."
-                    : value.decision.verdict === "Sell" ||
-                        value.decision.verdict === "Vendor"
-                      ? "Stop · " + value.decision.verdict
-                      : "",
-            };
-            report +=
-              "\n" +
-              JSON.stringify({
-                session: session?.id,
-                revision: session?.revision,
-                pending: !!session?.pending,
-                budget,
-              });
-            if (tracking && session?.pending)
-              candidate = { ...candidate, decision: value.decision };
-            if (context.error) delete value.next;
-            nextPlan = value.next;
-            publish();
-            overlay.webContents.send("estimate", {
-              ...value,
-              display: display.rates,
-              advice,
-              recipeCount: matchRecipes(rollView, advice).length,
-              reportId: token,
-              budget,
-            });
-            const expiry = Math.min(
-              value.staleAt ?? Infinity,
-              chaos?.expiry ?? Infinity,
-              ...[
-                comparison?.current,
-                ...Object.values(comparison?.added ?? {}),
-              ].map((b) => (b ? b.oldest + 86400000 : Infinity)),
-              sell && value.next?.sale != null ? sell.at + 3600000 : Infinity,
+                comparison: data.compatible
+                  ? localAsks(file, scan, scope, now)
+                  : undefined,
+                signals:
+                  rollView?.input && !rollView.preview
+                    ? askSignals(file, rollView.input, now)
+                    : [],
+              },
             );
+            if (session && result.session && result.session !== session) {
+              if (
+                !(await saveEvaluation(
+                  session,
+                  result.session,
+                  current,
+                  (next) => storage.save(sessionRows(next)),
+                ))
+              )
+                return;
+              session = result.session;
+              if (!current()) return;
+            }
+            priced = result;
+            useRates(result.rates);
+
+            publish();
+            const { expiry } = result;
+            overlay.webContents.send("estimate", {
+              ...result.value,
+              display: result.display,
+              advice: result.advice,
+              recipeCount: result.matches.length,
+              reportId: token,
+              budget: result.budget,
+            });
             if (Number.isFinite(expiry))
               ageTimer = setTimeout(
                 refreshEstimate,
@@ -864,7 +602,7 @@ async function start() {
         }),
       )
       .catch(() => {
-        if (token === revision && !quitting && !overlay.isDestroyed()) {
+        if (current()) {
           overlay.webContents.send("estimate", {
             estimate: null,
             decision: {
@@ -872,8 +610,7 @@ async function start() {
               reason: "Local evaluation failed. Scan again before acting.",
             },
           });
-          candidate = null;
-          nextPlan = undefined;
+          priced = undefined;
           publish();
         }
       });
@@ -1016,100 +753,21 @@ async function start() {
     return journal.confirm(id);
   });
   app.on("before-quit", journal.reset);
-  function inspectionScope() {
-    const scope = currentMarket();
-    const context = gameContext(sourceContext, game, scope, scan ?? {});
-    const blocked =
-      scan && active.blockedBases.has(scan.category + ":" + scan.base);
-    return {
-      ...context,
-      unavailable: [...active.blocked],
-      error: blocked ? "Retired equipment base. Manual Review." : context.error,
-    };
+  function environment() {
+    return { active, game, scope: currentMarket() };
   }
-  function actionScope(scope: ReturnType<typeof inspectionScope>) {
-    if (!rollView || scope.error) return scope;
-    return {
-      ...scope,
-      legalActions: guidanceActions(rollView),
-    };
+  function inspectionScope() {
+    return inspectionContext(environment(), scan);
   }
   function prepareInspection(result: Equipment) {
-    const summary = analyse(result, active.book);
-    const scope = inspectionScope(); // Includes scan identity checks.
-    const evidenceReport = evaluateEvidence(
-      result,
-      scope,
-      scope.error ? [] : pools,
-    );
-    modifierConflict = evidenceReport.checks.some(
-      (c) => c.state === "Conflict",
-    );
-    const preview = !!scope.error;
-    const pool = resolvePool(
-      preview ? [] : pools,
-      result,
-      scope,
-      modifierConflict,
-    );
-    rollView = {
-      fit: buildFit(active.builds, pool, scope),
-      recipes: active.recipes,
-      actions: active.actions,
-      ...pool,
-      unavailable: [...active.blocked],
-      preview,
-      reason: scope.error ?? pool.reason,
-    };
-    const item = {
-      ...result,
-      pool: rollView,
-      checks: evidenceReport.checks,
-      summary,
-      ...(summary.base || result.category === "Boots"
-        ? {
-            guidance: guide(
-              result,
-              summary,
-              actionScope(scope),
-              modifierConflict,
-              active.strategy,
-            ),
-          }
-        : {}),
-    };
-    scanDetails =
-      result.itemText +
-      "\n\nSavant · " +
-      active.pool.revision +
-      "\n" +
-      JSON.stringify({
-        pool: {
-          checks: evidenceReport.checks,
-          context: pool.context,
-          revision: pool.revision,
-          preview,
-          candidates: pool.rows.length,
-          reason: pool.reason,
-        },
-        base: summary.base,
-        slots: summary.open,
-        mods: summary.lines.map((l, i) => [
-          result.mods[i]?.text,
-          l.group,
-          l.conflict,
-        ]),
-        route: item.guidance?.outcome,
-        reason: item.guidance?.reason,
-        issue: item.guidance?.issue,
-      });
+    prepared = inspectEquipment(result, environment());
 
-    return item;
+    return prepared.item;
   }
   let inspectionId = 0;
   lifecycle.knowledgeChanged = () => {
     market = marketBook(storage, game, active);
-    if (inspectionScope().key !== activeKeyForScan) refreshEstimate();
+    if (inspectionScope().key !== evaluations.current.key) refreshEstimate();
   };
   let detecting: Promise<void> | undefined;
   function recheckBuild() {
@@ -1148,12 +806,12 @@ async function start() {
     }
     if (result.status === "Trade") {
       tradeScan = result;
-      const token = revision;
+      const token = evaluations.current.token;
       journal.reset();
       inspecting = false;
       const present = (value: Inspection) => {
         if (
-          token !== revision ||
+          token !== evaluations.current.token ||
           ticket !== inspectionId ||
           quitting ||
           overlay.isDestroyed()
@@ -1186,6 +844,7 @@ async function start() {
     // Keep the current view intact until the next result or error is ready.
     latest = result.status === "Item" ? pinItem(result) : null;
     scan = result.status === "Item" ? result : undefined;
+    prepared = undefined;
 
     if (result.status !== "Item") refreshEstimate();
 
@@ -1297,7 +956,8 @@ async function start() {
     )
       throw Error("Invalid workbench");
     if (input === undefined) {
-      if (!latest && session) await loadSessionRates(revision).catch(() => {});
+      if (!latest && session)
+        await loadSessionRates(evaluations.current.token).catch(() => {});
       return state();
     }
     if (!input || typeof input !== "object" || !("op" in input))
@@ -1315,7 +975,7 @@ async function start() {
     await serial(async () => {
       if (
         !("token" in input) ||
-        input.token !== revision ||
+        input.token !== evaluations.current.token ||
         !("sessionId" in input) ||
         input.sessionId !== (session?.id ?? null) ||
         !("revision" in input) ||
@@ -1323,48 +983,9 @@ async function start() {
       )
         throw Error("Stale workbench");
       const cmd = input as unknown as Operation;
-      if (
-        cmd.op === "confirm" &&
-        [cmd.currency, ...(cmd.additional ?? [])].some((n) =>
-          active.blocked.has(n),
-        )
-      )
-        throw Error("Retired currency");
-      if (cmd.op === "start") {
-        if (!candidate || (session && !session.closed))
-          throw Error("Cannot start");
-        await persist(startSession(candidate));
-      } else {
-        if (!session || (session.closed && cmd.op !== "edit"))
-          throw Error("No session");
-        if (
-          ((cmd.op === "target" && cmd.target) ||
-            (cmd.op === "route" && cmd.pin !== null)) &&
-          (!candidate || !same(session.current, candidate))
-        )
-          throw Error("Different item");
-        if (
-          cmd.op === "route" &&
-          cmd.pin !== null &&
-          (!rollView ||
-            !advice ||
-            !nextPlan ||
-            !rankNext(rollView, advice, nextPlan).options.some(
-              (o) => o.key === cmd.pin,
-            ))
-        )
-          throw Error("Unavailable route");
-        if (
-          cmd.op === "target" &&
-          cmd.target &&
-          !rollView?.input?.tiers.some((t) => t.group === cmd.target?.group)
-        )
-          throw Error("Unavailable target");
-        if (cmd.op === "review") {
-          if (!candidate || session.pending) throw Error("No candidate");
-          await persist(stage(session, candidate));
-        } else await persist(apply(session, cmd, activeKeyForScan));
-      }
+      await persist(
+        sessionCommand(cmd, active, session, priced, evaluations.current.key),
+      );
       refreshEstimate();
     });
   });

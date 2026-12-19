@@ -1,0 +1,20 @@
+# Offline framework workflows
+
+[Phase 1](framework-v2.md) implements the client boundary in [ADR 0007](adr/0007-framework-v2.md). Import the TypeScript entry point from `src/framework.ts`. The desktop supplies detected game metadata, activated knowledge, observations, storage, timers and UI. A Node caller can supply the same inputs from memory.
+
+## Inspect and price
+
+1. Pass an Environment with the activated knowledge, detected game and selected market scope to `inspectText(text, env)`. On an Item result, use its inspection. For an already parsed Equipment use `inspectEquipment(item, env)`. Preserve other parse statuses. Display the preliminary item, checks, exclusions and explanation while waiting for evidence.
+2. Keep one `evaluationGate()` per independent result stream. Call `begin(inspection.context.key)` before each lookup, including a rescan of the same item. Reinspect when the context changes. Check `accepts(id)` before committing a reply and again after any asynchronous persistence. Discard stale failures too.
+3. Call `priceInspection(inspection, request)` with Ex-denominated PricingEvidence for the same league and patch, profiles, scan ID, source, session, time in milliseconds and newScan flag. Use false for a rate refresh. Optional local comparables and signals come from adapters. A mismatched scope withholds routes. Render the decision and reason, eligible advice, view.unavailable, budget and report. Refresh at expiry when finite. Keep the report private because it contains item text.
+4. Persist the returned session when changed. Use `sessionCommand` for explicit player operations including confirmation and correction. Reject stale session revisions before dispatch. Invalid commands throw and leave the prior state unchanged. A staged change needs reconciliation. Unknown spending blocks further budget advice.
+
+## Craft and compare
+
+Use `compareRoutes(priced)` for ranked next steps. An absent result means no comparable advice. The renderer and workers use the browser-safe subset in `src/craftWorkflows.ts`. It exposes rankNext for transferred view, advice and next-step inputs, startTree and simulate for branching, plans for return scenarios and compareReturns for ranking them. Carry the evaluation identity across worker calls. Gameplay remains manual.
+
+## Repeat the check
+
+Run `npm run test:e2e`. The reviewed-build fixture imports a private synthetic change, removes Greater Essence of the Body, scans the magic Rough Greaves and runs the same inputs through a separate Node process. The test compares exclusions, advice, ranked options, decision and the full evidence report. The Node probe takes JSON on stdin and needs no desktop, game or network. Its activation fixture represents previously checked local data. Production review stays in the knowledge store.
+
+The current release is still compiled in. Release manifests, global identity enforcement and unified currency conversion follow in #91–#93.

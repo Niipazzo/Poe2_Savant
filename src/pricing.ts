@@ -1,0 +1,355 @@
+import type { MarketEvidence } from "./marketEvidence";
+import type { MarketQuote } from "./consensus";
+import type { InspectionResult } from "./equipmentInspection";
+import type { Comparison } from "./comparables";
+import { PriceDisplay, type SmallUnit } from "./priceDisplay";
+import { sameScope } from "./gameContext";
+import type { ActiveKnowledge } from "./knowledge";
+import { assessMarket, chaosConversion } from "./evaluation";
+import { matchRecipes } from "./recipes";
+import { techniques } from "./techniques";
+import { limits, type Profiles } from "./financial";
+import {
+  sessionRates as getSessionRates,
+  makeSnapshot,
+  compatible,
+  balance,
+  same,
+  stage,
+  type Session,
+} from "./sessions";
+import { rankNext } from "./nextCraft";
+
+export type PricingEvidence = Omit<MarketEvidence, "quotes"> & {
+  quotes: MarketQuote[];
+  exchangeSource?: string | undefined;
+};
+export type PricingRequest = {
+  market: PricingEvidence;
+  now: number;
+  scanId: number;
+  profiles: Profiles;
+  source: "game" | "paste";
+  session: Session | null;
+  newScan: boolean;
+  comparison?: Comparison | undefined;
+  signals?: string[];
+  small?: SmallUnit | undefined;
+  pinnedMatches?: boolean;
+};
+
+export function classifyRates(
+  data: PricingEvidence,
+  active: ActiveKnowledge,
+  now: number,
+) {
+  const prices = { ...data.costs };
+  for (const name of active.blocked) delete prices[name];
+  const uncertain = new Set(
+    data.quotes
+      .filter((q) => q.confidence === "Thin" || q.confidence === "Conflict")
+      .map((q) => q.name),
+  );
+  const uncertainDiv =
+    uncertain.has("Divine Orb") && data.exchangeSource === "GGG";
+  const selected = new Set<string>();
+  for (const r of data.rates) {
+    if (selected.has(r.name)) continue;
+    selected.add(r.name);
+    if (
+      (r.source === "GGG" && uncertain.has(r.name)) ||
+      (uncertainDiv && r.currency === "Div")
+    )
+      delete prices[r.name];
+  }
+  const stale =
+    !!data.feed &&
+    (data.feed.failed || now >= data.feed.staleAt || data.feed.legacy);
+  const staleCosts = data.rates
+    .filter((r) => Object.hasOwn(prices, r.name))
+    .filter(
+      (r, i, rows) =>
+        rows.findIndex((other) => other.name === r.name) === i &&
+        PriceDisplay.isStale(r, data.feed, now),
+    )
+    .map((r) => r.name);
+  const classified = getSessionRates(prices, data.quotes);
+
+  const sessionRates = classified.rates;
+  const indicative = classified.indicative;
+  for (const name of selected)
+    if (prices[name] == null && data.costs[name] != null) {
+      delete sessionRates[name];
+      indicative[name] = data.costs[name];
+    }
+
+  for (const name of active.blocked) {
+    delete sessionRates[name];
+    delete indicative[name];
+  }
+  return { reliable: prices, staleCosts, stale, sessionRates, indicative };
+}
+
+function reconcile(
+  session: Session | null,
+  candidate: ReturnType<typeof makeSnapshot>,
+  context: InspectionResult["context"],
+  newScan: boolean,
+) {
+  if (!session || session.closed) return session;
+  if (newScan) return stage(session, candidate);
+  if (context.error) return session;
+  const prior = session.pending ?? session.current;
+  if (
+    prior.context?.key !== context.key ||
+    !same(prior, candidate) ||
+    !compatible(prior, candidate)
+  )
+    return session;
+  const refreshed = { ...candidate, at: prior.at };
+  return session.pending
+    ? { ...session, pending: refreshed }
+    : { ...session, current: refreshed };
+}
+
+export function priceInspection(
+  inspection: InspectionResult,
+  request: PricingRequest,
+) {
+  const {
+    active,
+    scan,
+    item: { pool: rollView },
+    game,
+    scope,
+    guidance: currentGuide,
+    context,
+    modifierConflict,
+    explanation: scanDetails,
+  } = inspection;
+  const { now, profiles, source, scanId: inspectionId, newScan } = request;
+  let session = request.session;
+  const policy = limits(profiles);
+  const wrongMarket =
+    !sameScope(request.market.scope, scope) ||
+    request.market.scope.unit !== "Ex";
+  const data: PricingEvidence = wrongMarket
+    ? {
+        scope: request.market.scope,
+        compatible: false,
+        rates: [],
+        quotes: [],
+        items: [],
+        feed: null,
+        values: {},
+        exchange: null,
+        costs: {},
+      }
+    : {
+        ...request.market,
+        costs: { ...request.market.costs },
+        quotes: request.market.quotes.filter(
+          (q) => !active.retired.has(q.id) && !active.blocked.has(q.name),
+        ),
+        rates: request.market.rates.filter((r) => !active.blocked.has(r.name)),
+      };
+  for (const name of active.blocked) delete data.costs[name];
+  const rates = classifyRates(data, active, now);
+  const { reliable: prices, staleCosts, stale } = rates;
+  const current = () =>
+    makeSnapshot(
+      scan,
+      currentGuide,
+      scope,
+      policy,
+      value,
+      data.values["As-is"] ?? null,
+      source,
+      prices,
+      stale,
+      staleCosts,
+      context,
+      now,
+    );
+  const display = PriceDisplay.from(data, request.small);
+  const value = assessMarket(data, currentGuide, policy, now, display);
+  if (session && !session.closed && compatible(session.current, current())) {
+    const budget = balance(session);
+    if (budget.remaining === null)
+      value.decision = {
+        verdict: "Manual Review",
+        reason: "Resolve unknown spending before continuing.",
+      };
+    else
+      value.decision = assessMarket(
+        data,
+        currentGuide,
+        {
+          ...policy,
+          investment: Math.max(
+            0,
+            Math.min(policy.investment - budget.spent, budget.remaining),
+          ),
+        },
+        now,
+      ).decision;
+  }
+  if (
+    context.error ||
+    modifierConflict ||
+    ["Vendor", "Craft"].includes(value.decision.verdict)
+  ) {
+    value.decision = {
+      verdict: "Manual Review",
+      reason:
+        context.error ??
+        (modifierConflict
+          ? "Resolve conflicting modifier evidence before acting."
+          : "Crafting outcomes are unverified for this scope."),
+    };
+  }
+  const advice =
+    !context.error && !wrongMarket
+      ? techniques(scan, rollView, {
+          costs: prices,
+          quotes: data.quotes,
+          display: display.rates,
+          stale,
+          staleCosts,
+        })
+      : undefined;
+  if (advice)
+    advice.rows = advice.rows.filter((row) =>
+      row.inputs.every(
+        (input) =>
+          !active.retired.has(input.id) && !active.blocked.has(input.name),
+      ),
+    );
+
+  let candidate = current();
+  session = reconcile(session, candidate, context, newScan);
+  const tracking =
+    !!session && !session.closed && compatible(session.current, candidate);
+  if (
+    tracking &&
+    session?.pending &&
+    compatible(session.current, session.pending)
+  )
+    value.decision = {
+      verdict: "Manual Review",
+      reason: "Reconcile the latest change in Workbench before spending.",
+    };
+
+  const seen = new Set<string>();
+  const observations = data.items
+    .filter((r) => !seen.has(r.type) && seen.add(r.type))
+    .map((r) => [
+      r.type,
+      r.original,
+      r.currency,
+      r.converted,
+      new Date(r.at).toISOString(),
+    ]);
+  let report =
+    scanDetails +
+    "\n" +
+    JSON.stringify({
+      verdict: value.decision,
+      profile: profiles.active,
+      limitsEx: policy,
+      market: scope,
+      game,
+      compatible: data.compatible,
+      observations,
+      bodyEx: data.costs["Essence of the Body"],
+      greaterBodyEx: data.costs["Greater Essence of the Body"],
+      divineEx: data.exchange,
+      pinnedMatches: request.pinnedMatches,
+    });
+  const budget = tracking && session ? balance(session) : null;
+  const sell = data.items.find((r) => r.type === "As-is");
+  const checked = data.items.find((r) => r.type === "Checked");
+  const conflict =
+    sell &&
+    checked &&
+    checked.at >= sell.at &&
+    (checked.converted === null || checked.converted !== sell.converted);
+  const comparison = data.compatible ? request.comparison : undefined;
+  const chaos = sell?.currency === "Chaos" ? chaosConversion(data, now) : null;
+  value.next = {
+    routePin: tracking ? (session?.routePin ?? null) : null,
+    comparison,
+    saleUncertain:
+      !!chaos?.reason ||
+      (!!sell &&
+        sell.currency === "Div" &&
+        (stale || staleCosts.includes("Divine Orb") || !prices["Divine Orb"])),
+    scanId: inspectionId,
+    trade: policy.trade,
+    budget:
+      budget?.remaining === null
+        ? null
+        : Math.min(
+            Math.max(0, policy.investment - (budget?.spent ?? 0)),
+            Math.max(0, budget?.remaining ?? policy.investment),
+          ),
+    sale:
+      data.compatible && sell && sell.at <= now && now - sell.at < 3600000
+        ? sell.converted
+        : null,
+    signals: rollView.input && !rollView.preview ? (request.signals ?? []) : [],
+    block: modifierConflict
+      ? "Conflicting modifier evidence."
+      : tracking && session?.pending
+        ? "Reconcile the change in Workbench first."
+        : conflict
+          ? "Recheck conflicting sale estimates."
+          : value.decision.verdict === "Sell" ||
+              value.decision.verdict === "Vendor"
+            ? "Stop · " + value.decision.verdict
+            : "",
+  };
+  report +=
+    "\n" +
+    JSON.stringify({
+      session: session?.id,
+      revision: session?.revision,
+      pending: !!session?.pending,
+      budget,
+    });
+  if (tracking && session?.pending)
+    candidate = { ...candidate, decision: value.decision };
+  if (context.error || wrongMarket) delete value.next;
+  const expiry = Math.min(
+    value.staleAt ?? Infinity,
+    chaos?.expiry ?? Infinity,
+    ...[comparison?.current, ...Object.values(comparison?.added ?? {})].map(
+      (b) => (b ? b.oldest + 86400000 : Infinity),
+    ),
+    sell && value.next?.sale != null ? sell.at + 3600000 : Infinity,
+  );
+
+  const matches = matchRecipes(rollView, advice);
+  return {
+    candidate,
+    session,
+    rates,
+    advice,
+    value,
+    report,
+    expiry,
+    budget,
+    display: display.rates,
+    matches,
+    view: rollView,
+  };
+}
+export type PricedInspection = ReturnType<typeof priceInspection>;
+export function compareRoutes(
+  result: PricedInspection,
+  released: boolean[] = [],
+) {
+  return result.advice && result.value.next
+    ? rankNext(result.view, result.advice, result.value.next, released)
+    : undefined;
+}
