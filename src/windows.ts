@@ -1,8 +1,6 @@
 import { grab } from "./grab";
 import koffi from "koffi";
-import { setTimeout as delay } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
-import { inspector } from "./inspection";
 import type { Inspection } from "./parser";
 import { parseScan } from "./scanPrice";
 
@@ -21,7 +19,6 @@ const imageName = kernel.func(
 );
 const closeHandle = kernel.func("int CloseHandle(uintptr_t)");
 const key = user.func("int16_t GetAsyncKeyState(int)");
-const send = user.func("uint32_t SendInput(uint32_t,void *,int)");
 const sequence = user.func("uint32_t GetClipboardSequenceNumber()");
 const listen = user.func("int AddClipboardFormatListener(uintptr_t)");
 const unlisten = user.func("int RemoveClipboardFormatListener(uintptr_t)");
@@ -104,15 +101,6 @@ export async function sendCopy(
   }
   return sent === 3 && released === 1;
 }
-function copy() {
-  const down = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
-  if ([16, 18, 91, 92, 67].some(down)) return false;
-  return sendCopy(
-    down(17),
-    (bytes) => Number(send(bytes.length / 40, bytes, 40)),
-    () => delay(25),
-  );
-}
 type ClipboardState = {
   foreground: number;
   generation: number;
@@ -185,51 +173,9 @@ function read(
 export function shortcuts(
   win: BrowserWindow,
   report: (result: Inspection) => void,
-  toggle: () => void,
-  openBench: (currency: boolean) => void,
   acquisition: () => import("./identities").Acquisition,
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
-  let stopWatching: (() => void) | undefined;
-  const inspect = inspector(
-    {
-      game,
-      async release() {
-        const deadline = Date.now() + 1500;
-        while (Number(key(18)) & 0x8000) {
-          if (Date.now() >= deadline || !current) return false;
-          await delay(12);
-        }
-        return Boolean(current);
-      },
-      watchChange() {
-        const update = 0x031d; // WM_CLIPBOARDUPDATE
-        let changed = false;
-        win.hookWindowMessage(update, () => {
-          changed = true;
-        });
-        if (!listen(handle)) {
-          win.unhookWindowMessage(update);
-          return undefined;
-        }
-        stopWatching = () => {
-          if (!stopWatching) return;
-          stopWatching = undefined;
-          if (!win.isDestroyed()) {
-            unlisten(handle);
-            win.unhookWindowMessage(update);
-          }
-        };
-        return { changed: () => changed, close: stopWatching };
-      },
-      sequence: () => Number(sequence()),
-      copy,
-      read: (id, seq) => read(id, seq, acquisition()),
-      wait: () => delay(25),
-    },
-    report,
-    acquisition,
-  );
   let current = "";
   const copyMode = "Ctrl+C";
   const updateMessage = 0x031d;
@@ -250,7 +196,7 @@ export function shortcuts(
     function attempt(retries: number) {
       if (version !== generation || current !== copyMode || game() !== id)
         return;
-      const input = read(id, expected);
+      const input = read(id, expected, acquisition());
       if (
         input &&
         typeof input !== "string" &&
@@ -283,11 +229,6 @@ export function shortcuts(
     listenMarket = callback;
     return true;
   }
-  const pages = [51, 52].filter((vk) => register(handle, vk, 0x4001, vk));
-  const toggleKey = "1".charCodeAt(0);
-  const toggleAvailable = Boolean(
-    register(handle, toggleKey, 0x4001, toggleKey),
-  );
   win.hookWindowMessage(0x312, (param) => {
     const page = param.readUInt32LE();
     if (page === 53 && listenMarket) {
@@ -306,19 +247,6 @@ export function shortcuts(
         });
       return;
     }
-    if (pages.includes(page)) {
-      setImmediate(() => {
-        if (!win.isDestroyed()) openBench(page === 51);
-      });
-      return;
-    }
-    if (toggleAvailable && param.readUInt32LE() === toggleKey) return toggle();
-    if (
-      current &&
-      current !== copyMode &&
-      param.readUInt32LE() === current.charCodeAt(0)
-    )
-      void inspect();
   });
   function bind(next: string, save: () => void) {
     if (next === current) {
@@ -329,12 +257,12 @@ export function shortcuts(
         return false;
       }
     }
-    const vk = next.charCodeAt(0);
+
     // MOD_ALT and MOD_NOREPEAT
     if (next === copyMode) {
-      if (stopWatching || !listen(handle)) return false;
+      if (!listen(handle)) return false;
       win.hookWindowMessage(updateMessage, nativeCopy);
-    } else if (next && !register(handle, vk, 0x4001, vk)) return false;
+    } else if (next) return false;
     try {
       save();
     } catch {
@@ -348,13 +276,9 @@ export function shortcuts(
   return {
     bind,
     capture,
-    toggleAvailable,
     active: () => current,
     close: () => {
-      stopWatching?.();
       capture();
-      for (const vk of pages) unregister(handle, vk);
-      if (toggleAvailable) unregister(handle, toggleKey);
       remove(current);
       current = "";
     },

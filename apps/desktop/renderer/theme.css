@@ -290,3 +290,21 @@ kbd {
   border-top: 1px solid var(--line);
   gap: 10px;
 }
+.compact {
+  padding: 16px;
+  border: 1px solid var(--gold);
+  min-height: 100vh;
+}
+.stack {
+  overflow-wrap: anywhere;
+}
+.grid > * {
+  min-width: 0;
+}
+select,
+input {
+  max-width: 100%;
+}
+details[open] summary {
+  margin-bottom: 12px;
+}

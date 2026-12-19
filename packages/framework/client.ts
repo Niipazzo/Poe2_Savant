@@ -37,6 +37,7 @@ const step = z.discriminatedUnion("op", [
   }),
 ]);
 const command = z.discriminatedUnion("op", [
+  z.strictObject({ ...scoped, op: z.literal("preview") }),
   z.strictObject({
     ...scoped,
     op: z.literal("reference"),
@@ -87,7 +88,7 @@ const command = z.discriminatedUnion("op", [
     op: z.literal("settings"),
     size: z.enum(["Small", "Medium", "Large"]),
     corner: z.enum(["Top left", "Top right", "Bottom left", "Bottom right"]),
-    shortcut: z.enum(["", "2", "E", "Q"]),
+    shortcut: z.enum(["", "Ctrl+C"]),
   }),
   z.strictObject({
     ...scoped,
@@ -240,6 +241,7 @@ export type ClientState = {
     size: "Small" | "Medium" | "Large";
     corner: "Top left" | "Top right" | "Bottom left" | "Bottom right";
     shortcut: string;
+    warning?: string;
   };
 
   history: Receipt[];

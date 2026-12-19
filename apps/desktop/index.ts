@@ -17,11 +17,71 @@ export function studioHost(
 ) {
   const page = join(dir, "studio.html"),
     url = pathToFileURL(page).href;
+  let compact: BrowserWindow | undefined;
+  function position() {
+    if (!compact || compact.isDestroyed()) return;
+    const { corner, size } = read().settings,
+      a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const width = Math.min(
+        a.width,
+        { Small: 330, Medium: 400, Large: 500 }[size],
+      ),
+      height = Math.min(
+        a.height,
+        { Small: 230, Medium: 340, Large: 450 }[size],
+      );
+    compact.setBounds({
+      width,
+      height,
+      x: a.x + (corner.endsWith("right") ? a.width - width : 0),
+      y: a.y + (corner.startsWith("Bottom") ? a.height - height : 0),
+    });
+  }
+  function overlay() {
+    if (compact && !compact.isDestroyed()) return compact;
+    const box = new BrowserWindow({
+      show: false,
+      skipTaskbar: true,
+      focusable: false,
+      frame: false,
+      alwaysOnTop: true,
+      backgroundColor: "#101416",
+      webPreferences: {
+        preload: join(dir, "studio-preload.cjs"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    compact = box;
+    box.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    box.webContents.on("will-navigate", (e) => e.preventDefault());
+    box.on("close", (e) => {
+      e.preventDefault();
+      box.hide();
+    });
+    void box.loadFile(page, { hash: "compact" }).catch(() => box.hide());
+    return box;
+  }
+  function preview() {
+    const box = overlay();
+    position();
+    box.showInactive();
+    publish();
+  }
+  screen.on("display-removed", position);
+  screen.on("display-metrics-changed", position);
   let win: BrowserWindow | undefined;
   function alive() {
     return !!win && !win.isDestroyed();
   }
   function publish() {
+    if (
+      compact &&
+      !compact.isDestroyed() &&
+      compact.webContents.getURL() === url + "#compact"
+    )
+      compact.webContents.send("studio:update", read());
     if (alive() && win!.webContents.getURL() === url)
       win!.webContents.send("studio:update", read());
   }
@@ -38,6 +98,15 @@ export function studioHost(
         owner.webContents === e.sender &&
         frame === e.sender.mainFrame &&
         frame.url === url;
+      if (
+        cmd?.op === "read" &&
+        compact &&
+        !compact.isDestroyed() &&
+        e.sender === compact.webContents &&
+        frame === e.sender.mainFrame &&
+        frame.url === url + "#compact"
+      )
+        return { ok: true, state: read() };
       if (!live())
         return { ok: false, code: "invalid", message: "Unknown window." };
 
@@ -144,9 +213,12 @@ export function studioHost(
     });
   }
   app.once("will-quit", () => {
+    compact?.destroy();
+    screen.off("display-removed", position);
+    screen.off("display-metrics-changed", position);
     screen.off("display-removed", recover);
     screen.off("display-metrics-changed", recover);
     ipcMain.removeHandler("studio:request");
   });
-  return { open, publish };
+  return { open, publish, overlay, preview };
 }

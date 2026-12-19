@@ -162,6 +162,7 @@ export async function createRuntime(
     return inspectionContext(environment(), scan);
   }
   let inspectionId = 0;
+  let source: "game" | "paste" = "paste";
   let observations: ClientState["observations"] = [],
     asks: ClientState["asks"] = null;
   let failure: string | null = null;
@@ -202,7 +203,7 @@ export async function createRuntime(
               { ...prepared, scope },
               {
                 market: data,
-                source: "paste",
+                source,
                 session,
                 profiles: prefs.profiles(),
                 small: prefs.read().small,
@@ -333,7 +334,11 @@ export async function createRuntime(
     scan = undefined;
     refreshEstimate();
   }
-  async function dispatch(cmd: Request, live: () => boolean): Promise<Reply> {
+  async function dispatch(
+    cmd: Request,
+    live: () => boolean,
+    origin: "game" | "paste" = "paste",
+  ): Promise<Reply> {
     if (
       quitting ||
       !live() ||
@@ -488,6 +493,7 @@ export async function createRuntime(
           code: "stale",
           message: "Inspection superseded.",
         };
+      source = origin;
       scan = parsed;
       refreshEstimate(true);
     } else if (cmd.op === "profile") {
@@ -560,6 +566,7 @@ export async function createRuntime(
   }, 30000);
   return {
     read: clientState,
+    acquisition: () => active.acquisition,
     dispatch,
     async close() {
       quitting = true;

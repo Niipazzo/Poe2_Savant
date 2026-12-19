@@ -13,14 +13,20 @@ import { Limits } from "./Limits";
 import { Knowledge } from "./Knowledge";
 import { Inspect } from "./Inspect";
 import "./theme.css";
-const pages = ["Inspect", "Limits", "Knowledge"] as const;
+import { Settings } from "./Settings";
+const pages = {
+  Inspect: "Inspect",
+  Settings: "Settings",
+  Limits: "Limits",
+  Knowledge: "Knowledge",
+} as const;
 export type ScreenProps = {
   state: ClientState;
   send: (cmd: Request) => Promise<boolean>;
 };
 function Workspace() {
   const [saved, notice] = useState(false);
-  const [page, go] = useState<(typeof pages)[number]>("Inspect"),
+  const [page, go] = useState<keyof typeof pages>("Inspect"),
     [state, set] = useState<ClientState>(),
     [error, fail] = useState("");
   const seq = useRef(0),
@@ -70,7 +76,7 @@ function Workspace() {
           <Mark />
           Savant
         </div>
-        {pages.map((p) => (
+        {(Object.keys(pages) as (keyof typeof pages)[]).map((p) => (
           <button
             key={p}
             aria-current={page === p ? "page" : undefined}
@@ -80,7 +86,7 @@ function Workspace() {
               fail("");
             }}
           >
-            <Icon name={p} />
+            <Icon name={pages[p]} />
             {p}
           </button>
         ))}
@@ -92,7 +98,9 @@ function Workspace() {
               ? "Equipment inspection"
               : page === "Limits"
                 ? "Risk limits"
-                : "Game knowledge"}
+                : page === "Knowledge"
+                  ? "Game knowledge"
+                  : page}
           </h1>
           {state && (
             <small>
@@ -117,6 +125,13 @@ function Workspace() {
                 ])}
               />
             )}
+            {page === "Settings" && (
+              <Settings
+                state={state}
+                send={send}
+                key={state.knowledge.revision + state.knowledge.league}
+              />
+            )}
             {page === "Knowledge" && <Knowledge state={state} send={send} />}
             {page === "Inspect" && <Inspect state={state} send={send} />}
           </>
@@ -125,4 +140,61 @@ function Workspace() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Workspace />);
+createRoot(document.getElementById("root")!).render(
+  location.hash === "#compact" ? <Compact /> : <Workspace />,
+);
+
+import { Verdict } from "../../../packages/ui";
+function Compact() {
+  const [state, set] = useState<ClientState>();
+  useEffect(() => {
+    let live = true;
+    const off = window.studio.subscribe((s) => {
+      live = false;
+      set(s);
+    });
+    void window.studio.request({ version: 1, op: "read" }).then((r) => {
+      if (live && r.ok) set(r.state);
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  const r = state?.result;
+  return (
+    <section className="compact stack">
+      <div className="row between">
+        <strong>{r?.name || state?.pending || "Savant"}</strong>
+        <button onClick={() => window.close()}>Dismiss</button>
+      </div>
+      {r ? (
+        <>
+          <Verdict value={r.verdict} reason={r.reason} />
+          <p>
+            {r.price} · {r.confidence} {r.stale && " · Stale evidence"}
+          </p>
+          <details>
+            <summary>Evidence and costs</summary>
+            <p>
+              {r.source} · {r.stop}
+            </p>
+            {r.plans.map((p) => (
+              <p key={p.id}>
+                {p.name} · {p.formatted.cost} · {p.reason}
+              </p>
+            ))}
+            {r.restrictions.join(" · ")}
+          </details>
+        </>
+      ) : (
+        <p>
+          {state?.error ||
+            (state?.pending
+              ? "Checking evidence…"
+              : "Inspect an item to see a verdict.")}
+        </p>
+      )}
+    </section>
+  );
+}
