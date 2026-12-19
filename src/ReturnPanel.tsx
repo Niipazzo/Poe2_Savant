@@ -77,6 +77,7 @@ export function ReturnPanel({
   const [plans, setPlans] = useState<Plan[]>([]);
   const [status, setStatus] = useState("Checking eligible actions…");
   const key = JSON.stringify([
+    data.contextKey,
     session?.id ?? context?.scanId,
     snap.item.itemText,
     snap.scope,

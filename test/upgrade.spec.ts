@@ -98,6 +98,7 @@ test("compatible upgrade and relocation preserve local data @e2e", async () => {
     const started = start(snap(route.start));
     const first = apply(stage(started, snap(route.fast)), {
       op: "confirm",
+      explicit: true,
       currency: "Orb of Transmutation",
       quantity: 1,
       cost: 10,

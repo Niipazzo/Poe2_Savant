@@ -3,7 +3,12 @@ import { displayName } from "./exchangeCatalogue";
 import { PriceDisplay, type SmallUnit } from "./priceDisplay";
 import type { MarketData } from "./market";
 
-export type TradeScan = { status: "Trade"; name: string; level: number | null };
+export type TradeScan = {
+  review?: string;
+  status: "Trade";
+  name: string;
+  level: number | null;
+};
 export type PriceResult = {
   status: "Price";
   name: string;

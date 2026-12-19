@@ -794,6 +794,15 @@ Patch: 1.0
           const leagues = panel.getByLabel("Saved exchange league");
           await expect(leagues.locator("option")).toHaveCount(2);
           await leagues.selectOption("Standard");
+          await expect(
+            view.getByText(/Manual Review · Unverified league Standard/),
+          ).toBeVisible();
+          await scan(
+            "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 3/10",
+          );
+          await expect(
+            view.getByText(/Manual Review · Unverified league Standard/),
+          ).toBeVisible();
           await expect(panel.getByText(/2 items saved · 1 pair/)).toBeVisible();
           await expect(
             panel
@@ -819,9 +828,7 @@ Patch: 1.0
             .getByRole("combobox", { name: "Currency", exact: true })
             .selectOption("Ex");
           await panel.getByRole("button", { name: "Save observation" }).click();
-          await expect(
-            panel.getByText("100 Ex", { exact: true }),
-          ).toBeVisible();
+          await expect(panel.getByText("1 Div", { exact: true })).toBeVisible();
           await expect(
             panel.getByText(/Converted values use the saved/),
           ).toBeVisible();

@@ -44,7 +44,7 @@ export function Simulation({
   const session = data.session && !data.session.closed ? data.session : null;
   const remaining = routeBudget(session, data.latest!);
   const budget = session ? balance(session) : null;
-  const id = session?.id ?? String(data.token);
+  const id = JSON.stringify([data.contextKey, session?.id ?? data.token]);
   const prior = saved?.id === id && groups.includes(saved.goal) ? saved : null;
   const [goal, target] = useState(
     () =>

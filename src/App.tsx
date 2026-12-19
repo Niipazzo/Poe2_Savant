@@ -590,7 +590,11 @@ function Details({
   if (result.status === "Trade")
     return (
       <section>
-        <p role="status">No matching saved price for {result.name}.</p>
+        <p role="status">
+          {result.review
+            ? "Manual Review · " + result.review
+            : "No matching saved price for " + result.name + "."}
+        </p>
       </section>
     );
   if (result.status !== "Item")

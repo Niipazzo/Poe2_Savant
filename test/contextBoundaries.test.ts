@@ -37,7 +37,7 @@ it("accepts replacement sources and withholds actions when their scope changes",
   const item = parseItem(route.pair);
   if (item.status !== "Item") throw Error("fixture");
   const source: ContextSource = {
-    detect: async () => release,
+    detect: () => Promise.resolve(release),
     select: ({ league, patch }) => ({
       kind: "knowledge",
       id: "verified",

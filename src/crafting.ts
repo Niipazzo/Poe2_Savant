@@ -37,20 +37,15 @@ export function modifierFloor(action: string | undefined, variant: Variant) {
 }
 export type Currency = (typeof currencies)[number];
 
-export type CraftScope = {
-  patch: string;
-  league: string;
-  error?: string | null;
-};
+export type CraftScope = import("./gameContext").GameContext;
 export const currentPatch: string = release.patch;
 export function ruleScope(item: Equipment, scope?: CraftScope) {
-  const patch = scope?.patch || item.patch || "",
-    league = scope?.league || item.league || "";
-  const preview = !patch || !league;
-  const error =
-    scope?.error ??
-    (preview && !patch && !league ? null : scopeError({ patch, league }, item));
-  return { patch, league, error, preview };
+  const patch = scope?.patch ?? "",
+    league = scope?.league ?? "";
+  const error = scope
+    ? (scope.error ?? scopeError(scope, item))
+    : "Game context unverified.";
+  return { patch, league, error, preview: !patch || !league };
 }
 function uncertainty(item: Equipment, summary: Summary) {
   if (item.restrictions.length)

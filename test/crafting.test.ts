@@ -1,3 +1,4 @@
+import { release, resolveContext } from "../src/gameContext";
 import { describe, it, expect } from "vitest";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -14,7 +15,11 @@ import {
 function inspect(text: string) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("bad sample");
-  return guide(item, analyse(item, catalogue));
+  return guide(
+    item,
+    analyse(item, catalogue),
+    resolveContext(release, release, "fixture", item),
+  );
 }
 describe("manual boots route", () => {
   it.each([

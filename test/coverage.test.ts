@@ -1,3 +1,4 @@
+import { release, resolveContext } from "../src/gameContext";
 import { expect, it } from "vitest";
 import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
@@ -10,7 +11,16 @@ function inspect(text: string, market = scope) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error("fixture");
   const summary = analyse(item, catalogue);
-  return { item, summary, guide: guide(item, summary, market), scope: market };
+  return {
+    item,
+    summary,
+    guide: guide(
+      item,
+      summary,
+      resolveContext(release, market, "fixture", item),
+    ),
+    scope: market,
+  };
 }
 it("keeps all coverage searchable and limits validation to tested transitions", () => {
   expect(new Set(rules.map((r) => r.name)).size).toBe(rules.length);
@@ -66,8 +76,20 @@ it("distinguishes a filled magic item from unsupported or uncertain rules", () =
     ).state,
   ).toBe("Review");
   const { item, summary } = inspect(route.fast);
-  expect(guide(item, { ...summary, eligible: [] }, scope).next).toBeNull();
-  expect(guide(item, summary, { ...scope, patch: "9.0" }).next).toBeNull();
+  expect(
+    guide(
+      item,
+      { ...summary, eligible: [] },
+      resolveContext(release, scope, "fixture", item),
+    ).next,
+  ).toBeNull();
+  expect(
+    guide(
+      item,
+      summary,
+      resolveContext(release, { ...scope, patch: "9.0" }, "fixture", item),
+    ).next,
+  ).toBeNull();
 });
 
 it("keeps tier limits and omen effects distinct from ordinary actions", () => {
@@ -77,5 +99,8 @@ it("keeps tier limits and omen effects distinct from ordinary actions", () => {
   expect(rule("Omen of Sinistral Coronation").effect).toContain("prefix");
   expect(rule("Omen of Dextral Coronation").effect).toContain("suffix");
   const { item, summary } = inspect(route.fast);
-  expect(guide(item, summary, scope, true).next).toBeNull();
+  expect(
+    guide(item, summary, resolveContext(release, scope, "fixture", item), true)
+      .next,
+  ).toBeNull();
 });

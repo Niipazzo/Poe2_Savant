@@ -350,6 +350,7 @@ async function start() {
   const stored = await storage.get("craft", activeKey);
   let session = stored?.kind === "craft" ? stored.state : null;
   let scan: Equipment | undefined;
+  let tradeScan: import("./scanPrice").TradeScan | undefined;
   let source: "game" | "paste" = "game";
   let advice: BenchState["advice"];
   let rollView: BenchState["rollView"];
@@ -526,6 +527,14 @@ async function start() {
     nextPlan = undefined;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
+    if (switched && tradeScan) {
+      const ctx = gameContext(sourceContext, game, currentMarket());
+      overlay.webContents.send("inspection", {
+        ...tradeScan,
+        review:
+          ctx.error ?? "Game context changed. Rescan to refresh the price.",
+      });
+    }
     if (switched || newScan) publish();
     if (!latest) {
       sessionRates = {};
@@ -641,6 +650,8 @@ async function start() {
               session &&
               !session.closed &&
               !session.pending &&
+              !context.error &&
+              session.current.context?.key === context.key &&
               same(session.current, candidate) &&
               compatible(session.current, candidate)
             ) {
@@ -653,6 +664,8 @@ async function start() {
             if (token !== revision || quitting) return;
             if (
               session?.pending &&
+              !context.error &&
+              session.pending.context?.key === context.key &&
               same(session.pending, candidate) &&
               !newScan
             ) {
@@ -1072,6 +1085,7 @@ async function start() {
       if (ticket !== inspectionId || quitting || overlay.isDestroyed()) return;
     }
     if (result.status === "Trade") {
+      tradeScan = result;
       const token = revision;
       journal.reset();
       inspecting = false;
@@ -1087,6 +1101,11 @@ async function start() {
         if (!overlay.isVisible() && origin === "game") show();
         else arrange();
       };
+      const tradeContext = gameContext(sourceContext, game, currentMarket());
+      if (tradeContext.error) {
+        present({ ...result, review: tradeContext.error });
+        return;
+      }
       void market
         .read({ ...currentMarket(), unit: "Ex" }, null)
         .then((data) =>
@@ -1098,6 +1117,7 @@ async function start() {
         .catch(() => present({ status: "Failed" }));
       return;
     }
+    tradeScan = undefined;
     refreshInspection = undefined;
     source = origin;
     journal.reset();

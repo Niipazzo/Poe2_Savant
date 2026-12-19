@@ -1,3 +1,4 @@
+import { release, resolveContext } from "../src/gameContext";
 import { it, expect } from "vitest";
 import { confidence, evaluate, metrics, assess } from "../src/evaluation";
 import { presets } from "../src/financial";
@@ -84,7 +85,11 @@ it("compares eligible orb variants without hardcoding tier preference", () => {
 function inspect(text: string) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error();
-  return guide(item, analyse(item, catalogue));
+  return guide(
+    item,
+    analyse(item, catalogue),
+    resolveContext(release, release, "fixture", item),
+  );
 }
 it("never revives retired guaranteed life odds from historical inputs", () => {
   const boots = inspect(route.pair);
