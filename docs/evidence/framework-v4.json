@@ -1,0 +1,3764 @@
+{
+  "rejection": {
+    "before": {
+      "PoE2 Savant.exe": "2d05312cc09c4012d7f119a30aec69abb406228e118814687dc5d0e1ce1cc578",
+      "app.asar": "9c191805272b6f0e037b8313757a931a0b837879690e16678712d9fbc13b2326",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "62dc0b4a5d771c75bcf83ee1899e64b377fa119998be443e3e2e250f3688e163",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "after": {
+      "PoE2 Savant.exe": "2d05312cc09c4012d7f119a30aec69abb406228e118814687dc5d0e1ce1cc578",
+      "app.asar": "9c191805272b6f0e037b8313757a931a0b837879690e16678712d9fbc13b2326",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "62dc0b4a5d771c75bcf83ee1899e64b377fa119998be443e3e2e250f3688e163",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "status": "Unapproved release or build. Manual Review.",
+    "activeRecords": 0
+  },
+  "verified-regular": {
+    "hash": "3d57bed5485a5273f76661df860fc322ff1e46d4fec902637223cd71d5347417",
+    "before": {
+      "PoE2 Savant.exe": "84ba28940139dc8ae8f1a2cf8df800e324a3f06bc3466f0112d70a89124d7da3",
+      "app.asar": "b90ed0ff4138ef45bc9fb67e0692de28ca4c0b3a9a8a6971d85318e9f93302a2",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "1c9e65ad578ba88fe3b701e4813cec0ad7d6d5247bedea40ab39375a1574f6ea",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "after": {
+      "PoE2 Savant.exe": "84ba28940139dc8ae8f1a2cf8df800e324a3f06bc3466f0112d70a89124d7da3",
+      "app.asar": "b90ed0ff4138ef45bc9fb67e0692de28ca4c0b3a9a8a6971d85318e9f93302a2",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "1c9e65ad578ba88fe3b701e4813cec0ad7d6d5247bedea40ab39375a1574f6ea",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "matrix": [
+      {
+        "name": "baseline",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "fit": 0,
+          "firstRecipe": "S-BOOTS-LIFE"
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+              "reason": "Missing price · Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLife\"]",
+              "reason": "Missing price · Greater Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLife\"]",
+              "reason": "Missing price · Lesser Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceColdResist\"]",
+              "reason": "Missing price · Lesser Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceColdResist\"]",
+              "reason": "Missing price · Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceColdResist\"]",
+              "reason": "Missing price · Greater Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLightningResist\"]",
+              "reason": "Missing price · Lesser Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLightningResist\"]",
+              "reason": "Missing price · Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLightningResist\"]",
+              "reason": "Missing price · Greater Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalPrefix\"]",
+              "reason": "Missing price · Regal Orb, Omen of Sinistral Coronation",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalSuffix\"]",
+              "reason": "Missing price · Regal Orb, Omen of Dextral Coronation",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Essence of the Body",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "S-BOOTS-LIFE",
+          "scope": "[\"27491294\",\"1.0.0c\",\"1.0\",\"Replay 1\",\"64965fb0d486dc8cad30e89e16593d405f0cdd8d6ffd7bce27fc1650f0855d15\",null,\"faf7886cbc139cd5f9437f28159a92a63192db3101a95310a5f2b6cf7e937d46\"]",
+          "simulation": null,
+          "options": [
+            [
+              "Lesser Essence of the Body",
+              null
+            ],
+            [
+              "Essence of the Body",
+              null
+            ],
+            [
+              "Greater Essence of the Body",
+              null
+            ],
+            [
+              "Lesser Essence of Enhancement",
+              null
+            ],
+            [
+              "Essence of Enhancement",
+              null
+            ],
+            [
+              "Greater Essence of Enhancement",
+              null
+            ],
+            [
+              "Lesser Essence of Thawing",
+              null
+            ],
+            [
+              "Essence of Thawing",
+              null
+            ],
+            [
+              "Greater Essence of Thawing",
+              null
+            ],
+            [
+              "Lesser Essence of Grounding",
+              null
+            ],
+            [
+              "Essence of Grounding",
+              null
+            ],
+            [
+              "Greater Essence of Grounding",
+              null
+            ],
+            [
+              "Lesser Essence of the Infinite",
+              null
+            ],
+            [
+              "Essence of the Infinite",
+              null
+            ],
+            [
+              "Greater Essence of the Infinite",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Sinistral Coronation",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Dextral Coronation",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Sinistral Annulment",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Dextral Annulment",
+              null
+            ],
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLife\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLife\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLightningResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLightningResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLightningResist\"]",
+            "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalPrefix\"]",
+            "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalSuffix\"]"
+          ],
+          "targets": [],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "strategy": "boots.speed-resist-life",
+          "fit": 0,
+          "conversion": [],
+          "savedTarget": null,
+          "savedRoute": false,
+          "spent": null,
+          "correction": null
+        },
+        "revision": "64965fb0d486dc8cad30e89e16593d405f0cdd8d6ffd7bce27fc1650f0855d15",
+        "snapshot": "0970128be3e66b9fc0d19e685f67e1ba78890738edf2d663f8709a94662d2efc",
+        "manifest": "faf7886cbc139cd5f9437f28159a92a63192db3101a95310a5f2b6cf7e937d46",
+        "knowledge": "4bbf84751f3c1816b5ce21e68442ac954e1d87d3a496a174748c17f5efd48d37"
+      },
+      {
+        "name": "league only",
+        "expected": {
+          "reason": "Pinned route unavailable in this context. Review the session before spending.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "savedRoute": true,
+          "savedTarget": "IncreasedLife",
+          "fit": 0,
+          "spent": 7,
+          "correction": 8,
+          "firstRecipe": "S-BOOTS-LIFE"
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+              "reason": "Missing price · Essence of the Body",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Pinned route unavailable in this context. Review the session before spending.",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "S-BOOTS-LIFE",
+          "scope": "[\"27491294\",\"1.0.0c\",\"1.0\",\"Replay 2\",\"b30e8484bc3b1d19672d73f9b1ade42b0a0024e6c7ec601b388fa826a37edbf9\",null,\"85940bc4af4529b9e2a8bb79a6ad96899e891f73306bad13cc9380aa79772422\"]",
+          "simulation": null,
+          "options": [
+            [
+              "Lesser Essence of the Body",
+              null
+            ],
+            [
+              "Essence of the Body",
+              null
+            ],
+            [
+              "Greater Essence of the Body",
+              null
+            ],
+            [
+              "Lesser Essence of Enhancement",
+              null
+            ],
+            [
+              "Essence of Enhancement",
+              null
+            ],
+            [
+              "Greater Essence of Enhancement",
+              null
+            ],
+            [
+              "Lesser Essence of Thawing",
+              null
+            ],
+            [
+              "Essence of Thawing",
+              null
+            ],
+            [
+              "Greater Essence of Thawing",
+              null
+            ],
+            [
+              "Lesser Essence of Grounding",
+              null
+            ],
+            [
+              "Essence of Grounding",
+              null
+            ],
+            [
+              "Greater Essence of Grounding",
+              null
+            ],
+            [
+              "Lesser Essence of the Infinite",
+              null
+            ],
+            [
+              "Essence of the Infinite",
+              null
+            ],
+            [
+              "Greater Essence of the Infinite",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Sinistral Coronation",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Dextral Coronation",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Sinistral Annulment",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Dextral Annulment",
+              null
+            ],
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Pinned route unavailable in this context. Review the session before spending.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "strategy": "boots.speed-resist-life",
+          "fit": 0,
+          "conversion": [],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "b30e8484bc3b1d19672d73f9b1ade42b0a0024e6c7ec601b388fa826a37edbf9",
+        "snapshot": "f396e86c1d6f44b5e5b9cc7623fff86a8cf30bea3a83c2d3c435fbaf5ec9946b",
+        "manifest": "85940bc4af4529b9e2a8bb79a6ad96899e891f73306bad13cc9380aa79772422",
+        "knowledge": "4bbf84751f3c1816b5ce21e68442ac954e1d87d3a496a174748c17f5efd48d37"
+      },
+      {
+        "name": "expanded",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "second provider",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "priority",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 6
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"25b3abab17c73884d7f27ccbb96a044daece36c5a316686cf4c03e10299ca8fd\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 6
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "25b3abab17c73884d7f27ccbb96a044daece36c5a316686cf4c03e10299ca8fd",
+        "snapshot": "18b0398109f348f6e9a434623d7a97e4acb7177c9348c579d6ed4e65b2a1fb9b",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "31a69d057df5d9b794bf39e23d74d793eea7a1b002818bc77cbc979a3c74b948"
+      },
+      {
+        "name": "compatible rollback",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "retired",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "incompatible rollback",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "failed activation",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "partial evidence",
+        "expected": {
+          "decision": "Manual Review",
+          "reason": "Missing outcome value",
+          "amount": 40,
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": null,
+              "reason": "Missing outcome value"
+            },
+            {
+              "id": "action:heavy",
+              "stats": null,
+              "reason": "Missing outcome value"
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654\",null,\"f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Missing outcome value",
+          "confidence": "Supported",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654",
+        "snapshot": "23701a69c556ea3e39433ba5d208e541382461400ef9a2a54118e26a828d6935",
+        "manifest": "f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade",
+        "knowledge": "3a330eb37ef1ae89acc05703915de48504407f8d3ef70d4ea9df5ff895345ef5"
+      },
+      {
+        "name": "missing recovery",
+        "expected": {
+          "decision": "Manual Review",
+          "reason": "Incomplete recovery evidence"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": null,
+              "reason": "Incomplete recovery evidence"
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654\",null,\"f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Incomplete recovery evidence",
+          "confidence": "Supported",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654",
+        "snapshot": "23701a69c556ea3e39433ba5d208e541382461400ef9a2a54118e26a828d6935",
+        "manifest": "f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade",
+        "knowledge": "3a330eb37ef1ae89acc05703915de48504407f8d3ef70d4ea9df5ff895345ef5"
+      },
+      {
+        "name": "profitable",
+        "expected": {
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "decision": "Craft",
+          "action": "action:light",
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "amount": 40,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 120,
+                "spend": 12.5,
+                "max": 20,
+                "profit": 67.5,
+                "roi": 540,
+                "success": 100,
+                "loss": 0
+              },
+              "reason": ""
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": "action:light",
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654\",null,\"f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+          "confidence": "Supported",
+          "decision": "Craft",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654",
+        "snapshot": "23701a69c556ea3e39433ba5d208e541382461400ef9a2a54118e26a828d6935",
+        "manifest": "f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade",
+        "knowledge": "3a330eb37ef1ae89acc05703915de48504407f8d3ef70d4ea9df5ff895345ef5"
+      },
+      {
+        "name": "profitable alternate provider",
+        "expected": {
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "decision": "Craft",
+          "action": "action:light",
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "amount": 40,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 120,
+                "spend": 12.5,
+                "max": 20,
+                "profit": 67.5,
+                "roi": 540,
+                "success": 100,
+                "loss": 0
+              },
+              "reason": ""
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": "action:light",
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654\",null,\"f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+          "confidence": "Supported",
+          "decision": "Craft",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654",
+        "snapshot": "23701a69c556ea3e39433ba5d208e541382461400ef9a2a54118e26a828d6935",
+        "manifest": "f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade",
+        "knowledge": "3a330eb37ef1ae89acc05703915de48504407f8d3ef70d4ea9df5ff895345ef5"
+      },
+      {
+        "name": "sell",
+        "expected": {
+          "decision": "Sell",
+          "amount": 90,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "Stop · Sell",
+          "economics": [],
+          "action": null,
+          "amount": 90,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654\",null,\"f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade\"]",
+          "simulation": null,
+          "options": [],
+          "ranked": [],
+          "targets": [],
+          "reason": "Supported sale meets your trade minimum.",
+          "confidence": "Supported",
+          "decision": "Sell",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e701905f16a20d9210c9729633ecf7850c64ab607ad279e9d07e28e4fb16654",
+        "snapshot": "23701a69c556ea3e39433ba5d208e541382461400ef9a2a54118e26a828d6935",
+        "manifest": "f0899efcf5a01b1e1c6cb3790b1f0b63c0b88d321fd746242285f785be6f9ade",
+        "knowledge": "3a330eb37ef1ae89acc05703915de48504407f8d3ef70d4ea9df5ff895345ef5"
+      },
+      {
+        "name": "risk veto",
+        "expected": {
+          "decision": "Sell",
+          "amount": 40
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 105,
+                "spend": 10,
+                "max": 10,
+                "profit": 55,
+                "roi": 550,
+                "success": 50,
+                "loss": 50
+              },
+              "reason": "Loss risk"
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 105,
+                "spend": 20,
+                "max": 20,
+                "profit": 45,
+                "roi": 225,
+                "success": 50,
+                "loss": 50
+              },
+              "reason": "Loss risk"
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491297\",\"2.0.0\",\"2.0\",\"Replay 5\",\"9900359d4d763027fa4e4b6e51bbe93e4ef2582cae30439b06949fe43609b8dd\",null,\"4f63585a13af3239d43bb02c99022208ee01b3522bcc9b1c5cbb2bdb13bd42f9\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Supported sale meets your trade minimum.",
+          "confidence": "Supported",
+          "decision": "Sell",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9900359d4d763027fa4e4b6e51bbe93e4ef2582cae30439b06949fe43609b8dd",
+        "snapshot": "f3784b977d05d71e00f69c1c9614530ab08135206b186423c56fe4beb6189558",
+        "manifest": "4f63585a13af3239d43bb02c99022208ee01b3522bcc9b1c5cbb2bdb13bd42f9",
+        "knowledge": "ad4a5b312aa8d02bb41600d2c011800d4cafe093d13d9c204fae527be28adc23"
+      }
+    ]
+  },
+  "verified-extension": {
+    "hash": "f4b987d5415244f30d9d2b5332a7de5e62e33a462f2e3373f9d0917d6c80a581",
+    "before": {
+      "PoE2 Savant.exe": "84ba28940139dc8ae8f1a2cf8df800e324a3f06bc3466f0112d70a89124d7da3",
+      "app.asar": "b90ed0ff4138ef45bc9fb67e0692de28ca4c0b3a9a8a6971d85318e9f93302a2",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "1c9e65ad578ba88fe3b701e4813cec0ad7d6d5247bedea40ab39375a1574f6ea",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "after": {
+      "PoE2 Savant.exe": "84ba28940139dc8ae8f1a2cf8df800e324a3f06bc3466f0112d70a89124d7da3",
+      "app.asar": "b90ed0ff4138ef45bc9fb67e0692de28ca4c0b3a9a8a6971d85318e9f93302a2",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "1c9e65ad578ba88fe3b701e4813cec0ad7d6d5247bedea40ab39375a1574f6ea",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "matrix": [
+      {
+        "name": "baseline",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "fit": 0,
+          "firstRecipe": "S-BOOTS-LIFE"
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+              "reason": "Missing price · Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLife\"]",
+              "reason": "Missing price · Greater Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLife\"]",
+              "reason": "Missing price · Lesser Essence of the Body",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceColdResist\"]",
+              "reason": "Missing price · Lesser Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceColdResist\"]",
+              "reason": "Missing price · Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceColdResist\"]",
+              "reason": "Missing price · Greater Essence of Thawing",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLightningResist\"]",
+              "reason": "Missing price · Lesser Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLightningResist\"]",
+              "reason": "Missing price · Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLightningResist\"]",
+              "reason": "Missing price · Greater Essence of Grounding",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalPrefix\"]",
+              "reason": "Missing price · Regal Orb, Omen of Sinistral Coronation",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalSuffix\"]",
+              "reason": "Missing price · Regal Orb, Omen of Dextral Coronation",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Essence of the Body",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "S-BOOTS-LIFE",
+          "scope": "[\"27491294\",\"1.0.0c\",\"1.0\",\"Replay 1\",\"64965fb0d486dc8cad30e89e16593d405f0cdd8d6ffd7bce27fc1650f0855d15\",null,\"faf7886cbc139cd5f9437f28159a92a63192db3101a95310a5f2b6cf7e937d46\"]",
+          "simulation": null,
+          "options": [
+            [
+              "Lesser Essence of the Body",
+              null
+            ],
+            [
+              "Essence of the Body",
+              null
+            ],
+            [
+              "Greater Essence of the Body",
+              null
+            ],
+            [
+              "Lesser Essence of Enhancement",
+              null
+            ],
+            [
+              "Essence of Enhancement",
+              null
+            ],
+            [
+              "Greater Essence of Enhancement",
+              null
+            ],
+            [
+              "Lesser Essence of Thawing",
+              null
+            ],
+            [
+              "Essence of Thawing",
+              null
+            ],
+            [
+              "Greater Essence of Thawing",
+              null
+            ],
+            [
+              "Lesser Essence of Grounding",
+              null
+            ],
+            [
+              "Essence of Grounding",
+              null
+            ],
+            [
+              "Greater Essence of Grounding",
+              null
+            ],
+            [
+              "Lesser Essence of the Infinite",
+              null
+            ],
+            [
+              "Essence of the Infinite",
+              null
+            ],
+            [
+              "Greater Essence of the Infinite",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Sinistral Coronation",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Dextral Coronation",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Sinistral Annulment",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Dextral Annulment",
+              null
+            ],
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLife\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLife\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceColdResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyLesserEssenceLightningResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLightningResist\"]",
+            "[\"R-ESSENCE-MAGIC-TO-RARE\",1,0,null,\"Metadata/Items/Currency/CurrencyGreaterEssenceLightningResist\"]",
+            "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalPrefix\"]",
+            "[\"S-REGAL-SIDE\",1,0,null,\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\",\"Metadata/Items/Currency/OmenOnRegalSuffix\"]"
+          ],
+          "targets": [],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "strategy": "boots.speed-resist-life",
+          "fit": 0,
+          "conversion": [],
+          "savedTarget": null,
+          "savedRoute": false,
+          "spent": null,
+          "correction": null
+        },
+        "revision": "64965fb0d486dc8cad30e89e16593d405f0cdd8d6ffd7bce27fc1650f0855d15",
+        "snapshot": "0970128be3e66b9fc0d19e685f67e1ba78890738edf2d663f8709a94662d2efc",
+        "manifest": "faf7886cbc139cd5f9437f28159a92a63192db3101a95310a5f2b6cf7e937d46",
+        "knowledge": "4bbf84751f3c1816b5ce21e68442ac954e1d87d3a496a174748c17f5efd48d37"
+      },
+      {
+        "name": "league only",
+        "expected": {
+          "reason": "Pinned route unavailable in this context. Review the session before spending.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "savedRoute": true,
+          "savedTarget": "IncreasedLife",
+          "fit": 0,
+          "spent": 7,
+          "correction": 8,
+          "firstRecipe": "S-BOOTS-LIFE"
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]",
+              "reason": "Missing price · Essence of the Body",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Pinned route unavailable in this context. Review the session before spending.",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "S-BOOTS-LIFE",
+          "scope": "[\"27491294\",\"1.0.0c\",\"1.0\",\"Replay 2\",\"b30e8484bc3b1d19672d73f9b1ade42b0a0024e6c7ec601b388fa826a37edbf9\",null,\"85940bc4af4529b9e2a8bb79a6ad96899e891f73306bad13cc9380aa79772422\"]",
+          "simulation": null,
+          "options": [
+            [
+              "Lesser Essence of the Body",
+              null
+            ],
+            [
+              "Essence of the Body",
+              null
+            ],
+            [
+              "Greater Essence of the Body",
+              null
+            ],
+            [
+              "Lesser Essence of Enhancement",
+              null
+            ],
+            [
+              "Essence of Enhancement",
+              null
+            ],
+            [
+              "Greater Essence of Enhancement",
+              null
+            ],
+            [
+              "Lesser Essence of Thawing",
+              null
+            ],
+            [
+              "Essence of Thawing",
+              null
+            ],
+            [
+              "Greater Essence of Thawing",
+              null
+            ],
+            [
+              "Lesser Essence of Grounding",
+              null
+            ],
+            [
+              "Essence of Grounding",
+              null
+            ],
+            [
+              "Greater Essence of Grounding",
+              null
+            ],
+            [
+              "Lesser Essence of the Infinite",
+              null
+            ],
+            [
+              "Essence of the Infinite",
+              null
+            ],
+            [
+              "Greater Essence of the Infinite",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Sinistral Coronation",
+              null
+            ],
+            [
+              "Regal Orb + Omen of Dextral Coronation",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Sinistral Annulment",
+              null
+            ],
+            [
+              "Orb of Annulment + Omen of Dextral Annulment",
+              null
+            ],
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"S-BOOTS-LIFE\",1,0,null,\"Metadata/Items/Currency/CurrencyEssenceLife\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Pinned route unavailable in this context. Review the session before spending.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "strategy": "boots.speed-resist-life",
+          "fit": 0,
+          "conversion": [],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "b30e8484bc3b1d19672d73f9b1ade42b0a0024e6c7ec601b388fa826a37edbf9",
+        "snapshot": "f396e86c1d6f44b5e5b9cc7623fff86a8cf30bea3a83c2d3c435fbaf5ec9946b",
+        "manifest": "85940bc4af4529b9e2a8bb79a6ad96899e891f73306bad13cc9380aa79772422",
+        "knowledge": "4bbf84751f3c1816b5ce21e68442ac954e1d87d3a496a174748c17f5efd48d37"
+      },
+      {
+        "name": "expanded",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "second provider",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "priority",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 6
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"25b3abab17c73884d7f27ccbb96a044daece36c5a316686cf4c03e10299ca8fd\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 6
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "25b3abab17c73884d7f27ccbb96a044daece36c5a316686cf4c03e10299ca8fd",
+        "snapshot": "18b0398109f348f6e9a434623d7a97e4acb7177c9348c579d6ed4e65b2a1fb9b",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "31a69d057df5d9b794bf39e23d74d793eea7a1b002818bc77cbc979a3c74b948"
+      },
+      {
+        "name": "compatible rollback",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": 4,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "mantle",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:one",
+          "spent": 7,
+          "correction": 8,
+          "fit": 2,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+              "reason": "",
+              "risk": [],
+              "warning": ""
+            },
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "mantle",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": {
+            "actionId": "action:dawn",
+            "cost": 4,
+            "reason": "Partial coverage · Spawn weights unknown",
+            "branches": [
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ],
+              [
+                "Hit",
+                null,
+                "Stop · target reached",
+                "Rare"
+              ]
+            ]
+          },
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ],
+            [
+              "action:dawn",
+              4
+            ]
+          ],
+          "ranked": [
+            "[\"mantle\",1,0,\"action:dawn\",\"dust\",\"dust\"]",
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 5
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": 4,
+          "unit": "moon",
+          "strategy": "strategy:one",
+          "fit": 2,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "9e4033461c5d3c7f3af46ea1398445d5dea5493c5ab1b2c7a7288d297378d7fc",
+        "snapshot": "6496c7f6d689b7c7ee452a0c16b927f52aec8a333c75ace56c314ae88f40f63c",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "f6dcf998486a42401b26bc34d6bcce47d154b78aee66abc4c8cb2e61b6a59802"
+      },
+      {
+        "name": "retired",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "incompatible rollback",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "failed activation",
+        "expected": {
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "decision": "Manual Review",
+          "confidence": "Low",
+          "cost": null,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "unit": "moon",
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "strategy": "strategy:two",
+          "spent": 7,
+          "correction": 8,
+          "fit": 1,
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ]
+        },
+        "actual": {
+          "rankings": [
+            {
+              "key": "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]",
+              "reason": "Missing price · Regal Orb",
+              "risk": [],
+              "warning": ""
+            }
+          ],
+          "recoveries": [],
+          "stop": "Missing price · Regal Orb",
+          "economics": [],
+          "action": null,
+          "amount": null,
+          "firstRecipe": "R-OPEN-TRANS-AUG-REGAL",
+          "scope": "[\"27491295\",\"1.0.0c\",\"1.0\",\"Replay 3\",\"14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6\",null,\"7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:regal",
+              null
+            ],
+            [
+              "action:regal:Greater",
+              null
+            ],
+            [
+              "action:regal:Perfect",
+              null
+            ]
+          ],
+          "ranked": [
+            "[\"R-OPEN-TRANS-AUG-REGAL\",1,2,\"action:regal\",\"Metadata/Items/Currency/CurrencyUpgradeMagicToRare\"]"
+          ],
+          "targets": [
+            {
+              "group": "IncreasedLife",
+              "weight": 1
+            }
+          ],
+          "reason": "Add a sell-now estimate in Crafting → Item prices.",
+          "confidence": "Low",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": "strategy:two",
+          "fit": 1,
+          "conversion": [
+            [
+              "Dawn Dust",
+              [
+                "dust",
+                "moon"
+              ],
+              2,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "14bbb97eb397e99dfdf3c51d7fc2330eb4e57a3a16a84666bbc20f47d84dd9b6",
+        "snapshot": "206ad9cdf810269fce673ec1293b1ba8c30c69f5f4f76ecb1ecf07eb344b43f9",
+        "manifest": "7cc553f9d131d41bb598c4826c2504eac2107f9ba40194d0b09a02d4c21099bb",
+        "knowledge": "53ca5f27cf956edee55db1dc612a718fa5fab495c8b8a5da4980dab3bda4586d"
+      },
+      {
+        "name": "partial evidence",
+        "expected": {
+          "decision": "Manual Review",
+          "reason": "Missing outcome value",
+          "amount": 40,
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": null,
+              "reason": "Missing outcome value"
+            },
+            {
+              "id": "action:heavy",
+              "stats": null,
+              "reason": "Missing outcome value"
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301\",null,\"53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Missing outcome value",
+          "confidence": "Supported",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301",
+        "snapshot": "6aa24cea37b5e0a49f40bc8e8adbf85baba65f633c1f40a50254f7af9eb7a57e",
+        "manifest": "53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0",
+        "knowledge": "26fede0447d833649d020ba26d48fc138d89706cd84b3d81f76acf8b768f3d2d"
+      },
+      {
+        "name": "missing recovery",
+        "expected": {
+          "decision": "Manual Review",
+          "reason": "Incomplete recovery evidence"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": null,
+              "reason": "Incomplete recovery evidence"
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301\",null,\"53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Incomplete recovery evidence",
+          "confidence": "Supported",
+          "decision": "Manual Review",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301",
+        "snapshot": "6aa24cea37b5e0a49f40bc8e8adbf85baba65f633c1f40a50254f7af9eb7a57e",
+        "manifest": "53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0",
+        "knowledge": "26fede0447d833649d020ba26d48fc138d89706cd84b3d81f76acf8b768f3d2d"
+      },
+      {
+        "name": "profitable",
+        "expected": {
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "decision": "Craft",
+          "action": "action:light",
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "amount": 40,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 120,
+                "spend": 12.5,
+                "max": 20,
+                "profit": 67.5,
+                "roi": 540,
+                "success": 100,
+                "loss": 0
+              },
+              "reason": ""
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": "action:light",
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301\",null,\"53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+          "confidence": "Supported",
+          "decision": "Craft",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301",
+        "snapshot": "6aa24cea37b5e0a49f40bc8e8adbf85baba65f633c1f40a50254f7af9eb7a57e",
+        "manifest": "53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0",
+        "knowledge": "26fede0447d833649d020ba26d48fc138d89706cd84b3d81f76acf8b768f3d2d"
+      },
+      {
+        "name": "profitable alternate provider",
+        "expected": {
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "decision": "Craft",
+          "action": "action:light",
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "amount": 40,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [
+            {
+              "first": "action:light",
+              "follow": "action:recover"
+            }
+          ],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 120,
+                "spend": 12.5,
+                "max": 20,
+                "profit": 67.5,
+                "roi": 540,
+                "success": 100,
+                "loss": 0
+              },
+              "reason": ""
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 100,
+                "spend": 20,
+                "max": 20,
+                "profit": 40,
+                "roi": 200,
+                "success": 75,
+                "loss": 25
+              },
+              "reason": ""
+            }
+          ],
+          "action": "action:light",
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301\",null,\"53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+          "confidence": "Supported",
+          "decision": "Craft",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301",
+        "snapshot": "6aa24cea37b5e0a49f40bc8e8adbf85baba65f633c1f40a50254f7af9eb7a57e",
+        "manifest": "53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0",
+        "knowledge": "26fede0447d833649d020ba26d48fc138d89706cd84b3d81f76acf8b768f3d2d"
+      },
+      {
+        "name": "sell",
+        "expected": {
+          "decision": "Sell",
+          "amount": 90,
+          "confidence": "Supported",
+          "unit": "moon"
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "Stop · Sell",
+          "economics": [],
+          "action": null,
+          "amount": 90,
+          "firstRecipe": null,
+          "scope": "[\"27491296\",\"2.0.0\",\"2.0\",\"Replay 4\",\"a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301\",null,\"53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0\"]",
+          "simulation": null,
+          "options": [],
+          "ranked": [],
+          "targets": [],
+          "reason": "Supported sale meets your trade minimum.",
+          "confidence": "Supported",
+          "decision": "Sell",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "a6e72cd81242222f57facd45841fe28ae9c0843d5bef3de639c3ab5a8fe94301",
+        "snapshot": "6aa24cea37b5e0a49f40bc8e8adbf85baba65f633c1f40a50254f7af9eb7a57e",
+        "manifest": "53b1acba7f48d64200afffa80cbc88cd83205e613e0e5b256dfa6a9fd9ad26b0",
+        "knowledge": "26fede0447d833649d020ba26d48fc138d89706cd84b3d81f76acf8b768f3d2d"
+      },
+      {
+        "name": "risk veto",
+        "expected": {
+          "decision": "Sell",
+          "amount": 40
+        },
+        "actual": {
+          "rankings": [],
+          "recoveries": [],
+          "stop": "",
+          "economics": [
+            {
+              "id": "action:light",
+              "stats": {
+                "end": 105,
+                "spend": 10,
+                "max": 10,
+                "profit": 55,
+                "roi": 550,
+                "success": 50,
+                "loss": 50
+              },
+              "reason": "Loss risk"
+            },
+            {
+              "id": "action:heavy",
+              "stats": {
+                "end": 105,
+                "spend": 20,
+                "max": 20,
+                "profit": 45,
+                "roi": 225,
+                "success": 50,
+                "loss": 50
+              },
+              "reason": "Loss risk"
+            }
+          ],
+          "action": null,
+          "amount": 40,
+          "firstRecipe": null,
+          "scope": "[\"27491297\",\"2.0.0\",\"2.0\",\"Replay 5\",\"0e93a7b23ec278fade269e34b5819c4b977d58fe124df57bf86adf77cd896639\",null,\"77b0e5fba8d87207433c7d5ed39f5e64a750d6ee9df825f3e5c92907ee5d44d3\"]",
+          "simulation": null,
+          "options": [
+            [
+              "action:light",
+              10
+            ],
+            [
+              "action:heavy",
+              20
+            ]
+          ],
+          "ranked": [],
+          "targets": [],
+          "reason": "Supported sale meets your trade minimum.",
+          "confidence": "Supported",
+          "decision": "Sell",
+          "cost": null,
+          "unit": "moon",
+          "strategy": null,
+          "fit": 0,
+          "conversion": [
+            [
+              "Solar Flake",
+              [
+                "solar",
+                "moon"
+              ],
+              10,
+              true
+            ]
+          ],
+          "savedTarget": "IncreasedLife",
+          "savedRoute": true,
+          "spent": 7,
+          "correction": 8
+        },
+        "revision": "0e93a7b23ec278fade269e34b5819c4b977d58fe124df57bf86adf77cd896639",
+        "snapshot": "b6eab90eee04ae568dcea620ac88ed8e75d3dfaf4f7ebfad3cdd2bdd60b1e0ae",
+        "manifest": "77b0e5fba8d87207433c7d5ed39f5e64a750d6ee9df825f3e5c92907ee5d44d3",
+        "knowledge": "0cca7c297e7848f673c19f075f6599cc6a5b2f42207eba1fe40dd32190ab361c"
+      }
+    ]
+  }
+}

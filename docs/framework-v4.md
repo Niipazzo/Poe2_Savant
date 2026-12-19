@@ -2,11 +2,11 @@
 
 [Milestone 5](https://github.com/Niipazzo/Poe2_Savant/milestone/5) · [ADR 0009](adr/0009-framework-v4.md) · [Exit checks](quality.md#framework-v4)
 
-Branch `framework-v4` starts at [e99432b](https://github.com/Niipazzo/Poe2_Savant/commit/e99432bd94f1e603df59d1a190711994e352baff), including all nine [v3 phases](framework-v3.md). The [v3 replay](framework-v3-transition.md) is the baseline. This roadmap describes planned work.
+Branch `framework-v4` starts at [e99432b](https://github.com/Niipazzo/Poe2_Savant/commit/e99432bd94f1e603df59d1a190711994e352baff), including all nine [v3 phases](framework-v3.md). The [v3 replay](framework-v3-transition.md) is the baseline. See the [Windows results and implementation limits](framework-v4-transition.md).
 
 ## Delivery order
 
-Start with #112. Each phase follows the previous one on the combined branch. Keep master promotion separate. Defer replacement UI work through #121.
+The combined branch includes #112–#121. Use the [client API](framework-api.md) and [knowledge contracts](active-knowledge.md#framework-v4-contracts) for new work. Keep master promotion separate.
 
 | Phase | Supports | Required outcome |
 |---|---|---|

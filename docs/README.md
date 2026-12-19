@@ -1,6 +1,7 @@
 # PoE2 Savant documentation
 
 - [Framework v4 priority, issues and backlog](framework-v4.md) and [binding rules](adr/0009-framework-v4.md)
+- [Framework v4 Windows verification and limits](framework-v4-transition.md)
 - [Framework v3 baseline](framework-v3.md) and [binding rules](adr/0008-framework-v3.md)
 - [Framework v3 Windows replay and financial results](framework-v3-transition.md)
 - [Framework v2 baseline](framework-v2.md)

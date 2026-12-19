@@ -33,4 +33,12 @@ An action can declare coverage with a reviewed source and the exact list of elig
 
 ## Client results
 
-Use runInspection with a scoped environment, request and an asynchronous evidence reader, or priceInspection after a prepared scan. Both return workflow with the financial decision, valuation, economics, route keys, veto reasons, protected indices and a projected first action when an eligible target is available. Electron exposes the same result via BenchState.workflow. Use sessionCommand and the evaluation gate for edits. Never reconstruct recommendations in an adapter.
+Use runInspection with a scoped environment, request and an asynchronous evidence reader, or finishInspection after a prepared scan. Both return workflow with the financial decision, valuation, economics, route keys, veto reasons, protected indices and a projected first action when an eligible target is available. Electron exposes the same result via BenchState.workflow. Use sessionCommand and the evaluation gate for edits. Never reconstruct recommendations in an adapter.
+
+## Framework v4 evidence and decisions
+
+Both clients complete a prepared inspection through `finishInspection`. The caller supplies scoped observations and may provide local comparison and signal readers. The workflow consults these readers only for compatible evidence or eligible scans, respectively. Return-panel drafts are evaluated in the framework by `evaluateDraft`.
+
+A ValueProvider returns observations for a context, state signature and currency ID. `resolveValue` prioritises confirmed sales, reviewed ranges and confirmed estimates in that order. Asking prices alone cannot establish value. Stale, unconfirmed or foreign evidence is excluded. Incompatible bounds at the selected priority cause abstention. Use `stateKey(item, view, addition, true)` for a variable tier's range signature. A pricing adapter may supply bounds in MarketEvidence. The default local sale store supplies exact sales only.
+
+Render workflow.intervals and workflow.recoveries alongside the decision. For variable ranges, the reported scenario uses the lower endpoint. A nonzero interval forces Manual Review. Recovery is a conditional plan, never permission to apply a second craft without observing the first result.

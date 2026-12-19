@@ -71,6 +71,8 @@ Apply [ADR 0008](adr/0008-framework-v3.md) and the [phase criteria](framework-v3
 
 ## Framework v4
 
+See the [recorded Windows run](framework-v4-transition.md) for phase evidence and remaining limits. Recheck these criteria when changing a contract.
+
 Apply [ADR 0009](adr/0009-framework-v4.md) and the [graduation matrix](framework-v4.md#graduation-matrix). Record expected and actual results, migration or rollback evidence for durable changes, and remaining exceptions with owners. Framework checks alone do not complete product tickets.
 
 - [ ] #112 · Fail seeded violations of each rule with file, location and reason. Allow labels in content, fixtures and adapters. Inventory legacy exceptions with owners and removal phases. Reject additions and expired exceptions. Run against v3 as a baseline.

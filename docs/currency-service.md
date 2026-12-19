@@ -25,3 +25,7 @@ Use currencyService(ledger).quote(amount, source, target, now) for direct, inver
 Run the currencyService, activeKnowledge and sessions tests and the reviewed-build Electron test. The tests use fictional records and local fixtures only.
 
 For a scoped ledger, maxHops defaults to four and accepts one through eight. Direct and single-bridge evidence retain their existing priority. When neither exists, compare all shortest permitted paths with per-leg freshness, conflict and capacity checks. Exceeding the traversal budget withholds the quote.
+
+## Framework v4 route policy
+
+The fifth marketBook argument accepts bridges (registered intermediate IDs) and maxHops (one to eight, default four). The ledger carries this policy to currencyService. The selected accounting identity determines the reference. Historical conversions apply the same route limits to their own digest. A configured projection is derived after loading scoped observations, so switching account does not reuse an old projected price. The legacy exchange feed and unconfigured panel retain their historical defaults. A manual or external provider must still satisfy scope, freshness, conflict and liquidity checks.
