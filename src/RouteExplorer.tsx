@@ -1,3 +1,4 @@
+import { accepts, type Scoped } from "./gameContext";
 import { routeBudget } from "./craftEvidence";
 import { balance } from "./sessions";
 import type { Search } from "./routes";
@@ -8,6 +9,8 @@ import type { BenchState } from "./sessions";
 import { usePriceDisplay } from "./PriceContext";
 import {
   startTree,
+  preferredGoal,
+  openSlots,
   type State,
   type Expansion,
   type Config,
@@ -43,16 +46,10 @@ export function Simulation({
   const session = data.session && !data.session.closed ? data.session : null;
   const remaining = routeBudget(session, data.latest!);
   const budget = session ? balance(session) : null;
-  const id = session?.id ?? String(data.token);
+  const id = JSON.stringify([data.contextKey, session?.id ?? data.token]);
   const prior = saved?.id === id && groups.includes(saved.goal) ? saved : null;
   const [goal, target] = useState(
-    () =>
-      prior?.goal ??
-      ["MovementVelocity", "LocalEnergyShieldPercent", "IncreasedLife"].find(
-        (g) => groups.includes(g) && !view.blocked.includes(g),
-      ) ??
-      groups[0] ??
-      "",
+    () => prior?.goal ?? preferredGoal(groups, view.blocked),
   );
   const [floor, minimum] = useState(prior?.floor ?? 0);
   useEffect(() => {
@@ -99,26 +96,44 @@ export function Simulation({
       fail("Simulation worker unavailable.");
       return;
     }
+    const id = { key: data.contextKey ?? "", token: data.token };
+    let active = true;
     const timer = setTimeout(() => {
+      active = false;
       worker.terminate();
       fail("Time limit reached. Remaining outcomes unexplored.");
     }, 4000);
-    worker.onmessage = (event: MessageEvent<Results>) => {
+    worker.onmessage = (event: MessageEvent<Scoped<Results>>) => {
+      if (!active || !accepts(id, event.data.id)) return;
+      active = false;
       clearTimeout(timer);
-      show(event.data);
+      show(event.data.payload);
       worker.terminate();
     };
     worker.onerror = () => {
+      if (!active) return;
+      active = false;
       clearTimeout(timer);
       fail("Could not simulate this state.");
       worker.terminate();
     };
-    worker.postMessage({ config, state, action, remaining });
+    worker.postMessage({ id, payload: { config, state, action, remaining } });
     return () => {
+      active = false;
       clearTimeout(timer);
       worker.terminate();
     };
-  }, [config, state, action, cancel, retry, remaining, session?.pending]);
+  }, [
+    data.token,
+    data.contextKey,
+    config,
+    state,
+    action,
+    cancel,
+    retry,
+    remaining,
+    session?.pending,
+  ]);
   function go(path: typeof history) {
     travel(path);
     choose(undefined);
@@ -143,13 +158,7 @@ export function Simulation({
     page?.branches.filter((b) =>
       (b.label + " " + b.result).toLowerCase().includes(filter.toLowerCase()),
     ) ?? [];
-  const cap =
-    state.rarity === "Magic" ? 1 : input.category === "Jewels" ? 2 : 3;
-  const open = (side: string) =>
-    cap -
-    state.installed.filter((t) => t.side === side).length -
-    Number(state.hidden === side) -
-    Number(state.forced?.side === side);
+  const open = (side: string) => openSlots(state, input.category, side);
   return (
     <div className="bench-card simulation">
       <div className="simulation-controls">

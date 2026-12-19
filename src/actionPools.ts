@@ -4,7 +4,7 @@ import {
   modifierFloor,
   type Variant,
 } from "./crafting";
-import { exchangeLeague } from "./prices";
+import { scopeError } from "./gameContext";
 import type { PoolView, Tier } from "./pools";
 
 export const rolls = [
@@ -32,10 +32,7 @@ export type View = PoolView & { preview?: boolean };
 export function scopeBlock(pool: View) {
   const { input } = pool;
   if (!input) return pool.reason;
-  if (
-    input.patch !== currentPatch ||
-    (!pool.preview && input.league !== exchangeLeague)
-  )
+  if (input.patch !== currentPatch || (!pool.preview && scopeError(input)))
     return "No matching action rules for this patch and league.";
   return input.restriction
     ? "Unverified restriction · " + input.restriction
@@ -222,4 +219,14 @@ export function chance(
     value,
     reason: model.source,
   };
+}
+
+export function initialAction(rarity: string, occupied: number): Action {
+  return rarity === "Normal"
+    ? "transmute"
+    : rarity === "Rare"
+      ? "exalt"
+      : occupied < 2
+        ? "augment"
+        : "regal";
 }

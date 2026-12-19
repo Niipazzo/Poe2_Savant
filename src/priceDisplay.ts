@@ -1,5 +1,5 @@
 import { convert, currencyPrice, type Unit } from "./prices";
-import type { MarketData } from "./market";
+import type { MarketEvidence as MarketData } from "./marketEvidence";
 
 export type SmallUnit = "Ex" | "Chaos";
 export type DisplayRates = {

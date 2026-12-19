@@ -1,3 +1,4 @@
+import { release } from "./gameContext";
 import { parentPort, workerData } from "node:worker_threads";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ let status = store.get("status") || "Waiting for first check";
 function publish() {
   const pools = store
     .active()
+    .filter((pool) => pool.patch === release.patch)
     .map((pool) => ({ ...pool, activated: true as const }));
   const list = [
     ...pools,

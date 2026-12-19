@@ -1,33 +1,12 @@
-import { alternativeReason } from "./craftTargets";
+import { highlights, randomUpgrade } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 import { price, type Advice } from "./techniques";
 import { useState } from "react";
 type Option = Advice["rows"][number];
-export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
-  if (rules) rows = rows.filter((x) => !alternativeReason(x.name, rules));
-  const picks: Option[] = [];
-  function pick(test: (x: Option) => boolean) {
-    const entry = rows.find((x) => test(x) && !picks.includes(x));
-    if (entry) picks.push(entry);
-  }
-  pick((x) => x.kind === "Guaranteed" && x.name.startsWith("Greater "));
-  pick((x) => x.name === "Essence of the Body" || x.kind === "Quality");
-  pick(
-    (x) =>
-      x.name === "Regal Orb" ||
-      x.name === "Exalted Orb" ||
-      x.name === "Orb of Transmutation",
-  );
-  pick((x) => x.name === "Orb of Annulment + Omen of Light");
-  for (const row of rows)
-    if (picks.length < 3 && !picks.includes(row) && row.kind !== "Check")
-      picks.push(row);
-  return picks;
-}
 export function Glance({ advice }: { advice: Advice }) {
   const picks = highlights(advice.rows, advice.alternatives);
   const row = picks[0];
-  const regal = picks.find((x) => x.name === "Regal Orb");
+  const regal = randomUpgrade(picks);
   if (!row || row.kind === "Removal")
     return (
       <div className="magic-paths">
@@ -49,7 +28,7 @@ export function Glance({ advice }: { advice: Advice }) {
       {regal && row.kind === "Guaranteed" && (
         <>
           <br />
-          Regal Orb · {price(regal)} · random affix
+          {regal.name} · {price(regal)} · random affix
         </>
       )}
     </div>

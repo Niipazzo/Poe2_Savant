@@ -159,18 +159,6 @@ export function guide(
   // A legal upgrade is independent of the starter route and its profitability.
   const upgrades: { name: string; effect: string }[] = [];
   if (actions.some((a) => a.id === "regal" && !a.reason)) {
-    if (
-      item.category === "Boots" &&
-      !summary.blocked.includes("IncreasedLife")
-    ) {
-      upgrades.push(
-        { name: "Essence of the Body", effect: "+80–99 maximum Life" },
-        {
-          name: "Greater Essence of the Body",
-          effect: "+100–119 maximum Life",
-        },
-      );
-    }
     upgrades.push({ name: "Regal Orb", effect: "Add one random modifier" });
   }
   return {
@@ -181,10 +169,7 @@ export function guide(
       summary.open?.Prefix === 0 &&
       summary.open.Suffix === 0,
     title: description?.title,
-    reference: {
-      ...reference,
-      patch: context.error ? reference.patch : context.patch || reference.patch,
-    },
+    reference,
     context,
     actions,
     issue,

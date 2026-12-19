@@ -1,3 +1,4 @@
+import { release } from "./gameContext";
 import { priceMarkets, type MarketQuote } from "./consensus";
 import { savedPrices, feedStatus, projectPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
@@ -11,6 +12,7 @@ import {
   isUnit,
   materials,
   parsePrices,
+  activeTypes,
   types,
   type Pin,
   type Scope,
@@ -86,7 +88,7 @@ function matches(scope: Scope, pin: Pin) {
 }
 export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
-  game?: import("./gameVersion").GameVersion,
+  game?: import("./gameContext").GameVersion,
 ) {
   let cache: { key: string; quotes: MarketQuote[] } | undefined;
   async function exchangeQuotes(league: string, at: number) {
@@ -147,7 +149,7 @@ export function marketBook(
       !valid(input.value, 32)
     )
       throw Error("Invalid or changed item");
-    const purpose = types.find((t) => t === input.type);
+    const purpose = activeTypes.find((t) => t === input.type);
     const note = input.note.trim();
     if (!purpose || (!note && purpose !== "As-is"))
       throw Error("Missing observation details");
@@ -209,7 +211,7 @@ export function marketBook(
         : primary;
     const feed =
       scope.league === saved?.league &&
-      (!scope.patch || scope.patch === (game?.patch ?? "1.0"))
+      (!scope.patch || scope.patch === (game?.patch ?? release.patch))
         ? saved
         : undefined;
     // Reprice #30 digests locally, including upgrades made while offline.

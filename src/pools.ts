@@ -1,3 +1,4 @@
+import { release } from "./gameContext";
 import { catalogue, type Side } from "./definitions";
 import type { Equipment } from "./crafting";
 
@@ -56,7 +57,7 @@ export type Pool = {
   mods: Tier[];
 };
 export const reference: Pool = {
-  patch: "1.0",
+  patch: release.patch,
   league: null,
   revision: "boots-2",
   source: "Path of Building 732031fad4a21147c6f15c3d18cb553a32c1d537",

@@ -512,7 +512,7 @@ Item Level: 80
       await after.close();
     }
   });
-  it("revalues a #30 digest offline and stops when the selected craft depends on the price path", async () => {
+  it("revalues a #30 digest offline without reactivating historical crafting odds", async () => {
     const db = await open();
     try {
       const item = parseItem(route.pair);
@@ -556,10 +556,6 @@ Item Level: 80
       const book = marketBook(db);
       for (const [type, value] of Object.entries({
         "As-is": 40,
-        BodyLow: 100,
-        BodyHigh: 105,
-        GreaterLow: 120,
-        GreaterHigh: 125,
       })) {
         await book.save(scope, pin, {
           kind: "item",
@@ -575,13 +571,13 @@ Item Level: 80
       expect(data.costs["Essence of the Body"]).toBe(5);
       const verdict = async () =>
         assessMarket(await read(), g, presets.Balanced, Date.now()).decision;
-      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      expect((await verdict()).verdict).toBe("Manual Review");
       await book.save(scope, pin, {
         kind: "rates",
         raw: "Essence of the Body,5,Ex",
         source: "manual",
       });
-      expect((await verdict()).verdict).toBe("Craft");
+      expect((await verdict()).verdict).toBe("Manual Review");
       await book.save(scope, pin, {
         kind: "item",
         id: pin.id,
@@ -590,7 +586,7 @@ Item Level: 80
         currency: "Div",
         note: "Independent check",
       });
-      expect((await verdict()).reason).toContain("Exchange paths disagree");
+      expect((await verdict()).verdict).toBe("Manual Review");
       expect((await read()).quotes.find((q) => q.id === life)?.units).toBe(
         1020,
       );

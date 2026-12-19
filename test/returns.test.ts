@@ -177,6 +177,8 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
         "PRAGMA user_version=1; CREATE TABLE asks(id INTEGER PRIMARY KEY,payload TEXT NOT NULL)",
       );
       const insert = db.prepare("INSERT INTO asks(payload) VALUES (?)");
+      // Seed a single fixture without 206 separate disk commits.
+      db.exec("BEGIN");
       for (let i = 0; i < 206; i++) {
         const extra = i >= 3 && i < 6;
         insert.run(
@@ -196,6 +198,7 @@ it("reads local converted asks beyond unrelated results and isolates one extra m
           }),
         );
       }
+      db.exec("COMMIT");
     } finally {
       db.close();
     }

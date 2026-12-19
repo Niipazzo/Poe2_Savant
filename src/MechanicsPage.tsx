@@ -87,10 +87,8 @@ export function MechanicsPage() {
             {ctx.error ||
               (ctx.preview
                 ? "Confirm patch and league before checking actions."
-                : ctx.patch !== currentPatch
-                  ? "No catalogue for this patch."
-                  : snap.guide.issue ||
-                    "Check active omens in game. Roll chances may be unknown.")}
+                : snap.guide.issue ||
+                  "Check active omens in game. Roll chances may be unknown.")}
           </>
         ) : (
           "Scan equipment with Alt+2 or paste an item in Crafting to check available actions."

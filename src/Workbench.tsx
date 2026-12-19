@@ -1,3 +1,4 @@
+import { sameScope } from "./gameContext";
 import { ReturnPanel, type Draft } from "./ReturnPanel";
 import { observations } from "./craftEvidence";
 import { Simulation, type Target } from "./RouteExplorer";
@@ -175,7 +176,7 @@ function Pending({
   send: Send;
 }) {
   const p = s.pending!;
-  const guess = original ? null : suggest(s);
+  const guess = original ? null : suggest(s, data.contextKey);
   const side = revealSide(s);
   const [mode, choose] = useState<"free" | "echo" | "other" | null>(
     original
@@ -219,10 +220,7 @@ function Pending({
   const valid =
     units > 0 &&
     quantities.every((q) => Number.isSafeInteger(q) && q > 0 && q <= 100000);
-  const scoped =
-    !data.rateScope ||
-    (p.scope.league === data.rateScope.league &&
-      p.scope.patch === data.rateScope.patch);
+  const scoped = !data.rateScope || sameScope(p.scope, data.rateScope);
   const hint =
     valid && scoped
       ? sessionTotal(
@@ -490,9 +488,7 @@ function History({
   const steps = effectiveSteps(s);
   const market = data.rateScope ?? data.latest?.scope;
   const rates =
-    market &&
-    market.patch === s.current.scope.patch &&
-    market.league === s.current.scope.league
+    market && sameScope(market, s.current.scope)
       ? { ...data.indicative, ...data.costs }
       : {};
 
@@ -651,11 +647,7 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
     : 0;
   const market = data.rateScope ?? data.latest?.scope;
   const replacement =
-    s &&
-    missing &&
-    market &&
-    market.patch === s.current.scope.patch &&
-    market.league === s.current.scope.league
+    s && missing && market && sameScope(market, s.current.scope)
       ? estimatedSpend(s, { ...data.indicative, ...data.costs })
       : null;
   const summary = s && totals && (
@@ -792,7 +784,12 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
               />
             )}
           {s.closed ? null : s.pending ? (
-            <Pending key={s.pending.at} s={s} data={data} send={send} />
+            <Pending
+              key={data.contextKey + "-" + s.pending.at}
+              s={s}
+              data={data}
+              send={send}
+            />
           ) : (
             <>
               {(!data.latest || !same(s.current, data.latest)) && (
@@ -898,7 +895,7 @@ export function Workbench({
           <ReturnPanel
             draft={draft}
             setDraft={setDraft}
-            key={data.session?.id ?? "standalone"}
+            key={data.token + "-" + (data.session?.id ?? "standalone")}
             data={data}
             send={send}
           />

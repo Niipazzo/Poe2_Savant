@@ -5,6 +5,7 @@ import type { BenchState } from "./sessions";
 import {
   library,
   matchRecipes,
+  recipeMismatch,
   requirements,
   encodeRecipe,
   decodeRecipe,
@@ -199,61 +200,12 @@ export function RecipesPage() {
     .sort((a, b) => rank(a) - rank(b));
   const selected = rows.find((r) => r.id === picked) || rows[0];
   const input = data?.rollView?.input;
-  function mismatch(r: Entry) {
-    if (block || !input) return block;
-    if (r.category && r.category !== input.category)
-      return (
-        "Requires " + r.category + ". The last scan was " + input.category + "."
-      );
-    if (r.base && r.base !== input.base) return "Requires " + r.base + ".";
-    if (r.minimum && input.level < r.minimum)
-      return (
-        "Item level " +
-        input.level +
-        " is below this recipe’s target of " +
-        r.minimum +
-        "."
-      );
-    if (!r.steps.some((s) => s.rarity === input.rarity))
-      return "No " + input.rarity + " step in this recipe. Stop and reassess.";
-    if (r.speed) {
-      const speed =
-        input.rolled[
-          input.installed.findIndex((t) => t.group === "MovementVelocity")
-        ]?.[0] ?? 0;
-      if (speed < r.speed)
-        return (
-          "Requires " +
-          r.speed +
-          "% movement speed. This scan has " +
-          speed +
-          "%."
-        );
-    }
-    if (r.id === "S-SIDE-WHITTLING")
-      return (
-        data?.advice?.limits
-          .filter((l) => l.includes("Whittling tie"))
-          .join(" ") ||
-        "No additional isolated target. Compare Whittling alone or a single Erasure omen."
-      );
-    if (r.guard === "lowest")
-      return "A unique eligible lowest-level modifier could not be verified.";
-    if (r.guard === "isolated")
-      return "A safe, isolated removal could not be verified.";
-    const names = r.steps.flatMap((s) => s.choices.flat());
-    return (
-      data?.advice?.limits.find((l) =>
-        names.some((n) => l.startsWith(n + " ·")),
-      ) ?? ""
-    );
-  }
   return (
     <div className="mechanics recipes">
       <div className="mechanic-heading">
         <h1>Recipes</h1>
         <small>
-          Patch 1.0 · {library.length} recipes ·{" "}
+          Patch {library[0]?.patch} · {library.length} recipes ·{" "}
           {library.filter((r) => !r.reason).length} reviewed
         </small>
       </div>
@@ -351,7 +303,7 @@ export function RecipesPage() {
             key={selected.id + item?.itemText}
             recipe={selected}
             match={map.get(selected.id)}
-            block={mismatch(selected)}
+            block={recipeMismatch(selected, input, block, data?.advice)}
           />
         )}
       </div>

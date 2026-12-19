@@ -42,6 +42,8 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
     values,
     rarity,
     used: reason ? 0 : 1,
+    selectRange: step === "divine",
+    selectRemoval: step === "chaos" || step === "annul",
   });
   if (!input) return result(view.reason);
   const block = scopeBlock(view);

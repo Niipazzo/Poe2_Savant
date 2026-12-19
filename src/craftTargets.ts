@@ -24,3 +24,42 @@ export function alternativeReason(
 ) {
   return rules.find((r) => name.endsWith(r.alternative))?.reason;
 }
+
+import { modifierLabel as label } from "./modifierLabel";
+export const blank = {
+  group: "",
+  label: "",
+  method: "",
+  hit: "",
+  miss: "",
+  recovered: "",
+};
+export function targetDefaults(
+  groups: string[],
+  category: string,
+  pinned: typeof blank | null,
+) {
+  const helmet = category === "Helmets";
+  const chosen = helmet
+    ? ["LocalEnergyShieldPercent", "IncreasedLife", "IncreasedMana"]
+    : ["MovementVelocity", "IncreasedLife", "IncreasedMana"];
+  const usable = [
+    ...new Set([...chosen.filter((g) => groups.includes(g)), ...groups]),
+  ].slice(0, 3);
+  const rows = usable.map((group) => ({
+    ...blank,
+    group,
+    label:
+      helmet && group === "LocalEnergyShieldPercent"
+        ? "Pure ES"
+        : helmet && group === "IncreasedLife"
+          ? "Hybrid Life / ES"
+          : label(group),
+  }));
+  if (pinned)
+    return [pinned, ...rows.filter((r) => r.group !== pinned.group)].slice(
+      0,
+      3,
+    );
+  return rows;
+}

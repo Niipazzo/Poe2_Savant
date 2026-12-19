@@ -11,13 +11,13 @@ import {
 import { byVolume, displayName, type MarketQuote } from "./consensus";
 import { Workbench, craftSections, type CraftSection } from "./Workbench";
 import { presets, type Limits, type Profile, type Profiles } from "./financial";
-import { currencyPrice, convert, exchangeLeague } from "./prices";
+import { divineName, currencyPrice, convert, exchangeLeague } from "./prices";
 import { useEffect, useRef, useState } from "react";
 import type { MarketData } from "./market";
 import {
   materials,
   parsePrices,
-  types,
+  activeTypes as types,
   isUnit,
   decimal,
   type Unit,
@@ -75,7 +75,7 @@ function PriceEditor({
   useEffect(() => dirty(Boolean(amount || paste)), [dirty, amount, paste]);
   const raw = bulk
     ? paste
-    : [name, amount, name === "Divine Orb" ? "Ex" : currency].join(",");
+    : [name, amount, name === divineName ? "Ex" : currency].join(",");
   let warning = "",
     count = 0;
   if (bulk ? paste : amount) {
@@ -159,7 +159,7 @@ function PriceEditor({
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </label>
-              {name === "Divine Orb" ? (
+              {name === divineName ? (
                 <b>Exalted Orbs</b>
               ) : (
                 <label>
@@ -254,13 +254,13 @@ function PriceList({
         confidence: "Unpriced",
         routes: [],
       });
-  const divisorRate = latest.get("Divine Orb");
+  const divisorRate = latest.get(divineName);
   const isStale = (rate: MarketData["rates"][number]) =>
     PriceDisplay.isStale(rate, data.feed, now);
   const display = usePriceDisplay();
   const [displayUnit, setDisplayUnit] = useState<Unit | "Auto">("Auto");
   useEffect(() => setDisplayUnit("Auto"), [display.rates.small]);
-  const divisor = data.quotes.find((q) => q.name === "Divine Orb");
+  const divisor = data.quotes.find((q) => q.name === divineName);
 
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
@@ -935,7 +935,7 @@ function Display({
               game.build +
               " · Modifier reference " +
               game.patch
-            : "Version unavailable. Enter a matching reference patch manually."}
+            : "Build unverified. Manual patch entries cannot enable advice."}
           {!leagues.length &&
             " Load prices in Currencies to populate the league list."}
         </p>

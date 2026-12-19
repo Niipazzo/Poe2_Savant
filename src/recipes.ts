@@ -1,3 +1,4 @@
+import { release, scopeError } from "./gameContext";
 import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
 import { exchangeLeague } from "./prices";
@@ -459,7 +460,7 @@ export const library = [
   ...[...early, ...notes].map((n): Recipe => ({ ...n, steps: [] })),
 ].map((r) => ({
   ...r,
-  patch: "1.0",
+  patch: release.patch,
   revision: ["R-EXALT-SIDE-FILL", "R-PERFECT-EXALT-DOUBLE"].includes(r.id)
     ? 2
     : 1,
@@ -487,14 +488,7 @@ export function requirements(r: Entry) {
 }
 export function matchRecipes(view?: View, advice?: Advice): Match[] {
   const input = view?.input;
-  if (
-    !input ||
-    !advice ||
-    view.preview ||
-    advice.preview ||
-    input.patch !== "1.0" ||
-    input.league !== exchangeLeague
-  )
+  if (!input || !advice || view.preview || advice.preview || scopeError(input))
     return [];
   const { installed, rarity, restriction } = input;
   const speed = installed.findIndex((t) => t.group === "MovementVelocity");
@@ -619,4 +613,55 @@ export function decodeRecipe(text: string) {
       "Definition differs from the reviewed version. Check the revision, fields and step order.",
     );
   return recipe;
+}
+
+export function recipeMismatch(
+  r: Entry,
+  input: View["input"] | undefined,
+  block: string,
+  advice?: Advice,
+) {
+  if (block || !input) return block;
+  if (r.category && r.category !== input.category)
+    return (
+      "Requires " + r.category + ". The last scan was " + input.category + "."
+    );
+  if (r.base && r.base !== input.base) return "Requires " + r.base + ".";
+  if (r.minimum && input.level < r.minimum)
+    return (
+      "Item level " +
+      input.level +
+      " is below this recipe’s target of " +
+      r.minimum +
+      "."
+    );
+  if (!r.steps.some((s) => s.rarity === input.rarity))
+    return "No " + input.rarity + " step in this recipe. Stop and reassess.";
+  if (r.speed) {
+    const speed =
+      input.rolled[
+        input.installed.findIndex((t) => t.group === "MovementVelocity")
+      ]?.[0] ?? 0;
+    if (speed < r.speed)
+      return (
+        "Requires " +
+        r.speed +
+        "% movement speed. This scan has " +
+        speed +
+        "%."
+      );
+  }
+  if (r.id === "S-SIDE-WHITTLING")
+    return (
+      advice?.limits.filter((l) => l.includes("Whittling tie")).join(" ") ||
+      "No additional isolated target. Compare Whittling alone or a single Erasure omen."
+    );
+  if (r.guard === "lowest")
+    return "A unique eligible lowest-level modifier could not be verified.";
+  if (r.guard === "isolated")
+    return "A safe, isolated removal could not be verified.";
+  const names = r.steps.flatMap((s) => s.choices.flat());
+  return (
+    advice?.limits.find((l) => names.some((n) => l.startsWith(n + " ·"))) ?? ""
+  );
 }

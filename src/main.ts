@@ -10,7 +10,8 @@ import { Worker } from "node:worker_threads";
 import type { BuilderView } from "./builderView";
 declare const __SAVANT_BUILDER__: boolean;
 import { loadPools } from "./poolStorage";
-import { resolvePool } from "./pools";
+import { gameContext, type ContextSource } from "./gameContext";
+import { resolvePool, selectPool } from "./pools";
 import { assessMarket, chaosConversion } from "./evaluation";
 import { limits } from "./financial";
 
@@ -81,6 +82,7 @@ async function start() {
     join(workerRoot, "storage-worker.js"),
   );
   const book = await loadCatalogue(storage);
+  const lifecycle: { knowledgeChanged?: () => void } = {};
   let pools = await loadPools(home, storage);
   if (typeof __SAVANT_BUILDER__ !== "undefined" && __SAVANT_BUILDER__) {
     let view: BuilderView = {
@@ -104,6 +106,7 @@ async function start() {
       (message: { pools: typeof pools; view: BuilderView }) => {
         pools = message.pools;
         view = message.view;
+        lifecycle.knowledgeChanged?.();
       },
     );
     builder.on("error", () => {
@@ -347,6 +350,7 @@ async function start() {
   const stored = await storage.get("craft", activeKey);
   let session = stored?.kind === "craft" ? stored.state : null;
   let scan: Equipment | undefined;
+  let tradeScan: import("./scanPrice").TradeScan | undefined;
   let source: "game" | "paste" = "game";
   let advice: BenchState["advice"];
   let rollView: BenchState["rollView"];
@@ -379,6 +383,7 @@ async function start() {
       rateWarnings,
       rateScope: currentMarket(),
       indicative,
+      contextKey: activeKeyForScan,
       token: revision,
       report,
       stale,
@@ -424,26 +429,37 @@ async function start() {
   } catch {
     /* Optional personal aliases. The built-in catalogue remains available. */
   }
-  const game = await detectGame();
-  const market = marketBook(storage, game);
+  const sourceContext: ContextSource = {
+    detect: detectGame,
+    select(scope) {
+      const pool = selectPool(pools, scope);
+      return pool
+        ? {
+            kind: "knowledge",
+            id: pool.revision,
+            patch: pool.patch,
+            league: pool.league ?? scope.league,
+          }
+        : undefined;
+    },
+  };
+  let game = await sourceContext.detect();
+  let market = marketBook(storage, game);
   let leagues = (await savedPrices(storage))?.leagues ?? [];
   function chooseLeague(selected: string) {
-    return leagues.includes(selected)
-      ? selected
-      : leagues.includes(exchangeLeague)
-        ? exchangeLeague
-        : (leagues[0] ?? selected);
+    return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
   }
   function currentMarket() {
     const saved = prefs.marketScope();
     return {
       ...saved,
       league: chooseLeague(saved.league),
-      patch: game && saved.patch ? game.patch : saved.patch,
+      patch: game?.patch ?? saved.patch,
     };
   }
   const fetchCurrency = loadPrices(storage);
   let revision = 0;
+  let activeKeyForScan = gameContext(sourceContext, game, currentMarket()).key;
   let ageTimer: ReturnType<typeof setTimeout> | undefined;
   async function loadSessionRates(token: number) {
     const data = await market.read({ ...currentMarket(), unit: "Ex" }, null);
@@ -495,11 +511,32 @@ async function start() {
   function refreshEstimate(newScan = false) {
     clearTimeout(ageTimer);
     const token = ++revision;
+    const context = inspectionScope();
+    const switched = context.key !== activeKeyForScan;
+    activeKeyForScan = context.key;
+    advice = undefined;
+    if (switched) {
+      prices = {};
+      sessionRates = {};
+      indicative = {};
+      rateWarnings = [];
+      stale = true;
+    }
     report = "";
     candidate = null;
     nextPlan = undefined;
     if (quitting || overlay.isDestroyed()) return;
     overlay.webContents.send("estimate", null);
+    if (switched && tradeScan) {
+      const ctx = gameContext(sourceContext, game, currentMarket());
+      overlay.webContents.send("inspection", {
+        ...tradeScan,
+        review:
+          ctx.error ?? "Game context changed. Rescan to refresh the price.",
+      });
+    }
+    // Publish the new token before a slow market read can leave session controls stale.
+    if (latest) publish();
     if (!latest) {
       sessionRates = {};
       indicative = {};
@@ -517,14 +554,19 @@ async function start() {
       .read({ ...currentMarket(), unit: "Ex" }, latest)
       .then((data) =>
         serial(async () => {
-          if (token === revision && !quitting && !overlay.isDestroyed()) {
+          if (
+            token === revision &&
+            context.key === inspectionScope().key &&
+            !quitting &&
+            !overlay.isDestroyed()
+          ) {
             const profiles = prefs.profiles();
             const policy = limits(profiles);
             if (!scan) return;
             const currentGuide = guide(
               scan,
               analyse(scan, book),
-              inspectionScope(),
+              context,
               modifierConflict,
             );
             const scope = currentMarket();
@@ -542,6 +584,7 @@ async function start() {
                 prices,
                 stale,
                 staleCosts,
+                context,
               );
             const display = PriceDisplay.from(data, prefs.read().small);
             const value = assessMarket(
@@ -580,31 +623,36 @@ async function start() {
                 ).decision;
             }
             if (
+              context.error ||
               modifierConflict ||
-              (["Vendor", "Craft"].includes(value.decision.verdict) &&
-                currentGuide.context.patch !== reference.patch)
+              ["Vendor", "Craft"].includes(value.decision.verdict)
             ) {
               value.decision = {
                 verdict: "Manual Review",
-                reason: modifierConflict
-                  ? "Resolve conflicting modifier evidence before acting."
-                  : "Crafting outcomes are unverified for this scope.",
+                reason:
+                  context.error ??
+                  (modifierConflict
+                    ? "Resolve conflicting modifier evidence before acting."
+                    : "Crafting outcomes are unverified for this scope."),
               };
             }
-            advice = rollView
-              ? techniques(scan, rollView, {
-                  costs: prices,
-                  quotes: data.quotes,
-                  display: display.rates,
-                  stale,
-                  staleCosts,
-                })
-              : undefined;
+            advice =
+              !context.error && rollView
+                ? techniques(scan, rollView, {
+                    costs: prices,
+                    quotes: data.quotes,
+                    display: display.rates,
+                    stale,
+                    staleCosts,
+                  })
+                : undefined;
             candidate = current();
             if (
               session &&
               !session.closed &&
               !session.pending &&
+              !context.error &&
+              session.current.context?.key === context.key &&
               same(session.current, candidate) &&
               compatible(session.current, candidate)
             ) {
@@ -614,8 +662,11 @@ async function start() {
                   current: { ...candidate, at: session.current.at },
                 });
             }
+            if (token !== revision || quitting) return;
             if (
               session?.pending &&
+              !context.error &&
+              session.pending.context?.key === context.key &&
               same(session.pending, candidate) &&
               !newScan
             ) {
@@ -624,6 +675,7 @@ async function start() {
                 pending: { ...candidate, at: session.pending.at },
               });
             }
+            if (token !== revision || quitting) return;
             if (newScan && session && !session.closed) {
               const proposed = stage(session, candidate);
               if (proposed !== session) await persist(proposed);
@@ -753,6 +805,7 @@ async function start() {
               });
             if (tracking && session?.pending)
               candidate = { ...candidate, decision: value.decision };
+            if (context.error) delete value.next;
             nextPlan = value.next;
             publish();
             overlay.webContents.send("estimate", {
@@ -770,7 +823,7 @@ async function start() {
                 comparison?.current,
                 ...Object.values(comparison?.added ?? {}),
               ].map((b) => (b ? b.oldest + 86400000 : Infinity)),
-              sell && value.next.sale !== null ? sell.at + 3600000 : Infinity,
+              sell && value.next?.sale != null ? sell.at + 3600000 : Infinity,
             );
             if (Number.isFinite(expiry))
               ageTimer = setTimeout(
@@ -934,28 +987,28 @@ async function start() {
   });
   app.on("before-quit", journal.reset);
   function inspectionScope() {
-    const market = currentMarket();
-    return { ...market, patch: game?.patch ?? market.patch };
+    const scope = currentMarket();
+    return gameContext(sourceContext, game, scope, scan ?? {});
   }
   function prepareInspection(result: Equipment) {
     const summary = analyse(result, book);
-    const scope = inspectionScope();
-    const evidenceReport = evaluateEvidence(result, scope, pools);
+    const scope = inspectionScope(); // Includes scan identity checks.
+    const evidenceReport = evaluateEvidence(
+      result,
+      scope,
+      scope.error ? [] : pools,
+    );
     modifierConflict = evidenceReport.checks.some(
       (c) => c.state === "Conflict",
     );
-    const preview =
-      !(scope.patch || result.patch) || !(scope.league || result.league);
+    const preview = !!scope.error;
     const pool = resolvePool(
-      pools,
+      preview ? [] : pools,
       result,
-      {
-        patch: scope.patch || result.patch || "1.0",
-        league: scope.league || result.league || (preview ? "General" : ""),
-      },
+      scope,
       modifierConflict,
     );
-    rollView = { ...pool, preview };
+    rollView = { ...pool, preview, reason: scope.error ?? pool.reason };
     const item = {
       ...result,
       pool: rollView,
@@ -994,21 +1047,66 @@ async function start() {
     return item;
   }
   let inspectionId = 0;
-  function inspect(result: Inspection, origin: "game" | "paste" = "game") {
+  lifecycle.knowledgeChanged = () => {
+    if (inspectionScope().key !== activeKeyForScan) refreshEstimate();
+  };
+  let detecting: Promise<void> | undefined;
+  function recheckBuild() {
+    return (detecting ??= checkBuild().finally(() => {
+      detecting = undefined;
+    }));
+  }
+  async function checkBuild() {
+    const detected = await sourceContext.detect().catch(() => undefined);
+    if (quitting) return;
+    if (
+      game?.build !== detected?.build ||
+      game?.version !== detected?.version ||
+      game?.patch !== detected?.patch
+    ) {
+      game = detected;
+      market = marketBook(storage, game);
+      refreshEstimate();
+    }
+  }
+  const buildTimer = setInterval(() => {
+    void recheckBuild();
+  }, 30000);
+  app.on("will-quit", () => clearInterval(buildTimer));
+  async function inspect(
+    result: Inspection,
+    origin: "game" | "paste" = "game",
+  ) {
     if (quitting || overlay.isDestroyed()) return;
 
     const ticket = ++inspectionId;
     if (result.status === "Reading") return;
+    if (result.status === "Item" || result.status === "Trade") {
+      await recheckBuild();
+      if (ticket !== inspectionId || quitting || overlay.isDestroyed()) return;
+    }
     if (result.status === "Trade") {
+      tradeScan = result;
+      const token = revision;
       journal.reset();
       inspecting = false;
       const present = (value: Inspection) => {
-        if (ticket !== inspectionId || quitting || overlay.isDestroyed())
+        if (
+          token !== revision ||
+          ticket !== inspectionId ||
+          quitting ||
+          overlay.isDestroyed()
+        )
           return;
         overlay.webContents.send("inspection", value);
         if (!overlay.isVisible() && origin === "game") show();
         else arrange();
       };
+      const tradeContext = gameContext(sourceContext, game, currentMarket());
+      if (tradeContext.error) {
+        present({ ...result, review: tradeContext.error });
+        return;
+      }
       void market
         .read({ ...currentMarket(), unit: "Ex" }, null)
         .then((data) =>
@@ -1020,6 +1118,7 @@ async function start() {
         .catch(() => present({ status: "Failed" }));
       return;
     }
+    tradeScan = undefined;
     refreshInspection = undefined;
     source = origin;
     journal.reset();
@@ -1039,7 +1138,7 @@ async function start() {
       let lastNotice: import("./discovery").Notice | undefined;
       refreshInspection = () => {
         const next = inspectionScope();
-        if (scope.patch === next.patch && scope.league === next.league) return;
+        if (scope.key === next.key) return;
         scope = next;
         item = prepareInspection(result);
         if (inspecting)
@@ -1080,7 +1179,14 @@ async function start() {
     else if (!overlay.isVisible() && origin === "game") show();
     else if (resize) arrange();
   }
-  const keys = shortcuts(overlay, inspect, toggle, openBench);
+  const keys = shortcuts(
+    overlay,
+    (result) => {
+      void inspect(result);
+    },
+    toggle,
+    openBench,
+  );
   let cue = prefs.captureSound();
   const captures = captureService(
     home,
@@ -1167,7 +1273,7 @@ async function start() {
     ) {
       const parsed = parseItem(input.text);
       if (parsed.status !== "Item") throw Error("Paste English equipment");
-      inspect(parsed, "paste");
+      await inspect(parsed, "paste");
       return;
     }
     await serial(async () => {
@@ -1196,9 +1302,8 @@ async function start() {
         if (cmd.op === "review") {
           if (!candidate || session.pending) throw Error("No candidate");
           await persist(stage(session, candidate));
-        } else await persist(apply(session, cmd));
+        } else await persist(apply(session, cmd, activeKeyForScan));
       }
-      publish();
       refreshEstimate();
     });
   });
