@@ -2,7 +2,7 @@
 
 ## Current work
 
-Use the [prioritized issue queue](../backlog.md) and [decision ownership rules](../adr/0013-decision-ownership.md) on dev. Existing requirement IDs and product acceptance criteria remain binding.
+Use the [prioritized issue queue](../backlog.md#audit-follow-ups), [decision ownership](../adr/0013-decision-ownership.md) and [evidence and impact rules](../adr/0014-evidence-and-impact.md) on dev. Preserve existing requirement IDs and product acceptance criteria. The [audit cases](../quality.md#audit-regression-cases) specify additional checks for affected decisions.
 
 ## Milestones
 

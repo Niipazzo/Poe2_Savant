@@ -1,10 +1,36 @@
 # Current work on dev
 
-[Implementation evidence for #157–169](decision-verification.md) records synthetic results and remaining player checks. Pick individual tasks from [existing product work](#existing-product-work) and retain the related regression checks. There is no milestone gate.
+Use the [audit follow-ups](#audit-follow-ups) for immediate work and the [product queue](#existing-product-work) for ongoing capabilities.
 
 The [verified baseline](framework-v5-transition.md) at 8c1445d includes #145–156. Preserve its controls and open player checks. Historical ticket status alone does not establish coverage. Apply [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks).
 
-## Ready work and dependencies
+## Audit follow-ups
+
+Start with the two P0 defects reproduced in memory at 59d7137. They can be fixed independently. P1 work may proceed alongside either fix. Pick up P2 work when changing its integration. No milestone gate applies.
+
+| Priority | Task | When to work on it | Existing issues |
+| --- | --- | --- | --- |
+| P0 | Prevent fees from creating false valuation conflicts | Ready | [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162), [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168), [#10](https://github.com/Niipazzo/Poe2_Savant/issues/10), [#44](https://github.com/Niipazzo/Poe2_Savant/issues/44) |
+| P0 | Show builds and other indirect dependants before retiring knowledge | Ready | [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166), [#160](https://github.com/Niipazzo/Poe2_Savant/issues/160), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37) |
+| P1 | Use one transition result for detailed crafting and recovery | Ready | [#164](https://github.com/Niipazzo/Poe2_Savant/issues/164), [#165](https://github.com/Niipazzo/Poe2_Savant/issues/165), [#41](https://github.com/Niipazzo/Poe2_Savant/issues/41), [#43](https://github.com/Niipazzo/Poe2_Savant/issues/43) |
+| P1 | Remove Alchemy and Chaos identity checks from generic crafting | Use shared transitions for sequential effects | [#163](https://github.com/Niipazzo/Poe2_Savant/issues/163), [#39](https://github.com/Niipazzo/Poe2_Savant/issues/39), [#40](https://github.com/Niipazzo/Poe2_Savant/issues/40) |
+| P1 | Compare refusal reasons and confidence under adverse evidence | Start with both defect reproductions. Verify fixes before acceptance | [#168](https://github.com/Niipazzo/Poe2_Savant/issues/168), [#169](https://github.com/Niipazzo/Poe2_Savant/issues/169), [#162](https://github.com/Niipazzo/Poe2_Savant/issues/162) |
+| P1 | Prepare a reviewable patch update from permitted source evidence | Prepare fixtures now. Verify impact before publishing | [#4](https://github.com/Niipazzo/Poe2_Savant/issues/4), [#33](https://github.com/Niipazzo/Poe2_Savant/issues/33), [#35](https://github.com/Niipazzo/Poe2_Savant/issues/35), [#36](https://github.com/Niipazzo/Poe2_Savant/issues/36), [#37](https://github.com/Niipazzo/Poe2_Savant/issues/37), [#166](https://github.com/Niipazzo/Poe2_Savant/issues/166) |
+| P2 | Confine historical currency aliases to import and presentation | Ready when touching currency compatibility | [#159](https://github.com/Niipazzo/Poe2_Savant/issues/159), [#24](https://github.com/Niipazzo/Poe2_Savant/issues/24), [#31](https://github.com/Niipazzo/Poe2_Savant/issues/31) |
+| P2 | Verify source contracts when integrating the next evidence provider | Apply with the next permitted source | [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161), [#52](https://github.com/Niipazzo/Poe2_Savant/issues/52), [#62](https://github.com/Niipazzo/Poe2_Savant/issues/62), [#65](https://github.com/Niipazzo/Poe2_Savant/issues/65) |
+
+Follow [ADR 0014](adr/0014-evidence-and-impact.md) and [the acceptance cases](quality.md#audit-regression-cases). Keep the [previous verification](decision-verification.md) as a baseline. The new cases cover combinations that those controls missed.
+
+### Product priorities
+
+1. **Knowledge coverage.** Continue #4, #5, #33 and #35–37. Use the patch preparation task to connect permitted evidence to reviewed changes. Keep #34 as the completed import baseline. Require accurate impact reporting before accepting withdrawal previews.
+2. **Pricing evidence.** Continue #7–9, #30–32, #52, #62 and #63. Gathering observations can proceed independently. Resolve the fee discrepancy before trusting net comparisons in #10, #44, #45 and #66.
+3. **Crafting accuracy.** Use #38–43, #58, #61 and #72 for pools, recipes, recovery and observed hit rates. Compare detailed transitions before extending advice to new mechanics.
+4. **Build demand and calibration.** Keep #20, #29 and #65 separate from confirmed sales. Retain the calibration and privacy conditions for #64, #66 and #67 below.
+
+## Previous audit tasks
+
+### Ready work and dependencies
 
 This table preserves the original implementation order for tracing regressions. Use the verification report to check what shipped.
 

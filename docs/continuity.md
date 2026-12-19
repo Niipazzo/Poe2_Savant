@@ -1,6 +1,6 @@
 # Savant session handoff
 
-Work on dev from the [current task queue](backlog.md). See [implementation evidence for #157–169](decision-verification.md) before choosing related product work. Follow [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks). The [baseline evidence](framework-v5-transition.md) covers #145–156 through 8c1445d. Keep live player verification separate. Preserve the detached research checkout for #62.
+Work on dev from the [current queue](backlog.md#audit-follow-ups). Start with the two independent valuation and retirement defects. Follow [ADR 0013](adr/0013-decision-ownership.md), [ADR 0014](adr/0014-evidence-and-impact.md) and [adverse evidence checks](quality.md#audit-regression-cases). Preserve the [#157–169 baseline](decision-verification.md), separate live player checks and the detached #62 research checkout.
 
 Application work through #131 is preserved at the application-v1 tag. See [transition evidence](application-v1-transition.md) before changing the workspace. The legacy desktop was removed after #131 by explicit request. Build missing workflows directly on the public workspace API. Preserve the separate #62 worktree and framework-v4 reference.
 

@@ -37,6 +37,7 @@ For unresolved decisions, stop the affected work and report the options. Do the 
 
 ## Project rules
 
+- Follow [ADR 0014](adr/0014-evidence-and-impact.md) for valuation, retirement, crafting and acquisition. Compare evidence on a common basis, charge fees once and verify predicted impact against resolved behavior. Include the relevant [adverse cases](quality.md#audit-regression-cases) in the affected task.
 - Work on dev by [individual task](backlog.md). Follow [ADR 0013](adr/0013-decision-ownership.md). Identify the framework owner of each changed decision. Keep client presentation, provider translation and trusted operations separate. Record [decision checks](quality.md#decision-checks) with each affected issue.
 
 - Apply [ADR 0006](adr/0006-framework-v1.md) to all new work. Review for named content in engines, duplicate rules, stale scope and unverified evidence. Require a data-only change test for each migrated content type.

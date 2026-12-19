@@ -148,3 +148,19 @@ Apply the relevant checks to each [task](backlog.md). Keep [baseline controls](#
 - Change a reviewed record without changing executable code. Withdraw it while a session is pending. Check dependants, delayed results, history and rollback. For new semantics, include an unsupported version.
 - For activation, terminate a disposable process on each side of commit. Reopen twice and verify evidence, revision, exclusions, stale tokens and receipts. Keep user profiles untouched.
 - For replacement proof, record binary hashes, fixture revisions and expected versus observed outcomes. Exercise a deliberate mismatch and a missing-evidence case. Document live player checks separately.
+
+## Audit regression cases
+
+These are required checks for the [audit follow-ups](backlog.md#audit-follow-ups). The two observed failures at 59d7137 are open until verified against a fix.
+
+| Case | Independent expectation |
+| --- | --- |
+| Matching sale and As-is estimate of 40 in the same scope | Gross 40, deduction 4 at 10%, net 36. Neither path introduces a conflict. The original receipt stays 40. Compare confidence, reasons and incremental returns. |
+| Conflicting, corrected or unconvertible evidence | Preserve a real conflict until resolved. A listing cannot settle it. Exclude superseded records and reject stale or unrelated conversion evidence. |
+| Retire all nine IncreasedLife records in the seeded build fixture | Preview names Echo runner and Plain runner and explains why both lose eligibility. Resolve the candidate independently and compare identities. Exercise partial loss, an available substitute, unconfirmed omission and rollback. |
+| Sequential removal and replacement | Change spawn tags and container occupancy. Compare legal targets, resulting state, spending, probability mass and stop reasons across consumers. Keep incomplete odds unknown. |
+| Rename and withdraw an action | Preserve reviewed mechanics after a rename. Reusing the old name cannot restore retired behavior. Reject dispatch by display label or special ID in generic execution. |
+| Patch preparation and provider changes | Replay the same permitted input twice, then correct one fact. Compare provenance, coverage, candidate differences and active state. A late reply cannot replace current evidence. |
+| Legacy receipts in a new economy | Preserve historical amounts. Reuse an old label under a new ID, withdraw a conversion edge and verify that no implicit payment or budget conversion occurs. |
+
+For shared decisions, deliberately change only confidence or the affected set while preserving the verdict. The comparison must fail. Record unsupported cases explicitly. Keep packaged and standalone controls from [the previous verification](decision-verification.md).
