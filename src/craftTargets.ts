@@ -56,7 +56,7 @@ export function targetDefaults(
           ? "Hybrid Life / ES"
           : label(group),
   }));
-  if (pinned)
+  if (pinned && groups.includes(pinned.group))
     return [pinned, ...rows.filter((r) => r.group !== pinned.group)].slice(
       0,
       3,

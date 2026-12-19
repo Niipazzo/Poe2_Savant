@@ -775,6 +775,11 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
       {s && totals && s.closed !== resetReason && (
         <>
           {!s.closed && summary}
+          {!s.closed && !s.pending && s.routePin && (
+            <button onClick={() => send({ op: "route", pin: null })}>
+              Unpin route
+            </button>
+          )}
           {!s.closed &&
             data.latest &&
             same(s.pending ?? s.current, data.latest) &&
@@ -782,6 +787,9 @@ function SessionPanel({ data, send }: { data: BenchState; send: Send }) {
             data.rollView &&
             data.advice && (
               <NextCraft
+                {...(!s.pending
+                  ? { pin: (pin: string | null) => send({ op: "route", pin }) }
+                  : {})}
                 key={data.next.scanId}
                 context={data.next}
                 view={data.rollView}

@@ -1,3 +1,4 @@
+import { rankNext } from "./nextCraft";
 import { guidanceActions } from "./actionPools";
 import { release } from "./gameContext";
 import { loadKnowledge } from "./knowledgeStore";
@@ -397,6 +398,7 @@ async function start() {
   }
   function state(): BenchState {
     return {
+      recipes: active.recipes,
       unavailable: [...active.blocked],
       session,
       latest: candidate,
@@ -593,6 +595,7 @@ async function start() {
               analyse(scan, active.book),
               actionScope(context),
               modifierConflict,
+              active.strategy,
             );
             const scope = currentMarket();
             const { reliable, staleCosts } = updateRates(data);
@@ -777,6 +780,7 @@ async function start() {
                 ? chaosConversion(data, Date.now())
                 : null;
             value.next = {
+              routePin: tracking ? (session?.routePin ?? null) : null,
               comparison,
               saleUncertain:
                 !!chaos?.reason ||
@@ -1048,6 +1052,7 @@ async function start() {
       modifierConflict,
     );
     rollView = {
+      recipes: active.recipes,
       actions: active.actions,
       ...pool,
       unavailable: [...active.blocked],
@@ -1066,6 +1071,7 @@ async function start() {
               summary,
               actionScope(scope),
               modifierConflict,
+              active.strategy,
             ),
           }
         : {}),
@@ -1330,10 +1336,28 @@ async function start() {
         if (!session || (session.closed && cmd.op !== "edit"))
           throw Error("No session");
         if (
-          cmd.op === "target" &&
+          ((cmd.op === "target" && cmd.target) ||
+            (cmd.op === "route" && cmd.pin !== null)) &&
           (!candidate || !same(session.current, candidate))
         )
           throw Error("Different item");
+        if (
+          cmd.op === "route" &&
+          cmd.pin !== null &&
+          (!rollView ||
+            !advice ||
+            !nextPlan ||
+            !rankNext(rollView, advice, nextPlan).options.some(
+              (o) => o.key === cmd.pin,
+            ))
+        )
+          throw Error("Unavailable route");
+        if (
+          cmd.op === "target" &&
+          cmd.target &&
+          !rollView?.input?.tiers.some((t) => t.group === cmd.target?.group)
+        )
+          throw Error("Unavailable target");
         if (cmd.op === "review") {
           if (!candidate || session.pending) throw Error("No candidate");
           await persist(stage(session, candidate));

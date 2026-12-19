@@ -86,6 +86,7 @@ export function price(row: ReturnType<typeof quote>) {
     .join(" · ");
 }
 type Option = ReturnType<typeof quote> & {
+  actionId?: string;
   risk?: number[];
   caution?: string;
   name: string;
@@ -577,6 +578,7 @@ export function techniques(
         prices,
         view.actions ? program.inputs.map((i) => i.id) : undefined,
       ),
+      actionId: program.id,
       kind: program.rescan ? "Check" : "Random",
       name: program.name,
       effect,
@@ -601,11 +603,10 @@ export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
   }
   pick((x) => x.kind === "Guaranteed" && x.name.startsWith("Greater "));
   pick((x) => x.name === "Essence of the Body" || x.kind === "Quality");
-  pick(
-    (x) =>
-      x.name === "Regal Orb" ||
-      x.name === "Exalted Orb" ||
-      x.name === "Orb of Transmutation",
+  pick((x) =>
+    ["action:regal", "action:exalt", "action:transmute"].includes(
+      x.actionId ?? "",
+    ),
   );
   pick((x) => x.name === "Orb of Annulment + Omen of Light");
   for (const row of rows)
@@ -615,5 +616,5 @@ export function highlights(rows: Option[], rules?: Advice["alternatives"]) {
 }
 
 export function randomUpgrade(picks: Option[]) {
-  return picks.find((x) => x.name === "Regal Orb");
+  return picks.find((x) => x.actionId === "action:regal");
 }

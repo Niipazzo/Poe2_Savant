@@ -1,4 +1,12 @@
 import {
+  recipeSchema,
+  strategySchema,
+  routeSeed,
+  checkStrategy,
+  compileRecipe,
+} from "./routeData";
+import { resourceNames } from "./resources";
+import {
   compileAction,
   defaults,
   operations,
@@ -42,6 +50,8 @@ const tier = z.strictObject({
   weight: z.strictObject({ kind: z.literal("unknown") }),
 });
 const entity = z.discriminatedUnion("kind", [
+  recipeSchema,
+  strategySchema,
   z.strictObject({
     ...common,
     kind: z.literal("action"),
@@ -129,7 +139,7 @@ export function seed(
     if (row?.kind === "modifier" && !row.tier) row.tier = t;
     else add({ kind: "modifier", id: "tier:" + t.id, requires: [], tier: t });
   }
-  for (const [id, name] of currencies)
+  for (const [id, name] of new Map([...resourceNames, ...currencies]))
     add({ kind: "currency", id, name, requires: [] });
   for (const row of rows.values())
     for (const name of tags(row))
@@ -139,6 +149,8 @@ export function seed(
 }
 // Bootstrap snapshots created before actions were a first-class entity.
 export function withActions(rows: Entity[]): Entity[] {
+  if (!rows.some((row) => row.kind === "strategy" || row.kind === "recipe"))
+    rows = [...rows, ...routeSeed()];
   if (rows.some((row) => row.kind === "action")) return rows;
   const ids = new Map(
     rows.flatMap((r) =>
@@ -280,7 +292,47 @@ export function resolveKnowledge(
       if (row.tier) active.mods.push(row.tier);
     }
   }
+  const knownActions = new Set(
+    rows.filter((r) => r.kind === "action").map((r) => r.id),
+  );
+  const knownInputs = new Set(
+    rows.filter((r) => r.kind === "currency").map((r) => r.id),
+  );
+  const programs = new Map(actions.map((a) => [a.id, a]));
+  const strategies = rows.filter((r) => r.kind === "strategy");
+  if (strategies.length > 1) throw Error("Ambiguous active strategy");
+  const groups = new Set(
+    rows.flatMap((r) =>
+      r.kind === "modifier"
+        ? [r.tier?.group, r.definition?.group].filter((g): g is string => !!g)
+        : [],
+    ),
+  );
+  const liveGroups = new Set(
+    [...active.mods, ...book.mods].map((m) => m.group),
+  );
+  for (const s of strategies) checkStrategy(s, groups, knownActions);
+  const strategy =
+    strategies.find(
+      (s) =>
+        !retired.has(s.id) &&
+        s.goals.every((g) => g.groups.some((id) => liveGroups.has(id))),
+    ) ?? null;
+  const recipes = rows
+    .filter((r) => r.kind === "recipe")
+    .flatMap((r) => {
+      const compiled = compileRecipe(
+        r,
+        knownActions,
+        knownInputs,
+        programs,
+        currencies,
+      );
+      return retired.has(r.id) ? [] : [compiled];
+    });
   return {
+    strategy,
+    recipes,
     actions,
     book,
     pool: active,

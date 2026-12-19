@@ -28,6 +28,7 @@ export type RollModel = {
 };
 type RuleOut = { tier: Tier; reason: string };
 export type View = PoolView & {
+  recipes?: import("./recipes").Entry[];
   actions?: readonly Program[];
   preview?: boolean;
   unavailable?: readonly string[];

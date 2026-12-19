@@ -5,10 +5,12 @@ import { rankNext, type Context } from "./nextCraft";
 import { price, type Advice } from "./techniques";
 import { PriceDisplay } from "./priceDisplay";
 export function NextCraft({
+  pin,
   view,
   advice,
   context,
 }: {
+  pin?: (key: string | null) => void;
   view: View;
   advice: Advice;
   context: Context;
@@ -38,6 +40,9 @@ export function NextCraft({
         </>
       ) : (
         <strong>Keep unchanged · {stop}</strong>
+      )}
+      {pin && !context.routePin && first && (
+        <button onClick={() => pin(first.key)}>Pin this route</button>
       )}
       {options.length > 0 && (
         <div>
@@ -87,7 +92,7 @@ export function NextCraft({
             </div>
           )}
           {others.map((o) => (
-            <div key={o.row.name}>
+            <div key={o.key}>
               <strong>
                 {o.row.name} · {price(o.row)}
               </strong>{" "}
@@ -96,6 +101,9 @@ export function NextCraft({
                 " · " + o.reason}
               <br />
               {o.row.effect} {o.warning}
+              {pin && !context.routePin && (
+                <button onClick={() => pin(o.key)}>Pin route</button>
+              )}
             </div>
           ))}
         </details>

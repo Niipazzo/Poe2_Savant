@@ -240,3 +240,23 @@ it("activates a new action and manual price then retires it without touching his
     f.close();
   }
 });
+
+it("restores approved strategy thresholds and withdrawn actions on restart @smoke", () => {
+  const f = fixture();
+  try {
+    const rows = f.rows();
+    const strategy = rows.find((r) => r.kind === "strategy")!;
+    strategy.goals.find((g) => g.id === "speed")!.minimum = 32;
+    expect(f.apply({}, rows).status).toBe("Activated");
+    f.apply({ remove: [{ id: "action:regal", reason: "deprecated" }] });
+    const active = f.open();
+    expect(active.strategy?.goals.find((g) => g.id === "speed")?.minimum).toBe(
+      32,
+    );
+    expect(
+      active.recipes.find((r) => r.id === "S-REGAL-SIDE")?.steps[0]?.blocked,
+    ).toMatch(/unavailable/);
+  } finally {
+    f.close();
+  }
+});

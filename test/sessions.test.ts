@@ -1,6 +1,7 @@
 import { release, resolveContext } from "../src/gameContext";
 import { it, expect } from "vitest";
 import {
+  validSession,
   start,
   apply,
   balance,
@@ -363,4 +364,12 @@ it("ties a profit target to a single confirmed session", () => {
   expect(confirmed.events).toHaveLength(1);
   expect(apply(confirmed, { op: "target", target: null }).target).toBeNull();
   expect(start(first).target).toBeUndefined();
+});
+
+it("preserves route selection through session serialization until explicit release", () => {
+  const pinned = apply(start(pair), { op: "route", pin: "branch" });
+  const loaded = JSON.parse(JSON.stringify(pinned)) as unknown;
+  if (!validSession(loaded)) throw Error("invalid saved pin");
+  expect(loaded.routePin).toBe("branch");
+  expect(apply(loaded, { op: "route", pin: null }).routePin).toBeNull();
 });
