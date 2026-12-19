@@ -51,3 +51,18 @@ it("requires explicit units on a clean catalogue and preserves retired amounts",
     db.close();
   }
 });
+
+import { unsupportedEffect } from "../src/knowledgeStore";
+it("identifies unsupported capabilities without effect payloads", () => {
+  expect(
+    unsupportedEffect([
+      {
+        kind: "action",
+        id: "action:synthetic",
+        effects: [{ op: "future", version: 88, value: "private" }],
+      } as never,
+    ]),
+  ).toBe(
+    "action:synthetic requires unsupported effect future version 88. Install a compatible client or restore a reviewed package.",
+  );
+});

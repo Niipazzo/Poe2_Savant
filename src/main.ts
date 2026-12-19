@@ -874,7 +874,7 @@ async function start() {
         checked: active.pool.checked,
         status: active.status,
         blocked: selection.blocked || !!ctx.error,
-        detail: ctx.error ?? "",
+        detail: active.diagnostic || ctx.error || "",
       },
       profile: profiles.active,
       profiles,
@@ -904,7 +904,10 @@ async function start() {
           code: "stale",
           message: "This evaluation has changed.",
         };
-      if (cmd.op === "open")
+      if (cmd.op === "check") {
+        await recheckBuild();
+        publish();
+      } else if (cmd.op === "open")
         openSettings(cmd.page !== "settings", cmd.page === "currencies");
       else if (cmd.op === "inspect") {
         const parsed = parseItem(cmd.text, active.acquisition);

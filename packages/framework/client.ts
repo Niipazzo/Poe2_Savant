@@ -6,6 +6,7 @@ const token = z.int().nonnegative();
 const text = z.string().trim().min(1).max(512);
 const envelope = { version: z.literal(1) };
 const command = z.discriminatedUnion("op", [
+  z.strictObject({ ...envelope, op: z.literal("check") }),
   z.strictObject({ ...envelope, op: z.literal("read") }),
   z.strictObject({
     ...envelope,

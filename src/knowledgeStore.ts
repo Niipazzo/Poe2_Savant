@@ -144,6 +144,26 @@ function complete(old: Entity[], next: Entity[], removed: ReadonlySet<string>) {
       throw Error("Incomplete base");
   }
 }
+import { operations } from "./actionPrograms";
+export function unsupportedEffect(rows: readonly Entity[]) {
+  for (const row of rows)
+    if (row.kind === "action")
+      for (const effect of row.effects) {
+        const v = effect.version ?? 1;
+        if (!operations.has(v === 1 ? effect.op : effect.op + "@" + v)) {
+          const id = /^[a-z0-9._:-]{1,100}$/i.test(row.id) ? row.id : "Action";
+          return (
+            id +
+            " requires unsupported effect " +
+            effect.op.slice(0, 80) +
+            " version " +
+            v +
+            ". Install a compatible client or restore a reviewed package."
+          );
+        }
+      }
+  return "";
+}
 const registry = new Map([...resourceNames, ...names]);
 export function loadKnowledge(
   home: string,
@@ -197,15 +217,20 @@ export function loadKnowledge(
       for (const r of entry.remove) removed.add(r.id);
     }
 
+    let diagnostic = "";
     let initial: Entity[] = [];
     if (manifest.format) {
       try {
         const candidate = facts.nonempty().parse(packageBody(home, manifest));
+        diagnostic = unsupportedEffect(candidate);
         resolveKnowledge(candidate, removed, pool, "validation");
         initial = candidate;
+        diagnostic = "";
       } catch {
         // A reviewed digest alone cannot establish semantic compatibility.
         // Leave the previous release untouched and disable the rejected scope.
+        diagnostic ||=
+          "Package validation failed. Check the reviewed package and installed build before restarting.";
         blockRelease();
         last = undefined;
       }
@@ -395,6 +420,7 @@ export function loadKnowledge(
     markActive(selection.pool);
     return {
       ...selection,
+      diagnostic,
       bundledEvidence:
         !manifest.sequence &&
         !manifest.blocked &&

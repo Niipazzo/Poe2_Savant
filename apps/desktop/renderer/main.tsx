@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mark, Icon } from "../../../packages/ui";
 import type { Request, ClientState } from "../../../packages/framework";
 import { Limits } from "./Limits";
+import { Knowledge } from "./Knowledge";
 import "./theme.css";
 const pages = ["Inspect", "Limits", "Knowledge"] as const;
 export type ScreenProps = {
@@ -117,7 +118,7 @@ function Workspace() {
                 ])}
               />
             )}
-            {page === "Knowledge" && <p>{state.knowledge.status}</p>}
+            {page === "Knowledge" && <Knowledge state={state} send={send} />}
             {page === "Inspect" && <p>Ready to inspect</p>}
           </>
         )}

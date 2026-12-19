@@ -258,3 +258,10 @@ header {
   gap: 16px;
   align-items: start;
 }
+.fact {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
