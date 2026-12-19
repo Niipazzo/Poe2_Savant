@@ -39,7 +39,7 @@ import {
 } from "./sessions";
 import { loadPrices, savedPrices } from "./exchange";
 import { exchangeLeague } from "./prices";
-import { marketBook, pinItem, readScope } from "./market";
+import { marketAvailable, marketBook, pinItem, readScope } from "./market";
 import type { Pin } from "./prices";
 import { reference } from "./crafting";
 import { discoveries, tracker } from "./discovery";
@@ -494,7 +494,9 @@ async function start() {
   };
 
   let market = marketBook(evidence, game, active);
-  let leagues = (await savedPrices(evidence))?.leagues ?? [];
+  let leagues = marketAvailable(game)
+    ? ((await savedPrices(evidence))?.leagues ?? [])
+    : [];
   function chooseLeague(selected: string) {
     return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
   }
@@ -595,7 +597,7 @@ async function start() {
                   ? localAsks(file, scan, scope, now)
                   : undefined,
                 signals:
-                  rollView?.input && !rollView.preview
+                  marketAvailable(game) && rollView?.input && !rollView.preview
                     ? askSignals(file, rollView.input, now)
                     : [],
               },
@@ -673,6 +675,7 @@ async function start() {
     )
       throw Error("Invalid market request");
     if (input.op === "exchange") {
+      if (!marketAvailable(game)) return market.read(currentMarket(), pinned);
       const feed = await fetchCurrency();
       if (quitting) throw Error("Closing");
       if (!feed.failed && (feed.prices.length || feed.leagues?.length)) {
@@ -902,7 +905,7 @@ async function start() {
       };
       refreshEstimate(true);
       const rows =
-        origin === "paste"
+        origin === "paste" || !marketAvailable(game)
           ? []
           : discoveries(result, item.summary, Date.now(), item.checks);
       if (rows.length) {
@@ -947,6 +950,7 @@ async function start() {
     workerRoot,
     keys.capture,
     async () => {
+      if (!marketAvailable(game)) throw Error("Unverified release");
       const { league, patch } = currentMarket(),
         at = Date.now();
       const data = await market.read({ league, patch, unit: "Ex" }, null);

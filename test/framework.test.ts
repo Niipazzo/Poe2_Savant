@@ -101,6 +101,9 @@ it("blocks an unapproved game build and preserves session costs across rulesets"
     market: { ...request.market, costs: { "Regal Orb": 200 } },
   });
   expect(refresh.session).toBe(session);
+  expect(() =>
+    sessionCommand({ op: "route", pin: "old" }, env.active, session, refresh),
+  ).toThrow("Different item");
   expect(refresh.session?.current.costs["Regal Orb"]).toBe(2);
   const stale = priceInspection(later, {
     ...request,

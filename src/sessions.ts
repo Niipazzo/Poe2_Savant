@@ -168,7 +168,8 @@ export function start(initial: Snapshot): Session {
   };
 }
 export function same(a: Snapshot, b: Snapshot) {
-  const key = ({ item, scope, source }: Snapshot) => [
+  const key = ({ item, scope, source, context }: Snapshot) => [
+    context?.key,
     source,
     item.name,
     item.category,

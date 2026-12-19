@@ -68,5 +68,16 @@ export async function detectGame() {
       /* Ignore libraries without the game. */
     }
   }
-  if (manifests.length === 1) return identify(manifests[0]!);
+  if (manifests.length === 1) return installedGame(manifests[0]!);
+}
+
+// Keep an unsupported installation distinct from an offline profile.
+export function installedGame(manifest: string): GameVersion {
+  return (
+    identify(manifest) ?? {
+      build: manifest.match(/"buildid"\s+"(\d+)"/i)?.[1] ?? "",
+      version: "",
+      patch: "",
+    }
+  );
 }
