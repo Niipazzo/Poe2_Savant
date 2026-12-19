@@ -23,12 +23,18 @@ The ESM package exports standalone functions. They do not open a profile or requ
 | Export | Contract |
 |---|---|
 | convert | Supply explicit IDs, units, clock and scoped snapshot. A fractional fee applies to the result. Inspect trusted and reason before using an amount. |
+| compareRelease | Compare a current export with an incoming catalogue and manifest using the prior release identity. Return added, changed, missing, explicitly removed and affected IDs. This read-only preview grants no approval. |
+| bindProvider | Bind an owned exchange to a host. Call refresh with the original client token. The host checks scope, ordering and capabilities again. Close the bridge to cancel provider reads. |
 | exchange | Bind an owned provider to league, patch, manifest and revision. Only refresh calls the provider. Reads use the latest accepted snapshot. Close aborts the provider signal and releases it once. |
-| simulate | Supply an item, reviewed operation, input prices and group weights. Project one legal container addition, including cost and mass. Missing weights stay unknown. Tier-specific and destructive operations require the detailed inspection engine. |
+| simulate | Supply an item, reviewed operation, input prices and group weights. Project one container addition, protected removal or roll example. Missing weights and uncertain floors keep probabilities unknown. |
 | valueMarket | Supply observations for one item and scope. Gross, net or a trusted host callback can price supported sales. An abstention, missing data or conflict yields no price. Asks remain separate. |
 | evaluateBuilds | Supply stage, budget, installed groups, targets and dated demand signals. Alternative groups satisfy the same goal. Viability scales fit. Demand is returned separately. |
 
 Pure calls are synchronous. Invalid inputs throw. Hosts must bind supplied data to the verified release and check the advertised capabilities. Standalone calculators have no access to the player's installed game. The worker runtime enforces its active manifest. Keep callbacks in trusted host code.
+
+For build gating, a reviewed build can declare a profile with stage, budget and unit. Send buildProfile with the current token and a matching profile, or null to clear it. A budget must cover the threshold in the stated unit. Profile selection lasts until activation or restart. The independent evaluateBuilds call takes the budget unit as its final argument. Use fitDetails for scores and missing alternatives. Popularity cannot change a confirmed sale.
+
+A protect effect names a group to keep and precedes remove or reroll. Supply installed groups, container prerequisites, tier levels and sides where relevant. Roll examples require a current value and range for each installed group. Low and high examples are bounds with unknown mass. Complex replacements and tag-dependent changes still use detailed inspection. After a manual action, scan again before planning the next step.
 
 The version 1 client remains available. Read capabilities, manifest and knowledge.revision before requesting work. The Node host can call client.supply(token, snapshot) with validated pairs from an authorised source. Pass null to restore the configured source. A provider for another revision is rejected. No callback crosses IPC. Studio uses its installed adapters. The valuation request accepts gross or net and an explicit fractional fee. Original sale receipts remain unchanged. The setting lasts for this run.
 

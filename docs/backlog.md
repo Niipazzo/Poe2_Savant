@@ -1,10 +1,12 @@
 # Current work on dev
 
-Start with [#157](https://github.com/Niipazzo/Poe2_Savant/issues/157). Take the highest priority ready task that fits the work at hand. Independent tasks may proceed together. A product change can deliver its related architectural check in the same change. There is no milestone gate.
+[Implementation evidence for #157–169](decision-verification.md) records synthetic results and remaining player checks. Pick individual tasks from [existing product work](#existing-product-work) and retain the related regression checks. There is no milestone gate.
 
 The [verified baseline](framework-v5-transition.md) at 8c1445d includes #145–156. Preserve its controls and open player checks. Historical ticket status alone does not establish coverage. Apply [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks).
 
 ## Ready work and dependencies
+
+This table preserves the original implementation order for tracing regressions. Use the verification report to check what shipped.
 
 P0 protects advice and saved state. P1 removes divergent decisions and improves release review. P2 combines those results into broader regression exercises. “Ready” means no additional audit prerequisite. Related issues retain their original acceptance criteria.
 
