@@ -99,3 +99,33 @@ it("changes default ordering while preserving a saved goal and keeping economics
     scan([...rows, { ...currency, id: "currency:fixture", name: "Fixture" }]),
   ).toThrow(/cannot require build/);
 });
+
+it("excludes confirmed zero weights from inherited targets and rejects invalid weights", () => {
+  const rows = structuredClone(initial);
+  for (const r of rows)
+    if (r.kind === "modifier" && r.tier?.group === "IncreasedLife")
+      r.tier.weight = { kind: "confirmed", value: 0 };
+  const active = resolveKnowledge(
+    [...rows, ...sample()],
+    new Set(),
+    reference,
+    "fixture",
+  );
+  const item = parseItem(route.pair);
+  if (item.status !== "Item") throw Error();
+  expect(
+    buildFit(
+      active.builds,
+      resolvePool([active.pool], item, release),
+      resolveContext(release, release, "fixture", item),
+    ).targets,
+  ).toEqual([]);
+  const r = rows.find(
+    (r) => r.kind === "modifier" && r.tier?.group === "IncreasedLife",
+  );
+  if (r?.kind !== "modifier" || !r.tier) throw Error();
+  for (const value of [-1, NaN, Infinity]) {
+    r.tier.weight = { kind: "confirmed", value };
+    expect(facts.safeParse([r]).success).toBe(false);
+  }
+});

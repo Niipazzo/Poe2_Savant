@@ -8,7 +8,7 @@ import {
 } from "./actionPrograms";
 export { rolls };
 import { scopeError } from "./gameContext";
-import type { PoolView, Tier } from "./pools";
+import { zeroWeight, type PoolView, type Tier } from "./pools";
 
 export type Action = (typeof rolls)[number]["id"];
 export type RollModel = {
@@ -148,7 +148,7 @@ function programPool(
             ? tier.side + " slots full"
             : tier.level > input.level
               ? "Requires item level " + tier.level
-              : tier.weight.kind === "confirmed" && tier.weight.value === 0
+              : zeroWeight(tier)
                 ? "Confirmed zero weight"
                 : "";
     if (reason) excluded.push({ tier, reason });
