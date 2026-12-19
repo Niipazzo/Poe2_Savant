@@ -11,3 +11,4 @@
 - [0009 — One framework for bundled and independent content](0009-framework-v4.md) · Accepted 2026-12-19
 - [0010 — Replaceable Windows desktop client](0010-application-v1.md) · Accepted 2026-12-19
 - [0011 — Public framework API before desktop expansion](0011-application-v2.md) · Accepted 2026-12-19
+- [0012 — Independently usable capabilities and replaceable providers](0012-framework-v5.md) · Accepted 2026-12-19

@@ -30,7 +30,7 @@ Use the [archived v4 results](evidence/framework-v4.json) and [pre-retirement v1
 
 ## Backlog
 
-This table supersedes previous integration sequencing. Product issues own feature completeness. The milestone owns the public capabilities, Studio integration and verification. Reuse tested engines and adapters. Check actual merged behaviour before resuming historical issues. Keep existing product milestones, deferrals and acceptance criteria.
+The [Framework v5 backlog](framework-v5.md#backlog) supersedes this integration order. Product issues own feature completeness. The milestone owns the public capabilities, Studio integration and verification. Reuse tested engines and adapters. Check actual merged behaviour before resuming historical issues. Keep existing product milestones, deferrals and acceptance criteria.
 
 | Product issues | Application v2 dependencies | Integration |
 |---|---|---|

@@ -2,7 +2,11 @@
 
 ## Milestones
 
-### Application v2 — Current priority
+### Framework v5 — Current priority
+
+[Twelve phases](../framework-v5.md) extend the verified Application v2 baseline on dev. Apply [ADR 0012](../adr/0012-framework-v5.md) and [replacement checks](../quality.md#framework-v5). Preserve all product IDs and acceptance criteria.
+
+### Application v2 — Baseline
 
 [Thirteen phases](../application-v2.md) establish public framework workflows before expanding Studio. Apply [ADR 0011](../adr/0011-application-v2.md) and [phase checks](../quality.md#application-v2). Keep existing product IDs and milestone acceptance criteria.
 
