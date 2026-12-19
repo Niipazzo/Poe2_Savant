@@ -28,7 +28,7 @@ export type Strategy = {
     reason: string;
   }[];
 };
-import content from "./bundledCrafting.json";
+import content from "./bundledCrafting.json" with { type: "json" };
 export const starter = content.starter as Strategy;
 export function decide(strategy: Strategy, item: Equipment, summary: Summary) {
   const met = new Set(

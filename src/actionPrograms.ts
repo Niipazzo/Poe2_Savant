@@ -222,7 +222,7 @@ export function compileAction(
 export function actionKey(id: string, variant: Variant = "Base") {
   return "action:" + id + (variant === "Base" ? "" : ":" + variant);
 }
-import content from "./bundledCrafting.json";
+import content from "./bundledCrafting.json" with { type: "json" };
 export const defaults: Definition[] = content.actions;
 export const defaultPrograms = defaults.map((row) =>
   compileAction(row, (id) => id),

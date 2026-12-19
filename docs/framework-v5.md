@@ -2,11 +2,11 @@
 
 [Milestone 8](https://github.com/Niipazzo/Poe2_Savant/milestone/8) · [ADR 0012](adr/0012-framework-v5.md) · [Exit checks](quality.md#framework-v5)
 
-Work on dev from [35218ae](https://github.com/Niipazzo/Poe2_Savant/commit/35218ae83f219b5cad00896d1d50139fdf073e9b), including all thirteen Application v2 phases. Keep the [existing Studio and external client](application-v2-transition.md) as regression consumers. Start with [#145](https://github.com/Niipazzo/Poe2_Savant/issues/145).
+Work on dev from [35218ae](https://github.com/Niipazzo/Poe2_Savant/commit/35218ae83f219b5cad00896d1d50139fdf073e9b), including all thirteen Application v2 phases. Keep the [existing Studio and external client](application-v2-transition.md) as regression consumers. See [verification and remaining checks](framework-v5-transition.md).
 
 ## Delivery order
 
-The [current runtime](runtime.md) opens a profile and coordinates a whole client. The next step is to let independent consumers choose individual capabilities and supply their own authorised dependencies. Each phase builds on its predecessor. Inspect merged work before reopening earlier scope.
+The [current runtime](runtime.md) opens a profile and coordinates a whole client. Framework v5 lets independent consumers choose individual capabilities and supply their own authorised dependencies. Each phase builds on its predecessor. Inspect merged work before reopening earlier scope.
 
 | Phase | Feature | Requirements | Outcome |
 |---|---|---|---|

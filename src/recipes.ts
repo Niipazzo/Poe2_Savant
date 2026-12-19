@@ -4,7 +4,7 @@ import type { Advice } from "./techniques";
 import type { View } from "./actionPools";
 import { exchangeLeague } from "./prices";
 import { resourceId, direction, sides } from "./resources";
-import content from "./bundledCrafting.json";
+import content from "./bundledCrafting.json" with { type: "json" };
 
 type Step = {
   ids?: string[][];
