@@ -2,7 +2,7 @@
 
 [Milestone 7](https://github.com/Niipazzo/Poe2_Savant/milestone/7) · [Architecture](adr/0011-application-v2.md) · [Exit checks](quality.md#application-v2)
 
-Start with [#132](https://github.com/Niipazzo/Poe2_Savant/issues/132) on application-v2. The branch starts at [05c0272](https://github.com/Niipazzo/Poe2_Savant/commit/05c027256ef51eef643ce7046c0f51266c78bcf6), after all ten Application v1 phases and the [desktop retirement](application-v1-transition.md). Studio provides manual inspection, limits and knowledge status. The former overlay, editors and replay driver are absent. Keep application-v1 as the upgrade reference.
+Start with [#132](https://github.com/Niipazzo/Poe2_Savant/issues/132) on dev. The planning branch application-v2 starts at [05c0272](https://github.com/Niipazzo/Poe2_Savant/commit/05c027256ef51eef643ce7046c0f51266c78bcf6), after all ten Application v1 phases and the [desktop retirement](application-v1-transition.md). Studio provides manual inspection, limits and knowledge status. The former overlay, editors and replay driver are absent. Keep application-v1 as the upgrade reference.
 
 ## Delivery order
 
