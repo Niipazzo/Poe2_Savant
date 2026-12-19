@@ -1387,7 +1387,7 @@ async function fixtureClient(root: string) {
           b.onLoad({ filter: /market\.ts$/ }, async ({ path }) => ({
             loader: "ts",
             contents: (await readFile(path, "utf8")).replace(
-              "async function read(scope: Scope, pin: Pin | null) {",
+              /async function readActive\([^{}]*\)\s*\{/,
               (match) =>
                 match +
                 `
