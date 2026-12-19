@@ -889,6 +889,19 @@ async function start() {
       session: sessionInfo(session),
     };
   }
+  function clearInspection() {
+    inspectionId++;
+    latest = null;
+    scan = undefined;
+    prepared = undefined;
+    refreshInspection = undefined;
+    inspecting = false;
+    tradeScan = undefined;
+    journal.reset();
+    overlay.webContents.send("inspection", null);
+    refreshEstimate();
+    arrange();
+  }
   const studio = studioHost(
     import.meta.dirname,
     icon,
@@ -911,13 +924,15 @@ async function start() {
         openSettings(cmd.page !== "settings", cmd.page === "currencies");
       else if (cmd.op === "inspect") {
         const parsed = parseItem(cmd.text, active.acquisition);
-        if (parsed.status !== "Item")
+        if (parsed.status !== "Item") {
+          clearInspection();
           return {
             ok: false,
             code: "unsupported",
             message:
               "Paste a supported English equipment item with its class and rarity.",
           };
+        }
         await inspect(parsed, "paste");
       } else if (cmd.op === "profile") {
         prefs.savePolicy(
@@ -928,13 +943,7 @@ async function start() {
         refreshEstimate();
         publish();
       } else if (cmd.op === "cancel") {
-        inspectionId++;
-        latest = null;
-        scan = undefined;
-        prepared = undefined;
-        refreshInspection = undefined;
-        refreshEstimate();
-        publish();
+        clearInspection();
       } else if (cmd.op === "session") {
         await serial(async () => {
           if (

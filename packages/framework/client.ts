@@ -155,7 +155,10 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
       id: entry.id,
       name: a?.name ?? entry.id,
       inputs: a?.inputs.map((x) => x.name) ?? [],
-      cost: rows.find((x) => x.actionId === entry.id)?.cost ?? null,
+      cost:
+        rows.find((x) => x.actionId === entry.id)?.cost ??
+        entry.stats?.spend ??
+        null,
       profit: entry.stats?.profit ?? null,
       loss: entry.stats?.loss ?? null,
       reason: entry.reason,

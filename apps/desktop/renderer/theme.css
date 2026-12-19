@@ -265,3 +265,28 @@ header {
   border-bottom: 1px solid var(--line);
   padding-bottom: 10px;
 }
+.amount {
+  font: 23px Georgia;
+  color: var(--gold);
+}
+.panel.stack h2 {
+  margin-bottom: 4px;
+}
+kbd {
+  padding: 1px 5px;
+  border: 1px solid #536064;
+  border-radius: 4px;
+  color: var(--ink);
+}
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+}
+.stats span {
+  display: grid;
+  gap: 4px;
+}
+.stack article {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}

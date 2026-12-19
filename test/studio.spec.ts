@@ -1,3 +1,4 @@
+import { route } from "./item-samples";
 import { test, expect, _electron } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,6 +30,20 @@ test("workspace activation and isolation @e2e", async () => {
     await expect(page.getByText("Game knowledge")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByText("Equipment inspection")).toBeVisible();
+
+    const box = page.getByLabel("Item text");
+    const inspect = page.getByRole("button", { name: "Inspect item" });
+    await box.fill(route.pair);
+    await inspect.click();
+    await expect(page.locator("[data-verdict]")).toBeVisible();
+    await page.screenshot({
+      path: join(tmpdir(), "studio-check.png"),
+      fullPage: true,
+    });
+    await box.fill("unsupported");
+    await inspect.click();
+    await expect(page.getByText(/Paste a supported/)).toBeVisible();
+    await expect(page.locator("[data-verdict]")).toHaveCount(0);
     await page.close();
     await app
       .windows()
