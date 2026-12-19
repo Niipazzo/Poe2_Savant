@@ -127,7 +127,7 @@ async function desktop(fn) {
       return wait((s) => s.token > token && s.latest?.item.itemText === text);
     };
     const market = (cmd) => panel.evaluate((c) => window.savant.market(c), cmd);
-    return await fn({ panel, bench, wait, change, market, scan });
+    return await fn({ app, panel, bench, wait, change, market, scan });
   } finally {
     await app.close();
   }
@@ -305,9 +305,28 @@ function projection(state) {
   };
 }
 async function compare(name, item, account, expected, setup) {
+  let card;
   const actual = await desktop(async (api) => {
     if (setup) await setup(api);
-    return projection(await api.scan(item));
+    const token = (await api.bench()).token;
+    const opening = api.app.waitForEvent("window", { timeout: 20000 });
+    await api.panel.evaluate(() => window.savant.openStudio());
+    const page = await opening;
+    await page.getByLabel("Item text").fill(item);
+    await page.getByRole("button", { name: "Inspect item" }).click();
+    const result = await api.wait(
+      (s) => s.token > token && s.latest?.item.itemText === item && s.workflow,
+    );
+    const verdict = page.locator("[data-verdict]");
+    await verdict.waitFor();
+    const reply = await page.evaluate(() =>
+      window.studio.request({ version: 1, op: "read" }),
+    );
+    assert.equal(reply.state.token, result.token);
+    card = reply.state.result;
+    assert.equal(await verdict.getAttribute("data-verdict"), card.verdict);
+    assert.equal(await verdict.locator("p").textContent(), card.reason);
+    return projection(result);
   });
   const head = JSON.parse(
     execFileSync(process.execPath, [probe], {
@@ -327,6 +346,7 @@ async function compare(name, item, account, expected, setup) {
     actual.action,
   );
   assert.deepEqual(actual, other);
+  assert.deepEqual(card, head.card);
   for (const [key, value] of Object.entries(expected))
     assert.deepEqual(
       actual[key],
@@ -359,7 +379,7 @@ async function compare(name, item, account, expected, setup) {
   console.log(name, actual.decision, actual.strategy, actual.cost, actual.fit);
 }
 
-async function crossPatch(risk = false) {
+async function crossPatch(risk = false, clean = false) {
   const currency = (id, name) => ({ kind: "currency", id, name });
   const modifier = (name, side, value, weight) => {
     const common = { name, group: name, side, level: 1, tags: [] };
@@ -424,7 +444,7 @@ async function crossPatch(risk = false) {
       tags: ["relic"],
     },
     currency("solar", "Solar Flake"),
-    currency("coin", "Exalted Orb"),
+    ...(clean ? [] : [currency("coin", "Exalted Orb")]),
     currency("moon", "Moon Coin"),
     modifier("Ward", "Suffix", 5, 1),
     modifier("Spark", "Prefix", 8, risk ? 1 : 3),
@@ -485,7 +505,7 @@ async function crossPatch(risk = false) {
   const miss = input + '\n{ Prefix Modifier "Shade" (Tier: 1) }\n+1 to Shade';
   await desktop(async ({ change, bench, wait }) => {
     const s = await bench();
-    if (risk) return;
+    if (risk || clean) return;
     assert.equal(s.session.events[0].cost, 7);
     assert.equal(s.session.events[1].cost, 8);
     assert.equal(s.session.events[1].corrects, 1);
@@ -504,7 +524,7 @@ async function crossPatch(risk = false) {
   assert.equal(read("export").length, inventory.length);
   const pairs = [
     ["solar", "moon", 100, 1000],
-    ["coin", "moon", 500, 500],
+    ...(clean ? [] : [["coin", "moon", 500, 500]]),
   ];
   const at = Date.now();
   function observe(alt) {
@@ -546,6 +566,57 @@ async function crossPatch(risk = false) {
     });
   }
   const restored = miss + '\n{ Suffix Modifier "Glow" (Tier: 1) }\n+4 to Glow';
+  if (clean) {
+    await desktop(async (api) => {
+      const opening = api.app.waitForEvent("window");
+      await api.panel.evaluate(() => window.savant.openStudio());
+      const page = await opening;
+      const read = async () =>
+        (
+          await page.evaluate(() =>
+            window.studio.request({ version: 1, op: "read" }),
+          )
+        ).state;
+      assert.equal((await read()).unresolved, true);
+      await page.getByText("Limits", { exact: true }).click();
+      await page.getByLabel("Account in").selectOption("moon");
+      await page.getByLabel("Display in").selectOption("solar");
+      for (const [name, n] of [
+        ["Minimum trade", "20"],
+        ["Minimum profit", "30"],
+        ["Maximum investment", "150"],
+      ])
+        await page.getByLabel(name).fill(n);
+      await page.getByText("Save limits").click();
+      await page.getByRole("alert").waitFor({ state: "hidden" });
+      assert.equal((await read()).unresolved, false);
+      await record(api, input, 40);
+      await record(api, hit, 200);
+      await record(api, miss, 10);
+      await record(api, restored, 25);
+    });
+    await desktop(async (api) => {
+      const opening = api.app.waitForEvent("window");
+      await api.panel.evaluate(() => window.savant.openStudio());
+      const page = await opening;
+      await page.getByLabel("Item text").fill(input);
+      await page.getByRole("button", { name: "Inspect item" }).click();
+      await page.locator("[data-verdict]").waitFor();
+      const { state: s } = await page.evaluate(() =>
+        window.studio.request({ version: 1, op: "read" }),
+      );
+      assert.equal(s.account, "moon");
+      assert.equal(s.display, "solar");
+      assert.equal(s.result.verdict, "Craft", s.result.reason);
+      assert.equal(s.result.price, "4 Solar Flake");
+      assert.equal(
+        s.result.plans.find((p) => p.id === s.result.action).cost,
+        10,
+      );
+    });
+    console.log("PASS clean currency choice, saved limits and conversion");
+    return;
+  }
   if (risk) {
     await compare(
       "risk veto",
@@ -648,6 +719,11 @@ async function crossPatch(risk = false) {
   });
 }
 async function run() {
+  if (process.env.NO_EX) {
+    await crossPatch(false, true);
+    assert.deepEqual(before, identities());
+    return;
+  }
   select(1);
   const manual = {
     reason: "Add a sell-now estimate in Crafting → Item prices.",

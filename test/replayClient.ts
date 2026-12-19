@@ -1,4 +1,5 @@
 import "../src/startupRelease";
+import { inspectionCard } from "../packages/framework";
 
 import { join, resolve } from "node:path";
 import { readFileSync } from "node:fs";
@@ -59,6 +60,7 @@ try {
   const { result } = scan;
   process.stdout.write(
     JSON.stringify({
+      card: inspectionCard(result),
       latest: result.candidate,
       workflow: result.workflow,
       advice: result.advice,

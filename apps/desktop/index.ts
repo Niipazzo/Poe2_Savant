@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, screen, app } from "electron";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -102,6 +103,32 @@ export function studioHost(
       },
     });
     win = window;
+    const placement = join(app.getPath("userData"), "workspace-bounds.json");
+    try {
+      const b = JSON.parse(
+        readFileSync(placement, "utf8"),
+      ) as Electron.Rectangle;
+      if (
+        [b.x, b.y, b.width, b.height].every(
+          (n) => Number.isSafeInteger(n) && Math.abs(n) < 100000,
+        ) &&
+        b.width >= 400 &&
+        b.height >= 300
+      ) {
+        window.setBounds({ x: b.x, y: b.y, width: b.width, height: b.height });
+        recover();
+      }
+    } catch {
+      /* First use or unreadable geometry keeps the primary display default. */
+    }
+    window.once("close", () => {
+      try {
+        writeFileSync(placement, JSON.stringify(window.getNormalBounds()));
+      } catch {
+        /* Geometry is optional. */
+      }
+    });
+
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", (e) => e.preventDefault());
     window.webContents.on("will-attach-webview", (e) => e.preventDefault());

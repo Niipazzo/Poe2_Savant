@@ -1,3 +1,5 @@
+import { PriceDisplay } from "../../src/priceDisplay";
+import { cost } from "../../src/actionPrograms";
 import type { PricedInspection } from "../../src/pricing";
 import type { Profiles, Limits, Profile } from "../../src/financial";
 import type { Session } from "../../src/sessions";
@@ -53,6 +55,14 @@ export type Plan = {
   name: string;
   inputs: string[];
   cost: number | null;
+  expected: number | null;
+  maximum: number | null;
+  formatted: {
+    cost: string;
+    profit: string;
+    expected: string;
+    maximum: string;
+  };
   profit: number | null;
   loss: number | null;
   reason: string;
@@ -70,6 +80,7 @@ export type InspectionCard = {
   confidence: string;
   source: string | null;
   amount: number | null;
+  price: string;
   unit: string;
   at: number | null;
   stale: boolean;
@@ -77,7 +88,7 @@ export type InspectionCard = {
   plans: Plan[];
   stop: string;
   restrictions: string[];
-  ranges: { low: number; high: number; source: string }[];
+  ranges: { label: string; low: number; high: number; source: string }[];
 };
 export type KnowledgeStatus = {
   version: string;
@@ -146,6 +157,25 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
     workflow: w,
     candidate: { item },
   } = p;
+  const display = new PriceDisplay(p.display);
+  function amounts(
+    first: number | null,
+    profit: number | null = null,
+    expected: number | null = null,
+    maximum: number | null = null,
+  ) {
+    return {
+      cost: first,
+      expected,
+      maximum,
+      formatted: {
+        cost: display.format(first),
+        profit: display.format(profit),
+        expected: display.format(expected),
+        maximum: display.format(maximum),
+      },
+    };
+  }
   const rows = p.advice?.rows ?? [];
   const plans: Plan[] = w.economics.map((entry) => {
     const a = p.view.actions?.find((x) => x.id === entry.id);
@@ -155,10 +185,18 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
       id: entry.id,
       name: a?.name ?? entry.id,
       inputs: a?.inputs.map((x) => x.name) ?? [],
-      cost:
+      ...amounts(
         rows.find((x) => x.actionId === entry.id)?.cost ??
-        entry.stats?.spend ??
-        null,
+          (a?.inputs.length
+            ? cost(
+                a.inputs.map((x) => x.name),
+                p.rates.reliable,
+              )
+            : null),
+        entry.stats?.profit,
+        entry.stats?.spend,
+        entry.stats?.max,
+      ),
       profit: entry.stats?.profit ?? null,
       loss: entry.stats?.loss ?? null,
       reason: entry.reason,
@@ -180,7 +218,7 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
         id: action,
         name: row.label ?? row.name,
         inputs: row.inputs.map((x) => x.name),
-        cost: row.cost,
+        ...amounts(row.cost),
         profit: null,
         loss: null,
         reason: row.caution ?? "",
@@ -197,6 +235,7 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
     verdict: w.decision.verdict,
     reason: w.decision.reason,
     action,
+    price: display.format(w.valuation.amount, w.valuation.currencyId),
     amount: w.valuation.amount,
     unit: w.valuation.currencyId,
     at: w.valuation.at,
@@ -209,6 +248,10 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
       [x.reason, x.warning].filter(Boolean),
     ),
     ranges: w.intervals.map(({ range: r }) => ({
+      label:
+        display.format(r.low, w.valuation.currencyId) +
+        " to " +
+        display.format(r.high, w.valuation.currencyId),
       low: r.low,
       high: r.high,
       source: r.sources.join(", "),

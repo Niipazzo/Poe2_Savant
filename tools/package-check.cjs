@@ -44,7 +44,10 @@ function validate(entries) {
             dest !== target &&
             dest !== target + "/index") ||
           (home === "packages/framework" &&
-            (/^(electron|node:|koffi)/.test(name) ||
+            ((!target &&
+              !/^(zod|src\/(framework|parser|pricing|priceDisplay|actionPrograms|financial|sessions))$/.test(
+                dest,
+              )) ||
               (target && home !== target))) ||
           (name.startsWith(".") && !target && !dest.startsWith("src/")) ||
           name.startsWith("@savant/")
@@ -70,6 +73,7 @@ for (const bad of [
   ],
   [["packages/framework/index.ts", 'export * from "node:sqlite"']],
   [["packages/framework/index.ts", 'import "electron"']],
+  [["packages/framework/index.ts", 'import "../../src/preferences"']],
   [
     ["packages/adapters/a.ts", 'import "../../apps/desktop"'],
     ["apps/desktop/b.ts", 'import "../../packages/adapters"'],

@@ -5,31 +5,31 @@ export function Inspect({ state: s, send }: ScreenProps) {
   const [text, edit] = useState("");
   const r = s.result,
     session = s.session;
-  const label = (id: string) => s.units.find((u) => u.id === id)?.label ?? id;
-  const money = (n: number | null, id: string) =>
-    n === null
-      ? "Unknown"
-      : n.toLocaleString(undefined, { maximumSignificantDigits: 6 }) +
-        " " +
-        label(id);
+
   const plan = (p: NonNullable<typeof r>["plans"][number]) => (
     <article className="stack" key={p.id}>
       <strong>{p.name}</strong>
       {p.inputs.length > 0 && <p>Requires {p.inputs.join(" + ")}</p>}
       <div className="grid stats">
         <span>
-          <small>Cost</small>
-          {money(p.cost, s.account)}
+          <small>Upfront cost</small>
+          {p.formatted.cost}
         </span>
         <span>
           <small>Expected profit</small>
-          {money(p.profit, s.account)}
+          {p.formatted.profit}
         </span>
         <span>
           <small>Loss risk</small>
           {p.loss === null ? "Unknown" : p.loss + "%"}
         </span>
       </div>
+      {p.expected !== null && (
+        <small>
+          Expected spend {p.formatted.expected} · Maximum spend{" "}
+          {p.formatted.maximum}
+        </small>
+      )}
       {p.reason && <p>{p.reason}</p>}
       {p.recovery && (
         <p>
@@ -61,7 +61,7 @@ export function Inspect({ state: s, send }: ScreenProps) {
             </div>
             <div>
               <h3>Estimated value</h3>
-              <strong className="amount">{money(r.amount, r.unit)}</strong>
+              <strong className="amount">{r.price}</strong>
             </div>
           </div>
           <Verdict value={r.verdict} reason={r.reason} />
@@ -86,7 +86,7 @@ export function Inspect({ state: s, send }: ScreenProps) {
             ))}
             {r.ranges.map((b, i) => (
               <p key={i}>
-                {b.source} · {money(b.low, r.unit)} to {money(b.high, r.unit)}
+                {b.source} · {b.label}
               </p>
             ))}
             {[...new Set(r.restrictions)].map((v) => (

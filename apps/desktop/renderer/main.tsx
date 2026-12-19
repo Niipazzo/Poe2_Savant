@@ -32,13 +32,14 @@ function Workspace() {
       const reply = await window.studio.request(cmd);
       if (id !== seq.current) return false;
       if (!reply.ok) {
-        fail(reply.message);
+        if (epoch === updates.current) fail(reply.message);
         return false;
       }
       if (epoch === updates.current) set(reply.state);
       return true;
     } catch {
-      if (id === seq.current) fail("Connection lost. Reopen Savant.");
+      if (id === seq.current && epoch === updates.current)
+        fail("Connection lost. Reopen Savant.");
       return false;
     }
   }
@@ -55,8 +56,10 @@ function Workspace() {
     <div
       className="shell"
       onKeyDown={(e) => {
-        if (e.key === "Escape")
-          page === "Inspect" ? window.close() : go("Inspect");
+        if (e.key === "Escape") {
+          if (page === "Inspect") window.close();
+          else go("Inspect");
+        }
       }}
     >
       <nav>

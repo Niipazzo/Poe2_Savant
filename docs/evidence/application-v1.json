@@ -1,0 +1,208 @@
+{
+  "regular": {
+    "artifacts": {
+      "PoE2 Savant.exe": "71ebab65ba1a305ee712528c6649dc3fe0961387bd84bb826f6d354ecf7d8ed6",
+      "app.asar": "16dde093ec5067779c4a215407382e158ce1e24130dbe932798a1d55352d31d9",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "8cdd197c93097d26a89f2e30f3fa86b44e1284f1b35dd4d65cdbee64a4828295",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "cases": [
+      {
+        "name": "baseline",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "league only",
+        "verdict": "Manual Review",
+        "reason": "Pinned route unavailable in this context. Review the session before spending.",
+        "action": null
+      },
+      {
+        "name": "expanded",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "second provider",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "priority",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "compatible rollback",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "retired",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "incompatible rollback",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "failed activation",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "partial evidence",
+        "verdict": "Manual Review",
+        "reason": "Missing outcome value",
+        "action": null
+      },
+      {
+        "name": "missing recovery",
+        "verdict": "Manual Review",
+        "reason": "Incomplete recovery evidence",
+        "action": null
+      },
+      {
+        "name": "profitable",
+        "verdict": "Craft",
+        "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+        "action": "action:light"
+      },
+      {
+        "name": "profitable alternate provider",
+        "verdict": "Craft",
+        "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+        "action": "action:light"
+      },
+      {
+        "name": "sell",
+        "verdict": "Sell",
+        "reason": "Supported sale meets your trade minimum.",
+        "action": null
+      },
+      {
+        "name": "risk veto",
+        "verdict": "Sell",
+        "reason": "Supported sale meets your trade minimum.",
+        "action": null
+      }
+    ]
+  },
+  "extension": {
+    "artifacts": {
+      "PoE2 Savant.exe": "71ebab65ba1a305ee712528c6649dc3fe0961387bd84bb826f6d354ecf7d8ed6",
+      "app.asar": "16dde093ec5067779c4a215407382e158ce1e24130dbe932798a1d55352d31d9",
+      "storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "client.mjs": "8cdd197c93097d26a89f2e30f3fa86b44e1284f1b35dd4d65cdbee64a4828295",
+      "kit.cjs": "2b9e0e907accde975a36728fe1651da10413806f126bc7c81ea30bb20c4b4738",
+      "node-storage-worker.js": "5775f53a4b5e583a779f45d5e0c611d533a50c7a91668ceee848083e5c3b89c1",
+      "node.exe": "3331e1ffe19874215472217c5e94f5a0c6d8e18c4ac7111d3937aa0ad5e9b4a5"
+    },
+    "cases": [
+      {
+        "name": "baseline",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "league only",
+        "verdict": "Manual Review",
+        "reason": "Pinned route unavailable in this context. Review the session before spending.",
+        "action": null
+      },
+      {
+        "name": "expanded",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "second provider",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "priority",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "compatible rollback",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "retired",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "incompatible rollback",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "failed activation",
+        "verdict": "Manual Review",
+        "reason": "Add a sell-now estimate in Crafting → Item prices.",
+        "action": null
+      },
+      {
+        "name": "partial evidence",
+        "verdict": "Manual Review",
+        "reason": "Missing outcome value",
+        "action": null
+      },
+      {
+        "name": "missing recovery",
+        "verdict": "Manual Review",
+        "reason": "Incomplete recovery evidence",
+        "action": null
+      },
+      {
+        "name": "profitable",
+        "verdict": "Craft",
+        "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+        "action": "action:light"
+      },
+      {
+        "name": "profitable alternate provider",
+        "verdict": "Craft",
+        "reason": "Verified outcomes versus selling · 540% ROI · 0% loss risk",
+        "action": "action:light"
+      },
+      {
+        "name": "sell",
+        "verdict": "Sell",
+        "reason": "Supported sale meets your trade minimum.",
+        "action": null
+      },
+      {
+        "name": "risk veto",
+        "verdict": "Sell",
+        "reason": "Supported sale meets your trade minimum.",
+        "action": null
+      }
+    ]
+  }
+}

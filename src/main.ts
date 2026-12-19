@@ -926,6 +926,9 @@ async function start() {
         const parsed = parseItem(cmd.text, active.acquisition);
         if (parsed.status !== "Item") {
           clearInspection();
+          failure =
+            "Paste a supported English equipment item with its class and rarity.";
+          publish();
           return {
             ok: false,
             code: "unsupported",
