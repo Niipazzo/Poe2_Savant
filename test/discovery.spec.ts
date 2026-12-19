@@ -1,4 +1,8 @@
 import { test, expect, _electron } from "@playwright/test";
+import { z } from "zod";
+import { buildSamples } from "./buildSamples";
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { mkdtemp, cp, rm, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -1126,6 +1130,77 @@ test("Workbench captures confirmed costs, corrections, pending steps and restart
   }
 });
 
+test("reviewed builds change Workbench fit and simulation defaults on restart @e2e", async () => {
+  const home = await mkdtemp(join(tmpdir(), "build-fit-"));
+  try {
+    await fixtureClient(home);
+    const dir = join(home, "PoE2Savant");
+    await mkdir(dir, { recursive: true });
+    const file = (id: string) => join(dir, "knowledge-" + id + ".json");
+    const launch = () =>
+      _electron.launch({
+        args: [home],
+        env: { ...process.env, LOCALAPPDATA: home, TEST_BUILD: "yes" },
+      });
+    await writeFile(file("export-request"), "");
+    const first = await launch();
+    try {
+      await first.firstWindow();
+    } finally {
+      await first.close();
+    }
+    const { build, patch, parent } = z
+      .object({ build: z.string(), patch: z.string(), parent: z.string() })
+      .parse(JSON.parse(await readFile(file("status"), "utf8")));
+    const rows = z
+      .array(z.unknown())
+      .parse(JSON.parse(await readFile(file("export"), "utf8")));
+    const examples = buildSamples();
+    const archetype = examples.find((r) => r.kind === "archetype")!;
+    archetype.slots[0]!.preferences[1] = {
+      all: [{ group: "ColdResistance", minimum: 10 }],
+      weight: 4,
+    };
+    const body = JSON.stringify([...rows, ...examples]);
+    const digest = (s: string) => createHash("sha256").update(s).digest("hex");
+    const review = JSON.stringify({
+      build,
+      patch,
+      parent,
+      source: "https://example.org/fixture",
+      checked: "2026-12-19",
+      verified: true,
+      permission: "private-local",
+      remove: [],
+      replacement: digest(body),
+    });
+    await writeFile(file("replacement"), body);
+    await writeFile(file("review"), review);
+    await writeFile(file("approval"), digest(review));
+    const app = await launch();
+    try {
+      const view = await app.firstWindow();
+      const next = app.waitForEvent("window");
+      await view.getByRole("button", { name: "Workbench" }).click();
+      const panel = await next;
+      await panel.getByText("Paste equipment", { exact: true }).click();
+      await panel.getByLabel("Paste item text").fill(route.pair);
+      await panel.getByRole("button", { name: "Inspect pasted item" }).click();
+      await panel.getByText(/Build fit .*2 eligible/).click();
+      await expect(panel.getByText("Echo runner")).toBeVisible();
+      await panel
+        .getByRole("button", { name: "Simulation", exact: true })
+        .click();
+      await expect(panel.getByLabel("Target modifier")).toHaveValue(
+        "ColdResistance",
+      );
+    } finally {
+      await app.close();
+    }
+  } finally {
+    await rm(home, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
 async function fixtureClient(root: string) {
   await cp("assets", join(root, "assets"), { recursive: true });
   await cp("dist", join(root, "dist"), { recursive: true });
