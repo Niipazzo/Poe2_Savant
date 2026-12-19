@@ -60,9 +60,26 @@ export function studioHost(
       }
     },
   );
+  function recover() {
+    if (!alive()) return;
+    const b = win!.getBounds(),
+      a = screen.getDisplayMatching(b).workArea;
+    const width = Math.min(b.width, a.width),
+      height = Math.min(b.height, a.height);
+    win!.setMinimumSize(Math.min(680, a.width), Math.min(520, a.height));
+    win!.setBounds({
+      width,
+      height,
+      x: Math.max(a.x, Math.min(b.x, a.x + a.width - width)),
+      y: Math.max(a.y, Math.min(b.y, a.y + a.height - height)),
+    });
+  }
+  screen.on("display-removed", recover);
+  screen.on("display-metrics-changed", recover);
   function open() {
     if (alive()) {
       if (win!.isMinimized()) win!.restore();
+      recover();
       win!.show();
       win!.focus();
       return;
@@ -99,6 +116,8 @@ export function studioHost(
     });
   }
   app.once("will-quit", () => {
+    screen.off("display-removed", recover);
+    screen.off("display-metrics-changed", recover);
     ipcMain.removeHandler("studio:request");
   });
   return { open, publish };

@@ -817,7 +817,9 @@ async function start() {
   );
   screen.on("display-metrics-changed", arrange);
   screen.on("display-removed", arrange);
-  app.on("second-instance", show);
+  app.on("second-instance", (_event, args) =>
+    args.includes("--studio") ? studio.open() : show(),
+  );
 
   const journal = tracker((rows) => evidence.observe(rows));
   ipcMain.handle("inspection:distinct", (event, id: unknown) => {
@@ -1245,9 +1247,15 @@ async function start() {
   const tray = new Tray(icon);
   tray.setToolTip("PoE2 Savant");
   tray.setContextMenu(
-    Menu.buildFromTemplate(
-      trayMenu({ show, hide, settings: openSettings, quit: () => app.quit() }),
-    ),
+    Menu.buildFromTemplate([
+      { label: "Open Savant", click: studio.open },
+      ...trayMenu({
+        show,
+        hide,
+        settings: openSettings,
+        quit: () => app.quit(),
+      }),
+    ]),
   );
   tray.on("click", toggle);
   app.on("will-quit", () => tray.destroy());

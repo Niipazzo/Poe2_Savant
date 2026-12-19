@@ -873,6 +873,7 @@ function Overlay({ prefs }: { prefs: Preferences }) {
         </div>
       )}
       <footer>
+        <button onClick={() => api.openStudio()}>Open Savant</button>
         <span>
           <i />{" "}
           {result?.status === "Item"

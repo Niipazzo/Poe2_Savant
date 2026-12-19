@@ -189,3 +189,66 @@ summary {
 .between {
   justify-content: space-between;
 }
+
+.shell {
+  display: grid;
+  grid-template-columns: clamp(155px, 19vw, 215px) minmax(0, 1fr);
+  min-height: 100vh;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  background: #151b1d;
+  border-right: 1px solid var(--line);
+  padding: 24px 12px;
+  gap: 6px;
+}
+nav button {
+  background: transparent;
+  justify-content: flex-start;
+  border-color: transparent;
+  text-transform: capitalize;
+  color: var(--quiet);
+  padding: 10px;
+}
+nav [aria-current] {
+  background: #302c24;
+  color: var(--gold);
+  border-color: #554933;
+}
+.brand {
+  font: 26px Georgia;
+  color: var(--gold);
+  padding: 0 6px 26px;
+}
+nav h3 {
+  margin: 24px 10px 6px;
+  color: var(--quiet);
+}
+main.stack {
+  padding: clamp(18px, 3vw, 42px);
+  width: min(100%, 1150px);
+  margin: 0 auto;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  margin-bottom: 8px;
+}
+@media (max-width: 620px) {
+  .shell {
+    display: block;
+  }
+  nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 6px;
+  }
+  .brand,
+  nav h3 {
+    display: none;
+  }
+  nav button {
+    padding: 6px;
+  }
+}
