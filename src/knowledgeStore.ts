@@ -446,7 +446,16 @@ if(!belongs(row)||row.parent!==status.parent)return null
 const digest=hash(body)
 const kind=row.rollback?"rollback":row.replacement?"replacement":row.delta?"delta":"exclusions"
 if((kind==="replacement"||kind==="delta")&&hash(readFileSync(file(kind),"utf8"))!==row[kind])return null
-return {digest,kind,source:new URL(row.source).origin,checked:row.checked,removed:row.remove.map(x=>x.id),target:row.rollback??row.replacement??row.delta??"",approved:existsSync(file("approval"))&&readFileSync(file("approval"),"utf8").trim()===digest}
+const changes: string[]=[]
+if(kind==="replacement"||kind==="delta"){
+const contents=readFileSync(file(kind),"utf8")
+if(hash(contents)!==row[kind])return null
+for(const x of facts.parse(JSON.parse(contents))){
+if(x.kind==="build")changes.push(x.id+" · "+x.name+" · "+x.viability.state+(x.viability.state==="nerfed"?" × "+x.viability.factor:""))
+else changes.push(x.kind+" · "+x.id)
+}
+}
+return {changes,digest,kind,source:new URL(row.source).origin,checked:row.checked,removed:row.remove.map(x=>x.id),target:row.rollback??row.replacement??row.delta??"",approved:existsSync(file("approval"))&&readFileSync(file("approval"),"utf8").trim()===digest}
 }catch{return null}
 }
 export function approveReview(home:string,digest:string){

@@ -228,6 +228,7 @@ export type Receipt = {
 };
 export type ClientState = {
   review: null | {
+    changes: string[];
     digest: string;
     kind: string;
     source: string;
