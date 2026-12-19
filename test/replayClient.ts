@@ -1,4 +1,5 @@
 import "../src/startupRelease";
+import { replaySimulation } from "./replaySimulation";
 import { join, resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { detectGame } from "../src/gameVersion";
@@ -57,10 +58,12 @@ try {
   process.stdout.write(
     JSON.stringify({
       latest: result.candidate,
+      simulation: replaySimulation(result.view, result.rates.reliable),
       advice: result.advice,
       rollView: result.view,
       recipes: active.recipes,
       costs: result.rates.reliable,
+      conversions: result.rates.conversions,
       session,
       valuation: report.valuation,
       ranked: compareRoutes(result)?.options.map((o) => o.key),

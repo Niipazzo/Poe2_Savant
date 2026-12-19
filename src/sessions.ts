@@ -539,6 +539,8 @@ export function validSession(s: unknown): s is Session {
     validCost(a.policy?.investment);
   return (
     v.version === 1 &&
+    (v.target == null ||
+      (!!reason(v.target.group) && !!reason(v.target.label))) &&
     (v.routePin == null ||
       (typeof v.routePin === "string" &&
         !!v.routePin &&

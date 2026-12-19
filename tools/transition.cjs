@@ -31,7 +31,7 @@ buildSync({
 buildSync({
   stdin: {
     contents:
-      'export {baseline,installRelease} from "./src/release";export {route} from "./test/item-samples";export {buildSamples} from "./test/buildSamples";export {rankNext} from "./src/nextCraft";',
+      'export {replaySimulation} from "./test/replaySimulation";export {baseline,installRelease} from "./src/release";export {route} from "./test/item-samples";export {buildSamples} from "./test/buildSamples";export {rankNext} from "./src/nextCraft";',
     resolveDir: process.cwd(),
   },
   platform: "node",
@@ -39,7 +39,7 @@ buildSync({
   format: "cjs",
   outfile: kit,
 });
-const { baseline, route, buildSamples, rankNext } = require(kit);
+const { baseline, route, buildSamples } = require(kit);
 const identities = () =>
   Object.fromEntries(
     [
@@ -47,8 +47,15 @@ const identities = () =>
       join(resources, "app.asar"),
       join(resources, "app.asar.unpacked/dist/storage-worker.js"),
       probe,
+      kit,
+      resolve("dist/storage-worker.js"),
       process.execPath,
-    ].map((file) => [path.basename(file), digest(fs.readFileSync(file))]),
+    ].map((file) => [
+      file === resolve("dist/storage-worker.js")
+        ? "node-storage-worker.js"
+        : path.basename(file),
+      digest(fs.readFileSync(file)),
+    ]),
   );
 const before = identities();
 const write = (name, body) => fs.writeFileSync(join(home, name), body);
@@ -65,7 +72,7 @@ const source = {
   checked: "2026-12-17",
 };
 function select(sequence) {
-  const build = String(27491293 + sequence),
+  const build = String(27491293 + Math.max(1, sequence - 1)),
     league = "Replay " + sequence;
   const body = JSON.stringify({
     ...baseline.game,
@@ -262,6 +269,7 @@ function projection(state, rankNext) {
   return {
     firstRecipe: ranked.length ? JSON.parse(ranked[0])[0] : null,
     scope: state.latest.context.key,
+    simulation: state.simulation,
     options: state.advice?.rows.map((r) => [r.actionId ?? r.name, r.cost]),
     ranked,
     targets: state.rollView.goals.targets,
@@ -272,6 +280,11 @@ function projection(state, rankNext) {
     unit: info.currencyId,
     strategy: state.latest.guide.strategy?.id ?? null,
     fit: state.rollView.fit.matches.length,
+    conversion: Object.entries(state.conversions)
+      .filter(([id]) => ["dust", "Dawn Dust"].includes(id))
+      .map(([id, q]) => [id, q.route, q.amount, q.trusted]),
+    savedTarget: state.session?.target?.group ?? null,
+    savedRoute: !!state.session?.routePin,
     spent: state.session?.events[0]?.cost ?? null,
   };
 }
@@ -283,7 +296,9 @@ async function compare(name, item, account, expected, setup) {
     client.installRelease(
       await api.panel.evaluate(() => window.savant.release),
     );
-    return projection(await api.scan(item), client.rankNext);
+    const state = await api.scan(item);
+    state.simulation = client.replaySimulation(state.rollView, state.costs);
+    return projection(state, client.rankNext);
   });
   const head = JSON.parse(
     execFileSync(process.execPath, [probe], {
@@ -302,6 +317,19 @@ async function compare(name, item, account, expected, setup) {
       value,
       name + " " + key + " " + JSON.stringify(actual[key]),
     );
+  if (expected.cost === 4) {
+    assert.equal(actual.simulation.cost, 4);
+    assert.ok(
+      actual.simulation.branches.length > 0 &&
+        actual.simulation.branches.every(
+          ([result, mass, , rarity]) =>
+            result === "Hit" && mass === null && rarity === "Rare",
+        ),
+    );
+  } else {
+    assert.equal(actual.simulation, null);
+    assert.ok(!actual.options.some(([id]) => id === "action:dawn"));
+  }
   const status = read("status");
   matrix.push({
     name,
@@ -345,6 +373,19 @@ async function run() {
       explicit: true,
     });
     await wait((s) => s.session?.events.length === 1 && s.latest);
+    const snap = await scan(route.fast);
+    delete require.cache[kit];
+    const client = require(kit);
+    client.installRelease(await panel.evaluate(() => window.savant.release));
+    const pin = client.rankNext(snap.rollView, snap.advice, snap.next)
+      .options[0].key;
+    await change({ op: "route", pin });
+    await wait((s) => s.session?.routePin);
+    await change({
+      op: "target",
+      target: { group: "IncreasedLife", label: "Life" },
+    });
+    await wait((s) => s.session?.target);
     await market({ op: "pin" });
     await market({
       op: "save",
@@ -354,6 +395,13 @@ async function run() {
   const stored = join(home, "evidence", first.revision, "knowledge.sqlite");
   assert.ok(fs.existsSync(stored));
   select(2);
+  await compare("league only", route.pair, "", {
+    ...manual,
+    fit: 0,
+    spent: 7,
+    firstRecipe: "S-BOOTS-LIFE",
+  });
+  select(3);
   await desktop(async () => {});
   const seed = read("status"),
     rows = records(seed);
@@ -396,8 +444,11 @@ async function run() {
   observations(next);
   const expected = {
     ...manual,
+    conversion: [["Dawn Dust", ["dust", "moon"], 2, true]],
     firstRecipe: "mantle",
     unit: "moon",
+    savedTarget: "IncreasedLife",
+    savedRoute: true,
     strategy: "strategy:one",
     cost: 4,
     spent: 7,
@@ -410,6 +461,21 @@ async function run() {
   observations(next, true);
   await compare("second provider", text, "moon", expected);
   assert.deepEqual(matrix.at(-2).actual, matrix.at(-1).actual);
+  const altered = structuredClone(rows);
+  altered.find((r) => r.id === "strategy:one").priority = 10;
+  install(next, altered);
+  await desktop(async () => {});
+  const revised = read("status");
+  assert.equal(revised.status, "Activated");
+  observations(revised, true);
+  await compare("priority", text, "moon", {
+    ...expected,
+    strategy: "strategy:two",
+  });
+  observations(next, true);
+  review(revised, { rollback: next.snapshot });
+  await compare("compatible rollback", text, "moon", expected);
+  assert.equal(read("status").status, "Rolled back");
   const tier = rows.find((r) => r.tier?.group === "IncreasedLife");
   tier.tier.weight = { kind: "confirmed", value: 0 };
   rows.find((r) => r.kind === "interaction").valid = false;

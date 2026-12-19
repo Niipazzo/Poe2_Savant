@@ -167,6 +167,8 @@ export function priceInspection(
   const sameBase =
     saved &&
     !saved.closed &&
+    saved.initial.source === request.source &&
+    saved.initial.item.level === inspection.scan.level &&
     saved.initial.item.category === inspection.scan.category &&
     saved.initial.item.base === inspection.scan.base;
   const personal = sameBase ? saved.target : null;
@@ -351,6 +353,15 @@ export function priceInspection(
     request.outcomes ?? [],
     request.policies,
   );
+  const sell =
+    data.items.find((r) => r.type === "As-is") ??
+    (!valuation.reason ? data.items.find((r) => r.type === "Sale") : undefined);
+  const checked = data.items.find((r) => r.type === "Checked");
+  const conflict =
+    sell &&
+    checked &&
+    checked.at >= sell.at &&
+    (checked.converted === null || checked.converted !== sell.converted);
   if (
     !context.error &&
     !wrongMarket &&
@@ -372,9 +383,13 @@ export function priceInspection(
                 "Review the active session and pinned route before spending.",
             }
           : decision;
-    } else if (valuation.reason === "Conflicting sale evidence")
-      value.decision = decision;
-    else if (!valuation.reason && valuation.source === "Sale")
+    } else if (
+      valuation.reason === "Conflicting sale evidence" ||
+      valuation.reason === "Unreliable sale conversion"
+    ) {
+      if (value.decision.verdict !== "Manual Review" || !conflict)
+        value.decision = decision;
+    } else if (!valuation.reason && valuation.source === "Sale")
       value.decision = decision;
     if (
       valuation.source === "Sale" &&
@@ -456,15 +471,6 @@ export function priceInspection(
       pinnedMatches: request.pinnedMatches,
     });
   const budget = tracking && session ? balance(session) : null;
-  const sell =
-    data.items.find((r) => r.type === "As-is") ??
-    (!valuation.reason ? data.items.find((r) => r.type === "Sale") : undefined);
-  const checked = data.items.find((r) => r.type === "Checked");
-  const conflict =
-    sell &&
-    checked &&
-    checked.at >= sell.at &&
-    (checked.converted === null || checked.converted !== sell.converted);
   const comparison = data.compatible ? request.comparison : undefined;
   const chaos =
     !data.ledger && sell?.currency === "Chaos"
@@ -517,14 +523,15 @@ export function priceInspection(
       pending: !!session?.pending,
       budget,
     });
-  if (tracking && session?.pending)
+  if (blockedRoute || (tracking && session?.pending))
     candidate = { ...candidate, decision: value.decision };
   if (
     missingLimits ||
     context.error ||
     wrongMarket ||
     request.outcomes?.length ||
-    valuation.reason === "Conflicting sale evidence"
+    valuation.reason === "Conflicting sale evidence" ||
+    valuation.reason === "Unreliable sale conversion"
   )
     delete value.next;
   const expiry = Math.min(

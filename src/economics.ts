@@ -21,9 +21,14 @@ export type OutcomeEvidence = {
   values: Record<string, Money>;
 };
 export function equipmentValue(data: MarketEvidence, now: number) {
-  const rows = data.items.filter(
+  const current = data.items
+    .filter((r) => fresh(r.at, now))
+    .sort((a, b) => b.at - a.at);
+  const rows = current.filter(
     (r) =>
-      fresh(r.at, now) &&
+      r.converted !== null &&
+      Number.isFinite(r.converted) &&
+      r.converted >= 0 &&
       (!r.conversion ||
         (r.conversion.trusted &&
           (r.conversion.route.length === 1 || fresh(r.conversion.at, now)))),
@@ -35,20 +40,27 @@ export function equipmentValue(data: MarketEvidence, now: number) {
   const amount = source?.converted;
   const reason = !data.compatible
     ? "Item scope mismatch"
-    : !source || amount == null || !Number.isFinite(amount) || amount < 0
-      ? "Missing current sale evidence"
-      : (check && check.at >= source.at && check.converted !== amount) ||
-          (sale &&
-            rows.some(
-              (r) =>
-                (r.type === "Sale" || r.type === "As-is") &&
-                r.converted !== amount,
-            ))
-        ? "Conflicting sale evidence"
-        : !sale &&
-            (!check || check.at < source.at || check.converted !== amount)
-          ? "Unconfirmed player estimate"
-          : "";
+    : current.some(
+          (r) =>
+            ["Sale", "As-is", "Checked"].includes(r.type) &&
+            !rows.includes(r) &&
+            (!source || r.at >= source.at),
+        )
+      ? "Unreliable sale conversion"
+      : !source || amount == null || !Number.isFinite(amount) || amount < 0
+        ? "Missing current sale evidence"
+        : (check && check.at >= source.at && check.converted !== amount) ||
+            (sale &&
+              rows.some(
+                (r) =>
+                  (r.type === "Sale" || r.type === "As-is") &&
+                  r.converted !== amount,
+              ))
+          ? "Conflicting sale evidence"
+          : !sale &&
+              (!check || check.at < source.at || check.converted !== amount)
+            ? "Unconfirmed player estimate"
+            : "";
   return {
     amount: amount ?? null,
     currencyId: data.ledger?.account ?? data.scope.unit,

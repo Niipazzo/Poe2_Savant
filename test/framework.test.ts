@@ -101,6 +101,20 @@ it("blocks an unapproved game build and preserves session costs across rulesets"
     market: { ...request.market, costs: { "Regal Orb": 200 } },
   });
   expect(refresh.session).toBe(session);
+  if (!session) throw Error("session");
+  const pinned = { ...session, routePin: "old" };
+  const blocked = priceInspection(later, { ...request, session: pinned });
+  expect(blocked.candidate.decision).toEqual(blocked.value.decision);
+  expect(blocked.candidate.decision.reason).toContain(
+    "Pinned route unavailable",
+  );
+  expect(
+    priceInspection(later, {
+      ...request,
+      session: pinned,
+      source: request.source === "game" ? "paste" : "game",
+    }).value.next?.routePin,
+  ).toBeFalsy();
   expect(() =>
     sessionCommand({ op: "route", pin: "old" }, env.active, session, refresh),
   ).toThrow("Different item");
@@ -288,6 +302,24 @@ it("prices without a strategy and compares two verified paths against sale inclu
     profit: 50,
   });
   expect(priced.value.decision.verdict).toBe("Craft");
+  const invalid = priceInspection(inspection, {
+    ...request,
+    now: 101,
+    outcomes,
+    market: {
+      ...market,
+      items: [
+        ...market.items,
+        {
+          ...market.items[1]!,
+          at: 101,
+          conversion: fx.quote(1, "unknown", "ex", 101),
+        },
+      ],
+    },
+  });
+  expect(invalid.candidate.decision.verdict).toBe("Manual Review");
+  expect(invalid.valuation.reason).toBe("Unreliable sale conversion");
   outcomes[0]!.values = {};
   expect(
     priceInspection(inspection, { ...request, market, outcomes }).value.decision
