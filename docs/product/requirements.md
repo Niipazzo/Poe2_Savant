@@ -2,7 +2,11 @@
 
 ## Milestones
 
-### Application v1 — Current priority
+### Application v2 — Current priority
+
+[Thirteen phases](../application-v2.md) establish public framework workflows before expanding Studio. Apply [ADR 0011](../adr/0011-application-v2.md) and [phase checks](../quality.md#application-v2). Keep existing product IDs and milestone acceptance criteria.
+
+### Application v1 — Retired desktop baseline
 
 [Ten phases](../application-v1.md) establish the replacement Windows client. Apply [ADR 0010](../adr/0010-application-v1.md) and the [parity checks](../quality.md#application-v1). Preserve product IDs and M1–M5 acceptance criteria.
 

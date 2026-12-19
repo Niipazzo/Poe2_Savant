@@ -1,5 +1,7 @@
 # Savant session handoff
 
+Current priority is [Application v2](application-v2.md) on application-v2 from 05c0272. Start with #132. Verify the public framework independently through #138 before expanding Studio. Follow [ADR 0011](adr/0011-application-v2.md).
+
 Application v1 work through #131 lives on application-v1. See [transition evidence](application-v1-transition.md) before changing the workspace. The legacy desktop was removed after #131 by explicit request. Build missing workflows directly on the public workspace API. Preserve the separate #62 worktree and framework-v4 reference.
 
 Start by checking the current branch, worktrees, open PRs and their linked issues. An open issue can already have merged code. Use Git history and tests to verify shipped behavior. This is a dated handoff, not a live status board.
