@@ -14,8 +14,102 @@ import {
   saveEvaluation,
   type PricingRequest,
 } from "../src/framework";
-import { route } from "./item-samples";
+import { sandals, spanBoots, trail, route } from "./item-samples";
 
+// Player copy, independent from the earlier Trail. CoW confirmed by the player. Exact build unspecified.
+it("counts fractured suffixes, excludes the rune and withholds unsupported advice", async () => {
+  const text = `Item Class: Boots
+Rarity: Rare
+Empyrean Trail
+Bound Sandals
+--------
+Quality: +20% (augmented)
+Energy Shield: 222 (augmented)
+--------
+Requires: Level 65, 86 Int
+--------
+Sockets: S
+--------
+Item Level: 81
+--------
++18% to Fire Resistance (rune)
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 2) — Speed }
+30% increased Movement Speed
+{ Prefix Modifier "Dauntless" (Tier: 3) — Energy Shield }
+68(68-79)% increased Energy Shield
+{ Prefix Modifier "Pulsing" (Tier: 2) — Energy Shield }
++42(42-47) to maximum Energy Shield
+{ Fractured Suffix Modifier "of Convalescence" (Tier: 2) — Life }
+15.2(13.1-18) Life Regeneration per second
+{ Fractured Suffix Modifier "of the Sage" (Tier: 3) — Attribute }
++27(25-27) to Intelligence
+{ Desecrated Suffix Modifier "of Archaeology" (Tier: 1) }
+17(15-18)% increased Rarity of Items found
+--------
+Fractured Item`;
+  const { inspectionCard } = await import("../packages/framework");
+  const card = inspectionCard(
+    priceInspection(
+      inspect(env.active, text + "\nLeague: Conquerors of Wraeclast"),
+      request,
+    ),
+  );
+  expect(card.verdict).toBe("Manual Review");
+  expect(card.catalogue).toMatchObject({
+    base: "Bound Sandals",
+    open: { Prefix: 0, Suffix: 0 },
+    eligible: null,
+  });
+  expect(card.catalogue.lines.map((l) => [l.side, l.tier])).toEqual([
+    ["Rune", null],
+    ["Prefix", 2],
+    ["Prefix", 3],
+    ["Prefix", 2],
+    ["Suffix", 2],
+    ["Suffix", 3],
+    ["Suffix", 1],
+  ]);
+  expect(card.catalogue.lines[4]).toMatchObject({
+    group: "LifeRegeneration",
+    values: [15.2],
+    ranges: ["13.1–18"],
+  });
+  expect(
+    card.catalogue.lines.filter((l) => !l.group && l.side !== "Rune"),
+  ).toHaveLength(4);
+});
+it("separates copied boots rolls, catalogue bounds and gaps in pool coverage", async () => {
+  const { inspectionCard } = await import("../packages/framework");
+  const reviewed = { ...env.active, pool: reference };
+  const read = (text: string) =>
+    inspectionCard(priceInspection(inspect(reviewed, text), request)).catalogue;
+  expect(read(sandals)).toMatchObject({
+    open: { Prefix: 0, Suffix: 0 },
+    lines: [
+      { tier: 3, group: "MovementVelocity", state: "Verified" },
+      { tier: 2, values: [13.9], ranges: ["13.1–18"] },
+    ],
+  });
+  const span = read(spanBoots);
+  expect(span.open).toEqual({ Prefix: 1, Suffix: 1 });
+  expect(span.lines.map((l) => l.group)).toEqual([
+    "IncreasedMana",
+    "MovementVelocity",
+    "ColdResistance",
+    "ReducedChillDuration",
+  ]);
+  expect(span.lines[0]).toMatchObject({
+    tier: 1,
+    values: [108],
+    ranges: ["105–124"],
+    state: "Pending",
+  });
+  expect(read(trail).eligible).toBeNull();
+  expect(
+    read(spanBoots.replace("108(105-124)", "125(105-124)")).lines[0]?.state,
+  ).toBe("Conflict");
+});
 const rows = seed(catalogue, reference, names);
 const env = {
   active: resolveKnowledge(rows, new Set(), reference, "first"),

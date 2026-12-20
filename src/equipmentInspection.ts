@@ -48,8 +48,17 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     scope,
     scope.error ? [] : pools,
   );
-  const modifierConflict = evidenceReport.checks.some(
-    (c) => c.state === "Conflict",
+  const modifierConflict =
+    summary.lines.some((l) => l.conflict || l.ambiguous) ||
+    evidenceReport.checks.some(
+      (c) => c.state === "Conflict" || c.reason === "Ambiguous definition",
+    );
+  const missingEvidence = evidenceReport.checks.some(
+    (c) =>
+      c.state === "Pending" &&
+      result.mods.some(
+        (m, i) => m.instance === c.instance && !summary.lines[i]?.group,
+      ),
   );
   const preview = !!scope.error;
   const pool = resolvePool(
@@ -142,6 +151,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     scope: env.scope,
     game: env.game,
     modifierConflict,
+    missingEvidence,
     explanation,
     active,
   };

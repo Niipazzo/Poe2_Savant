@@ -30,7 +30,7 @@ import {
 import { z } from "zod";
 import type { catalogue } from "./definitions";
 import { release } from "./gameContext";
-import type { Pool } from "./pools";
+import { allowed, type Pool } from "./pools";
 
 const text = z.string().trim().min(1).max(1024);
 const strings = z.array(text);
@@ -69,8 +69,31 @@ const tier = z.strictObject({
   rules: z.array(z.tuple([text, z.boolean()])).min(1),
   lines: strings.min(1),
   bounds: ranges,
+  provenance: z
+    .strictObject({
+      source: z.url({ protocol: /^https$/ }),
+      revision: z.int().positive(),
+      permission: z.literal("private-local"),
+      checked: z.iso.date(),
+      scope: z.strictObject({
+        league: text,
+        patch: text,
+        build: text,
+        version: text,
+      }),
+    })
+    .optional(),
   weight: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("unknown") }),
+    z
+      .strictObject({
+        kind: z.literal("estimated"),
+        value: z.number().nonnegative(),
+        samples: z.int().positive(),
+        method: text,
+        interval: z.tuple([z.number().nonnegative(), z.number().nonnegative()]),
+      })
+      .refine((w) => w.interval[0] <= w.value && w.value <= w.interval[1]),
     z.strictObject({
       kind: z.literal("confirmed"),
       value: z.number().nonnegative(),
@@ -602,6 +625,65 @@ export function impactedFacts(rows: Entity[], changed: Set<string>) {
     (x) => x.id,
   );
 }
+function validateSourcedTier(
+  row: Extract<Entity, { kind: "modifier" }>,
+  rows: Entity[],
+  index: Map<string, Entity>,
+) {
+  const { tier } = row;
+  const linked = row.requires
+    .map((id) => index.get(id))
+    .filter((d) => d?.kind === "modifier" && d.definition);
+  const parent = linked.length === 1 ? linked[0] : undefined;
+  const definition =
+    row.definition ??
+    (parent?.kind === "modifier" && !parent.tier
+      ? parent.definition
+      : undefined);
+  if (!tier) throw Error("Missing tier");
+  if (
+    rows.some(
+      (other) =>
+        other.id !== row.id &&
+        other.kind === "modifier" &&
+        other.tier?.group === tier.group &&
+        other.tier.name === tier.name,
+    )
+  )
+    throw Error("Duplicate sourced tier");
+  if (
+    !definition ||
+    definition.name !== tier.name ||
+    definition.level !== tier.level ||
+    definition.group !== tier.group ||
+    definition.side !== tier.side ||
+    JSON.stringify([...definition.tags].sort()) !==
+      JSON.stringify([...tier.tags].sort()) ||
+    rows.some(
+      (c) =>
+        c.kind === "base" &&
+        allowed(tier, new Set(c.tags)) &&
+        !definition.classes.includes(c.category),
+    ) ||
+    !definition.classes.every((name) =>
+      rows.some(
+        (c) =>
+          c.kind === "class" && c.name === name && row.requires.includes(c.id),
+      ),
+    )
+  )
+    throw Error("Inconsistent tier definition or class dependency");
+  let i = 0;
+  const lines = definition.pattern.replace(/#/g, () => {
+    const [lo, hi] = definition.ranges[i++]!;
+    return lo === hi ? String(lo) : "(" + lo + "-" + hi + ")";
+  });
+  if (
+    lines !== tier.lines.join("|") ||
+    JSON.stringify(definition.ranges) !== JSON.stringify(tier.bounds)
+  )
+    throw Error("Inconsistent tier bounds or lines");
+}
 export function resolveKnowledge(
   rows: Entity[],
   removed: ReadonlySet<string>,
@@ -745,6 +827,17 @@ export function resolveKnowledge(
         const prior = acquisition.modifiers.get(token);
         if (prior && prior !== key) throw Error("Ambiguous modifier label");
         acquisition.modifiers.set(token, key);
+      }
+      if (t?.provenance) {
+        validateSourcedTier(row, rows, byId);
+        const s = t.provenance.scope;
+        if (
+          s.build !== game.build ||
+          s.version !== game.version ||
+          s.league !== game.league ||
+          s.patch !== game.patch
+        )
+          throw Error("Stale tier evidence " + t.id);
       }
       if (t) claim("tier:" + t.id);
       if (d) claim("mod:" + d.group + ":" + d.name);

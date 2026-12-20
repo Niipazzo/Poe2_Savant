@@ -24,7 +24,7 @@ function match(lines: Mod[], definitions: Definition[]) {
       (name ||
         d.ranges.every(([lo, hi], i) => values[i]! >= lo && values[i]! <= hi)),
   );
-  return matches.length === 1 ? matches[0] : undefined;
+  return matches;
 }
 export function analyse(item: Item, book: typeof catalogue) {
   const base = book.bases.find(
@@ -49,6 +49,7 @@ export function analyse(item: Item, book: typeof catalogue) {
   let certain = !!base && !item.restrictions.includes("Unidentified");
   let complete = true;
   const occupied = new Set<string>();
+  const ambiguous = new Set<number>();
   const details = new Map<
     number,
     { definition: Definition | undefined; conflict: boolean }
@@ -56,7 +57,9 @@ export function analyse(item: Item, book: typeof catalogue) {
   for (const [id, lines] of instances) {
     const first = lines[0]!;
     if (["Implicit", "Enchant", "Rune"].includes(first.type ?? "")) continue;
-    const definition = match(lines, definitions);
+    const matches = match(lines, definitions);
+    if (matches.length > 1) ambiguous.add(id);
+    const definition = matches.length === 1 ? matches[0] : undefined;
     const side = first.type ?? definition?.side;
     if (side === "Prefix" || side === "Suffix") {
       if (
@@ -115,6 +118,7 @@ export function analyse(item: Item, book: typeof catalogue) {
     const detail = details.get(m.instance);
     const d = detail?.definition;
     return {
+      ambiguous: ambiguous.has(m.instance),
       group: d?.group ?? null,
       tags: d?.tags ?? null,
       side: d?.side ?? null,

@@ -192,6 +192,7 @@ export function priceInspection(
     guidance: currentGuide,
     context,
     modifierConflict,
+    missingEvidence,
     explanation: scanDetails,
   } = inspection;
   const { now, profiles, source, scanId: inspectionId, newScan } = request;
@@ -335,6 +336,7 @@ export function priceInspection(
   if (
     missingLimits ||
     context.error ||
+    missingEvidence ||
     modifierConflict ||
     ["Vendor", "Craft"].includes(value.decision.verdict)
   ) {
@@ -343,13 +345,15 @@ export function priceInspection(
       reason: missingLimits
         ? "Missing trusted accounting rate for risk limits."
         : (context.error ??
-          (modifierConflict
-            ? "Resolve conflicting modifier evidence before acting."
-            : "Crafting outcomes are unverified for this scope.")),
+          (missingEvidence
+            ? "Unresolved explicit modifier. Manual Review."
+            : modifierConflict
+              ? "Resolve conflicting modifier evidence before acting."
+              : "Crafting outcomes are unverified for this scope.")),
     };
   }
   const advice =
-    !context.error && !wrongMarket
+    !context.error && !wrongMarket && !missingEvidence && !modifierConflict
       ? techniques(scan, rollView, {
           costs: prices,
           quotes: data.ledger ? [] : data.quotes,
@@ -408,6 +412,7 @@ export function priceInspection(
     !context.error &&
     !wrongMarket &&
     !missingLimits &&
+    !missingEvidence &&
     !modifierConflict &&
     !currentGuide.unresolved
   ) {
@@ -546,16 +551,18 @@ export function priceInspection(
     block:
       blockedRoute ||
       rollView.goals.reason ||
-      (modifierConflict
-        ? "Conflicting modifier evidence."
-        : tracking && session?.pending
-          ? "Reconcile the pending session change first."
-          : conflict
-            ? "Recheck conflicting sale estimates."
-            : value.decision.verdict === "Sell" ||
-                value.decision.verdict === "Vendor"
-              ? "Stop · " + value.decision.verdict
-              : ""),
+      (missingEvidence
+        ? "Unresolved explicit modifier."
+        : modifierConflict
+          ? "Conflicting modifier evidence."
+          : tracking && session?.pending
+            ? "Reconcile the pending session change first."
+            : conflict
+              ? "Recheck conflicting sale estimates."
+              : value.decision.verdict === "Sell" ||
+                  value.decision.verdict === "Vendor"
+                ? "Stop · " + value.decision.verdict
+                : ""),
   };
   report +=
     "\n" +
@@ -571,6 +578,8 @@ export function priceInspection(
     missingLimits ||
     context.error ||
     wrongMarket ||
+    missingEvidence ||
+    modifierConflict ||
     outcomes.length ||
     valuation.reason === "Conflicting sale evidence" ||
     valuation.reason === "Unreliable sale conversion"
@@ -681,6 +690,7 @@ export function priceInspection(
     budget,
     display: display.rates,
     matches,
+    inspected: inspection.item,
     view: rollView,
   };
 }

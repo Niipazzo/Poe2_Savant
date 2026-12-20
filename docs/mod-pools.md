@@ -1,5 +1,11 @@
 # Local modifier pools and weights
 
+## Staging new modifiers
+
+In the offline patch envelope set `create: true` only for a new modifier ID. Supply a complete tier and its definition, or link a definition-only modifier through `changes.requires`. Include each class ID there. Existing tag records must cover the definition, eligibility rules and added tags. Corrections use the same identities and a higher revision. The highest revision within a batch wins. Conflicting revisions, missing dependencies and inconsistent bounds stop review.
+
+The [staging tests](../test/patchEvidence.test.ts) demonstrate both forms. Weight evidence retains the source URL, private-local permission, review date, revision and game scope. Estimates require a method, positive sample count and interval containing the estimate. Only a confirmed zero excludes a tier by weight. Test weights are synthetic. Staging never publishes them. Recheck or retire scoped entries before changing releases.
+
 ## Coverage on 2026-12-17
 
 Savant already stores revisioned base and modifier facts in local SQLite. Revision 2 adds Beryl on boots. Keep the existing observation stream and player prices separate. Copied items reveal possibilities but are selected by players and often rescanned. Counting these as independent random rolls would bias any odds.

@@ -4,7 +4,7 @@ import {
   localPatchSource,
   type PatchRequest,
 } from "../packages/adapters/capabilities";
-import { seed, withClasses } from "../src/knowledge";
+import { facts, resolveKnowledge, seed, withClasses } from "../src/knowledge";
 import { catalogue } from "../src/definitions";
 import { names } from "../src/exchangeCatalogue";
 import { reference } from "../src/pools";
@@ -58,6 +58,152 @@ const input = {
 const run = (data: unknown) =>
   patchSession(localPatchSource(JSON.stringify(data))).refresh(request);
 
+const mana = catalogue.mods.find((m) => m.name === "Chalybeous")!;
+const added = {
+  kind: "modifier",
+  create: true,
+  id: "mod:mana",
+  revision: 1,
+  changes: {
+    requires: ["class:Boots"],
+    definition: mana,
+    tier: {
+      id: "IncreasedMana9",
+      name: mana.name,
+      group: mana.group,
+      side: mana.side,
+      level: 60,
+      tags: mana.tags,
+      adds: [],
+      rules: [["boots", true]],
+      lines: ["+(105-124) to maximum Mana"],
+      bounds: [[105, 124]],
+      weight: { kind: "unknown" },
+    },
+  },
+};
+const stage = (...records: unknown[]) =>
+  patchSession(localPatchSource(JSON.stringify({ ...input, records }))).refresh(
+    {
+      ...request,
+      activeExport: JSON.stringify(
+        rows.filter(
+          (r) => r.kind !== "modifier" || r.definition?.group !== mana.group,
+        ),
+      ),
+    },
+  );
+it("stages a missing boots group and retains the corrected estimate and provenance", async () => {
+  const correction = {
+    ...added,
+    revision: 2,
+    changes: {
+      ...added.changes,
+      tier: {
+        ...added.changes.tier,
+        weight: {
+          kind: "estimated",
+          value: 2,
+          samples: 10,
+          interval: [1, 3],
+          method: "fixture",
+        },
+      },
+    },
+  };
+  const result = await stage(correction, added, correction);
+  expect(result).toEqual(await stage(correction));
+  if (result.status !== "review") throw Error(result.reason);
+  expect(result.review.added).toContain(added.id);
+  const staged = facts.parse(JSON.parse(result.body));
+  expect(() =>
+    resolveKnowledge(
+      staged,
+      new Set(),
+      reference,
+      "candidate",
+      undefined,
+      [],
+      "catalogue-v1",
+      { ...release, league: "other" },
+    ),
+  ).toThrow(/Stale tier/);
+  const last = staged.at(-1);
+  expect(last?.kind === "modifier" && last.tier).toMatchObject({
+    weight: correction.changes.tier.weight,
+    provenance: {
+      source,
+      revision: 2,
+      permission: input.permission,
+      checked: input.checked,
+      scope: release,
+    },
+  });
+  expect((await run({ ...input, records: [added] })).status).toBe(
+    "quarantined",
+  );
+});
+it("links tiers to existing boots definitions and keeps zero distinct from unknown", async () => {
+  const tier = added.changes.tier;
+  const attach = {
+    ...added,
+    id: "tier:" + tier.id,
+    changes: {
+      requires: ["class:Boots", "mod:IncreasedMana:Chalybeous"],
+      tier,
+    },
+  };
+  const chill = {
+    ...added,
+    id: "tier:ReducedChillDuration4",
+    changes: {
+      requires: ["class:Boots", "mod:ReducedChillDuration:of Dissipation"],
+      tier: {
+        ...tier,
+        id: "ReducedChillDuration4",
+        side: "Suffix",
+        level: 63,
+        name: "of Dissipation",
+        group: "ReducedChillDuration",
+        tags: ["elemental", "cold", "ailment"],
+        bounds: [[51, 55]],
+        lines: ["(51-55)% reduced Chill Duration on you"],
+        weight: { kind: "confirmed", value: 0 },
+      },
+    },
+  };
+  const result = await run({ ...input, records: [chill, attach] });
+  if (result.status !== "review") throw Error(result.reason);
+  expect(result).toEqual(await run({ ...input, records: [attach, chill] }));
+  const active = resolveKnowledge(
+    facts.parse(JSON.parse(result.body)),
+    new Set(),
+    reference,
+    "candidate",
+  );
+  expect(active.pool.mods.slice(-2).map((t) => t.weight)).toEqual([
+    { kind: "unknown" },
+    { kind: "confirmed", value: 0 },
+  ]);
+});
+it("quarantines missing dependencies, inconsistent bounds and reassigned tier IDs", async () => {
+  for (const changes of [
+    { requires: [] },
+    { tier: { ...added.changes.tier, rules: [["missing", true]] } },
+    { tier: { ...added.changes.tier, bounds: [[105, 125]] } },
+    { tier: { ...added.changes.tier, id: "other" } },
+  ]) {
+    expect(
+      (
+        await stage(added, {
+          ...added,
+          revision: 2,
+          changes: { ...added.changes, ...changes },
+        })
+      ).status,
+    ).toBe("quarantined");
+  }
+});
 it("previews league losses even when every record kind is present", async () => {
   const scope = { ...release, league: "Other" };
   const session = patchSession(

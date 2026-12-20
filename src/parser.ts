@@ -88,7 +88,7 @@ export function parseItem(input: string, index?: Acquisition) {
         line,
       )
     ) {
-      restrictions.push(line);
+      if (!restrictions.includes(line)) restrictions.push(line);
       continue;
     }
     if (/^Require(?:s|ments):/.test(line)) requires = true;
@@ -124,6 +124,14 @@ export function parseItem(input: string, index?: Acquisition) {
         line.match(
           /^\{ (Prefix|Suffix|Implicit|Enchant|Rune|Fractured|Scourge)\b/,
         )?.[1] ?? null;
+      const fractured = line.match(
+        /^\{ Fractured (Prefix|Suffix) Modifier\b/,
+      )?.[1];
+      if (fractured) {
+        type = fractured;
+        if (!restrictions.includes("Fractured Item"))
+          restrictions.push("Fractured Item");
+      }
       const desecrated = line.match(
         /^\{ Desecrated (Prefix|Suffix) Modifier\b/,
       )?.[1];

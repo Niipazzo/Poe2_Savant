@@ -47,6 +47,15 @@ export type Tier = {
   lines: string[];
   bounds: [number, number][];
   weight: Weight;
+  provenance?:
+    | {
+        source: string;
+        revision: number;
+        permission: "private-local";
+        checked: string;
+        scope: import("./release").Release;
+      }
+    | undefined;
 };
 export function zeroWeight(t: Tier) {
   return t.weight.kind === "confirmed" && t.weight.value === 0;
@@ -113,7 +122,16 @@ export const reference: Pool = {
 type Scope = { patch: string; league: string };
 export function selectPool(books: Pool[], scope: Scope) {
   if (!scope.patch || !scope.league) return;
-  const same = books.filter((b) => b.patch === scope.patch);
+  const same = books.filter(
+    (b) =>
+      b.patch === scope.patch &&
+      b.mods.every(
+        (t) =>
+          !t.provenance ||
+          (t.provenance.scope.patch === scope.patch &&
+            t.provenance.scope.league === scope.league),
+      ),
+  );
   const specific = same.filter((b) => b.league === scope.league);
   const found = specific.length
     ? specific
@@ -233,7 +251,13 @@ export function resolvePool(
   const stop = (reason: string) => ({ ...empty(reason), ...details });
   if (
     item.restrictions.some((x) =>
-      ["Unidentified", "Mirrored", "Unmodifiable", "Sanctified"].includes(x),
+      [
+        "Unidentified",
+        "Mirrored",
+        "Unmodifiable",
+        "Sanctified",
+        "Fractured Item",
+      ].includes(x),
     )
   )
     return stop("Modification restricted or item unidentified.");

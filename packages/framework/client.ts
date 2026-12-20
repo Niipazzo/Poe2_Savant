@@ -224,6 +224,25 @@ export type InspectionCard = {
   level: number;
   rarity: string;
   modifiers: string[];
+  catalogue: {
+    base: string | null;
+    defence: string | null;
+    open: { Prefix: number; Suffix: number } | null;
+    eligible: string[] | null;
+    blocked: string[];
+    lines: {
+      header: string | null;
+      group: string | null;
+      tags: string[] | null;
+      side: string | null;
+      level: number | null;
+      ranges: string[] | null;
+      values: number[];
+      tier: number | null;
+      state: string;
+      reason: string;
+    }[];
+  };
   verdict: "Sell" | "Vendor" | "Manual Review" | "Craft";
   reason: string;
   valuationReason: string;
@@ -437,10 +456,7 @@ export function sessionInfo(
     : null;
 }
 export function inspectionCard(p: PricedInspection): InspectionCard {
-  const {
-    workflow: w,
-    candidate: { item },
-  } = p;
+  const { workflow: w, inspected: item } = p;
   const display = new PriceDisplay(p.display);
   function amounts(
     first: number | null,
@@ -556,6 +572,37 @@ export function inspectionCard(p: PricedInspection): InspectionCard {
     category: item.category,
     level: item.level,
     rarity: item.rarity,
+    catalogue: {
+      base: item.summary?.base ?? null,
+      defence: item.summary?.defence ?? null,
+      open: item.summary?.open ?? null,
+      eligible: item.pool?.preview ? null : (item.summary?.eligible ?? null),
+      blocked: item.summary?.blocked ?? [],
+      lines: item.mods.map((m, i) => {
+        const line = item.summary?.lines[i];
+        const check = item.checks?.find((c) => c.instance === m.instance);
+        return {
+          header: m.evidence,
+          group: line?.group ?? null,
+          tags: line?.tags ?? null,
+          side: line?.side ?? m.type,
+          level: line?.level ?? null,
+          ranges: line?.ranges ?? null,
+          values: m.values,
+          tier: m.tier,
+          state: line?.conflict
+            ? "Conflict"
+            : line?.ambiguous
+              ? "Ambiguous"
+              : (check?.state ?? "Unknown"),
+          reason: line?.conflict
+            ? "Catalogue conflict"
+            : line?.ambiguous
+              ? "Multiple catalogue matches"
+              : (check?.reason ?? "No explicit tier check"),
+        };
+      }),
+    },
     modifiers: item.mods.map((m) => m.text),
     verdict: w.decision.verdict,
     reason: w.decision.reason,

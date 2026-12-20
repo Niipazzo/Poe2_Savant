@@ -81,9 +81,43 @@ export function Inspect({ state: s, send }: ScreenProps) {
           {r.stop && <p>{r.stop}</p>}
           <details>
             <summary>Modifiers and evidence</summary>
-            {r.modifiers.map((v, i) => (
-              <p key={i}>{v}</p>
-            ))}
+            <p>
+              {r.catalogue.defence ?? "Unknown base"} ·{" "}
+              {r.catalogue.open
+                ? `Open prefixes ${r.catalogue.open.Prefix} · Open suffixes ${r.catalogue.open.Suffix}`
+                : "Unknown capacity"}
+            </p>
+            {r.modifiers.map((v, i) => {
+              const line = r.catalogue.lines[i];
+              return (
+                <p key={i}>
+                  {line?.header && (
+                    <small>
+                      {line.header}
+                      <br />
+                    </small>
+                  )}
+                  {v}
+                  {line && (
+                    <>
+                      <br />
+                      {line.side ?? "Unknown side"} ·{" "}
+                      {line.group ?? "Unknown group"} ·{" "}
+                      {line.tags?.join(", ") || "Unknown tags"}
+                      <br />
+                      {line.tier ? `Copied T${line.tier}` : "Unknown tier"} ·
+                      Catalogue {line.ranges?.join(", ") ?? "unknown"} ·{" "}
+                      {line.state} · {line.reason}
+                    </>
+                  )}
+                </p>
+              );
+            })}
+            <p>
+              Eligible catalogue affixes ·{" "}
+              {r.catalogue.eligible?.join(", ") ?? "Unknown"}
+              {r.catalogue.eligible?.length === 0 && "None"}
+            </p>
             {r.ranges.map((b, i) => (
               <p key={i}>
                 {b.source} · {b.label}

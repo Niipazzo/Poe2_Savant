@@ -8,6 +8,16 @@ Revision `savant:equipment:3:` was checked on 2026-12-17. It covers 89 boot base
 - [Rarity](https://www.poe2wiki.net/wiki/Rarity) describes standard affix limits. Open slots refer to the current rarity. Normal equipment has no explicit affix slots until upgraded. Magic allows one per side and rare allows three per side. Special classes outside this catalogue have unknown capacity.
 - The [reference fixtures](../test/item-samples.ts) have their own notice. The sample maul and ring have ranges that differ from this snapshot. Their copied values remain visible. Neither the patch nor the cause of the discrepancies has been established.
 
+## Boots inspection checks
+
+The [inspection tests](../test/framework.test.ts) separate the copied header, rank and values from catalogue ranges and pool verification. The player identified the fractured Empyrean Trail as Conquerors of Wraeclast (CoW). Its exact build is unknown. This is a regression sample only. Recheck availability in any later league before using it as evidence.
+
+| Sample | Observation | Remaining gaps |
+| --- | --- | --- |
+| Empyrean Trail, Bound Sandals, item level 81 | The rune adds 18% fire resistance and consumes no affix. Three prefixes and three suffixes leave zero slots. Cheetah's T2 and of Convalescence T2 match catalogue shapes and ranges. | Dauntless T3, Pulsing T2, of the Sage T3 and of Archaeology T1 lack definitions. Two suffixes are fractured and one is desecrated. Keep Manual Review. |
+| Blood Span, Cinched Boots | Four catalogue matches and one slot free on each side. | Chalybeous and of Dissipation lack reviewed pool entries. |
+| Studded Sandals | Gazelle's and of Convalescence fill both magic slots. | Copied ranks need independent confirmation wherever the reference lacks rank evidence. |
+
 ## Interpretation
 
 Match both class and base. Match modifiers using stat shape, affix evidence, applicable base and roll bounds. A tier number comes from the inspected item only. Multiple lines under one header occupy one slot. Implicits, enchants and runes do not occupy explicit slots.
