@@ -58,6 +58,28 @@ const input = {
 const run = (data: unknown) =>
   patchSession(localPatchSource(JSON.stringify(data))).refresh(request);
 
+it("previews league losses even when every record kind is present", async () => {
+  const scope = { ...release, league: "Other" };
+  const session = patchSession(
+    localPatchSource(JSON.stringify({ ...input, scope })),
+  );
+  const candidate = await session.refresh({ ...request, scope });
+  session.close();
+  if (candidate.status !== "review") throw Error(candidate.reason);
+  expect(candidate.coverageGaps).toEqual([]);
+  expect(candidate.review.builds).toEqual({
+    before: ["build:echo", "build:plain"],
+    after: [],
+  });
+  for (const id of candidate.review.builds.before) {
+    const impact = candidate.review.impact.find((x) => x.id === id);
+    expect(impact?.status).toBe("disabled");
+    expect(impact?.blockers).toContain("archetype:runner");
+    if (id === "build:echo")
+      expect(impact?.blockers).toContain("interaction:echo");
+  }
+  expect(release.league).not.toBe(scope.league);
+});
 it("prepares a reproducible review without publishing or mutating the source", async () => {
   const candidate = await run(input);
   if (candidate.status !== "review") throw Error(candidate.reason);

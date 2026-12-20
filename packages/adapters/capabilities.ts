@@ -23,16 +23,31 @@ import {
 } from "../../src/actionPrograms";
 
 import { approveRelease } from "../../src/releaseStore";
-import { facts, impactReview } from "../../src/knowledge";
+import {
+  baseline,
+  selection as activeRelease,
+  capabilities as releaseCapabilities,
+} from "../../src/release";
+import { facts, compareInventory } from "../../src/knowledge";
 import { createHash } from "node:crypto";
+export type ReleaseParent = {
+  sequence: number;
+  id: string;
+  game?: { league: string; patch: string; version: string; build: string };
+  capabilities?: string[];
+  removed?: string[];
+};
 export function compareRelease(
   activeExport: string,
   manifestBody: string,
   packageBody: string,
-  prior: { sequence: number; id: string },
+  prior: ReleaseParent,
   confirmed?: string[],
+  expectedReview?: string,
 ): {
   digest: string;
+  reviewKey: string;
+  builds: { before: string[]; after: string[] };
   parent: string;
   source: string;
   checked: string;
@@ -44,6 +59,7 @@ export function compareRelease(
   impact: {
     id: string;
     path: string[];
+    blockers: string[];
     status: string;
     substitutes: string[];
   }[];
@@ -52,13 +68,18 @@ export function compareRelease(
     createHash("sha256").update(bytes).digest("hex");
   const digest = sha(manifestBody);
   // This is a preview. No approval file or release sequence is written.
-  const candidate = approveRelease(
-    manifestBody,
-    digest,
-    z
-      .strictObject({ sequence: z.int().nonnegative(), id: z.string().min(1) })
-      .parse(prior),
-  );
+  const parent = z
+    .strictObject({
+      sequence: z.int().nonnegative(),
+      id: z.string().min(1),
+      game: z
+        .strictObject({ league: id, patch: id, version: id, build: id })
+        .optional(),
+      capabilities: z.array(z.enum(releaseCapabilities)).optional(),
+      removed: z.array(id).optional(),
+    })
+    .parse(prior);
+  const candidate = approveRelease(manifestBody, digest, parent);
   if (
     !candidate.format ||
     !candidate.provenance ||
@@ -80,23 +101,58 @@ export function compareRelease(
     confirmed.some((x) => !old.has(x) || next.has(x))
   )
     throw Error("Invalid withdrawal");
+  const priorRemoved = new Set(parent.removed ?? []);
+  const exclusions = new Set([...priorRemoved, ...removed]);
   const missing = [...old.keys()].filter(
-    (x) => !removed.has(x) && !next.has(x),
+    (x) => !exclusions.has(x) && !next.has(x),
   );
   const added = [...next.keys()].filter((x) => !old.has(x));
   const changed = [...next.keys()].filter(
     (x) =>
       old.has(x) && JSON.stringify(old.get(x)) !== JSON.stringify(next.get(x)),
   );
-  const impact = impactReview(
+  const known =
+    parent.sequence === 0
+      ? baseline
+      : parent.id === activeRelease.id &&
+          parent.sequence === activeRelease.sequence
+        ? activeRelease
+        : undefined;
+  if (
+    !known &&
+    (!parent.game || !parent.capabilities) &&
+    [...old.values()].some((x) => x.kind === "build")
+  )
+    throw Error("Supply the parent release scope and capabilities");
+  const sourceScope = {
+    game: parent.game ?? known?.game ?? baseline.game,
+    capabilities: parent.capabilities ?? known?.capabilities ?? [],
+  };
+  const reviewKey = sha(
+    JSON.stringify([
+      sha(activeExport),
+      parent,
+      sourceScope,
+      digest,
+      [...exclusions].sort(),
+    ]),
+  );
+  if (expectedReview !== undefined && expectedReview !== reviewKey)
+    throw Error("Stale release review");
+  const { impact, builds } = compareInventory(
     [...old.values()],
     [...next.values()],
     new Set([...added, ...changed, ...missing, ...confirmed]),
-    removed,
+    exclusions,
     new Set(missing),
+    sourceScope,
+    candidate,
+    priorRemoved,
   );
   return {
     digest,
+    reviewKey,
+    builds,
     parent: sha(activeExport),
     source: new URL(candidate.provenance.source).origin,
     checked: candidate.provenance.checked,
@@ -849,7 +905,7 @@ export function validatedSnapshot(
 import { prepareCandidate, localReader } from "./patchEvidence";
 export type PatchRequest = {
   activeExport: string;
-  prior: { sequence: number; id: string };
+  prior: ReleaseParent;
   scope: { league: string; patch: string; version: string; build: string };
   capabilities: ("inspection" | "market" | "crafting" | "builds")[];
   source: string;

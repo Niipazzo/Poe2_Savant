@@ -1,9 +1,9 @@
 import { simulateDetailed } from "../packages/adapters/capabilities";
-import { guidanceActions } from "../src/actionPools";
+import { guidanceActions, actionPool } from "../src/actionPools";
 import { guide } from "../src/strategies";
 import { analyse } from "../src/catalogue";
 import { resolveContext } from "../src/gameContext";
-import { preview } from "../src/preview";
+import { preview, previewActions } from "../src/preview";
 import { it, expect } from "vitest";
 import { seed, resolveKnowledge, facts } from "../src/knowledge";
 import { catalogue } from "../src/definitions";
@@ -18,6 +18,59 @@ import { techniques } from "../src/techniques";
 import { plans } from "../src/returnPlans";
 import { operations, type OperationRegistry } from "../src/actionPrograms";
 import { readFileSync } from "node:fs";
+it("resolves surviving variants before checking exclusions", () => {
+  const removed = ["action:chaos"];
+  const perfect = base.find((r) => r.id === "action:chaos:Perfect");
+  if (perfect?.kind !== "action") throw Error();
+  const prices = { [perfect.costs[0]!]: 2 };
+  const run = (
+    id: string,
+    variant: "Perfect" | "Base" = "Base",
+    ids: string[] = [],
+  ) =>
+    simulateDetailed(
+      JSON.stringify(base),
+      route.hit,
+      id,
+      { remove: 2, variant, ids },
+      prices,
+      removed,
+    );
+  const direct = run("action:chaos:Perfect");
+  expect(direct.choices).toHaveLength(5);
+  expect(run("chaos", "Perfect")).toEqual(direct);
+  expect(run("chaos:Perfect")).toEqual(direct);
+  expect(run("chaos").choices).toEqual([]);
+  const ids = [direct.choices[0]!];
+  expect(run("chaos", "Perfect", ids)).toMatchObject({
+    eligible: true,
+    cost: 2,
+    mass: null,
+  });
+  expect(run("chaos", "Perfect", ids)).toEqual(
+    run("action:chaos:Perfect", "Base", ids),
+  );
+  const scan = parseItem(route.hit);
+  if (scan.status !== "Item") throw Error();
+  const view = { ...resolvePool([reference], scan, release), retired: removed };
+  expect(previewActions(view).map((a) => a.id)).toContain("chaos:Perfect");
+  expect(actionPool(view, "chaos", "Perfect")).toEqual(
+    actionPool(view, "action:chaos:Perfect"),
+  );
+  const config = {
+    view,
+    prices: { "Perfect Chaos Orb": 2 },
+    uncertain: [],
+    goal: "IncreasedLife",
+    floor: 0,
+    limit: 160,
+  };
+  const page = expand(config, startTree(config), "action:chaos:Perfect");
+  expect(page.branches.length).toBeGreaterThan(0);
+  expect(page.branches).toEqual(
+    expand(config, startTree(config), "chaos:Perfect").branches,
+  );
+});
 it("keeps action identity dispatch out of the detailed engine", () => {
   for (const file of ["preview", "simulation", "actionPools", "actionPrograms"])
     expect(readFileSync("src/" + file + ".ts", "utf8")).not.toMatch(

@@ -923,7 +923,17 @@ async function patch(risk = false, clean = false) {
           payload,
           body,
           pack,
-          { sequence: 4, id: status.manifest },
+          {
+            sequence: 4,
+            id: status.manifest,
+            game: {
+              league: status.league,
+              patch: "2.0",
+              version: "2.0.0",
+              build: "27491296",
+            },
+            capabilities: ["inspection", "crafting", "market", "builds"],
+          },
           confirmed,
         );
       assert.ok(compare().missing.includes("moon"));
@@ -934,6 +944,7 @@ async function patch(risk = false, clean = false) {
       assert.deepEqual([...effects.affected].sort(), [
         "action:recover",
         "base:relic",
+        "build:star",
       ]);
       assert.throws(() => compare(["solar"]));
       assert.throws(() =>

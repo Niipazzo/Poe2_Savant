@@ -5,6 +5,7 @@ import { capacity } from "./identities";
 import { upgrades } from "./essences";
 import { legalPrograms, chance, scopeBlock, type View } from "./actionPools";
 import {
+  actionKey,
   defaultPrograms,
   selectionId,
   cost,
@@ -377,7 +378,9 @@ export function expand(
 ): Expansion {
   const actions = choices(c, s);
   const action = selection
-    ? actions.find((a) => a.id === selection)
+    ? actions.find((a) =>
+        a.program ? a.program.id === actionKey(selection) : a.id === selection,
+      )
     : actions[0];
   const out: Expansion = {
     actions,

@@ -10,8 +10,6 @@ Work directly on dev by individual issue. This order supersedes older delivery r
 
 | Priority | Work in order | Evidence required |
 | --- | --- | --- |
-| P0 | [#178](https://github.com/Niipazzo/Poe2_Savant/issues/178) Preview build losses across leagues | Compare both release scopes before relying on a build-impact report. |
-| P1 | [#179](https://github.com/Niipazzo/Poe2_Savant/issues/179) Resolve surviving variants consistently | Equivalent selectors agree before exposing variant guidance in #39 and #41. |
 | P1 | #4, #33, #5, #35–37, #39 | Begin current boots evidence immediately. Review bases, tier bounds, spawn rules and new identities. Verify independent activation and identify missing coverage. |
 | P2 | #7–9, #30–32, #24, #52, #62, #46, #63 | Collect permitted observations in parallel. Require explicit payment and budget units, fresh conversions and separate asks from sales. |
 | P2 | #6, #38, #40–43, #11, #44, #10, #45, #58, #61, #72 | Compare actual scans with simulated branches. Verify specialized mechanics and recovery before using their outcomes for profit advice. |
@@ -22,6 +20,8 @@ Work directly on dev by individual issue. This order supersedes older delivery r
 **Audit baseline.** At 616bc63 the bundled detailed pool contained 40 tiers across six boots groups. The seed had 16 action records, zero reviewed economic outcome sets and zero active builds. These counts describe the bundled inventory only. The [offline checks](decision-verification.md#crafting-and-evidence) do not establish live coverage.
 
 ## Audit follow-ups
+
+Implemented on dev — [#178](https://github.com/Niipazzo/Poe2_Savant/issues/178) compares effective build eligibility across release scopes and [#179](https://github.com/Niipazzo/Poe2_Savant/issues/179) resolves canonical crafting variants. Preserve their [regression cases](quality.md#product-regression-cases) in #37, #39, #41 and #65.
 
 The [P0 regressions](decision-verification.md#valuation-and-retirement) and [remaining audit checks](decision-verification.md#crafting-and-evidence) are implemented on dev. Keep these cases when extending the product. GitHub review status is separate.
 

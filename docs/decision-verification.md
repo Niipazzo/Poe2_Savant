@@ -2,6 +2,13 @@
 
 Work on dev for [#157–169](backlog.md) follows [ADR 0013](adr/0013-decision-ownership.md). All inputs below were synthetic. No player accounts, live providers or gameplay were used.
 
+## Release scope and crafting variants
+
+The [two cases from 616bc63](quality.md#product-regression-cases) used synthetic inputs on dev.
+
+- #178 — In test/leagueReview.test.ts an unchanged catalogue moved to a different league. Both builds lost eligibility, and independent activation in a temporary profile agreed with the preview. Refreshing the scoped records restored both, including the 0.25 factor for Plain runner. The three-kind patch in test/patchEvidence.test.ts reported no missing record kinds while identifying the old archetype and interaction as blockers. Changing parent bytes, candidate content or scope invalidated the review key.
+- #179 — In test/actions.test.ts all three selectors for Perfect Chaos returned five options after retiring only the base. The selected outcome cost two fixture units and retained unknown probability. The storage tests in test/activeKnowledge.test.ts checked independent base, variant, required currency and family exclusions before and after reopening, with a renamed action and reused display name.
+
 ## Valuation and retirement
 
 At 59d7137 a 10% fee created a false disagreement and the retirement preview missed two builds. Commits 6d0047c and d0bb89f address #170 and #171.

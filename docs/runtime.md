@@ -4,7 +4,11 @@
 
 For valueMarket, supply gross amounts. When units differ, pass the optional sixth argument with scope, units and snapshot. Only trusted conversions can support a price. Compare current sales and As-is estimates before deducting fees. Listings cannot settle a disagreement.
 
-Read compareRelease().impact for the dependency path, status and surviving alternatives. The affected list remains available for clients that need only IDs. Investigate unresolved omissions before approval. A disabled build has lost a required option. An affected build can still qualify.
+Read `compareRelease().builds.before` and `.after` for sorted eligible IDs. The impact list includes directly edited builds, unchanged dependants and scope-only changes. Inspect each path, blocking IDs and substitutes. An unresolved omission needs investigation. The separate coverageGaps list describes which input kinds were supplied.
+
+Supply the prior release sequence and ID, its game scope, capabilities and previously confirmed IDs in `prior.removed`. The bundled or matching installed parent can supply its scope automatically. A detached comparison with existing builds requires explicit parent game and capabilities. The fifth argument lists newly confirmed omissions. Immediately before approval repeat the comparison with the current inputs and the returned reviewKey as argument six. A mismatch requires a fresh review. The manifest digest remains the separate on-disk release pin.
+
+For variants, use either a full action ID or a shorthand with its grade. For example, `chaos` with `variant: "Perfect"`, `chaos:Perfect` and `action:chaos:Perfect` select the same reviewed record. A retired base leaves independent siblings eligible. A retired required input disables the actions that depend on it.
 
 ## Offline patch review
 

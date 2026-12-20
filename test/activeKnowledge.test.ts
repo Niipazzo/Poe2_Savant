@@ -160,6 +160,8 @@ it.each([true, false])(
       const review = reviewInfo(f.home)!;
       expect(review.changes).toEqual(
         expect.arrayContaining([
+          "Eligible builds before · build:echo, build:plain",
+          "Eligible builds after · none",
           "Affected · build:echo · Echo runner",
           "Affected · build:plain · Plain runner",
         ]),
@@ -560,7 +562,62 @@ import { legalPrograms } from "../src/actionPools";
 import { techniques } from "../src/techniques";
 import { pinItem } from "../src/market";
 import { plans } from "../src/returnPlans";
-import { preview } from "../src/preview";
+import { preview, previewActions } from "../src/preview";
+it.each(["base", "variant", "input", "family"] as const)(
+  "preserves independent siblings after withdrawing %s and reopening @smoke",
+  (kind) => {
+    const f = fixture();
+    try {
+      const rows = f.rows();
+      const variant = rows.find((x) => x.id === "action:chaos:Perfect");
+      const other = rows.find((x) => x.id === "action:chaos:Greater");
+      if (variant?.kind !== "action" || other?.kind !== "action") throw Error();
+      const original = variant.name;
+      variant.name = "New title";
+      other.name = original;
+      expect(f.apply({}, rows).status).toBe("Activated");
+      const base = "action:chaos";
+      const ids =
+        kind === "family"
+          ? [base, variant.id, other.id]
+          : [
+              kind === "input"
+                ? variant.costs[0]!
+                : kind === "base"
+                  ? base
+                  : variant.id,
+            ];
+      const fresh = f.apply({
+        remove: ids.map((id) => ({ id, reason: "removed" })),
+      });
+      const scan = parseItem(route.hit);
+      if (scan.status !== "Item") throw Error();
+      for (const a of [fresh, f.open()]) {
+        const view = {
+          ...resolvePool([a.pool], scan, release),
+          actions: a.actions,
+          retired: [...a.retired],
+          techniques:
+            a.acquisition.classes.get(scan.category)?.techniques ?? [],
+          resources: [...a.resources.values()],
+        };
+        const list = previewActions(view).map((x) => x.id);
+        expect(list.includes("chaos")).toBe(
+          kind === "input" || kind === "variant",
+        );
+        expect(list.includes("chaos:Greater")).toBe(kind !== "family");
+        expect(list.includes("chaos:Perfect")).toBe(kind === "base");
+        const p = preview(view, "chaos", { variant: "Perfect", remove: 2 });
+        expect(p.choices).toHaveLength(kind === "base" ? 5 : 0);
+        expect(p.choices).toEqual(
+          preview(view, variant.id, { remove: 2 }).choices,
+        );
+      }
+    } finally {
+      f.close();
+    }
+  },
+);
 import { expand, startTree } from "../src/simulation";
 import { matchRecipes } from "../src/recipes";
 import { echoName } from "../src/sessions";

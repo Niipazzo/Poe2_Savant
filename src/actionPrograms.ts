@@ -276,7 +276,10 @@ export function tierLimit(
   return level < plan.floor ? "Below verified floor" : "";
 }
 export function actionKey(id: string, variant: Variant = "Base") {
-  return "action:" + id + (variant === "Base" ? "" : ":" + variant);
+  const key = id.startsWith("action:") ? id : "action:" + id;
+  return variant === "Base" || key.endsWith(":" + variant)
+    ? key
+    : key + ":" + variant;
 }
 import content from "./bundledCrafting.json" with { type: "json" };
 export const defaults: Definition[] = content.actions.map(

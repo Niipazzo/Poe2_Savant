@@ -30,7 +30,7 @@ A maintainer must be able to trace a candidate fact to permitted evidence, repro
 
 ### Product decision rules
 
-The [product queue](../backlog.md#product-priorities) tracks these requirements. The two regressions at 616bc63 remain open.
+The [product queue](../backlog.md#product-priorities) tracks these requirements. The [product regression cases](../quality.md#product-regression-cases) cover the two failures observed at 616bc63.
 
 - **Release scope.** Resolve the parent under its own scope and the candidate under its proposed build, patch and league. Use activation rules without changing active state. Compare effective eligibility even for unchanged dependencies and directly edited builds. Report missing record kinds separately from unusable records. Bind approval to the parent, scope and exact candidate.
 - **Action identity.** Resolve shorthand and variant once to a canonical ID before checking eligibility, input availability or retirement. Listing, preview, simulation and search use that ID. A sibling withdrawal propagates only through a declared dependency. Display labels never select behavior.

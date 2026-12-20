@@ -1,4 +1,4 @@
-import { selection } from "./release";
+import { selection, type Selection } from "./release";
 import {
   interactionSchema,
   archetypeSchema,
@@ -7,6 +7,7 @@ import {
   supported,
   isBuildFact,
   resolveBuilds,
+  eligibleBuilds,
   buildRequirements,
   goalsAvailable,
 } from "./buildKnowledge";
@@ -321,12 +322,88 @@ export function modifierGroups(row: Entity) {
 }
 // Semantic references affect a preview even when another tier or substitute survives.
 // They are deliberately separate from mandatory retirement edges.
+type InventoryScope = Pick<Selection, "game" | "capabilities">;
+function reviewState(
+  rows: Entity[],
+  scope: InventoryScope,
+  excluded: ReadonlySet<string>,
+) {
+  const index = new Map(rows.map((r) => [r.id, r]));
+  const classes = new Map(
+    rows.filter((r) => r.kind === "class").map((r) => [r.name, r.id]),
+  );
+  const disabled = new Set(excluded);
+  const reverse = new Map<string, string[]>(),
+    blockers = new Map<string, string[]>();
+  const refs = (row: Entity) => requiredFacts(row, (x) => classes.get(x) ?? x);
+  for (const row of rows) {
+    if (!supported(row, scope.game)) disabled.add(row.id);
+    for (const ref of refs(row)) {
+      if (!index.has(ref) && isBuildFact(row)) disabled.add(ref);
+      const list = reverse.get(ref) ?? [];
+      list.push(row.id);
+      reverse.set(ref, list);
+    }
+  }
+  const propagate = () => {
+    for (const id of disabled)
+      for (const child of reverse.get(id) ?? []) disabled.add(child);
+  };
+  propagate();
+  const live = new Set(
+    rows.filter((r) => !disabled.has(r.id)).flatMap(modifierGroups),
+  );
+  for (const row of rows) {
+    if (!goalsAvailable(semanticGoals(row), live)) disabled.add(row.id);
+    if (row.kind === "build" && !scope.capabilities.includes("builds"))
+      disabled.add(row.id);
+  }
+  propagate();
+  for (const row of rows) {
+    if (!isBuildFact(row) || !disabled.has(row.id)) continue;
+    const causes = new Set<string>(),
+      seen = new Set<string>();
+    const visit = (id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const x = index.get(id);
+      if (
+        !x ||
+        excluded.has(id) ||
+        !supported(x, scope.game) ||
+        !goalsAvailable(semanticGoals(x), live)
+      )
+        causes.add(id);
+      if (x) for (const ref of refs(x)) if (disabled.has(ref)) visit(ref);
+    };
+    visit(row.id);
+    if (row.kind === "build" && !scope.capabilities.includes("builds"))
+      causes.add("capability:builds");
+    blockers.set(row.id, [...causes].sort());
+  }
+  const builds = eligibleBuilds(index, disabled, live)
+    .map((x) => x.build.id)
+    .sort();
+  return { index, disabled, propagate, live, builds, blockers };
+}
 export function impactReview(
   before: Entity[],
   after: Entity[],
   changed: Set<string>,
   removed: ReadonlySet<string>,
   missing: ReadonlySet<string>,
+) {
+  return compareInventory(before, after, changed, removed, missing).impact;
+}
+export function compareInventory(
+  before: Entity[],
+  after: Entity[],
+  changed: Set<string>,
+  removed: ReadonlySet<string>,
+  missing: ReadonlySet<string>,
+  parent: InventoryScope = selection,
+  candidate: InventoryScope = selection,
+  priorRemoved: ReadonlySet<string> = new Set(),
 ) {
   const rows = [...before, ...after];
   const groups = new Map<string, Set<string>>(),
@@ -413,10 +490,38 @@ export function impactReview(
         if (!parents.has(child)) parents.set(child, id);
     return parents;
   }
+  const source = reviewState(before, parent, priorRemoved);
+  const {
+    index,
+    disabled: unavailable,
+    live,
+    propagate,
+    builds: next,
+    blockers,
+  } = reviewState(after, candidate, removed);
+  const builds = { before: source.builds, after: next };
+  const previous = source.index;
+  const scopeChanges = new Set<string>();
+  for (const row of after) {
+    const old = previous.get(row.id);
+    if (
+      isBuildFact(row) &&
+      old &&
+      supported(old, parent.game) !== supported(row, candidate.game)
+    )
+      scopeChanges.add(row.id);
+  }
+  const scopePaths = paths(scopeChanges);
   const affected = paths(changed),
     unresolved = paths(missing);
-  const index = new Map(after.map((row) => [row.id, row]));
-  const unavailable = new Set(removed);
+  for (const [id, p] of scopePaths) affected.set(id, p);
+  for (const id of [...builds.before, ...builds.after]) {
+    if (
+      builds.before.includes(id) !== builds.after.includes(id) &&
+      !affected.has(id)
+    )
+      affected.set(id, null);
+  }
   const programs = new Map<string, Program>();
   for (const row of after)
     if (row.kind === "action" && !removed.has(row.id)) {
@@ -430,30 +535,8 @@ export function impactReview(
         unavailable.add(row.id);
       }
     }
-  const hard = new Map<string, string[]>();
-  for (const row of after) {
-    for (const ref of requiredFacts(row, (x) => classes.get(x) ?? x)) {
-      const list = hard.get(ref) ?? [];
-      list.push(row.id);
-      hard.set(ref, list);
-    }
-    if (
-      (row.kind === "interaction" && !row.valid) ||
-      (row.kind === "build" && row.viability.state === "ignored") ||
-      (isBuildFact(row) && !row.evidence.verified)
-    )
-      unavailable.add(row.id);
-  }
-  const propagate = () => {
-    for (const id of unavailable)
-      for (const next of hard.get(id) ?? []) unavailable.add(next);
-  };
   propagate();
-  const live = new Set(
-    after.filter((x) => !unavailable.has(x.id)).flatMap(modifierGroups),
-  );
   for (const row of after) {
-    if (!goalsAvailable(semanticGoals(row), live)) unavailable.add(row.id);
     if (
       row.kind === "recipe" &&
       row.steps.some((step) => {
@@ -473,11 +556,20 @@ export function impactReview(
       unavailable.add(row.id);
   }
   propagate();
-  return [...affected.keys()]
-    .filter((id) => !changed.has(id))
+  const impact = [...affected.keys()]
+    .filter(
+      (id) =>
+        !changed.has(id) ||
+        index.get(id)?.kind === "build" ||
+        previous.get(id)?.kind === "build",
+    )
     .sort()
     .map((id) => {
-      const parents = unresolved.has(id) ? unresolved : affected;
+      const parents = unresolved.has(id)
+        ? unresolved
+        : scopePaths.has(id)
+          ? scopePaths
+          : affected;
       const path = [id];
       for (let p = parents.get(id); p != null; p = parents.get(p)) path.push(p);
       const row = index.get(id);
@@ -492,14 +584,18 @@ export function impactReview(
       return {
         id,
         path: path.reverse(),
+        blockers: blockers.get(id) ?? [],
         status: unresolved.has(id)
           ? "unresolved"
-          : unavailable.has(id)
+          : unavailable.has(id) ||
+              ((row ?? previous.get(id))?.kind === "build" &&
+                !builds.after.includes(id))
             ? "disabled"
             : "affected",
         substitutes: [...new Set(substitutes)],
       };
     });
+  return { builds, impact };
 }
 export function impactedFacts(rows: Entity[], changed: Set<string>) {
   return impactReview(rows, rows, changed, new Set(), new Set()).map(
@@ -514,6 +610,7 @@ export function resolveKnowledge(
   registry: OperationRegistry = operations,
   retiredGroups: readonly string[] = [],
   inventory: "legacy" | "catalogue-v1" = selection.format ?? "legacy",
+  game = release,
 ) {
   if (inventory === "legacy") rows = withClasses(rows);
   const acquisition: Acquisition = {
@@ -672,7 +769,7 @@ export function resolveKnowledge(
     if (!row && removed.has(id)) return;
     if (!row || path.has(id)) throw Error("Missing or cyclic dependency " + id);
     path.add(id);
-    if (!supported(row)) disabled.add(id);
+    if (!supported(row, game)) disabled.add(id);
     if (
       row.kind === "build" &&
       row.profile &&
@@ -756,7 +853,7 @@ export function resolveKnowledge(
   const active: Pool = {
     ...pool,
     revision,
-    patch: release.patch,
+    patch: game.patch,
     bases: [],
     mods: [],
   };

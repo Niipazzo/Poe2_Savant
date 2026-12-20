@@ -84,15 +84,15 @@ export function isBuildFact(
     row.kind === "build"
   );
 }
-export function supported(row: Entity) {
+export function supported(row: Entity, scope = release) {
   if (!isBuildFact(row)) return true;
   return (
     (row.kind !== "interaction" || row.valid) &&
     (row.kind !== "build" || row.viability.state !== "ignored") &&
     row.evidence.verified &&
-    row.gameBuild === release.build &&
-    row.patch === release.patch &&
-    row.league === release.league
+    row.gameBuild === scope.build &&
+    row.patch === scope.patch &&
+    row.league === scope.league
   );
 }
 export function buildRequirements(row: Extract<Entity, { kind: "archetype" }>) {
@@ -111,7 +111,6 @@ export function resolveBuilds(
   known: Set<string>,
   live: Set<string>,
 ) {
-  const usable = new Set<string>();
   for (const row of index.values()) {
     if (row.kind !== "archetype" && row.kind !== "build") continue;
     for (const id of row.interactions) {
@@ -127,18 +126,25 @@ export function resolveBuilds(
               ![s.group, ...(s.alternatives ?? [])].every((x) => known.has(x))
             )
               throw Error("Unknown build modifier group");
-      if (!goalsAvailable(buildRequirements(row), live)) continue;
-    }
-    if (!disabled.has(row.id)) usable.add(row.id);
+    } else if (index.get(row.archetype)?.kind !== "archetype")
+      throw Error("Invalid archetype reference");
   }
+  return eligibleBuilds(index, disabled, live);
+}
+// Review can inspect incomplete proposals. Activation validates references first.
+export function eligibleBuilds(
+  index: Map<string, Entity>,
+  disabled: ReadonlySet<string>,
+  live: Set<string>,
+) {
   return [...index.values()].flatMap((row) => {
     if (row.kind !== "build") return [];
     const archetype = index.get(row.archetype);
-    if (archetype?.kind !== "archetype")
-      throw Error("Invalid archetype reference");
     if (
-      !usable.has(row.id) ||
-      !usable.has(archetype.id) ||
+      archetype?.kind !== "archetype" ||
+      disabled.has(row.id) ||
+      disabled.has(archetype.id) ||
+      !goalsAvailable(buildRequirements(archetype), live) ||
       row.viability.state === "ignored"
     )
       return [];

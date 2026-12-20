@@ -115,7 +115,7 @@ export function preview(view: View, step: Step, selection: Selection = {}) {
   });
   if (
     !rule ||
-    view.retired?.includes("action:" + step) ||
+    (!custom && view.retired?.includes("action:" + step)) ||
     (!supportsTechniques(
       view,
       specialized.find((x) => x.id === step)?.contract ?? "removal@1",

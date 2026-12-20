@@ -120,6 +120,7 @@ export function prepareCandidate(
     undefined,
     [],
     "catalogue-v1",
+    scope,
   );
   const body = JSON.stringify(rows);
   const manifest = JSON.stringify({

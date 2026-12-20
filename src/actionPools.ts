@@ -54,12 +54,9 @@ export function selectedProgram(
   id: string,
   variant: Variant = "Base",
 ) {
-  return (view.actions ?? defaultPrograms).find(
-    (a) =>
-      !view.retired?.includes(a.id) &&
-      (a.id === (variant === "Base" ? id : id + ":" + variant) ||
-        a.id === actionKey(id, variant)),
-  );
+  const key = actionKey(id, variant);
+  if (view.retired?.includes(key)) return;
+  return (view.actions ?? defaultPrograms).find((a) => a.id === key);
 }
 export function rollOptions(view: View) {
   return (view.actions ?? defaultPrograms)
@@ -69,10 +66,9 @@ export function rollOptions(view: View) {
         !p.rescan &&
         !p.inputs.some((i) => unavailable(view, i.name, i.id)),
     )
-    .flatMap((program) => {
+    .map((program) => {
       const id = selectionId(program);
-      if (id !== program.id && id.includes(":")) return [];
-      return [{ ...program, id, custom: id === program.id }];
+      return { ...program, id, custom: id === program.id };
     });
 }
 export function guidanceActions(view: View) {
@@ -122,7 +118,21 @@ export function actionPool(
   variant: Variant = "Base",
 ) {
   const program = selectedProgram(pool, action, variant);
-  return programPool(pool, program, action, variant);
+  return program
+    ? resolvedPool(pool, program)
+    : programPool(pool, undefined, action, variant);
+}
+// Probability evidence must use the same action and grade for every selector.
+function resolvedPool(view: View, program: Program) {
+  const id = selectionId(program);
+  if (id === program.id) return programPool(view, program, id, "Base");
+  const [base, grade] = id.split(":");
+  return programPool(
+    view,
+    program,
+    base!,
+    grade === "Greater" || grade === "Perfect" ? grade : "Base",
+  );
 }
 function programPool(
   pool: View,
@@ -276,14 +286,7 @@ export function legalPrograms(view: View) {
   return (view.actions ?? defaultPrograms).flatMap((program) => {
     if (program.sequence || view.retired?.includes(program.id)) return [];
     const id = selectionId(program);
-    const [base, grade] = id.split(":");
-    const variant = grade === "Greater" || grade === "Perfect" ? grade : "Base";
-    const pool = programPool(
-      view,
-      program,
-      id === program.id ? id : base!,
-      variant,
-    );
+    const pool = resolvedPool(view, program);
     if (
       pool.reason ||
       (!program.rescan &&

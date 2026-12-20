@@ -9,7 +9,7 @@ import { commitRelease, packageBody } from "./releaseStore";
 import { release } from "./gameContext";
 import {
   identity,
-  impactReview,
+  compareInventory,
   modifierGroups,
   withActions,
   withClasses,
@@ -561,13 +561,27 @@ export function reviewInfo(home: string) {
     const buildNames = new Map(
       after.filter((x) => x.kind === "build").map((x) => [x.id, x.name]),
     );
-    for (const result of impactReview(
+    const { builds, impact } = compareInventory(
       base.rows,
       after,
       touched,
       excluded,
       missing,
-    )) {
+      manifest,
+      manifest,
+      base.removed,
+    );
+    if (builds.before.length || builds.after.length) {
+      changes.push(
+        "Eligible builds before · " + (builds.before.join(", ") || "none"),
+        "Eligible builds after · " + (builds.after.join(", ") || "none"),
+      );
+    }
+    for (const result of impact) {
+      if (result.blockers.length)
+        changes.push(
+          "Blocked · " + result.id + " · " + result.blockers.join(", "),
+        );
       const name = buildNames.get(result.id);
       changes.push("Affected · " + result.id + (name ? " · " + name : ""));
       changes.push(
