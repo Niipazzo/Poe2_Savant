@@ -4,6 +4,23 @@ Use the [product priorities](#product-priorities) and [existing product queue](#
 
 The [verified baseline](framework-v5-transition.md) at 8c1445d includes #145–156. Preserve its controls and open player checks. Historical ticket status alone does not establish coverage. Apply [ADR 0013](adr/0013-decision-ownership.md) and [decision checks](quality.md#decision-checks).
 
+## Product priorities
+
+Work directly on dev by individual issue. This order supersedes older delivery rankings. Preserve the [existing dependencies](#existing-product-work) and the [regression cases](quality.md#audit-regression-cases). Only the affected decision waits for its prerequisite.
+
+| Priority | Work in order | Evidence required |
+| --- | --- | --- |
+| P0 | [#178](https://github.com/Niipazzo/Poe2_Savant/issues/178) Preview build losses across leagues | Compare both release scopes before relying on a build-impact report. |
+| P1 | [#179](https://github.com/Niipazzo/Poe2_Savant/issues/179) Resolve surviving variants consistently | Equivalent selectors agree before exposing variant guidance in #39 and #41. |
+| P1 | #4, #33, #5, #35–37, #39 | Begin current boots evidence immediately. Review bases, tier bounds, spawn rules and new identities. Verify independent activation and identify missing coverage. |
+| P2 | #7–9, #30–32, #24, #52, #62, #46, #63 | Collect permitted observations in parallel. Require explicit payment and budget units, fresh conversions and separate asks from sales. |
+| P2 | #6, #38, #40–43, #11, #44, #10, #45, #58, #61, #72 | Compare actual scans with simulated branches. Verify specialized mechanics and recovery before using their outcomes for profit advice. |
+| P3 | #29, #20, #65, #69, #64, #66, #67 | Expand build intelligence and calibration as evidence accumulates. Keep sharing optional. |
+
+**First player workflow.** Inspect current boots, explain the rolls, estimate sale value, compare a supported craft, record the manual result and rescan. Show Manual Review with the missing evidence wherever the decision is uncertain. Repeat on a second class to test reuse. Run #1–3, #12, #18 and #27 alongside the workflow as applicable. Keep #48 conditional on source permission.
+
+**Audit baseline.** At 616bc63 the bundled detailed pool contained 40 tiers across six boots groups. The seed had 16 action records, zero reviewed economic outcome sets and zero active builds. These counts describe the bundled inventory only. The [offline checks](decision-verification.md#crafting-and-evidence) do not establish live coverage.
+
 ## Audit follow-ups
 
 The [P0 regressions](decision-verification.md#valuation-and-retirement) and [remaining audit checks](decision-verification.md#crafting-and-evidence) are implemented on dev. Keep these cases when extending the product. GitHub review status is separate.
@@ -20,13 +37,6 @@ The [P0 regressions](decision-verification.md#valuation-and-retirement) and [rem
 | P2 | [#177](https://github.com/Niipazzo/Poe2_Savant/issues/177) Verify source contracts when integrating the next evidence provider | Implemented on dev | [#161](https://github.com/Niipazzo/Poe2_Savant/issues/161), [#52](https://github.com/Niipazzo/Poe2_Savant/issues/52), [#62](https://github.com/Niipazzo/Poe2_Savant/issues/62), [#65](https://github.com/Niipazzo/Poe2_Savant/issues/65) |
 
 Follow [ADR 0014](adr/0014-evidence-and-impact.md) and [the acceptance cases](quality.md#audit-regression-cases). Keep the [previous verification](decision-verification.md) as a baseline. The new cases cover combinations that those controls missed.
-
-### Product priorities
-
-1. **Knowledge coverage.** Continue #4, #5, #33 and #35–37. Use [patch preparation](runtime.md#offline-patch-review) to connect permitted evidence to reviewed changes. Keep #34 as the completed import baseline. Require accurate impact reporting before accepting withdrawal previews.
-2. **Pricing evidence.** Continue #7–9, #30–32, #52, #62 and #63. Gathering observations can proceed independently. Preserve the gross and net evidence checks in #10, #44, #45 and #66.
-3. **Crafting accuracy.** Use #38–43, #58, #61 and #72 for pools, recipes, recovery and observed hit rates. Compare detailed transitions before extending advice to new mechanics.
-4. **Build demand and calibration.** Keep #20, #29 and #65 separate from confirmed sales. Retain the calibration and privacy conditions for #64, #66 and #67 below.
 
 ## Previous audit tasks
 

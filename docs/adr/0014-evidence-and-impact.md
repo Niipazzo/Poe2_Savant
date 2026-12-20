@@ -28,6 +28,16 @@ One transition result governs legality, inputs, resulting state, probability or 
 
 A maintainer must be able to trace a candidate fact to permitted evidence, reproduce the proposed change and review it before activation. Keep acquisition separate from gameplay. Apply scope, provenance, freshness and cancellation checks to each concrete source as appropriate. Document offline exceptions and preserve explicit refresh.
 
+### Product decision rules
+
+The [product queue](../backlog.md#product-priorities) tracks these requirements. The two regressions at 616bc63 remain open.
+
+- **Release scope.** Resolve the parent under its own scope and the candidate under its proposed build, patch and league. Use activation rules without changing active state. Compare effective eligibility even for unchanged dependencies and directly edited builds. Report missing record kinds separately from unusable records. Bind approval to the parent, scope and exact candidate.
+- **Action identity.** Resolve shorthand and variant once to a canonical ID before checking eligibility, input availability or retirement. Listing, preview, simulation and search use that ID. A sibling withdrawal propagates only through a declared dependency. Display labels never select behavior.
+- **Returns.** Use the detailed transition for charges, losses, recovery, probability and rescan boundaries. Keep a projection available when supported. Withhold profit recommendations if missing prices, probabilities or failure outcomes could change the decision.
+- **New knowledge.** Distinguish additions, edits, omissions and confirmed withdrawals. Stage new identities and dependencies together with permitted provenance. Reject collisions and quarantine unsupported operations. Keep verified operations in data and isolate new semantics in trusted handlers.
+- **Currency.** Translate historical aliases at import or presentation. Preserve receipt units. Require explicit IDs for current accounts, conversions, limits and payments. Treat an unresolved ID or withdrawn rate as missing evidence.
+
 ## Consequences
 
 The [acceptance cases](../quality.md#audit-regression-cases) compare reasons, confidence and affected records as well as amounts. Existing player checks remain open. No new provider access, schema migration or breaking API change is authorized by this decision.

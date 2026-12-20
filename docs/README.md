@@ -1,6 +1,6 @@
 # PoE2 Savant documentation
 
-- [Current priorities and dependencies](backlog.md#audit-follow-ups) · [Decision ownership](adr/0013-decision-ownership.md) · [Evidence and impact rules](adr/0014-evidence-and-impact.md) · [Regression cases](quality.md#audit-regression-cases)
+- [Current priorities and dependencies](backlog.md#product-priorities) · [Decision ownership](adr/0013-decision-ownership.md) · [Evidence and impact rules](adr/0014-evidence-and-impact.md) · [Regression cases](quality.md#audit-regression-cases)
 - [Framework v5 baseline](framework-v5.md) · [Verification](framework-v5-transition.md) · [Architecture](adr/0012-framework-v5.md) · [Exit checks](quality.md#framework-v5)
 - [Application v2 baseline](application-v2.md) · [Verification](application-v2-transition.md) · [Runtime](runtime.md) · [API rules](adr/0011-application-v2.md) · [Exit checks](quality.md#application-v2)
 - [Application v1 baseline](application-v1.md), [migration inventory and verification](application-v1-transition.md) and [binding rules](adr/0010-application-v1.md)

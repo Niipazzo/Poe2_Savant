@@ -163,4 +163,15 @@ These are required checks for the [audit follow-ups](backlog.md#audit-follow-ups
 | Patch preparation and provider changes | Replay the same permitted input twice, then correct one fact. Compare provenance, coverage, candidate differences and active state. A late reply cannot replace current evidence. |
 | Legacy receipts in a new economy | Preserve historical amounts. Reuse an old label under a new ID, withdraw a conversion edge and verify that no implicit payment or budget conversion occurs. |
 
+### Product regression cases
+
+At 616bc63 both cases below failed in memory. Compare independent resolution with the public result and preserve the original active profile.
+
+| Owner | Fixture | Required result |
+| --- | --- | --- |
+| [#178](https://github.com/Niipazzo/Poe2_Savant/issues/178) | Start with both runners. Change league, edit a life modifier label, action name and Echo popularity, retaining the old archetype and interactions. | Even with no missing record kinds, explain both losses and predict 2 → 0. Refresh dependencies and verify recovery. Include unchanged scope and scope-only changes. |
+| [#179](https://github.com/Niipazzo/Poe2_Savant/issues/179) | On route.hit retire only action:chaos and remove index 2. Compare chaos with Perfect selected, chaos:Perfect and action:chaos:Perfect. | All selectors return the same five choices, costs, state and stop reason. The base stays unavailable. Repeat for a retired variant and input. |
+
+For the first boots workflow, compare verified roll bounds with observed ranges, replay a missing exchange edge and a colliding label, and calculate the return of a multi-roll path independently including failed branches and foregone sale value. Confirm that a real rescan replaces predictions. Keep [player checks](application-v2-transition.md#player-checks) separate.
+
 For shared decisions, deliberately change only confidence or the affected set while preserving the verdict. The comparison must fail. Record unsupported cases explicitly. Keep packaged and standalone controls from [the previous verification](decision-verification.md).
