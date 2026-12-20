@@ -37,6 +37,7 @@ function Workspace() {
   const [page, go] = useState<keyof typeof pages>("Inspect"),
     [state, set] = useState<ClientState>(),
     [error, fail] = useState("");
+  useEffect(() => window.studio.onMarket?.(() => go("Market")), []);
   const seq = useRef(0),
     updates = useRef(0);
   async function send(cmd: Request) {
@@ -211,6 +212,7 @@ function Compact() {
     };
   }, []);
   const r = state?.result;
+  if (state?.flash) return <div className="flash">{state.flash}</div>;
   return (
     <section className="compact stack">
       <div className="row between">

@@ -4,7 +4,7 @@ import {
 } from "./currencyDefaults";
 import { selection, matchesBuild } from "./release";
 import { release } from "./gameContext";
-import { names as defaults } from "./exchangeCatalogue";
+import { describeItem, names as defaults } from "./exchangeCatalogue";
 import {
   currencyService,
   type Ledger,
@@ -612,7 +612,39 @@ export function marketBook(
         feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };
   }
-  return { save, read, estimate, convertAt };
+  // Exchange-only IDs never become crafting resources or accounting units.
+  async function exchangeLedger(
+    scope: Scope,
+    aliases: ReadonlyMap<string, string> = new Map(),
+  ) {
+    const data = await read(scope, null);
+    const l = data.ledger;
+    if (!l || adapter || selection.sequence || !l.provider) return l;
+    const { pairs } = await snapshot(scope.league, l.provider.at);
+    const known = new Set(Object.values(l.names));
+    const names = { ...l.names },
+      labels = { ...l.labels };
+    for (const [a, b] of pairs)
+      for (const id of [a, b]) {
+        if (known.has(id) || !id.startsWith("Metadata/Items/") || removed(id))
+          continue;
+        const label = aliases.get(id) ?? describeItem(id).label;
+        if (blocked(label)) continue;
+        known.add(id);
+        names[id] = id;
+        labels[id] = label;
+      }
+    return {
+      ...l,
+      names,
+      labels,
+      provider: {
+        ...l.provider,
+        pairs: pairs.filter(([a, b]) => known.has(a) && known.has(b)),
+      },
+    };
+  }
+  return { save, read, estimate, convertAt, exchangeLedger };
 }
 export type MarketData = Awaited<
   ReturnType<ReturnType<typeof marketBook>["read"]>

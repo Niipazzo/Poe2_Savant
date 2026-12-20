@@ -299,6 +299,7 @@ export type Receipt = {
   }[];
 };
 export type ClientState = {
+  flash?: string;
   manifest: string;
   capabilities: string[];
   valuation: "gross" | "net";
@@ -359,7 +360,9 @@ export type ClientState = {
   asks: { median: number; count: number; oldest: number } | null;
   leagues: string[];
   favourites: string[];
+  exchangeUnits: { id: string; label: string; category: string }[];
   quote: null | {
+    ratio: number | null;
     from: string;
     to: string;
     input: number;
@@ -406,6 +409,7 @@ export type Reply =
       message: string;
     };
 export type Client = {
+  onMarket?: (fn: () => void) => () => void;
   request: (input: Request) => Promise<Reply>;
   subscribe: (listener: (s: ClientState) => void) => () => void;
 };

@@ -17,86 +17,191 @@ export function Units({ state: s }: Pick<ScreenProps, "state">) {
 const date = (t: number) => (t ? new Date(t).toLocaleString() : "Unknown time");
 export function Market({ state: s, send }: ScreenProps) {
   const base = { version: 1, token: s.token } as const,
-    q = s.quote;
-  const [term, search] = useState(""),
-    [category, filter] = useState("All"),
-    [busy, set] = useState(false),
+    units = s.exchangeUnits;
+  const [busy, set] = useState(false),
     [now, tick] = useState(Date.now);
   useEffect(() => {
     const t = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  const [from, pick] = useState(s.account);
+  const [from, pick] = useState(s.account),
+    [to, choose] = useState(
+      s.display !== s.account
+        ? s.display
+        : (units.find((u) => u.id !== s.account)?.id ?? s.account),
+    );
+  const [side, edit] = useState(0),
+    [raw, type] = useState("1");
+  const [term, search] = useState(""),
+    [category, filter] = useState("All");
+  const [source, target] = side ? [to, from] : [from, to];
+  const amount = Number(raw);
+  const valid =
+    Number.isFinite(amount) &&
+    amount > 0 &&
+    [source, target].every((id) => units.some((u) => u.id === id));
+  const q =
+    valid &&
+    s.quote?.from === source &&
+    s.quote.to === target &&
+    s.quote.input === amount
+      ? s.quote
+      : null;
+  useEffect(() => {
+    if (!valid) return;
+    const timer = setTimeout(() => {
+      void send({
+        version: 1,
+        op: "quote",
+        token: s.token,
+        from: source,
+        to: target,
+        amount,
+      });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [valid, amount, source, target, s.token]);
+  const labels = new Map(units.map((u) => [u.id, u.label]));
+  const groups = new Map<string, typeof units>();
+  for (const u of units) {
+    const list = groups.get(u.category) ?? [];
+    list.push(u);
+    groups.set(u.category, list);
+  }
+  const categories = [...groups.keys()];
+  const format = (v: number) => Number(v.toPrecision(8)).toString();
   return (
     <>
       <Panel title="Convert currency">
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            void send({
-              ...base,
-              op: "quote",
-              amount: Number(f.get("amount")),
-              from,
-              to: f.get("to") as string,
-            });
-          }}
-        >
-          <div className="grid">
-            <label>
-              Amount
-              <input
-                type="number"
-                step="any"
-                min="0"
-                required
-                name="amount"
-                defaultValue="1"
-              />
-            </label>
-            <label>
-              From
-              <select
-                required
-                value={from}
-                onChange={(e) => pick(e.target.value)}
-              >
-                <option value="" disabled>
-                  Choose unit
-                </option>
-                <Units state={s} />
-              </select>
-            </label>
-            <label>
-              To
-              <select required name="to" defaultValue={s.display}>
-                <Units state={s} />
-              </select>
-            </label>
+        <div className="stack">
+          <div className="converter">
+            {["From", "To"].map((label, i) => (
+              <div key={label} className="currency-side">
+                <label>
+                  {label}
+                  <select
+                    aria-label={label + " currency"}
+                    value={i ? to : from}
+                    onChange={(e) => (i ? choose : pick)(e.target.value)}
+                  >
+                    {!labels.has(i ? to : from) && (
+                      <option value={i ? to : from} disabled>
+                        Choose currency
+                      </option>
+                    )}
+                    {categories.map((c) => (
+                      <optgroup key={c} label={c}>
+                        {groups.get(c)?.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  aria-label={label + " amount"}
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="—"
+                  value={
+                    i === side ? raw : q?.amount != null ? format(q.amount) : ""
+                  }
+                  onChange={(e) => {
+                    edit(i);
+                    type(e.target.value);
+                  }}
+                />
+              </div>
+            ))}
           </div>
-          <div className="row">
-            <button className="primary">Convert</button>
-            {s.unresolved && (
-              <span role="alert">Unsupported unit. Review Limits.</span>
+          <div className="row between">
+            <strong>
+              {q?.ratio != null
+                ? `1 ${labels.get(source)} = ${format(q.ratio)} ${labels.get(target)}`
+                : valid
+                  ? "Rate unavailable · Refresh exchange or enter manual rates"
+                  : "Choose currencies and enter a positive amount"}
+            </strong>
+            {q && (
+              <small>
+                {q.trusted ? "Verified" : "Manual Review"} ·{" "}
+                {q.reason || q.confidence} · {q.source} · {date(q.at)}
+              </small>
             )}
           </div>
-          {q && (
-            <article>
-              <strong>
-                {q.input} {q.from} → {q.amount ?? "Unavailable"} {q.to}
-              </strong>
-              <p>
-                {q.trusted ? "Verified" : "Manual Review"} · {q.confidence} ·{" "}
-                {q.reason}
-              </p>
-              <small>
-                {q.route.join(" → ")} · {q.source} · {date(q.at)}
-              </small>
-            </article>
+          {q && q.route.length > 2 && (
+            <small>
+              {q.route.map((id) => labels.get(id) ?? id).join(" → ")}
+            </small>
           )}
-        </form>
+          {s.unresolved && (
+            <span role="alert">Unsupported unit. Review Limits.</span>
+          )}
+          <details>
+            <summary>Currency catalogue · {units.length}</summary>
+            <div className="currency-browser">
+              <div>
+                {["All", "Favourites", ...categories].map((c) => (
+                  <button
+                    type="button"
+                    key={c}
+                    aria-pressed={category === c}
+                    onClick={() => filter(c)}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <input
+                  aria-label="Search currencies"
+                  placeholder="Search currencies"
+                  value={term}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {units
+                  .filter(
+                    (u) =>
+                      (category === "All" ||
+                        category === u.category ||
+                        (category === "Favourites" &&
+                          s.favourites.includes(u.id))) &&
+                      (u.label + " " + u.id)
+                        .toLowerCase()
+                        .includes(term.toLowerCase()),
+                  )
+                  .map((u) => {
+                    const fav = s.favourites.includes(u.id);
+                    return (
+                      <article className="row" key={u.id}>
+                        <strong title={u.id}>{u.label}</strong>
+                        <button onClick={() => pick(u.id)}>From</button>
+                        <button onClick={() => choose(u.id)}>To</button>
+                        {s.units.some((v) => v.id === u.id) && (
+                          <button
+                            aria-pressed={fav}
+                            onClick={() =>
+                              void send({
+                                ...base,
+                                op: "favourite",
+                                id: u.id,
+                                enabled: !fav,
+                              })
+                            }
+                          >
+                            {fav ? "Unpin" : "Favourite"}
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
+              </div>
+            </div>
+          </details>
+        </div>
       </Panel>
       <Panel title="Sale valuation">
         <form
@@ -186,58 +291,6 @@ export function Market({ state: s, send }: ScreenProps) {
               </label>
               <button>Save rates</button>
             </form>
-          </details>
-          <details>
-            <summary>Currency catalogue · {s.units.length}</summary>
-            <div className="grid">
-              <label>
-                Search
-                <input value={term} onChange={(e) => search(e.target.value)} />
-              </label>
-              <label>
-                Category
-                <select onChange={(e) => filter(e.target.value)}>
-                  {["All", "Favourites", "Reference units", "Other"].map(
-                    (k) => (
-                      <option key={k}>{k}</option>
-                    ),
-                  )}
-                </select>
-              </label>
-            </div>
-            {s.units.map((u) => {
-              const fav = s.favourites.includes(u.id),
-                ref = [s.display, s.account].includes(u.id);
-              return (
-                (category === "All" ||
-                  (category === "Favourites"
-                    ? fav
-                    : category === "Other"
-                      ? !ref
-                      : ref)) &&
-                (u.label + " " + u.id)
-                  .toLowerCase()
-                  .includes(term.toLowerCase()) && (
-                  <article className="row between" key={u.id}>
-                    <button onClick={() => pick(u.id)}>{u.label}</button>
-                    <small>{u.id}</small>
-                    <button
-                      aria-pressed={fav}
-                      onClick={() =>
-                        void send({
-                          ...base,
-                          op: "favourite",
-                          id: u.id,
-                          enabled: !fav,
-                        })
-                      }
-                    >
-                      {fav ? "Unpin" : "Favourite"}
-                    </button>
-                  </article>
-                )
-              );
-            })}
           </details>
         </div>
       </Panel>

@@ -5,6 +5,13 @@ export function Settings({ state: s, send }: ScreenProps) {
   const [saved, set] = useState(false);
   return (
     <Panel title="Compact overlay">
+      <p>
+        Alt+1 · Show Savant　 Alt+2 · Copy and scan hovered item　 Alt+3 ·
+        Market
+      </p>
+      <small>
+        Alt+2 replaces the clipboard while Path of Exile 2 is in front.
+      </small>
       <form
         className="stack"
         onChange={() => set(false)}

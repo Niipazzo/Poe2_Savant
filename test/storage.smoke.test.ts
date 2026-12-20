@@ -3,6 +3,7 @@ import { captureRates, capturedAmount } from "../src/captureRates";
 import { quote } from "../src/techniques";
 import { sessionRates, sessionTotal } from "../src/sessions";
 import { returns } from "../src/returns";
+import { tradePrice } from "../src/quickScan";
 import { priceScan } from "../src/scanPrice";
 import { compareAsks } from "../src/comparables";
 import { type Evidence } from "../src/capture";
@@ -536,6 +537,7 @@ Item Level: 80
       const ex = prefix + "AddModToRare",
         chaos = prefix + "RerollRare",
         regal = prefix + "UpgradeMagicToRare";
+      const extra = "Metadata/Items/SoulCores/RuneFixture";
       const book = marketBook(db);
       const snapshot = { league: scope.league, at };
       expect(await book.convertAt(snapshot, 1, regal, ex, at)).toBeNull();
@@ -559,6 +561,7 @@ Item Level: 80
           pairs: [
             [chaos, regal, 20, 10],
             [ex, chaos, 300, 100],
+            [ex, extra, 5000, 1000],
           ],
         },
       ]);
@@ -576,6 +579,25 @@ Item Level: 80
         ),
       ).toBeNull();
       const data = await book.read(scope, null);
+      const ledger = await book.exchangeLedger(
+        scope,
+        new Map([[extra, "Fixture Rune"]]),
+      );
+      if (!ledger) throw Error("Missing ledger");
+      expect(
+        tradePrice(
+          { status: "Trade", name: "Fixture Rune", level: null },
+          ledger,
+          ex,
+          at,
+        ),
+      ).toBe("5 Exalted Orb");
+      expect(data.ledger?.names[extra]).toBeUndefined();
+      expect(
+        (await book.exchangeLedger({ ...scope, league: "other" }))?.names[
+          extra
+        ],
+      ).toBeUndefined();
       const name = "Regal Orb";
       const cost = quote([name], {
         ...data,

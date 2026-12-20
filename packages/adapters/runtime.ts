@@ -26,6 +26,9 @@ import { reference as bundledPool, selectPool } from "../../src/pools";
 import { parseItem } from "../../src/parser";
 import type { Equipment } from "../../src/crafting";
 import { activeKey, sessionRows, type Session } from "../../src/sessions";
+import { groupUnits, exchangeUnits, tradePrice } from "../../src/quickScan";
+
+import type { TradeScan } from "../../src/scanPrice";
 import { currencyService } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
@@ -36,6 +39,23 @@ import { captureRates } from "../../src/captureRates";
 import { marketAvailable } from "../../src/market";
 import { legacyUnits, historicalAccount } from "../../src/currencyDefaults";
 import { randomInt } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { z } from "zod";
+function personalAliases(home: string) {
+  const path = join(home, "exchange-names.v1.json");
+  try {
+    if (statSync(path).size > 2_000_000) return new Map<string, string>();
+    const data = z
+      .object({
+        version: z.literal(1),
+        names: z.record(z.string(), z.string().trim().min(1).max(256)),
+      })
+      .parse(JSON.parse(readFileSync(path, "utf8")));
+    return new Map(Object.entries(data.names));
+  } catch {
+    return new Map<string, string>();
+  }
+}
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openPreferences } from "../../src/preferences";
@@ -53,6 +73,7 @@ export async function createRuntime(
 ) {
   const home = join(root, "PoE2Savant");
   mkdirSync(home, { recursive: true });
+  const aliases = personalAliases(home);
   const storage = await openStorage(
     join(home, "knowledge.sqlite"),
     join(workerRoot, "storage-worker.js"),
@@ -138,6 +159,16 @@ export async function createRuntime(
   let valuation: ValuationPolicy = "gross";
   let fee = 0;
   let activating = false;
+  let exchangeList: ClientState["exchangeUnits"] = [];
+  async function loadExchange() {
+    const book = market;
+    exchangeList = [];
+    if (!marketAvailable(game)) return;
+    const ledger = await book
+      .exchangeLedger(currentMarket(), aliases)
+      .catch(() => null);
+    if (book === market && ledger) exchangeList = exchangeUnits(ledger);
+  }
   let quote: ClientState["quote"] = null;
   const cached = marketAvailable(game)
     ? await savedPrices(evidence)
@@ -184,7 +215,10 @@ export async function createRuntime(
     if (!quitting) push(clientState());
   }
 
-  function refreshEstimate(newScan = false) {
+  function refreshEstimate(
+    newScan = false,
+    done?: (card: ClientState["result"]) => void,
+  ) {
     quote = null;
     clearTimeout(ageTimer);
     const id = evaluations.begin(inspectionScope().key);
@@ -273,6 +307,7 @@ export async function createRuntime(
               : null;
             priced = result;
             publish();
+            done?.(inspectionCard(result));
             const { expiry } = result;
             if (Number.isFinite(expiry))
               ageTimer = setTimeout(
@@ -287,6 +322,7 @@ export async function createRuntime(
           failure = "Local evaluation failed. Scan again before acting.";
           priced = undefined;
           publish();
+          done?.(null);
         }
       });
   }
@@ -321,6 +357,7 @@ export async function createRuntime(
         .pins()
         .filter((x) => x[1] === 1)
         .map((x) => x[0]),
+      exchangeUnits: exchangeList.length ? exchangeList : groupUnits(units),
       quote,
       feed,
       token: publicToken(),
@@ -367,6 +404,7 @@ export async function createRuntime(
     cmd: Request,
     live: () => boolean,
     origin: "game" | "paste" = "paste",
+    done?: (card: ClientState["result"]) => void,
   ): Promise<Reply> {
     if (quitting || !live() || ("token" in cmd && cmd.token !== publicToken()))
       return {
@@ -441,6 +479,7 @@ export async function createRuntime(
           feed = null;
           leagues = [];
           market = createMarket();
+          exchangeList = [];
           refresh = loadPrices(evidence);
           if (prior !== storage && prior !== store) await prior.close();
           history = await completed(0);
@@ -489,16 +528,14 @@ export async function createRuntime(
       prefs.setShortcut(cmd.shortcut);
       refreshEstimate();
     } else if (cmd.op === "quote") {
-      const data = await market.read(currentMarket(), null);
-      if (quitting || !data.ledger || !live() || cmd.token !== publicToken())
+      const ledger = await market.exchangeLedger(currentMarket(), aliases);
+      if (quitting || !ledger || !live() || cmd.token !== publicToken())
         throw Error("Unavailable");
-      const q = currencyService(data.ledger).quote(
-        cmd.amount,
-        cmd.from,
-        cmd.to,
-        Date.now(),
-      );
+      const fx = currencyService(ledger),
+        now = Date.now();
+      const q = fx.quote(cmd.amount, cmd.from, cmd.to, now);
       quote = {
+        ratio: fx.quote(1, cmd.from, cmd.to, now).amount,
         from: cmd.from,
         to: cmd.to,
         input: cmd.amount,
@@ -514,7 +551,7 @@ export async function createRuntime(
             : q.route
                 .slice(1)
                 .map((id, i) =>
-                  data.ledger!.manual.some(
+                  ledger.manual.some(
                     (p) =>
                       (p.from === q.route[i] && p.to === id) ||
                       (p.to === q.route[i] && p.from === id),
@@ -598,6 +635,7 @@ export async function createRuntime(
           feed = { at: row.at, next: row.next, failed: !!row.failed };
           leagues = row.leagues ?? leagues;
         }
+        if (cmd.op === "league" || cmd.op === "refresh") await loadExchange();
         refreshEstimate();
       });
     } else if (cmd.op === "check") {
@@ -628,7 +666,7 @@ export async function createRuntime(
         };
       source = origin;
       scan = parsed;
-      refreshEstimate(true);
+      refreshEstimate(true, done);
     } else if (cmd.op === "profile") {
       prefs.savePolicy(
         changePolicy(prefs.profiles(), cmd, clientState().units),
@@ -704,14 +742,32 @@ export async function createRuntime(
     ) {
       game = detected;
       market = createMarket();
+      await loadExchange();
       refreshEstimate();
     }
   }
+  if (cached) await loadExchange();
   const buildTimer = setInterval(() => {
     void recheckBuild();
   }, 30000);
   return {
     read: clientState,
+    async quickTrade(scan: TradeScan) {
+      await recheckBuild();
+      const token = publicToken();
+      if (!permits("quote") || !marketAvailable(game))
+        return "Price unavailable";
+      const scope = currentMarket();
+      const ledger = await market.exchangeLedger(scope, aliases);
+      if (!ledger || token !== publicToken() || quitting)
+        return "Price unavailable";
+      return tradePrice(
+        scan,
+        ledger,
+        scope.display || scope.accounting || ledger.account,
+        Date.now(),
+      );
+    },
     async supply(token: number, input: unknown): Promise<Reply> {
       await serial(async () => {
         if (

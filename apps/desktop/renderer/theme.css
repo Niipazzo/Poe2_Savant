@@ -290,6 +290,60 @@ kbd {
   border-top: 1px solid var(--line);
   gap: 10px;
 }
+.flash {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  padding: 0 12px;
+  border: 1px solid var(--gold);
+  background: var(--surface);
+  color: var(--gold);
+  font: 600 16px "Segoe UI";
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.converter,
+.currency-browser,
+.currency-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.currency-side {
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 32%);
+  align-items: end;
+}
+.currency-side input {
+  color: var(--gold);
+  font-weight: 600;
+}
+.currency-browser {
+  grid-template-columns: minmax(155px, 26%) minmax(0, 1fr);
+}
+.currency-browser > div {
+  max-height: 300px;
+  overflow: auto;
+}
+.currency-browser > div:first-child button {
+  width: 100%;
+  text-align: left;
+  font-family: Georgia, serif;
+  font-variant: small-caps;
+  color: var(--gold);
+  border-radius: 0;
+}
+.currency-browser button[aria-pressed="true"] {
+  background: #393327;
+  border-color: var(--gold);
+}
+.currency-browser strong {
+  margin-right: auto;
+}
+@media (max-width: 850px) {
+  .converter {
+    grid-template-columns: 1fr;
+  }
+}
 .compact {
   padding: 16px;
   border: 1px solid var(--gold);

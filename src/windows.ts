@@ -32,6 +32,7 @@ const unlock = kernel.func("int GlobalUnlock(uintptr_t)");
 const register = user.func(
   "int RegisterHotKey(uintptr_t,int,uint32_t,uint32_t)",
 );
+const sendInput = user.func("uint32_t SendInput(uint32_t,void *,int)");
 const unregister = user.func("int UnregisterHotKey(uintptr_t,int)");
 
 function pid(window: number) {
@@ -174,13 +175,60 @@ export function shortcuts(
   win: BrowserWindow,
   report: (result: Inspection | null) => void,
   acquisition: () => import("./identities").Acquisition,
+  commands: {
+    open: () => void;
+    market: () => void;
+    begin: () => void;
+    scan: (result: Inspection | null) => void;
+  },
 ) {
   const handle = Number(win.getNativeWindowHandle().readBigUInt64LE());
   let current = "";
   const copyMode = "Ctrl+C";
   const updateMessage = 0x031d;
   let generation = 0;
+  const bound = new Set<number>();
+  let scanning = false;
+  async function inspectHovered() {
+    const id = game();
+    if (!id || scanning) return;
+    const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
+    if ([16, 17, 67, 91, 92].some(held)) return;
+    scanning = true;
+    const version = ++generation;
+    commands.begin();
+    const before = Number(sequence());
+    const delay = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+    const currentScan = () =>
+      !win.isDestroyed() && version === generation && game() === id;
+    try {
+      if (!currentScan()) return;
+      const sent = await sendCopy(
+        false,
+        (bytes) => Number(sendInput(bytes.length / 40, bytes, 40)),
+        delay,
+      );
+      if (sent)
+        for (let attempt = 0; attempt < 24 && currentScan(); attempt++) {
+          const expected = Number(sequence());
+          if (expected !== before) {
+            const text = read(id, expected, acquisition());
+            if (typeof text === "string") {
+              if (currentScan() && Number(sequence()) === expected)
+                commands.scan(parseScan(text, acquisition()));
+              return;
+            }
+            if (text?.status !== "Busy") break;
+          }
+          await delay();
+        }
+      if (currentScan()) commands.scan(null);
+    } finally {
+      scanning = false;
+    }
+  }
   function nativeCopy() {
+    if (scanning) return;
     const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
     if (
       current !== copyMode ||
@@ -232,6 +280,12 @@ export function shortcuts(
   }
   win.hookWindowMessage(0x312, (param) => {
     const page = param.readUInt32LE();
+    if (bound.has(page)) {
+      if (page === 49) commands.open();
+      if (page === 50) void inspectHovered().catch(() => commands.scan(null));
+      if (page === 51) commands.market();
+      return;
+    }
     if (page === 53 && listenMarket) {
       const hwnd = Number(foreground()),
         id = game();
@@ -249,6 +303,11 @@ export function shortcuts(
       return;
     }
   });
+  const unavailable: string[] = [];
+  for (const vk of [49, 50, 51]) {
+    if (register(handle, vk, 0x4001, vk)) bound.add(vk);
+    else unavailable.push("Alt+" + String.fromCharCode(vk));
+  }
   function bind(next: string, save: () => void) {
     if (next === current) {
       try {
@@ -276,9 +335,13 @@ export function shortcuts(
   }
   return {
     bind,
+    unavailable,
     capture,
     active: () => current,
     close: () => {
+      generation++;
+      for (const vk of bound) unregister(handle, vk);
+      bound.clear();
       capture();
       remove(current);
       current = "";

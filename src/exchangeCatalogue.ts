@@ -26,6 +26,11 @@ const labels = new Map([
   [prefix + "BreachShard", "Breach Splinter"],
 ]);
 const rules: [string, RegExp][] = [
+  ["Waystones", /^(?:Maps|Waystones)\//],
+  ["Vaal", /^Currency\/(?:CurrencyIncursion|Incursion\/)/],
+  ["Ritual", /^(?:Currency\/Ritual\/|Pinnacle\/Ritual)/],
+  ["Breach", /^(?:Currency\/Breach\/|Pinnacle\/Breach)/],
+  ["Delirium", /^(?:Currency\/Delirium\/|Pinnacle\/Delirium)/],
   ["Uncut Gems", /^Gems\/(Skill|Support|Reservation)GemUncut\d+$/],
   ["Lineage Gems", /^Gems?\/Support/],
   ["Abyssal Bones", /^(Currency\/AbyssalBenchTicket|SoulCores\/\w+Gaze$)/],

@@ -59,3 +59,9 @@ GGG refresh stays manual. The next hourly digest has its own URL. Allow another 
 The player needs to inspect immediately, return focus to the game and understand a blocked decision. Keep the compact non-focusing overlay for hotkey use. A focusable workspace offers manual paste, full reasons, limits and release diagnostics. Keep specialist session and market controls reachable without forcing a player to fill out a form before inspection.
 
 Preserve charcoal surfaces, warm gold accents, a serif display face and Segoe UI body text. Pair each verdict with an icon and label. Use blue for review, green for sale, red for Vendor and gold for Craft. Reserve the strongest contrast for the current action. Long item names wrap, focus remains visible and the two-column view stacks on narrow displays. Exercise these states with synthetic data during desktop verification.
+
+## Quick scans and conversion
+
+Alt+1 shows Savant. Alt+2 requests one copy in the foreground game and replaces the clipboard. A click-through notice lasts two seconds before fading. Currency scans show a per-unit price and preserve the equipment view. Only a short single-input craft can show a direct instruction. Open the app for complex advice. Alt+3 opens Market.
+
+Choose From and To in the converter or search the grouped currency catalogue. Editing either side requests a quote from the local snapshot in that direction. Refresh exchange explicitly to obtain new market data. Category names are local metadata rules. No trade page calls or icon downloads occur.

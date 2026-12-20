@@ -33,6 +33,32 @@ test("workspace activation and isolation @e2e", async () => {
     await page.keyboard.press("Escape");
     await expect(page.getByText("Equipment inspection")).toBeVisible();
 
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().endsWith("studio.html"))!
+        .webContents.send("studio:market");
+    });
+    await expect(
+      page.getByRole("heading", { name: "Market", exact: true }),
+    ).toBeVisible();
+    await page.getByText("Enter manual rates", { exact: true }).click();
+    await page
+      .locator('textarea[name="raw"]')
+      .fill("Divine Orb,200,Exalted Orb");
+    await page.getByText("Save rates").click();
+    await page
+      .getByLabel("From currency")
+      .selectOption({ label: "Divine Orb" });
+    await page.getByLabel("To currency").selectOption({ label: "Exalted Orb" });
+    await page.getByLabel("From amount").fill("2");
+    await expect(page.getByLabel("To amount")).toHaveValue("400");
+    await page.getByLabel("To amount").fill("100");
+    await expect(page.getByLabel("From amount")).toHaveValue("0.5");
+    await page.getByText(/Currency catalogue/).click();
+    await expect(
+      page.getByRole("button", { name: "Currency", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     const box = page.getByLabel("Item text");
     const inspect = page.getByRole("button", { name: "Inspect item" });
     await box.fill(route.pair);

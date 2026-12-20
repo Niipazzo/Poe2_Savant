@@ -18,6 +18,39 @@ export function studioHost(
   const page = join(dir, "studio.html"),
     url = pathToFileURL(page).href;
   let compact: BrowserWindow | undefined;
+  let flash = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function reset() {
+    clearTimeout(timer);
+    flash = "";
+    if (compact && !compact.isDestroyed()) {
+      compact.setOpacity(1);
+      compact.setIgnoreMouseEvents(false);
+    }
+  }
+  function notify(text: string) {
+    const box = overlay();
+    reset();
+    flash = text;
+    position();
+    box.setIgnoreMouseEvents(true);
+    publish();
+    box.showInactive();
+    function fade(step: number) {
+      if (box.isDestroyed()) return;
+      if (step === 0) {
+        box.hide();
+        reset();
+        return;
+      }
+      box.setOpacity(step / 10);
+      timer = setTimeout(() => fade(step - 1), 24);
+    }
+    timer = setTimeout(() => fade(9), 2000);
+  }
+  function compactState() {
+    return flash ? { ...read(), flash } : read();
+  }
   function position() {
     if (!compact || compact.isDestroyed()) return;
     const { corner, size } = read().settings,
@@ -26,10 +59,9 @@ export function studioHost(
         a.width,
         { Small: 330, Medium: 400, Large: 500 }[size],
       ),
-      height = Math.min(
-        a.height,
-        { Small: 230, Medium: 340, Large: 450 }[size],
-      );
+      height = flash
+        ? 60
+        : Math.min(a.height, { Small: 230, Medium: 340, Large: 450 }[size]);
     compact.setBounds({
       width,
       height,
@@ -64,6 +96,7 @@ export function studioHost(
     return box;
   }
   function preview() {
+    reset();
     const box = overlay();
     position();
     box.showInactive();
@@ -81,7 +114,7 @@ export function studioHost(
       !compact.isDestroyed() &&
       compact.webContents.getURL() === url + "#compact"
     )
-      compact.webContents.send("studio:update", read());
+      compact.webContents.send("studio:update", compactState());
     if (alive() && win!.webContents.getURL() === url)
       win!.webContents.send("studio:update", read());
   }
@@ -106,7 +139,7 @@ export function studioHost(
         frame === e.sender.mainFrame &&
         frame.url === url + "#compact"
       )
-        return { ok: true, state: read() };
+        return { ok: true, state: compactState() };
       if (!live())
         return { ok: false, code: "invalid", message: "Unknown window." };
 
@@ -212,7 +245,18 @@ export function studioHost(
       if (!window.isDestroyed()) window.destroy();
     });
   }
+  function market() {
+    open();
+    const wc = win!.webContents;
+    const send = () => {
+      if (!wc.isDestroyed() && wc.getURL() === url) wc.send("studio:market");
+    };
+    if (wc.isLoadingMainFrame() || wc.getURL() !== url)
+      wc.once("did-finish-load", send);
+    else send();
+  }
   function dispose() {
+    clearTimeout(timer);
     if (compact && !compact.isDestroyed()) compact.destroy();
   }
   app.once("will-quit", () => {
@@ -222,5 +266,5 @@ export function studioHost(
     screen.off("display-metrics-changed", recover);
     ipcMain.removeHandler("studio:request");
   });
-  return { open, publish, overlay, preview, dispose };
+  return { open, market, notify, publish, overlay, preview, dispose };
 }

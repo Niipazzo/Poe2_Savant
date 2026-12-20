@@ -1,4 +1,5 @@
 import "./startupRelease";
+import { quickAdvice } from "./quickScan";
 import { captureService } from "./captureService";
 import { shortcuts } from "./windows";
 import { studioHost } from "../apps/desktop";
@@ -60,7 +61,14 @@ async function start() {
   }
   function read() {
     const s = runtime.read();
-    s.settings.warning = warning;
+    s.settings.warning = [
+      warning,
+      keys?.unavailable.length
+        ? "Unavailable: " + keys.unavailable.join(", ")
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return s;
   }
@@ -139,6 +147,7 @@ async function start() {
     },
   );
   if (!replayRoot(root)) {
+    let scanGeneration = 0;
     keys = shortcuts(
       studio.overlay(),
       (result) => {
@@ -165,6 +174,41 @@ async function start() {
         }
       },
       runtime.acquisition,
+      {
+        open: studio.open,
+        market: studio.market,
+        begin() {
+          scanGeneration++;
+          studio.overlay().hide();
+        },
+        scan(result) {
+          const ticket = scanGeneration;
+          const live = () =>
+            ticket === scanGeneration && !quitting && !switching;
+          const show = (text: string) => {
+            if (live()) studio.notify(text);
+          };
+          if (!live()) return;
+          if (result?.status === "Trade") {
+            void runtime
+              .quickTrade(result)
+              .then(show)
+              .catch(() => show("Price unavailable"));
+          } else if (result?.status === "Item" && runtime.permits("inspect")) {
+            void runtime
+              .dispatch(
+                { version: 1, op: "inspect", text: result.itemText },
+                live,
+                "game",
+                (card) => show(card ? quickAdvice(card) : "Check app"),
+              )
+              .then((reply) => {
+                if (!reply.ok) show("Check app");
+              })
+              .catch(() => show("Check app"));
+          } else show("Scan unavailable");
+        },
+      },
     );
     const saved = runtime.read().settings.shortcut;
     if (saved && runtime.permits("inspect") && !keys.bind(saved, () => {}))
