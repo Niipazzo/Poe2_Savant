@@ -1,6 +1,6 @@
 # Savant session handoff
 
-Use `npm start` from the active source checkout for development, manual testing and sample collection. Reserve packaged executables for release verification and distribution.
+Use the compiled, unpacked Windows app for development, manual testing and sample collection. Run `npm run build:dev` in a clean source snapshot under `D:\08-temp\PoE2-Savant` with real output directories because Electron Builder can skip junctions. Keep the entire `win-unpacked` folder together and launch `D:\08-temp\PoE2-Savant\Latest\win-unpacked\PoE2 Savant.exe`. Reserve the single-file portable EXE for distribution. Preserve active build junction targets during cleanup.
 
 Work on dev from the [product priorities](backlog.md#product-priorities). Preserve the [#172–177 checks](decision-verification.md#crafting-and-evidence). Preserve the [valuation and retirement regressions](decision-verification.md#valuation-and-retirement) for #170 and #171. Focus on amulet crafting. Boots evidence under #4 and #33 is deferred. Preserve the [scope and variant regressions](quality.md#product-regression-cases) for #178 and #179. Follow [ADR 0013](adr/0013-decision-ownership.md), [ADR 0014](adr/0014-evidence-and-impact.md) and [adverse evidence checks](quality.md#audit-regression-cases). Preserve the [#157–169 baseline](decision-verification.md), separate live player checks and the detached #62 research checkout.
 
