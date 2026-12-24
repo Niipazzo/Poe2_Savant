@@ -1,3 +1,5 @@
+import { inspector, waitForScanRelease } from "./inspection";
+import { setTimeout as delay } from "node:timers/promises";
 import { grab } from "./grab";
 import koffi from "koffi";
 import type { BrowserWindow } from "electron";
@@ -189,45 +191,68 @@ export function shortcuts(
   let generation = 0;
   const bound = new Set<number>();
   let scanning = false;
+  let updates = 0;
   async function inspectHovered() {
     const id = game();
     if (!id || scanning) return;
     const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
-    if ([16, 17, 67, 91, 92].some(held)) return;
     scanning = true;
     const version = ++generation;
-    commands.begin();
-    const before = Number(sequence());
-    const delay = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
     const currentScan = () =>
       !win.isDestroyed() && version === generation && game() === id;
     try {
-      if (!currentScan()) return;
-      const sent = await sendCopy(
-        false,
-        (bytes) => Number(sendInput(bytes.length / 40, bytes, 40)),
-        delay,
-      );
-      if (sent)
-        for (let attempt = 0; attempt < 24 && currentScan(); attempt++) {
-          const expected = Number(sequence());
-          if (expected !== before) {
-            const text = read(id, expected, acquisition());
-            if (typeof text === "string") {
-              if (currentScan() && Number(sequence()) === expected)
-                commands.scan(parseScan(text, acquisition()));
-              return;
+      await inspector(
+        {
+          game: () => (currentScan() ? id : 0),
+          release: () => waitForScanRelease(held, currentScan, () => delay(12)),
+          sequence: () => Number(sequence()),
+          watchChange() {
+            const start = updates;
+            const temporary = current !== copyMode;
+            if (temporary) {
+              if (!listen(handle)) return undefined;
+              win.hookWindowMessage(updateMessage, nativeCopy);
             }
-            if (text?.status !== "Busy") break;
-          }
-          await delay();
-        }
-      if (currentScan()) commands.scan(null);
+            return {
+              changed: () => updates !== start,
+              close() {
+                if (temporary && current !== copyMode && !win.isDestroyed()) {
+                  unlisten(handle);
+                  win.unhookWindowMessage(updateMessage);
+                }
+              },
+            };
+          },
+          copy() {
+            if ([16, 17, 18, 50, 67, 91, 92].some(held) || !currentScan())
+              return false;
+            return sendCopy(
+              false,
+              (bytes) => Number(sendInput(bytes.length / 40, bytes, 40)),
+              () => delay(25),
+            );
+          },
+          wait: () => delay(25),
+          read(pid, expected) {
+            const input = read(pid, expected, acquisition());
+            return Number(sequence()) === expected
+              ? input
+              : { status: "Replaced" };
+          },
+        },
+        (result) => {
+          if (!currentScan()) return;
+          if (result.status === "Reading") commands.begin();
+          else commands.scan(result);
+        },
+        acquisition,
+      )();
     } finally {
       scanning = false;
     }
   }
   function nativeCopy() {
+    updates++;
     if (scanning) return;
     const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
     if (

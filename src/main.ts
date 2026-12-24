@@ -206,7 +206,29 @@ async function start() {
                 if (!reply.ok) show("Check app");
               })
               .catch(() => show("Check app"));
-          } else show("Scan unavailable");
+          } else {
+            const messages: Partial<
+              Record<import("./parser").Inspection["status"], string>
+            > = {
+              Held: "Release Alt+2 and try again",
+              Blocked: "Copy blocked · Check key or app permissions",
+              Unchanged: "No new copy · Hover item and tap Alt+2",
+              Busy: "Clipboard busy · Try again",
+              Owner: "Another app replaced the copy",
+              Replaced: "Clipboard changed · Try again",
+              NoText: "No item text copied",
+              NoSequence: "Clipboard detection unavailable",
+              Unsupported: "Unsupported item",
+              Language: "English item text required",
+              Invalid: "Incomplete item text",
+              Unverified: "Unrecognized clipboard text",
+              Item: "Inspection unavailable · Check knowledge",
+            };
+            show(
+              (result && messages[result.status]) ||
+                "Copy failed · Try Ctrl+C and paste",
+            );
+          }
         },
       },
     );

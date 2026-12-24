@@ -1,6 +1,37 @@
 import { it, expect, vi } from "vitest";
-import { inspector } from "../src/inspection";
+import { inspector, waitForScanRelease } from "../src/inspection";
 import { normal } from "./item-samples";
+it("waits for both Alt and 2 before copying and cancels on focus loss", async () => {
+  const held = new Set([18, 50]);
+  const pause = vi.fn(async () => {
+    if (held.has(18)) held.delete(18);
+    else held.delete(50);
+    await Promise.resolve();
+  });
+  expect(
+    await waitForScanRelease(
+      (k) => held.has(k),
+      () => true,
+      pause,
+    ),
+  ).toBe(true);
+  expect(pause).toHaveBeenCalledTimes(2);
+  held.add(18);
+  expect(
+    await waitForScanRelease(
+      (k) => held.has(k),
+      () => false,
+      pause,
+    ),
+  ).toBe(false);
+  expect(
+    await waitForScanRelease(
+      () => true,
+      () => true,
+      () => Promise.resolve(),
+    ),
+  ).toBe(false);
+});
 it("reads once only for a fresh manual copy and clears stale results", async () => {
   const io = {
     game: vi.fn(() => 42),

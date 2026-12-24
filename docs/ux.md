@@ -62,6 +62,6 @@ Preserve charcoal surfaces, warm gold accents, a serif display face and Segoe UI
 
 ## Quick scans and conversion
 
-Alt+1 shows Savant. Alt+2 requests one copy in the foreground game and replaces the clipboard. A click-through notice lasts two seconds before fading. Currency scans show a per-unit price and preserve the equipment view. Only a short single-input craft can show a direct instruction. Open the app for complex advice. Alt+3 opens Market.
+Alt+1 shows Savant. Tap and release Alt+2 while hovering the item. Savant waits for both keys to lift before requesting one Ctrl+C copy in the foreground game. This replaces the clipboard. Holding the shortcut for about 1.5 seconds cancels the request. A click-through notice lasts two seconds before fading. Currency scans show a per-unit price and preserve the equipment view. Only a short single-input craft can show a direct instruction. Open the app for complex advice. Alt+3 opens Market.
 
 Choose From and To in the converter or search the grouped currency catalogue. Editing either side requests a quote from the local snapshot in that direction. Refresh exchange explicitly to obtain new market data. Category names are local metadata rules. No trade page calls or icon downloads occur.

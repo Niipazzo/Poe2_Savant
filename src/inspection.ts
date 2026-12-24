@@ -1,5 +1,17 @@
 import type { Inspection } from "./parser";
 import { parseScan } from "./scanPrice";
+export async function waitForScanRelease(
+  held: (key: number) => boolean,
+  current: () => boolean,
+  pause: () => Promise<void>,
+) {
+  for (let i = 0; i < 125; i++) {
+    if (!current()) return false;
+    if (!held(18) && !held(50)) return true;
+    await pause();
+  }
+  return false;
+}
 type Source = {
   game: () => number;
   release?: () => Promise<boolean>;
