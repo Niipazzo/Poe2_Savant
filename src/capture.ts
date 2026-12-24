@@ -54,20 +54,29 @@ export function listings(input: Line[], extra: string[] = []) {
   }));
   return lines.flatMap(({ text, y }, i) => {
     const level = Number(/^ITEM LEVEL:?\s*(\d{1,2})$/.exec(text)?.[1]);
-    const quality = /^QUALITY [({][A-Z ]+\): \+\d+%$/.test(
-      lines[i - 1]?.text ?? "",
+    if (!level) return [];
+    let header = i;
+    const property =
+      /^(?:(?:PHYSICAL|ELEMENTAL|CHAOS|FIRE|COLD|LIGHTNING) DAMAGE|CRITICAL HIT CHANCE|ATTACKS PER SECOND|WEAPON RANGE|RELOAD TIME|ARMOUR|EVASION RATING|ENERGY SHIELD|BLOCK CHANCE): [\d.,% +\-–]+(?: METRES)?$/;
+    while (
+      header > 0 &&
+      i - header < 8 &&
+      property.test(lines[header - 1]!.text)
     )
-      ? lines[i - 1]!.text
+      header--;
+    const quality = /^QUALITY(?: [({][A-Z ]+\))?: \+\d+%$/.test(
+      lines[header - 1]?.text ?? "",
+    )
+      ? lines[header - 1]!.text
       : null;
-    const start = i - (quality ? 3 : 2);
+    const start = header - (quality ? 3 : 2);
     const name = lines[start]?.text ?? "",
       base = lines[start + 1]?.text ?? "";
     let corrupted: true | null = null;
     if (
-      !level ||
       !title.test(name) ||
       !title.test(base) ||
-      y - lines[start]!.y > 125
+      y - lines[start]!.y > 125 + 30 * (i - header)
     )
       return [];
     const mods: string[] = [],
@@ -127,6 +136,7 @@ export function listings(input: Line[], extra: string[] = []) {
       if (
         l.wrapped ||
         /^[+\-]?\d[\d.%]* [A-Z][A-Z %',+\d\-]{2,86}$/.test(l.text) ||
+        /^(?:ADDS|GAIN|CAUSES|BONDED:) [+-]?\d[\d% A-Z,+.-]+$/.test(l.text) ||
         /^ALLOCATES [A-Z ]+$/.test(l.text)
       ) {
         mods.push(l.text);

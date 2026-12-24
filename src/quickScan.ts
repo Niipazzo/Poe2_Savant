@@ -96,6 +96,7 @@ export function tradePrice(
     to.label
   );
 }
+export const noSuggestion = "Item scanned · No suggestion";
 export function quickAdvice(card: {
   amount: number | null;
   price: string;
@@ -104,8 +105,8 @@ export function quickAdvice(card: {
   action: string | null;
   plans: { id: string; name: string; inputs: string[]; recovery: unknown }[];
 }) {
-  if (card.amount === null) return "No item valuation · Check app";
-  if (card.stale) return "Stale item price · Check app";
+  if (card.amount === null) return noSuggestion;
+  if (card.stale) return "Item scanned · Price outdated";
   if (card.verdict === "Sell") return card.price;
   const plan = card.plans.find((p) => p.id === card.action);
   const input = plan?.inputs[0];

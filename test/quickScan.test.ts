@@ -46,6 +46,9 @@ it("only suggests a short single confirmed craft", () => {
       { id: "a", name: "Regal Orb", inputs: ["Regal Orb"], recovery: null },
     ],
   };
+  expect(quickAdvice({ ...card, amount: null })).toBe(
+    "Item scanned · No suggestion",
+  );
   expect(quickAdvice(card)).toBe("4 Coin · Use Regal Orb");
   expect(quickAdvice({ ...card, verdict: "Manual Review" })).toContain(
     "Check app",

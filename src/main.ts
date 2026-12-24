@@ -1,5 +1,5 @@
 import "./startupRelease";
-import { quickAdvice } from "./quickScan";
+import { noSuggestion, quickAdvice } from "./quickScan";
 import { captureService } from "./captureService";
 import { shortcuts } from "./windows";
 import { studioHost } from "../apps/desktop";
@@ -206,8 +206,14 @@ async function start() {
           if (result?.status === "Trade") {
             void runtime
               .quickTrade(result)
-              .then(show)
-              .catch(() => show("Price unavailable"));
+              .then((price) =>
+                show(
+                  price === "Price unavailable" || price === "No reliable rate"
+                    ? "Item scanned · No reliable price"
+                    : price,
+                ),
+              )
+              .catch(() => show("Item scanned · Price lookup failed"));
           } else if (result?.status === "Item" && runtime.permits("inspect")) {
             void runtime
               .dispatch(
@@ -217,16 +223,16 @@ async function start() {
                 (card, blocked) =>
                   show(
                     blocked
-                      ? "Build unverified · Manual review"
+                      ? noSuggestion
                       : card
                         ? quickAdvice(card)
-                        : "Check app",
+                        : "Item scanned · Analysis failed",
                   ),
               )
               .then((reply) => {
-                if (!reply.ok) show("Check app");
+                if (!reply.ok) show("Inspection failed · Check app");
               })
-              .catch(() => show("Check app"));
+              .catch(() => show("Inspection failed · Check app"));
           } else {
             const messages: Partial<
               Record<import("./parser").Inspection["status"], string>

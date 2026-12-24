@@ -21,6 +21,49 @@ const sample = [
 ];
 const rows = (lines: string[]) =>
   lines.map((text, i) => ({ text, y: i * 23 + 150, confidence: 95 }));
+it("reads adjacent mace listings without treating weapon properties as modifiers", () => {
+  const weapon = [
+    "Demon Shatter",
+    "Giant Maul",
+    "Quality: +24%",
+    "Physical Damage: 581-968",
+    "Critical Hit Chance: 5.00%",
+    "Attacks per Second: 0.85",
+    "Item Level: 82",
+    "Adds 31 to 69 Physical Damage",
+    "Corrupted",
+    "~b/o 50 Divine",
+  ];
+  const next = [
+    "Eagle Bane",
+    "Ironwood Greathammer",
+    "Quality: +20%",
+    ...weapon.slice(3, 6),
+    "Item Level: 81",
+    "Gain 27 Mana per Enemy Killed",
+    "~b/o 45 Divine",
+  ];
+  const result = listings(rows([...weapon, ...next]));
+  expect(result).toMatchObject([
+    {
+      base: "GIANT MAUL",
+      quality: "QUALITY: +24%",
+      level: 82,
+      amount: 50,
+      corrupted: true,
+      mods: ["ADDS 31 TO 69 PHYSICAL DAMAGE"],
+    },
+    {
+      base: "IRONWOOD GREATHAMMER",
+      level: 81,
+      amount: 45,
+      mods: ["GAIN 27 MANA PER ENEMY KILLED"],
+    },
+  ]);
+  expect(
+    listings(rows([...weapon.slice(0, -1), ...next])).map((x) => x.amount),
+  ).toEqual([45]);
+});
 it("separates derived stats and discards clipped listings", () => {
   const [item] = listings(rows([...sample, ...sample.slice(0, -1)]));
   expect(item).toMatchObject({
