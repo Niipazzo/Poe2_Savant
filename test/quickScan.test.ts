@@ -1,5 +1,11 @@
 import { it, expect } from "vitest";
-import { quickAdvice, exchangeUnits, tradePrice } from "../src/quickScan";
+import {
+  scanPrice,
+  defaultScanUnits,
+  quickAdvice,
+  exchangeUnits,
+  tradePrice,
+} from "../src/quickScan";
 import type { Ledger } from "../src/currencyService";
 const now = Date.now();
 it("shows a labelled last direct exchange price for an older digest only in scope", () => {
@@ -34,6 +40,34 @@ it("quotes one copied unit locally and rejects stale or ambiguous evidence", () 
     tradePrice(scan, { ...ledger, labels: { Coin: "Example" } }, "b", now),
   ).toBe("Price unavailable");
   expect(exchangeUnits(ledger)).toHaveLength(2);
+});
+it("selects Alt+2 units on unrounded boundaries and honours custom lists", () => {
+  const l: Ledger = {
+    ...ledger,
+    names: { ex: "ex", c: "c", d: "d" },
+    labels: { ex: "Exalted Orb", c: "Chaos Orb", d: "Divine Orb" },
+    manual: [
+      { from: "c", to: "ex", price: 10, at: now },
+      { from: "d", to: "ex", price: 200, at: now },
+    ],
+  };
+  const order = defaultScanUnits(exchangeUnits(l));
+  expect(order).toEqual(["ex", "c", "d"]);
+  expect(
+    [0.25, 9.99, 10, 199.9, 200, 500].map((v) =>
+      scanPrice(v, "ex", l, order, now),
+    ),
+  ).toEqual(["0.25 EX", "9.99 EX", "1 C", "19.99 C", "1 D", "2.5 D"]);
+  expect(scanPrice(20, "ex", l, ["ex", "d"], now)).toBe("20 EX");
+  expect(scanPrice(500, "ex", l, ["c"], now)).toBe("50 C");
+  expect(
+    tradePrice(
+      { status: "Trade", name: "Chaos Orb", level: null },
+      l,
+      order,
+      now,
+    ),
+  ).toBe("1 C");
 });
 it("only suggests a short single confirmed craft", () => {
   const card = {

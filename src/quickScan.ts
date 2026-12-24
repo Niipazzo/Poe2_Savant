@@ -32,7 +32,7 @@ const normalize = (s: string) =>
 export function tradePrice(
   scan: TradeScan,
   ledger: Ledger,
-  target: string,
+  target: string | readonly string[],
   now: number,
 ) {
   const units = exchangeUnits(ledger);
@@ -43,58 +43,88 @@ export function tradePrice(
     );
   const ranked = scan.level ? find(key + " (level " + scan.level + ")") : [];
   const matches = ranked.length ? ranked : find(key);
-  const from = matches[0]?.id;
-  if (from === target) {
-    const other = ["Divine Orb", "Exalted Orb"].find((name) =>
-      units.some((u) => u.label === name && u.id !== from),
-    );
-    target = units.find((u) => u.label === other)?.id ?? target;
-  }
-  const to = units.find((u) => u.id === target);
-  if (matches.length !== 1 || !to) return "Price unavailable";
-  let q = currencyService(ledger).quote(1, matches[0]!.id, target, now);
-  let prefix = "";
-  if (!q.trusted) {
-    const feed = ledger.provider;
-    if (
-      !feed ||
-      feed.league !== ledger.league ||
-      feed.patch !== ledger.patch ||
-      feed.at > now ||
-      now - feed.at >= 24 * hour
-    )
-      return "Price unavailable";
-    // A historical exchange ratio is display-only, never an equipment valuation.
-    const publicOnly = { ...ledger, manual: [] };
-    const direct = currencyService({ ...publicOnly, maxHops: 1 }).quote(
-      1,
-      matches[0]!.id,
-      target,
-      now,
-    );
-    q =
-      direct.amount !== null
-        ? direct
-        : currencyService(publicOnly).quote(1, matches[0]!.id, target, now);
-    if (
-      q.amount === null ||
-      (q.route.length > 2 && q.confidence === "Conflict")
-    )
-      return "No reliable rate";
-    prefix =
-      (q.reason === "Stale"
-        ? "Last " + Math.floor((now - feed.at) / 60000) + "m · "
-        : "") + "≈";
-  }
-  if (q.amount === null) return "Price unavailable";
+  if (matches.length !== 1) return "Price unavailable";
+  const from = matches[0]!.id;
   return (
-    prefix +
-    new Intl.NumberFormat("en-US", { maximumSignificantDigits: 5 }).format(
-      q.amount,
-    ) +
-    " " +
-    to.label
+    scanPrice(
+      1,
+      from,
+      ledger,
+      typeof target === "string" ? [target] : target,
+      now,
+      true,
+      typeof target !== "string",
+    ) ?? "Price unavailable"
   );
+}
+
+const symbols = new Map([
+  ["Exalted Orb", "EX"],
+  ["Chaos Orb", "C"],
+  ["Divine Orb", "D"],
+]);
+export function defaultScanUnits(units: { id: string; label: string }[]) {
+  return [...symbols.keys()].flatMap(
+    (label) => units.find((u) => u.label === label)?.id ?? [],
+  );
+}
+export function scanPrice(
+  amount: number,
+  from: string,
+  ledger: Ledger,
+  targets: readonly string[],
+  now: number,
+  allowHistorical = false,
+  compact = true,
+) {
+  const units = exchangeUnits(ledger);
+  const fx = currencyService(ledger);
+  const feed = ledger.provider;
+  const publicOnly = { ...ledger, manual: [] };
+  let direct: ReturnType<typeof currencyService> | undefined;
+  let indirect: ReturnType<typeof currencyService> | undefined;
+  let fallback: string | undefined;
+  // Compare before rounding. A missing tier must not hide a usable lower one.
+  for (const target of [...targets].reverse()) {
+    const to = units.find((u) => u.id === target);
+    if (!to) continue;
+    let q = fx.quote(amount, from, target, now);
+    let prefix = "";
+    if (!q.trusted) {
+      if (
+        !allowHistorical ||
+        !feed ||
+        feed.league !== ledger.league ||
+        feed.patch !== ledger.patch ||
+        feed.at > now ||
+        now - feed.at >= 24 * hour
+      )
+        continue;
+      direct ??= currencyService({ ...publicOnly, maxHops: 1 });
+      q = direct.quote(amount, from, target, now);
+      if (q.amount === null) {
+        indirect ??= currencyService(publicOnly);
+        q = indirect.quote(amount, from, target, now);
+        if (q.confidence === "Conflict") continue;
+      }
+      prefix =
+        (q.reason === "Stale"
+          ? "Last " + Math.floor((now - feed.at) / 60000) + "m · "
+          : "") + "≈";
+    }
+    if (q.amount === null) continue;
+    const label = compact ? (symbols.get(to.label) ?? to.label) : to.label;
+    const value =
+      prefix +
+      new Intl.NumberFormat("en-US", { maximumSignificantDigits: 5 }).format(
+        q.amount,
+      ) +
+      " " +
+      label;
+    if (q.amount >= 1) return value;
+    fallback = value;
+  }
+  return fallback;
 }
 export const noSuggestion = "Item scanned · No suggestion";
 export function quickAdvice(card: {

@@ -71,7 +71,7 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
         name: "Divine Orb",
         level: null,
       }),
-    ).toBe("200 Exalted Orb");
+    ).toBe("1 D");
     for (let i = 0; i < 2; i++) {
       const result = await runtime.dispatch(
         { version: 1, op: "inspect", text: rare },

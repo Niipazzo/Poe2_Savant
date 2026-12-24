@@ -128,6 +128,12 @@ const command = z.discriminatedUnion("op", [
     op: z.literal("settings"),
     size: z.enum(["Small", "Medium", "Large"]),
     corner: z.enum(["Top left", "Top right", "Bottom left", "Bottom right"]),
+    scanUnits: z
+      .array(text)
+      .min(1)
+      .max(3)
+      .refine((a) => new Set(a).size === a.length)
+      .optional(),
     shortcut: z.enum(["", "Ctrl+C"]),
   }),
   z.strictObject({
@@ -339,6 +345,7 @@ export type ClientState = {
   settings: {
     size: "Small" | "Medium" | "Large";
     corner: "Top left" | "Top right" | "Bottom left" | "Bottom right";
+    scanUnits: string[];
     shortcut: string;
     warning?: string;
   };

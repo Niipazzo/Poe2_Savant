@@ -121,6 +121,12 @@ test("workspace activation and isolation @e2e", async () => {
         await expect(page.getByText("Alt+5 unavailable")).toBeVisible();
       }
     }
+    await expect(
+      page.getByLabel("Middle currency").locator("option:checked"),
+    ).toHaveText("Chaos Orb");
+    await page.getByLabel("Middle currency").selectOption("");
+    await page.getByText("Save settings", { exact: true }).click();
+    await expect(page.getByText("Settings saved")).toBeVisible();
     await page.getByText("Preview saved overlay").click();
     const compact = () =>
       app.windows().find((w) => w.url().endsWith("#compact"));

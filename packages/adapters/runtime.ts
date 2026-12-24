@@ -26,7 +26,13 @@ import { reference as bundledPool, selectPool } from "../../src/pools";
 import { parseItem } from "../../src/parser";
 import type { Equipment } from "../../src/crafting";
 import { activeKey, sessionRows, type Session } from "../../src/sessions";
-import { groupUnits, exchangeUnits, tradePrice } from "../../src/quickScan";
+import {
+  groupUnits,
+  exchangeUnits,
+  tradePrice,
+  defaultScanUnits,
+  scanPrice,
+} from "../../src/quickScan";
 
 import type { TradeScan } from "../../src/scanPrice";
 import { currencyService } from "../../src/currencyService";
@@ -308,7 +314,24 @@ export async function createRuntime(
               : null;
             priced = result;
             publish();
-            done?.(inspectionCard(result), !marketAvailable(game));
+            if (done) {
+              const card = inspectionCard(result);
+              if (data.ledger && card.amount !== null && !card.stale) {
+                const ledger = data.ledger;
+                const targets =
+                  prefs.read().scanUnits ??
+                  defaultScanUnits(exchangeUnits(ledger));
+                card.price =
+                  scanPrice(
+                    card.amount,
+                    ledger.names[card.unit] ?? card.unit,
+                    ledger,
+                    targets,
+                    now,
+                  ) ?? card.price;
+              }
+              done(card, !marketAvailable(game));
+            }
             const { expiry } = result;
             if (Number.isFinite(expiry))
               ageTimer = setTimeout(
@@ -350,7 +373,11 @@ export async function createRuntime(
         name: x.build.name,
         factor: x.factor,
       })),
-      settings: { ...prefs.read(), shortcut: prefs.shortcut() },
+      settings: {
+        scanUnits: defaultScanUnits(units),
+        ...prefs.read(),
+        shortcut: prefs.shortcut(),
+      },
       observations,
       asks,
       leagues,
@@ -525,7 +552,12 @@ export async function createRuntime(
       approveReview(home, cmd.digest);
       refreshEstimate();
     } else if (cmd.op === "settings") {
-      prefs.save({ ...prefs.read(), size: cmd.size, corner: cmd.corner });
+      prefs.save({
+        ...prefs.read(),
+        size: cmd.size,
+        corner: cmd.corner,
+        ...(cmd.scanUnits ? { scanUnits: cmd.scanUnits } : {}),
+      });
       prefs.setShortcut(cmd.shortcut);
       refreshEstimate();
     } else if (cmd.op === "quote") {
@@ -791,7 +823,7 @@ export async function createRuntime(
       return tradePrice(
         scan,
         ledger,
-        scope.display || scope.accounting || ledger.account,
+        prefs.read().scanUnits ?? defaultScanUnits(exchangeUnits(ledger)),
         Date.now(),
       );
     },

@@ -3,6 +3,8 @@ import { Panel } from "../../../packages/ui";
 import { useState } from "react";
 export function Settings({ state: s, send }: ScreenProps) {
   const [saved, set] = useState(false);
+  const [selected, select] = useState(s.settings.scanUnits);
+  const options = [...s.units].sort((a, b) => a.label.localeCompare(b.label));
   return (
     <Panel title="Compact overlay">
       <p>
@@ -22,6 +24,9 @@ export function Settings({ state: s, send }: ScreenProps) {
             version: 1,
             token: s.token,
             op: "settings",
+            ...(selected.some(Boolean)
+              ? { scanUnits: selected.filter(Boolean) }
+              : {}),
             size: f.get("size") as typeof s.settings.size,
             corner: f.get("corner") as typeof s.settings.corner,
             shortcut: f.has("listen") ? "Ctrl+C" : "",
@@ -42,6 +47,40 @@ export function Settings({ state: s, send }: ScreenProps) {
               </select>
             </label>
           ))}
+        </div>
+        <strong>Alt+2 price currencies</strong>
+        <small>
+          Choose from lowest to highest. Prices switch at one whole unit of the
+          next currency. Leave both higher choices off for a fixed currency.
+        </small>
+        <div className="grid">
+          {["Base currency", "Middle currency", "High currency"].map(
+            (label, i) => (
+              <label key={label}>
+                {label}
+                <select
+                  aria-label={label}
+                  value={selected[i] ?? ""}
+                  onChange={(e) => {
+                    const next = [...selected];
+                    next[i] = e.target.value;
+                    select(next);
+                  }}
+                >
+                  {i > 0 && <option value="">Off</option>}
+                  {options.map((o) => (
+                    <option
+                      key={o.id}
+                      value={o.id}
+                      disabled={selected.includes(o.id) && selected[i] !== o.id}
+                    >
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ),
+          )}
         </div>
         <label className="row">
           <input

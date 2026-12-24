@@ -3,6 +3,7 @@ import { initial, readProfiles } from "./financial";
 import { DatabaseSync } from "node:sqlite";
 
 export type Preferences = {
+  scanUnits?: string[];
   small?: import("./priceDisplay").SmallUnit;
   size: "Small" | "Medium" | "Large";
   corner: "Top left" | "Top right" | "Bottom left" | "Bottom right";
@@ -12,7 +13,23 @@ export function normalize(input: unknown): Preferences {
   const value = typeof input === "object" && input !== null ? input : {};
   const size = "size" in value ? value.size : null;
   const corner = "corner" in value ? value.corner : null;
+  let units: unknown;
+  if ("scanUnits" in value && typeof value.scanUnits === "string") {
+    try {
+      units = JSON.parse(value.scanUnits);
+    } catch {
+      /* Reset invalid saved choices. */
+    }
+  }
   return {
+    ...(Array.isArray(units) &&
+    units.length >= 1 &&
+    units.length <= 3 &&
+    units.every(
+      (x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 512,
+    )
+      ? { scanUnits: units as string[] }
+      : {}),
     ...("small" in value && value.small === "Chaos"
       ? { small: "Chaos" as const }
       : {}),
@@ -40,8 +57,11 @@ export function openPreferences(path: string) {
     db.exec(
       "CREATE TABLE IF NOT EXISTS price_display (id INTEGER PRIMARY KEY CHECK(id=1), small TEXT NOT NULL)",
     );
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS scan_display(id INTEGER PRIMARY KEY CHECK(id=1), units TEXT NOT NULL)",
+    );
     const read = db.prepare(
-      "SELECT size,corner,(SELECT small FROM price_display WHERE id=1) AS small FROM overlay WHERE id=1",
+      "SELECT size,corner,(SELECT units FROM scan_display WHERE id=1) AS scanUnits,(SELECT small FROM price_display WHERE id=1) AS small FROM overlay WHERE id=1",
     );
     const save = db.prepare("INSERT OR REPLACE INTO overlay VALUES(1,?,?)");
     db.exec(
@@ -157,6 +177,10 @@ export function openPreferences(path: string) {
         db.exec("BEGIN");
         try {
           save.run(value.size, value.corner);
+          if (value.scanUnits)
+            db.prepare("INSERT OR REPLACE INTO scan_display VALUES(1,?)").run(
+              JSON.stringify(value.scanUnits),
+            );
           db.prepare("INSERT OR REPLACE INTO price_display VALUES (1,?)").run(
             value.small ?? "Ex",
           );
