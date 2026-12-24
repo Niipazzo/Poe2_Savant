@@ -41,7 +41,7 @@ export function captureService(
       });
     });
   }
-  const queue: { frame: Frame; scope: Promise<Context | null> }[] = [];
+  const queue: { frame: Frame; scope: Promise<Context | string> }[] = [];
   let missed = 0,
     completed = 0,
     failed = 0,
@@ -66,7 +66,7 @@ export function captureService(
       try {
         const scope = await next.scope;
         if (token !== generation) return;
-        if (!scope) throw Error("Could not load local exchange rates.");
+        if (typeof scope === "string") throw Error(scope);
         const result = await run({
           scan: { frame: next.frame, context: scope },
         });
@@ -103,7 +103,12 @@ export function captureService(
     }
     try {
       const frame = get();
-      queue.push({ frame, scope: context().catch(() => null) });
+      queue.push({
+        frame,
+        scope: context().catch((e: unknown) =>
+          e instanceof Error ? e.message : "Capture context unavailable",
+        ),
+      });
     } catch (error) {
       lastFailure =
         error instanceof Error ? error.message : "Windows capture unavailable";

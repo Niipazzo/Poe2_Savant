@@ -847,8 +847,18 @@ export async function createRuntime(
     async captureContext() {
       const scope = currentMarket(),
         at = Date.now();
-      if (!marketAvailable(game) || !scope.league)
+      if (!exchangeAvailable(game) || !scope.league)
         throw Error("Verify game and league");
+      if (!marketAvailable(game)) {
+        // Preserve raw asking prices across hotfixes without pricing equipment.
+        if (!game?.build) throw Error("Verify game build");
+        return {
+          league: scope.league,
+          patch: "build:" + game.build,
+          at,
+          rates: [],
+        };
+      }
       const data = await market.read(scope, null);
       return {
         league: scope.league,

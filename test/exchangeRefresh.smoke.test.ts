@@ -45,6 +45,14 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
     runtime = undefined;
     runtime = await start();
     expect(runtime.read().knowledge.league).toBe(exchangeLeague);
+    const capture = await runtime.captureContext();
+    expect(capture).toMatchObject({
+      league: exchangeLeague,
+      patch: "build:unreviewed",
+      rates: [],
+    });
+    expect(capture).not.toHaveProperty("ledger");
+    expect(runtime.read().knowledge.blocked).toBe(true);
     const quote = await runtime.dispatch(
       {
         version: 1,

@@ -12,8 +12,8 @@ export function Capture({ state: s, send }: ScreenProps) {
         <div className="stack">
           <p>
             Enable for this run to read visible listings with Alt+5 while the
-            game is in front. Frames stay in memory. Parsed asks stay on this
-            computer. Omit player details.
+            English Search Results heading is visible in the game. Frames stay
+            in memory. Parsed asks stay on this computer. Omit player details.
           </p>
           <div className="row">
             <button

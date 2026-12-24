@@ -44,6 +44,30 @@ it("distinguishes empty pixels from focus failure without retrying capture @smok
     rmSync(home, { recursive: true, force: true });
   }
 });
+it("reports capture scope errors without blaming exchange rates @smoke", async () => {
+  const home = mkdtempSync(resolve(tmpdir(), "capture-scope-"));
+  let take: ((get: () => Frame) => void) | undefined;
+  const service = captureService(
+    home,
+    resolve("dist"),
+    (cb) => {
+      take = cb;
+      return true;
+    },
+    () => Promise.reject(Error("Verify game build")),
+    () => {},
+  );
+  try {
+    await service.request({ enable: true });
+    take!(() => ({ width: 1, height: 1, data: new Uint8Array(4) }));
+    await expect
+      .poll(async () => (await service.request(undefined)).status)
+      .toContain("Verify game build");
+  } finally {
+    service.stop();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
 it.runIf(process.platform === "win32")(
   "keeps all bits of sign-extended Windows graphics handles",
   async () => {

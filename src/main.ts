@@ -42,17 +42,29 @@ async function start() {
       (cb) => keys?.capture(cb) ?? false,
       () => runtime.captureContext(),
       () => {
-        void update().catch(() => {});
+        void update(undefined, true).catch(() => {
+          if (!quitting && !switching)
+            studio.notify("Capture failed · Check Capture");
+        });
       },
     );
   let service = createService();
   let switching = false;
-  async function update(command?: unknown) {
+  async function update(command?: unknown, fromGame = false) {
     if (switching) return;
     const ticket = ++generation;
     const result = await service.request(command);
     if (ticket !== generation || quitting) return;
     runtime.acceptCaptures(result);
+    if (fromGame && result.enabled) {
+      studio.notify(
+        result.busy
+          ? "Reading listings…"
+          : result.status.includes("failed")
+            ? "Capture failed · Check Capture"
+            : result.status,
+      );
+    }
     if (
       !result.busy &&
       (command === undefined ||
