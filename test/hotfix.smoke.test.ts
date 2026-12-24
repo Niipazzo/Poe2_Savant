@@ -1,0 +1,80 @@
+import { it, expect } from "vitest";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { openPreferences } from "../src/preferences";
+import { release } from "../src/gameContext";
+import { createRuntime } from "../packages/adapters/runtime";
+it.runIf(process.platform === "win32")(
+  "rechecks the installed client and isolates a changed tag without restarting @smoke",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "hotfix-"));
+    const steam = join(root, "Steam", "steamapps"),
+      game = join(steam, "common", "Path of Exile 2"),
+      home = join(root, "PoE2Savant");
+    let runtime: Awaited<ReturnType<typeof createRuntime>> | undefined;
+    try {
+      await mkdir(join(game, "logs"), { recursive: true });
+      await mkdir(home);
+      const p = openPreferences(join(home, "savant.sqlite"));
+      try {
+        p.setMarketScope({
+          league: release.league,
+          patch: release.patch,
+          unit: "Ex",
+        });
+      } finally {
+        p.close();
+      }
+      await writeFile(join(game, "PathOfExileSteam.exe"), "");
+      const updated = new Date(2025, 0, 1, 1, 0, 0).getTime() / 1000;
+      const manifest = join(steam, "appmanifest_2694490.acf");
+      await writeFile(
+        manifest,
+        '"appid" "2694490"\n"StateFlags" "4"\n"buildid" "27643583"\n"LastUpdated" "' +
+          updated +
+          '"',
+      );
+      const log = join(game, "logs", "Client.txt");
+      const marker = (tag: string) =>
+        "2025/01/01 01:00:10 100 aabbccdd [INFO Client 123] [HTTP2] User agent: PoE poe2_production/tags/" +
+        tag +
+        " Windows x64\r\n";
+      runtime = await createRuntime(root, resolve("dist"), root, () => {});
+      expect(runtime.read().knowledge.blocked).toBe(true);
+      await writeFile(log, marker(release.version) + "x".repeat(300000) + "\n");
+      expect((await runtime.captureContext()).patch).toBe(release.patch);
+      expect(runtime.read().knowledge.blocked).toBe(false);
+      const rate = await runtime.dispatch(
+        {
+          version: 1,
+          op: "rates",
+          token: runtime.read().token,
+          raw: "Divine Orb,200,Exalted Orb",
+        },
+        () => true,
+      );
+      expect(rate.ok).toBe(true);
+      expect(
+        (await runtime.captureContext()).ledger?.manual.length,
+      ).toBeGreaterThan(0);
+      const token = runtime.read().token;
+      await writeFile(log, marker(release.version) + marker("1.0.1"));
+      const changed = await runtime.captureContext();
+      expect(changed.patch).toBe("1.0.1");
+      expect(changed.ledger?.manual).toEqual([]);
+      expect(runtime.read().token).not.toBe(token);
+      expect(runtime.read().knowledge).toMatchObject({
+        blocked: true,
+        build: "27643583",
+      });
+      expect(runtime.read().knowledge.detail).toContain("1.0.1");
+      await writeFile(log, marker(release.version) + marker("1.1.0"));
+      expect((await runtime.captureContext()).patch).toBe("build:27643583");
+      expect(runtime.read().knowledge.blocked).toBe(true);
+    } finally {
+      await runtime?.close();
+      await rm(root, { recursive: true, force: true, maxRetries: 4 });
+    }
+  },
+);

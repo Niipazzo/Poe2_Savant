@@ -2,7 +2,7 @@ import {
   legacyUnits,
   historicalAliases as abbreviations,
 } from "./currencyDefaults";
-import { selection, matchesBuild } from "./release";
+import { selection, compatibility } from "./release";
 import { release } from "./gameContext";
 import { describeItem, names as defaults } from "./exchangeCatalogue";
 import {
@@ -121,7 +121,7 @@ export function marketAvailable(
   return (
     selection.capabilities.includes("market") &&
     !selection.blocked &&
-    (game ? matchesBuild(game) : !selection.sequence)
+    (game ? compatibility(game) !== "unknown" : !selection.sequence)
   );
 }
 // A public exchange hour is identified by league and timestamp. Only the
@@ -147,6 +147,7 @@ export function marketBook(
   function check(scope: { league: string; patch?: string }) {
     if (
       !marketAvailable(game) ||
+      (compatibility(game) === "market" && scope.patch !== game?.patch) ||
       (db.revision !== undefined && revision !== db.revision) ||
       (selection.sequence &&
         (!db.revision ||

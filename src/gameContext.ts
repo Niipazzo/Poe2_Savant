@@ -1,4 +1,9 @@
-import { release, selection, matchesBuild } from "./release";
+import {
+  release,
+  selection,
+  matchesBuild,
+  workerInstallation,
+} from "./release";
 export { release };
 export type EntityId<K extends string> = Readonly<{ kind: K; id: string }>;
 export type KnowledgeIdentity = EntityId<"knowledge"> & ScopeIdentity;
@@ -24,6 +29,7 @@ export function sameScope(a: ScopeIdentity, b: ScopeIdentity) {
   return a.patch === b.patch && a.league === b.league;
 }
 export type GameVersion = Readonly<{
+  source?: "client";
   build: string;
   version: string;
   patch: string;
@@ -74,7 +80,13 @@ export function resolveContext(
   const { patch, league } = scope;
   const { build = "", version = "" } = game ?? {};
   const error = !matchesBuild(game)
-    ? "Game build unverified. Check the installed client and rescan."
+    ? game?.source === "client"
+      ? "Client " +
+        version +
+        " detected. Crafting rules cover " +
+        release.version +
+        ". Manual Review."
+      : "Game build unverified. Finish the Steam update and launch the game."
     : (scopeError(scope, item) ??
       (!revision.trim() ? "No unique compatible knowledge revision." : null));
   return {
@@ -102,12 +114,14 @@ export function workerScope(
     revision: string;
     input?: ScopeIdentity | null | undefined;
   },
+  expected: GameVersion = workerInstallation ?? release,
 ) {
   return (
     !!view.revision &&
     !!view.input &&
     sameScope(view.input, release) &&
-    id.key === resolveContext(release, release, view.revision, {}).key &&
+    matchesBuild(expected) &&
+    id.key === resolveContext(expected, release, view.revision, {}).key &&
     !selection.blocked
   );
 }

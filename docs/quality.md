@@ -1,5 +1,13 @@
 # Quality bar
 
+## Client compatibility
+
+- Run `test/gameVersion.test.ts` for current production tags, update state, invalid timestamps, downgrade, different versions, league isolation and worker identity.
+- Run `test/hotfix.smoke.test.ts` on Windows for missing evidence, live recovery without restart, invalidated tokens, manual rate isolation and a changed version family. Run `test/exchangeRefresh.smoke.test.ts` to preserve exchange access and raw capture when compatibility is unknown.
+- Check [ADR 0015](adr/0015-client-compatibility.md) before changing any build gate.
+
+## General checks
+
 - [ ] Known item samples produce correct parsing results — check: maintain a verified regression collection across supported equipment classes.
 - [ ] Financial calculations account for failed outcomes, expenditure and immediate sale value — check: compare against independently calculated examples.
 - [ ] Crafting operations respect validated modifier eligibility and restrictions — check: execute positive and negative mechanic reference cases.

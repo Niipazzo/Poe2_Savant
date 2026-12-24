@@ -8,7 +8,7 @@ Keep one desktop application. Separate application workflows, domain engines, ac
 
 ### One active ruleset
 
-Resolve the latest verified game build, patch, league and compatible knowledge revision once per evaluation. A known newer build invalidates prior gameplay rules immediately, even while research is pending. Never infer compatibility from a default patch. If scope is unknown, mismatched or stale, show Manual Review with the reason for affected advice. Bind caches and worker results to their originating context and reject stale results.
+Resolve the latest verified game build, patch, league and compatible knowledge revision once per evaluation. On a newer build, use [ADR 0015](0015-client-compatibility.md) before reusing any gameplay rules. Never infer compatibility from a default patch. If scope is unknown, mismatched or stale, show Manual Review with the reason for affected advice. Bind caches and worker results to their originating context and reject stale results.
 
 Historical captures, confirmed costs, corrections and sessions keep their original evidence and units. Historical analysis may replay recorded observations. It cannot activate old gameplay mechanics or silently use today's rates. Remove obsolete execution paths and references from active knowledge. Preserve history without destructive migrations.
 

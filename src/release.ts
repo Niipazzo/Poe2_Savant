@@ -37,11 +37,13 @@ export const baseline: Selection = Object.freeze({
 
 // Worker names carry only the main process's verified projection.
 const prefix = "savant-release:";
-function inherited(): Selection | undefined {
+function inherited(): (Selection & { installed?: Installed }) | undefined {
   if (typeof self !== "undefined" && self.name?.startsWith(prefix))
     return JSON.parse(self.name.slice(prefix.length)) as Selection;
 }
-export let selection = inherited() ?? baseline;
+const parent = inherited();
+export const workerInstallation = parent?.installed;
+export let selection: Selection = parent ?? baseline;
 export let release = selection.game;
 let started = false;
 export function installRelease(approved: Selection) {
@@ -50,15 +52,33 @@ export function installRelease(approved: Selection) {
   selection = approved;
   release = approved.game;
 }
-export function matchesBuild(
-  game: Pick<Release, "build" | "version" | "patch"> | undefined,
-) {
-  return (
-    !!game &&
-    game.build === release.build &&
-    game.patch === release.patch &&
-    game.version === release.version
-  );
+type Installed = Pick<Release, "build" | "version" | "patch"> & {
+  source?: "client";
+};
+export function compatibility(game: Installed | undefined) {
+  if (!game) return "unknown";
+  const exact = game.build === release.build;
+  const newer =
+    game.source === "client" &&
+    /^[1-9]\d{0,15}$/.test(game.build) &&
+    BigInt(game.build) > BigInt(release.build);
+  if (!exact && !newer) return "unknown";
+  if (game.patch === release.patch && game.version === release.version)
+    return exact ? "exact" : "hotfix";
+  // A changed production tag within the league family gets its own price
+  // namespace. It cannot inherit the prior tag's mechanics or equipment history.
+  if (
+    newer &&
+    !selection.sequence &&
+    game.version.startsWith(release.patch + ".") &&
+    game.patch === game.version
+  )
+    return "market";
+  return "unknown";
+}
+export function matchesBuild(game: Installed | undefined) {
+  const result = compatibility(game);
+  return result === "exact" || result === "hotfix";
 }
 // An unconfirmed custom release must not advance the profile's sequence.
 export function blockRelease() {
@@ -69,6 +89,6 @@ export function requireBuild(
 ) {
   if (selection.sequence && !matchesBuild(game)) blockRelease();
 }
-export function workerName() {
-  return prefix + JSON.stringify(selection);
+export function workerName(installed: Installed = release) {
+  return prefix + JSON.stringify({ ...selection, installed });
 }

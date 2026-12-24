@@ -19,6 +19,7 @@ import { approveReview, reviewInfo } from "../../src/knowledgeStore";
 import { openStorage } from "../../src/storage";
 import { marketBook, pinItem } from "../../src/market";
 import { askSignals, localAsks } from "../../src/askSignals";
+import { compatibility } from "../../src/release";
 import { detectGame } from "../../src/gameVersion";
 import { loadPools } from "../../src/poolStorage";
 import { release, type ContextSource } from "../../src/gameContext";
@@ -402,7 +403,12 @@ export async function createRuntime(
         checked: active.pool.checked,
         status: active.status,
         blocked: selection.blocked || !!ctx.error,
-        detail: active.diagnostic || ctx.error || "",
+        detail:
+          active.diagnostic ||
+          ctx.error ||
+          (compatibility(game) === "hotfix"
+            ? "Client " + game?.version + " confirmed after Steam update."
+            : ""),
       },
       profile: profiles.active,
       profiles,
@@ -795,6 +801,7 @@ export async function createRuntime(
     const detected = await sourceContext.detect().catch(() => undefined);
     if (quitting) return;
     if (
+      game?.source !== detected?.source ||
       game?.build !== detected?.build ||
       game?.version !== detected?.version ||
       game?.patch !== detected?.patch
@@ -877,6 +884,7 @@ export async function createRuntime(
     acceptCaptures,
     refreshEstimate,
     async captureContext() {
+      await recheckBuild();
       const scope = currentMarket(),
         at = Date.now();
       if (!exchangeAvailable(game) || !scope.league)
