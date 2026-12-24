@@ -5,7 +5,8 @@ import { shortcuts } from "./windows";
 import { studioHost } from "../apps/desktop";
 import { createRuntime } from "../packages/adapters";
 import { replayRoot } from "./replay";
-import { app, dialog, Menu, Tray } from "electron";
+import { localIcons } from "../apps/desktop/localIcons";
+import { app, dialog, Menu, Tray, protocol } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 async function start() {
@@ -20,6 +21,7 @@ async function start() {
     return;
   }
   await app.whenReady();
+  protocol.handle("savant-icon", localIcons(home));
   const workerRoot = app.isPackaged
     ? join(process.resourcesPath, "app.asar.unpacked", "dist")
     : import.meta.dirname;

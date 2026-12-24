@@ -46,18 +46,30 @@ test("workspace activation and isolation @e2e", async () => {
       .locator('textarea[name="raw"]')
       .fill("Divine Orb,200,Exalted Orb");
     await page.getByText("Save rates").click();
-    await page
-      .getByLabel("From currency")
-      .selectOption({ label: "Divine Orb" });
-    await page.getByLabel("To currency").selectOption({ label: "Exalted Orb" });
+    for (const [side, name] of [
+      ["From", "Divine Orb"],
+      ["To", "Exalted Orb"],
+    ]) {
+      await page
+        .getByRole("button", { name: side + " currency", exact: true })
+        .click();
+      await page.getByRole("button", { name: "Currency", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Select " + name, exact: true })
+        .click();
+    }
     await page.getByLabel("From amount").fill("2");
     await expect(page.getByLabel("To amount")).toHaveValue("400");
     await page.getByLabel("To amount").fill("100");
     await expect(page.getByLabel("From amount")).toHaveValue("0.5");
-    await page.getByText(/Currency catalogue/).click();
+    await page
+      .getByRole("button", { name: "From currency", exact: true })
+      .click();
+    await page.getByLabel("Search currencies").fill("Divine Orb");
     await expect(
-      page.getByRole("button", { name: "Currency", exact: true }),
+      page.getByRole("button", { name: "Select Divine Orb", exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Close currency picker" }).click();
     await page.keyboard.press("Escape");
     const box = page.getByLabel("Item text");
     const inspect = page.getByRole("button", { name: "Inspect item" });

@@ -1,5 +1,9 @@
 # Verify
 
+## Market picker
+
+In the compiled app, open Market with Alt+3. Click From, select the Currency icon and choose Divine Orb. Choose Exalted Orb under To. With rates available, edit each amount in turn and check the opposite amount. Repeat without a local icon cache and confirm the same controls work with initials. A new Steam build must leave public exchange browsing available while keeping unverified crafting advice blocked.
+
 ## Run
 
 On Windows 11 x64 use the Node version in `.nvmrc`. Run `npm ci`, then `npm start` to open the PoE2 Savant preview. The first run downloads Electron. Run `npm run build` for `release/PoE2-Savant.exe`. The portable app needs no developer tools.

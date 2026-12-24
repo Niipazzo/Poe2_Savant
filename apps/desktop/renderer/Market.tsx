@@ -3,6 +3,31 @@ import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
 import type { Request } from "../../../packages/framework";
 
+type Coin = ScreenProps["state"]["exchangeUnits"][number];
+function Art({ unit }: { unit: Coin | undefined }) {
+  const [failed, fail] = useState("");
+  if (!unit) return null;
+  const url =
+    "savant-icon://local/?" +
+    new URLSearchParams({ id: unit.id, label: unit.label }).toString();
+  return failed === url ? (
+    <span aria-hidden className="coin-fallback">
+      {unit.label
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)}
+    </span>
+  ) : (
+    <img
+      loading="lazy"
+      alt=""
+      className="coin"
+      src={url}
+      onError={() => fail(url)}
+    />
+  );
+}
 export function Units({ state: s }: Pick<ScreenProps, "state">) {
   return (
     <>
@@ -33,7 +58,8 @@ export function Market({ state: s, send }: ScreenProps) {
   const [side, edit] = useState(0),
     [raw, type] = useState("1");
   const [term, search] = useState(""),
-    [category, filter] = useState("All");
+    [category, filter] = useState("Currency");
+  const [picker, open] = useState<number | null>(null);
   const [source, target] = side ? [to, from] : [from, to];
   const amount = Number(raw);
   const valid =
@@ -69,6 +95,17 @@ export function Market({ state: s, send }: ScreenProps) {
     groups.set(u.category, list);
   }
   const categories = [...groups.keys()];
+  const group =
+    groups.has(category) || category === "Favourites"
+      ? category
+      : categories[0];
+  const visible = units.filter((u) =>
+    term.trim()
+      ? (u.label + " " + u.id).toLowerCase().includes(term.trim().toLowerCase())
+      : group === "Favourites"
+        ? s.favourites.includes(u.id)
+        : u.category === group,
+  );
   const format = (v: number) => Number(v.toPrecision(8)).toString();
   return (
     <>
@@ -83,29 +120,24 @@ export function Market({ state: s, send }: ScreenProps) {
           <div className="converter">
             {["From", "To"].map((label, i) => (
               <div key={label} className="currency-side">
-                <label>
-                  {label}
-                  <select
+                <div>
+                  <small>{label}</small>
+                  <button
+                    className="coin-select"
                     aria-label={label + " currency"}
-                    value={i ? to : from}
-                    onChange={(e) => (i ? choose : pick)(e.target.value)}
+                    aria-expanded={picker === i}
+                    onClick={() => {
+                      open(picker === i ? null : i);
+                      search("");
+                    }}
                   >
-                    {!labels.has(i ? to : from) && (
-                      <option value={i ? to : from} disabled>
-                        Choose currency
-                      </option>
-                    )}
-                    {categories.map((c) => (
-                      <optgroup key={c} label={c}>
-                        {groups.get(c)?.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
+                    <Art unit={units.find((u) => u.id === (i ? to : from))} />
+                    <span>
+                      {labels.get(i ? to : from) ?? "Choose currency"}
+                    </span>
+                    <span aria-hidden>⌄</span>
+                  </button>
+                </div>
                 <input
                   aria-label={label + " amount"}
                   type="number"
@@ -146,48 +178,83 @@ export function Market({ state: s, send }: ScreenProps) {
           {s.unresolved && (
             <span role="alert">Unsupported unit. Review Limits.</span>
           )}
-          <details>
-            <summary>Currency catalogue · {units.length}</summary>
-            <div className="currency-browser">
-              <div>
-                {["All", "Favourites", ...categories].map((c) => (
-                  <button
-                    type="button"
-                    key={c}
-                    aria-pressed={category === c}
-                    onClick={() => filter(c)}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-              <div>
+          {picker !== null && (
+            <div
+              className="chooser"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  open(null);
+                }
+              }}
+            >
+              <div className="row between">
+                <strong>
+                  {picker ? "To" : "From"} · {term ? "Search" : group} ·{" "}
+                  {visible.length}
+                </strong>
                 <input
                   aria-label="Search currencies"
-                  placeholder="Search currencies"
+                  placeholder="Search all currencies"
                   value={term}
                   onChange={(e) => search(e.target.value)}
                 />
-                {units
-                  .filter(
-                    (u) =>
-                      (category === "All" ||
-                        category === u.category ||
-                        (category === "Favourites" &&
-                          s.favourites.includes(u.id))) &&
-                      (u.label + " " + u.id)
-                        .toLowerCase()
-                        .includes(term.toLowerCase()),
-                  )
-                  .map((u) => {
+                <button
+                  aria-label="Close currency picker"
+                  onClick={() => open(null)}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="currency-browser">
+                <div>
+                  {["Favourites", ...categories].map((c) => (
+                    <button
+                      key={c}
+                      aria-label={c}
+                      aria-pressed={!term && group === c}
+                      onClick={() => {
+                        filter(c);
+                        search("");
+                      }}
+                    >
+                      {c === "Favourites" ? (
+                        <span className="coin-fallback" aria-hidden>
+                          ★
+                        </span>
+                      ) : (
+                        <Art unit={groups.get(c)?.[0]} />
+                      )}{" "}
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                <div key={group + ":" + term} className="coin-grid">
+                  {!visible.length && <p>No currencies here.</p>}
+                  {visible.map((u) => {
                     const fav = s.favourites.includes(u.id);
                     return (
-                      <article className="row" key={u.id}>
-                        <strong title={u.id}>{u.label}</strong>
-                        <button onClick={() => pick(u.id)}>From</button>
-                        <button onClick={() => choose(u.id)}>To</button>
+                      <div key={u.id} className="coin-card">
+                        <button
+                          className="coin-pick"
+                          title={u.label + " · " + u.id}
+                          aria-label={"Select " + u.label}
+                          aria-pressed={u.id === (picker ? to : from)}
+                          onClick={() => {
+                            (picker ? choose : pick)(u.id);
+                            open(null);
+                            search("");
+                          }}
+                        >
+                          <Art unit={u} />
+                          {u.label}
+                        </button>
                         {s.units.some((v) => v.id === u.id) && (
                           <button
+                            className="pin-coin"
+                            aria-label={
+                              (fav ? "Unpin " : "Favourite ") + u.label
+                            }
                             aria-pressed={fav}
                             onClick={() =>
                               void send({
@@ -198,15 +265,16 @@ export function Market({ state: s, send }: ScreenProps) {
                               })
                             }
                           >
-                            {fav ? "Unpin" : "Favourite"}
+                            {fav ? "★" : "☆"}
                           </button>
                         )}
-                      </article>
+                      </div>
                     );
                   })}
+                </div>
               </div>
             </div>
-          </details>
+          )}
         </div>
       </Panel>
       <Panel title="Sale valuation">
