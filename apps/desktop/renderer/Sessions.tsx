@@ -1,6 +1,6 @@
 import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
-import { paymentTotal, type Request } from "../../../packages/framework";
+import { combinedTotal, type Request } from "../../../packages/framework";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 function UsedCurrency({
@@ -127,78 +127,154 @@ function UsedCurrency({
 
 function PaymentFields({ state: s }: Pick<ScreenProps, "state">) {
   const x = s.session!;
-  const [query, type] = useState("");
-  const [qty, setQuantity] = useState("1");
+  const [rows, setRows] = useState([{ query: "", qty: "1" }]);
+  const [echo, setEcho] = useState(false);
   const [override, edit] = useState<string | null>(null);
-  const unit = s.units.find(
-    (u) => u.label.toLowerCase() === query.trim().toLowerCase(),
-  );
-  const rate = unit && x.rates[unit.id];
-  const amount = Number(qty);
-  const total = paymentTotal(rate, amount, Date.now());
+  function update(next: typeof rows) {
+    setRows(next);
+    edit(null);
+  }
+  const lines = x.reveal
+    ? echo
+      ? [{ rate: x.rates[x.echoId ?? ""], quantity: 1 }]
+      : []
+    : rows.map(({ query, qty }) => {
+        const unit = s.units.find(
+          (u) => u.label.toLowerCase() === query.trim().toLowerCase(),
+        );
+        return { rate: unit && x.rates[unit.id], quantity: Number(qty) };
+      });
+  const total = combinedTotal(lines, Date.now());
+  const rate = lines[0]?.rate;
   const currency =
     s.units.find((u) => u.id === x.currency)?.label ?? x.currency;
   const automatic = override === null && total !== null;
   return (
     <>
-      <div className="grid">
-        <UsedCurrency
-          units={s.units}
-          query={query}
-          type={(value) => {
-            type(value);
-            edit(null);
-          }}
-        />
-        <label>
-          Quantity
-          <input
-            type="number"
-            name="qty"
-            value={qty}
-            min="1"
-            max="100000"
-            required
-            onChange={(e) => {
-              setQuantity(e.target.value);
-              edit(null);
-            }}
-          />
-        </label>
-        <label>
-          Total cost in {currency}
-          <input
-            name="cost"
-            type="number"
-            min="0"
-            max="1000000000000"
-            step="any"
-            value={override ?? total ?? ""}
-            onChange={(e) => edit(e.target.value)}
-            placeholder="Unknown"
-          />
-        </label>
-      </div>
-      <input type="hidden" name="estimated" value={automatic ? "yes" : "no"} />
-      {unit && (
-        <div className="row">
-          {rate && total !== null ? (
-            <small>
-              {automatic ? "Estimated" : "Manual override"} · {rate.source} ·{" "}
-              {Number(rate.price.toPrecision(6))} {currency} each{" "}
-              {rate.at > 0 ? "· " + new Date(rate.at).toLocaleString() : ""}
-            </small>
-          ) : (
-            <small>
-              No usable exchange rate. Enter a total or leave it unknown.
-            </small>
+      {x.reveal ? (
+        <>
+          <strong>Reveal desecrated {x.reveal.toLowerCase()}</strong>
+          <label>
+            <input
+              type="checkbox"
+              name="echo"
+              disabled={!x.echoId}
+              checked={echo}
+              onChange={(e) => {
+                setEcho(e.target.checked);
+                edit(null);
+              }}
+            />{" "}
+            Used Omen of Abyssal Echoes
+          </label>
+          {!echo && (
+            <>
+              <input type="hidden" name="cost" value="0" />
+              <small>Free reveal · 0 {currency}</small>
+            </>
           )}
-          {override !== null && total !== null && (
-            <button type="button" onClick={() => edit(null)}>
-              Use estimate
+        </>
+      ) : (
+        <>
+          {rows.map(({ query, qty }, i) => (
+            <div className="grid" key={i}>
+              <UsedCurrency
+                units={s.units}
+                query={query}
+                type={(value) =>
+                  update(
+                    rows.map((row, j) =>
+                      i === j ? { ...row, query: value } : row,
+                    ),
+                  )
+                }
+              />
+              <label>
+                Quantity
+                <input
+                  type="number"
+                  name="qty"
+                  value={qty}
+                  min="1"
+                  max="100000"
+                  required
+                  onChange={(e) =>
+                    update(
+                      rows.map((row, j) =>
+                        i === j ? { ...row, qty: e.target.value } : row,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              {i > 0 && (
+                <button
+                  type="button"
+                  onClick={() => update(rows.filter((_, j) => j !== i))}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
+          {rows.length < 9 && (
+            <button
+              type="button"
+              onClick={() => update([...rows, { query: "", qty: "1" }])}
+            >
+              Add currency
             </button>
           )}
-        </div>
+        </>
+      )}
+      {lines.length > 0 && (
+        <>
+          <div className="grid">
+            <label>
+              Total cost in {currency}
+              <input
+                name="cost"
+                type="number"
+                min="0"
+                max="1000000000000"
+                step="any"
+                value={override ?? total ?? ""}
+                onChange={(e) => edit(e.target.value)}
+                placeholder="Unknown"
+              />
+            </label>
+          </div>
+          <input
+            type="hidden"
+            name="estimated"
+            value={automatic ? "yes" : "no"}
+          />
+          {(x.reveal || rows[0]?.query) && (
+            <div className="row">
+              {lines.length > 1 && total !== null ? (
+                <small>
+                  {automatic ? "Estimated" : "Manual override"} · All currencies
+                  combined
+                </small>
+              ) : rate && total !== null ? (
+                <small>
+                  {automatic ? "Estimated" : "Manual override"} · {rate.source}{" "}
+                  · {Number(rate.price.toPrecision(6))} {currency} each{" "}
+                  {rate.at > 0 ? "· " + new Date(rate.at).toLocaleString() : ""}
+                </small>
+              ) : (
+                <small>
+                  No usable exchange rate. Enter a total or leave it unknown.
+                </small>
+              )}
+              {override !== null && total !== null && (
+                <button type="button" onClick={() => edit(null)}>
+                  Use estimate
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -245,10 +321,7 @@ function Timeline({
               <small>
                 {m.step === 0
                   ? "Original"
-                  : "#" +
-                    m.step +
-                    " · " +
-                    (event?.currency ?? "Observed change")}
+                  : "#" + m.step + " · " + (event?.action || "Observed change")}
               </small>
             </div>
           );
@@ -263,7 +336,7 @@ function Timeline({
           {a.kind !== "stop" && (
             <>
               <strong>
-                {a.quantity} {a.currency} · {a.cost ?? "Unknown"} {x.currency}{" "}
+                {a.action} · {a.cost ?? "Unknown"} {x.currency}{" "}
                 {a.estimated && "estimated"}
               </strong>
               {a.changes.map((change, i) => (
@@ -353,8 +426,22 @@ export function Sessions({ state: s, send }: ScreenProps) {
                   onSubmit={(e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
+                    if (x.reveal) {
+                      step({
+                        op: "reveal",
+                        echo: f.has("echo"),
+                        cost: f.get("cost") ? Number(f.get("cost")) : null,
+                        estimated: f.get("estimated") === "yes",
+                      });
+                      return;
+                    }
                     step({
                       op: "confirm",
+                      additional: f.getAll("currency").slice(1).map(String),
+                      additionalQuantities: f
+                        .getAll("qty")
+                        .slice(1)
+                        .map(Number),
                       currency: f.get("currency") as string,
                       quantity: Number(f.get("qty")),
                       cost: f.get("cost") ? Number(f.get("cost")) : null,
@@ -365,7 +452,9 @@ export function Sessions({ state: s, send }: ScreenProps) {
                 >
                   <PaymentFields state={s} />
                   <div className="row">
-                    <button className="primary">Confirm payment</button>
+                    <button className="primary">
+                      {x.reveal ? "Confirm reveal" : "Confirm payment"}
+                    </button>
                     <button type="button" onClick={() => action("ignore")}>
                       Ignore scan
                     </button>

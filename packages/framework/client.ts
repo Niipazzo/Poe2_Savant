@@ -29,7 +29,18 @@ const step = z.discriminatedUnion("op", [
     cost: z.number().nonnegative().nullable(),
   }),
   z.strictObject({
+    op: z.literal("reveal"),
+    echo: z.boolean(),
+    cost: z.number().nonnegative().nullable(),
+    estimated: z.boolean().optional(),
+  }),
+  z.strictObject({
     op: z.literal("confirm"),
+    additional: z.array(text).max(8).optional(),
+    additionalQuantities: z
+      .array(z.int().positive().max(100000))
+      .max(8)
+      .optional(),
     currency: text,
     quantity: z.int().positive(),
     cost: z.number().nonnegative().nullable(),
@@ -281,6 +292,7 @@ export type KnowledgeStatus = {
 import {
   balance,
   estimatedSpend,
+  revealSide,
   finalModifiers,
   stepChanges,
   type StepRates,
@@ -304,6 +316,7 @@ export type Receipt = {
   started: number;
   currency: string;
   events: {
+    action: string;
     changes: string[];
     quantity: number | null;
     estimated: boolean;
@@ -417,6 +430,8 @@ export type ClientState = {
         revision: number;
         pending: boolean;
         steps: number;
+        reveal: ReturnType<typeof revealSide>;
+        echoId: string | null;
         rates: StepRates;
       })
     | null;
@@ -456,6 +471,15 @@ export function receipt(s: Session): Receipt {
       const { step, cost, corrects, kind, currency, at, quantity, estimated } =
         event;
       return {
+        action: [
+          event.outcome === "revealed" ? event.reason : null,
+          currency ? quantity + " " + currency : null,
+          ...(event.additional ?? []).map(
+            (name, i) => (event.additionalQuantities?.[i] ?? 1) + " " + name,
+          ),
+        ]
+          .filter(Boolean)
+          .join(" + "),
         changes: stepChanges(event),
         quantity,
         estimated: !!estimated,
@@ -472,6 +496,7 @@ export function receipt(s: Session): Receipt {
 export function sessionInfo(
   s: Session | null | undefined,
   rates: StepRates = {},
+  echoId: string | null = null,
 ): ClientState["session"] {
   return s && !s.closed
     ? {
@@ -480,6 +505,8 @@ export function sessionInfo(
         revision: s.revision,
         pending: !!s.pending,
         steps: s.events.length,
+        reveal: revealSide(s),
+        echoId,
         rates: s.pending ? rates : {},
       }
     : null;

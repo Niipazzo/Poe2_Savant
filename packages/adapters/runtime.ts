@@ -30,6 +30,8 @@ import {
   activeKey,
   compatible,
   sessionRows,
+  echoName,
+  revealSide,
   paymentRates,
   type StepRates,
   type Session,
@@ -43,7 +45,7 @@ import {
 } from "../../src/quickScan";
 
 import type { TradeScan } from "../../src/scanPrice";
-import { currencyService, paymentTotal } from "../../src/currencyService";
+import { currencyService, combinedTotal } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
 import { evaluateEvidence, evidenceJournal } from "../../src/evidence";
@@ -439,7 +441,11 @@ export async function createRuntime(
       history,
       historyOffset,
       ...(capture ? { capture } : {}),
-      session: sessionInfo(session, stepRates),
+      session: sessionInfo(
+        session,
+        stepRates,
+        units.find((u) => active.currencies.get(u.id) === echoName)?.id ?? null,
+      ),
     };
   }
 
@@ -770,7 +776,10 @@ export async function createRuntime(
       historyOffset = cmd.offset;
     } else if (cmd.op === "session" || cmd.op === "step") {
       let problem = "";
-      if (cmd.op === "step" && cmd.command.op === "confirm")
+      if (
+        cmd.op === "step" &&
+        (cmd.command.op === "confirm" || cmd.command.op === "reveal")
+      )
         await recheckBuild();
       await serial(async () => {
         if (
@@ -783,16 +792,40 @@ export async function createRuntime(
             "This session has changed. Check the latest step before retrying.";
           return;
         }
-        if (cmd.op === "step" && cmd.command.op === "confirm") {
-          const currency = active.resources.get(cmd.command.currency);
+        if (
+          cmd.op === "step" &&
+          (cmd.command.op === "confirm" || cmd.command.op === "reveal")
+        ) {
+          const c = cmd.command;
+          const echoId = [...active.currencies].find(
+            ([, name]) => name === echoName,
+          )?.[0];
+          const ids =
+            c.op === "confirm"
+              ? [c.currency, ...(c.additional ?? [])]
+              : c.echo
+                ? [echoId ?? ""]
+                : [];
+          const amounts =
+            c.op === "confirm"
+              ? [c.quantity, ...(c.additionalQuantities ?? [])]
+              : c.echo
+                ? [1]
+                : [];
           const ctx = inspectionContext(environment(), session?.pending?.item);
           const reject = (message: string) => {
             problem = message;
           };
           if (
-            !currency ||
-            !active.currencies.has(currency.id) ||
-            active.blocked.has(currency.name)
+            ids.length !== amounts.length ||
+            ids.some((id) => {
+              const currency = active.resources.get(id);
+              return (
+                !currency ||
+                !active.currencies.has(currency.id) ||
+                active.blocked.has(currency.name)
+              );
+            })
           )
             return reject("Choose an active currency from the list.");
           if (
@@ -806,12 +839,22 @@ export async function createRuntime(
               "These scans no longer match the active item, build or league. Check the session before confirming.",
             );
           // Logging an explicit payment does not approve any gameplay rule.
-          if (cmd.command.estimated) {
-            const rate = stepRates[currency.id];
+          if (
+            c.op === "reveal" &&
+            (!revealSide(session) || (!c.echo && (c.cost !== 0 || c.estimated)))
+          )
+            return reject("Check the revealed modifier and payment.");
+          if (c.estimated) {
             if (
-              cmd.command.cost === null ||
-              cmd.command.cost !==
-                paymentTotal(rate, cmd.command.quantity, Date.now())
+              c.cost === null ||
+              c.cost !==
+                combinedTotal(
+                  ids.map((id, i) => ({
+                    rate: stepRates[id],
+                    quantity: amounts[i]!,
+                  })),
+                  Date.now(),
+                )
             )
               return reject(
                 "The estimate changed. Review the current price or enter the actual total.",
@@ -825,7 +868,7 @@ export async function createRuntime(
             (!observed.patch || observed.patch === ctx.patch) &&
             !active.blockedBases.has(observed.category + ":" + observed.base) &&
             !session.routePin &&
-            cmd.command.explicit;
+            (c.op === "reveal" || c.explicit);
           if (ctx.error && !recordingOnly) return reject(ctx.error);
           if (
             session.routePin &&
@@ -837,7 +880,7 @@ export async function createRuntime(
               "The pinned route is unavailable. Review the route before confirming.",
             );
           if (
-            cmd.command.quantity > 100000 ||
+            amounts.some((q) => q > 100000) ||
             (cmd.command.cost !== null && cmd.command.cost > 1e12)
           )
             return reject("Check the quantity and total cost.");

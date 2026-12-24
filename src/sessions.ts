@@ -103,7 +103,12 @@ export type Command =
   | { op: "route"; pin: string | null }
   | { op: "target"; target: { group: string; label: string } | null }
   | { op: "edit"; step: number; action: StepAction }
-  | { op: "reveal"; estimated?: boolean; echo: boolean; cost: number | null }
+  | {
+      op: "reveal";
+      estimated?: boolean | undefined;
+      echo: boolean;
+      cost: number | null;
+    }
   | { op: "ignore" }
   | { op: "reset" }
   | { op: "stop"; reason: string }
@@ -111,8 +116,8 @@ export type Command =
   | {
       op: "confirm";
       currency: string;
-      additional?: string[];
-      additionalQuantities?: number[];
+      additional?: string[] | undefined;
+      additionalQuantities?: number[] | undefined;
       quantity: number;
       cost: number | null;
       explicit?: boolean;
@@ -262,7 +267,7 @@ export function sessionRates(
   }
   return { rates, indicative };
 }
-export { paymentTotal } from "./currencyService";
+export { paymentTotal, combinedTotal } from "./currencyService";
 export type StepRate = {
   price: number;
   at: number;

@@ -1,4 +1,19 @@
 import { currencyBook, exchangeAmount, fresh, type Pair } from "./conversion";
+export function combinedTotal(
+  lines: {
+    rate: { price: number; expires: number } | undefined;
+    quantity: number;
+  }[],
+  now: number,
+) {
+  let sum = 0;
+  for (const line of lines) {
+    const cost = paymentTotal(line.rate, line.quantity, now);
+    if (cost === null) return null;
+    sum += cost;
+  }
+  return sum > 1e12 ? null : Number(sum.toPrecision(8));
+}
 export function paymentTotal(
   rate: { price: number; expires: number } | undefined,
   quantity: number,

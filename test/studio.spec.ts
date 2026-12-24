@@ -148,6 +148,14 @@ test("workspace activation and isolation @e2e", async () => {
         await expect(cost).toHaveValue("7");
         await page.getByRole("button", { name: "Use estimate" }).click();
         await expect(cost).toHaveValue("400");
+        await page.getByRole("button", { name: "Add currency" }).click();
+        await combo.last().fill("Exalted Orb");
+        await combo.last().press("Enter");
+        await expect(cost).toHaveValue("401");
+        await page.locator("input[name=qty]").last().fill("3");
+        await expect(cost).toHaveValue("403");
+        await page.getByRole("button", { name: "Remove", exact: true }).click();
+        await expect(cost).toHaveValue("400");
         await combo.fill("greater aug");
         await combo.press("Enter");
         await expect(combo).toHaveValue("Greater Orb of Augmentation");

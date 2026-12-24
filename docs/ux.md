@@ -23,7 +23,7 @@ Unknown modifier discoveries appear as unobtrusive notifications. Detailed revie
 
 The desktop application provides dedicated settings, knowledge management, market history and crafting session views.
 
-In Sessions, search Used currency by name or partial words. Display active currencies alphabetically and save the selected identity. Confirm only a payment the player made. Estimate the total from the selected currency and quantity using the session’s exchange rates. Allow manual overrides and leave unknown costs blank. Show which step added each surviving modifier and list changes per step. Recording a payment does not approve crafting advice.
+In Sessions, search Used currency by name or partial words. Display active currencies alphabetically and save the selected identity. Use Add currency to record all items consumed together with separate quantities and one total. When a hidden desecrated modifier becomes visible, confirm the reveal separately and select Omen of Abyssal Echoes only if consumed. Confirm only a payment the player made. Estimate the total from the selected currency and quantity using the session’s exchange rates. Allow manual overrides and leave unknown costs blank. Show which step added each surviving modifier and list changes per step. Recording a payment does not approve crafting advice.
 
 Reserve space for the vertical scrollbar in every settings view, even when the content fits. Shared controls must keep the same position and width when switching views or expanding a section. Show the scrollbar only when needed.
 
