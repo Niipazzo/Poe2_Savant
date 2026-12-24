@@ -19,6 +19,9 @@ export const names = new Map(
 );
 const labels = new Map([
   ...resourceNames,
+  ["Metadata/Items/Pinnacle/BurningMonolithKey1", "Ancient Crisis Fragment"],
+  ["Metadata/Items/Pinnacle/BurningMonolithKey2", "Faded Crisis Fragment"],
+  ["Metadata/Items/Pinnacle/BurningMonolithKey3", "Weathered Crisis Fragment"],
   [currency + "OmenOnAbyssRerollOptions", "Omen of Abyssal Echoes"],
   [currency + "OmenOnAnnulRemoveAbyssMod", "Omen of Light"],
   [prefix + "VerisiumMetal1", "Verisium"],

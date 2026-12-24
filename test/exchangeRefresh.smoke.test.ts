@@ -1,3 +1,4 @@
+import { parseScan } from "../src/scanPrice";
 import { rare } from "./item-samples";
 import { DatabaseSync } from "node:sqlite";
 import { it, expect, vi } from "vitest";
@@ -13,6 +14,7 @@ vi.mock("../src/gameVersion", () => ({
 it("refreshes and reloads GGG quotes after a Steam update without approving crafting @smoke", async () => {
   const root = await mkdtemp(join(tmpdir(), "savant-exchange-"));
   const start = () => createRuntime(root, resolve("dist"), undefined, () => {});
+  const fragment = "Metadata/Items/Pinnacle/BurningMonolithKey2";
   const from = "Metadata/Items/Currency/CurrencyModValues",
     to = "Metadata/Items/Currency/CurrencyAddModToRare";
   const request = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
@@ -21,6 +23,11 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
       Response.json({
         next_change_id: Number(url.split("/").at(-1)) + 3600,
         markets: [
+          {
+            league: exchangeLeague,
+            market_pair: [from, fragment],
+            volume_traded: { [from]: 5168, [fragment]: 1895 },
+          },
           {
             league: exchangeLeague,
             market_pair: [from, to],
@@ -72,6 +79,12 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
         level: null,
       }),
     ).toBe("1 D");
+    const copied = parseScan(
+      "Item Class: Pinnacle Keys\r\nRarity: Currency\r\nFaded Crisis Fragment\r\n--------\r\nThe carvings it holds are too worn to decipher.\r\n--------\r\nCan be placed in a door in The Burning Monolith.",
+      runtime.acquisition(),
+    );
+    if (copied.status !== "Trade") throw Error("Expected currency scan");
+    expect(await runtime.quickTrade(copied)).toBe("2.7272 D");
     for (let i = 0; i < 2; i++) {
       const result = await runtime.dispatch(
         { version: 1, op: "inspect", text: rare },

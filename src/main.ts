@@ -31,6 +31,7 @@ async function start() {
 
   let keys: ReturnType<typeof shortcuts> | undefined;
   let warning = "";
+  let lastScan = "";
   const runtime = await createRuntime(root, workerRoot, replayRoot(root), () =>
     studio.publish(),
   );
@@ -75,6 +76,7 @@ async function start() {
   }
   function read() {
     const s = runtime.read();
+    if (lastScan) s.settings.lastScan = lastScan;
     s.settings.warning = [
       warning,
       keys?.unavailable.length
@@ -193,14 +195,18 @@ async function start() {
         market: studio.market,
         begin() {
           scanGeneration++;
-          studio.overlay().hide();
+          lastScan = "Reading item…";
+          studio.notify(lastScan);
         },
         scan(result) {
-          const ticket = scanGeneration;
+          const ticket = ++scanGeneration;
           const live = () =>
             ticket === scanGeneration && !quitting && !switching;
           const show = (text: string) => {
-            if (live()) studio.notify(text);
+            if (live()) {
+              lastScan = new Date().toLocaleTimeString() + " · " + text;
+              studio.notify(text);
+            }
           };
           if (!live()) return;
           if (result?.status === "Trade") {
@@ -237,6 +243,7 @@ async function start() {
             const messages: Partial<
               Record<import("./parser").Inspection["status"], string>
             > = {
+              Focus: "Focus Path of Exile 2 · Retry Alt+2",
               Held: "Release Alt+2 and try again",
               Blocked: "Copy blocked · Check key or app permissions",
               Unchanged: "No new copy · Hover item and tap Alt+2",

@@ -348,6 +348,7 @@ export type ClientState = {
     scanUnits: string[];
     shortcut: string;
     warning?: string;
+    lastScan?: string;
   };
 
   history: Receipt[];

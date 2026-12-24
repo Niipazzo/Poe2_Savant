@@ -5,6 +5,7 @@ import type { Acquisition } from "../src/identities";
 const win32 = vi.hoisted(() => ({
   keys: new Set([18, 50]),
   generation: 1,
+  focus: true,
   send: vi.fn(),
   text: "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 1/10",
 }));
@@ -20,6 +21,7 @@ vi.mock("koffi", () => ({
       func: (signature: string) => {
         const name = signature.split("(")[0]!.split(" ")[1]!;
         const api: Record<string, unknown> = {
+          GetForegroundWindow: () => (win32.focus ? 1 : 0),
           GetWindowTextW: (_: number, b: Buffer) =>
             b.write("Path of Exile 2", "utf16le") / 2,
           GetWindowThreadProcessId: (_: number, b: Buffer) =>
@@ -65,6 +67,12 @@ it("dispatches a fresh currency scan exactly once after both shortcut keys lift"
   );
   try {
     const press = () => hooks.get(0x312)!(Buffer.from([50, 0, 0, 0]));
+    win32.focus = false;
+    press();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(scan).toHaveBeenCalledWith({ status: "Focus" });
+    scan.mockClear();
+    win32.focus = true;
     press();
     press();
     await vi.advanceTimersByTimeAsync(60);
@@ -78,7 +86,15 @@ it("dispatches a fresh currency scan exactly once after both shortcut keys lift"
     expect(scan).toHaveBeenCalledWith(
       expect.objectContaining({ status: "Trade", name: "Divine Orb" }),
     );
+    win32.keys.add(18);
+    press();
+    await vi.advanceTimersByTimeAsync(20);
+    win32.focus = false;
+    await vi.advanceTimersByTimeAsync(40);
+    expect(scan).toHaveBeenLastCalledWith({ status: "Focus" });
+    expect(win32.send.mock.calls).toEqual([[3], [1]]);
   } finally {
+    win32.focus = true;
     binding.close();
     vi.useRealTimers();
   }

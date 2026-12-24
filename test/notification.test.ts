@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 const box = vi.hoisted(() => ({
   hide: vi.fn(),
   showInactive: vi.fn(),
+  setAlwaysOnTop: vi.fn(),
+  moveTop: vi.fn(),
   setIgnoreMouseEvents: vi.fn(),
   setOpacity: vi.fn(),
   isDestroyed: () => false,
@@ -49,6 +51,7 @@ it("shows only the latest scan without activation, then fades and resets", () =>
     vi.advanceTimersByTime(1500);
     host.notify("New");
     expect(box.showInactive).toHaveBeenCalledTimes(2);
+    expect(box.moveTop).toHaveBeenCalledTimes(2);
     expect(box.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
     expect(box.webContents.send).toHaveBeenLastCalledWith(
       "studio:update",

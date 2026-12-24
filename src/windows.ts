@@ -194,7 +194,11 @@ export function shortcuts(
   let updates = 0;
   async function inspectHovered() {
     const id = game();
-    if (!id || scanning) return;
+    if (scanning) return;
+    if (!id) {
+      commands.scan({ status: "Focus" });
+      return;
+    }
     const held = (vk: number) => Boolean(Number(key(vk)) & 0x8000);
     scanning = true;
     const version = ++generation;
@@ -241,7 +245,8 @@ export function shortcuts(
           },
         },
         (result) => {
-          if (!currentScan()) return;
+          if (win.isDestroyed() || version !== generation) return;
+          if (game() !== id) return commands.scan({ status: "Focus" });
           if (result.status === "Reading") commands.begin();
           else commands.scan(result);
         },
@@ -307,7 +312,11 @@ export function shortcuts(
     const page = param.readUInt32LE();
     if (bound.has(page)) {
       if (page === 49) commands.open();
-      if (page === 50) void inspectHovered().catch(() => commands.scan(null));
+      if (page === 50)
+        setImmediate(() => {
+          if (!win.isDestroyed())
+            void inspectHovered().catch(() => commands.scan(null));
+        });
       if (page === 51) commands.market();
       return;
     }

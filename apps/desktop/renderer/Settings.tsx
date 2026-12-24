@@ -14,6 +14,7 @@ export function Settings({ state: s, send }: ScreenProps) {
       <small>
         Alt+2 replaces the clipboard while Path of Exile 2 is in front.
       </small>
+      <p>Last Alt+2 scan · {s.settings.lastScan ?? "No scan this session"}</p>
       <form
         className="stack"
         onChange={() => set(false)}

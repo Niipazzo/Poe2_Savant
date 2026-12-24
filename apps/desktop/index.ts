@@ -35,7 +35,9 @@ export function studioHost(
     position();
     box.setIgnoreMouseEvents(true);
     publish();
+    box.setAlwaysOnTop(true, "screen-saver");
     box.showInactive();
+    box.moveTop();
     function fade(step: number) {
       if (box.isDestroyed()) return;
       if (step === 0) {
