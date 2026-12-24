@@ -202,7 +202,14 @@ async function start() {
                 { version: 1, op: "inspect", text: result.itemText },
                 live,
                 "game",
-                (card) => show(card ? quickAdvice(card) : "Check app"),
+                (card, blocked) =>
+                  show(
+                    blocked
+                      ? "Build unverified · Manual review"
+                      : card
+                        ? quickAdvice(card)
+                        : "Check app",
+                  ),
               )
               .then((reply) => {
                 if (!reply.ok) show("Check app");

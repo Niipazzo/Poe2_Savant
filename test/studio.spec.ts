@@ -53,6 +53,9 @@ test("workspace activation and isolation @e2e", async () => {
       await page
         .getByRole("button", { name: side + " currency", exact: true })
         .click();
+      await expect(
+        page.getByRole("button", { name: "Favourites", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("button", { name: "Currency", exact: true }).click();
       await page
         .getByRole("button", { name: "Select " + name, exact: true })

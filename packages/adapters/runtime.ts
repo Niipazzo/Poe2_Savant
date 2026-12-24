@@ -32,6 +32,7 @@ import type { TradeScan } from "../../src/scanPrice";
 import { currencyService } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
+import { evaluateEvidence, evidenceJournal } from "../../src/evidence";
 import { openCaptures } from "../../src/captureStore";
 import { captureProjection, completedReceipts } from "./records";
 import { type CaptureView } from "../../src/capture";
@@ -217,7 +218,7 @@ export async function createRuntime(
 
   function refreshEstimate(
     newScan = false,
-    done?: (card: ClientState["result"]) => void,
+    done?: (card: ClientState["result"], blocked: boolean) => void,
   ) {
     quote = null;
     clearTimeout(ageTimer);
@@ -307,7 +308,7 @@ export async function createRuntime(
               : null;
             priced = result;
             publish();
-            done?.(inspectionCard(result));
+            done?.(inspectionCard(result), !marketAvailable(game));
             const { expiry } = result;
             if (Number.isFinite(expiry))
               ageTimer = setTimeout(
@@ -322,7 +323,7 @@ export async function createRuntime(
           failure = "Local evaluation failed. Scan again before acting.";
           priced = undefined;
           publish();
-          done?.(null);
+          done?.(null, !marketAvailable(game));
         }
       });
   }
@@ -404,7 +405,7 @@ export async function createRuntime(
     cmd: Request,
     live: () => boolean,
     origin: "game" | "paste" = "paste",
-    done?: (card: ClientState["result"]) => void,
+    done?: (card: ClientState["result"], blocked: boolean) => void,
   ): Promise<Reply> {
     if (quitting || !live() || ("token" in cmd && cmd.token !== publicToken()))
       return {
@@ -664,6 +665,32 @@ export async function createRuntime(
           code: "stale",
           message: "Inspection superseded.",
         };
+      if (origin === "game" && ["Amulets", "Rings"].includes(parsed.category)) {
+        const scope = currentMarket();
+        const build = game?.build;
+        const store = evidence;
+        const report = evaluateEvidence(
+          parsed,
+          {
+            league: scope.league,
+            patch: build ? "build:" + build : scope.patch,
+          },
+          [],
+        );
+        // Local observations only. Never promote a clipboard sample into a rule.
+        await serial(() => evidenceJournal(store, () => []).save(report));
+        if (
+          !live() ||
+          quitting ||
+          ticket !== inspectionId ||
+          store !== evidence
+        )
+          return {
+            ok: false,
+            code: "stale",
+            message: "Inspection superseded.",
+          };
+      }
       source = origin;
       scan = parsed;
       refreshEstimate(true, done);

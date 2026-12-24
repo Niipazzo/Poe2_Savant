@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
 import type { Request } from "../../../packages/framework";
@@ -58,7 +58,12 @@ export function Market({ state: s, send }: ScreenProps) {
   const [side, edit] = useState(0),
     [raw, type] = useState("1");
   const [term, search] = useState(""),
-    [category, filter] = useState("Currency");
+    [category, filter] = useState("Favourites");
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  function closePicker() {
+    open(null);
+    trigger.current?.focus();
+  }
   const [picker, open] = useState<number | null>(null);
   const [source, target] = side ? [to, from] : [from, to];
   const amount = Number(raw);
@@ -126,7 +131,9 @@ export function Market({ state: s, send }: ScreenProps) {
                     className="coin-select"
                     aria-label={label + " currency"}
                     aria-expanded={picker === i}
-                    onClick={() => {
+                    onClick={(e) => {
+                      trigger.current = e.currentTarget;
+                      filter("Favourites");
                       open(picker === i ? null : i);
                       search("");
                     }}
@@ -184,7 +191,7 @@ export function Market({ state: s, send }: ScreenProps) {
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   e.stopPropagation();
-                  open(null);
+                  closePicker();
                 }
               }}
             >
@@ -201,7 +208,7 @@ export function Market({ state: s, send }: ScreenProps) {
                 />
                 <button
                   aria-label="Close currency picker"
-                  onClick={() => open(null)}
+                  onClick={closePicker}
                 >
                   Close
                 </button>
@@ -230,24 +237,27 @@ export function Market({ state: s, send }: ScreenProps) {
                   ))}
                 </div>
                 <div key={group + ":" + term} className="coin-grid">
-                  {!visible.length && <p>No currencies here.</p>}
+                  {!visible.length && (
+                    <p style={{ gridColumn: "1 / -1" }}>
+                      Choose a category and star currencies to pin them here.
+                    </p>
+                  )}
                   {visible.map((u) => {
                     const fav = s.favourites.includes(u.id);
                     return (
                       <div key={u.id} className="coin-card">
                         <button
                           className="coin-pick"
-                          title={u.label + " · " + u.id}
+                          title={u.label}
                           aria-label={"Select " + u.label}
                           aria-pressed={u.id === (picker ? to : from)}
                           onClick={() => {
                             (picker ? choose : pick)(u.id);
-                            open(null);
+                            closePicker();
                             search("");
                           }}
                         >
                           <Art unit={u} />
-                          {u.label}
                         </button>
                         {s.units.some((v) => v.id === u.id) && (
                           <button

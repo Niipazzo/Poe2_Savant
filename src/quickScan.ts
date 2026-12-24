@@ -1,3 +1,4 @@
+import { hour } from "./conversion";
 import { currencyService, type Ledger } from "./currencyService";
 import { describeItem, names } from "./exchangeCatalogue";
 import type { TradeScan } from "./scanPrice";
@@ -42,11 +43,52 @@ export function tradePrice(
     );
   const ranked = scan.level ? find(key + " (level " + scan.level + ")") : [];
   const matches = ranked.length ? ranked : find(key);
+  const from = matches[0]?.id;
+  if (from === target) {
+    const other = ["Divine Orb", "Exalted Orb"].find((name) =>
+      units.some((u) => u.label === name && u.id !== from),
+    );
+    target = units.find((u) => u.label === other)?.id ?? target;
+  }
   const to = units.find((u) => u.id === target);
   if (matches.length !== 1 || !to) return "Price unavailable";
-  const q = currencyService(ledger).quote(1, matches[0]!.id, target, now);
-  if (!q.trusted || q.amount === null) return "Price unavailable";
+  let q = currencyService(ledger).quote(1, matches[0]!.id, target, now);
+  let prefix = "";
+  if (!q.trusted) {
+    const feed = ledger.provider;
+    if (
+      !feed ||
+      feed.league !== ledger.league ||
+      feed.patch !== ledger.patch ||
+      feed.at > now ||
+      now - feed.at >= 24 * hour
+    )
+      return "Price unavailable";
+    // A historical exchange ratio is display-only, never an equipment valuation.
+    const publicOnly = { ...ledger, manual: [] };
+    const direct = currencyService({ ...publicOnly, maxHops: 1 }).quote(
+      1,
+      matches[0]!.id,
+      target,
+      now,
+    );
+    q =
+      direct.amount !== null
+        ? direct
+        : currencyService(publicOnly).quote(1, matches[0]!.id, target, now);
+    if (
+      q.amount === null ||
+      (q.route.length > 2 && q.confidence === "Conflict")
+    )
+      return "No reliable rate";
+    prefix =
+      (q.reason === "Stale"
+        ? "Last " + Math.floor((now - feed.at) / 60000) + "m · "
+        : "") + "≈";
+  }
+  if (q.amount === null) return "Price unavailable";
   return (
+    prefix +
     new Intl.NumberFormat("en-US", { maximumSignificantDigits: 5 }).format(
       q.amount,
     ) +
@@ -62,8 +104,8 @@ export function quickAdvice(card: {
   action: string | null;
   plans: { id: string; name: string; inputs: string[]; recovery: unknown }[];
 }) {
-  if (card.stale || card.amount === null)
-    return "Price unavailable · Check app";
+  if (card.amount === null) return "No item valuation · Check app";
+  if (card.stale) return "Stale item price · Check app";
   if (card.verdict === "Sell") return card.price;
   const plan = card.plans.find((p) => p.id === card.action);
   const input = plan?.inputs[0];

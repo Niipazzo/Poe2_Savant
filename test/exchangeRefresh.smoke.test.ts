@@ -1,3 +1,5 @@
+import { rare } from "./item-samples";
+import { DatabaseSync } from "node:sqlite";
 import { it, expect, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -62,6 +64,28 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
         level: null,
       }),
     ).toBe("200 Exalted Orb");
+    for (let i = 0; i < 2; i++) {
+      const result = await runtime.dispatch(
+        { version: 1, op: "inspect", text: rare },
+        () => true,
+        "game",
+      );
+      expect(result.ok).toBe(true);
+    }
+    const db = new DatabaseSync(join(root, "PoE2Savant", "knowledge.sqlite"), {
+      readOnly: true,
+    });
+    try {
+      expect(
+        db
+          .prepare(
+            "SELECT count(*) n FROM scans WHERE trusted=0 AND status='Pending'",
+          )
+          .get()?.n,
+      ).toBe(1);
+    } finally {
+      db.close();
+    }
     expect(request).toHaveBeenCalledTimes(1);
   } finally {
     request.mockRestore();
