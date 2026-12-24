@@ -34,6 +34,7 @@ const step = z.discriminatedUnion("op", [
     quantity: z.int().positive(),
     cost: z.number().nonnegative().nullable(),
     explicit: z.literal(true),
+    estimated: z.boolean().optional(),
   }),
 ]);
 const command = z.discriminatedUnion("op", [
@@ -277,8 +278,17 @@ export type KnowledgeStatus = {
   blocked: boolean;
   detail: string;
 };
-import { balance, estimatedSpend } from "../../src/sessions";
+import {
+  balance,
+  estimatedSpend,
+  finalModifiers,
+  stepChanges,
+  type StepRates,
+} from "../../src/sessions";
 export type Receipt = {
+  modifiers: ReturnType<typeof finalModifiers>;
+  rarity: string;
+  base: string | null;
   sales: { at: number; amount: number; currency: string }[];
   id: string;
   league: string;
@@ -294,6 +304,7 @@ export type Receipt = {
   started: number;
   currency: string;
   events: {
+    changes: string[];
     quantity: number | null;
     estimated: boolean;
     step: number;
@@ -406,6 +417,7 @@ export type ClientState = {
         revision: number;
         pending: boolean;
         steps: number;
+        rates: StepRates;
       })
     | null;
 };
@@ -424,6 +436,9 @@ export type Client = {
 export function receipt(s: Session): Receipt {
   return {
     sales: [],
+    modifiers: finalModifiers(s),
+    rarity: s.current.item.rarity,
+    base: s.current.item.base,
     id: s.id,
     league: s.initial.scope.league,
     patch: s.initial.scope.patch,
@@ -436,12 +451,12 @@ export function receipt(s: Session): Receipt {
     pin: s.routePin ?? null,
     closed: s.closed,
     started: s.started,
-    currency:
-      s.initial.scope.accounting ??
-      s.events.find((e) => e.payment)?.payment?.currencyId ??
-      "Ex",
-    events: s.events.map(
-      ({ step, cost, corrects, kind, currency, at, quantity, estimated }) => ({
+    currency: s.initial.scope.accounting ?? "Ex",
+    events: s.events.map((event) => {
+      const { step, cost, corrects, kind, currency, at, quantity, estimated } =
+        event;
+      return {
+        changes: stepChanges(event),
         quantity,
         estimated: !!estimated,
         step,
@@ -450,12 +465,13 @@ export function receipt(s: Session): Receipt {
         kind,
         currency,
         at,
-      }),
-    ),
+      };
+    }),
   };
 }
 export function sessionInfo(
   s: Session | null | undefined,
+  rates: StepRates = {},
 ): ClientState["session"] {
   return s && !s.closed
     ? {
@@ -464,6 +480,7 @@ export function sessionInfo(
         revision: s.revision,
         pending: !!s.pending,
         steps: s.events.length,
+        rates: s.pending ? rates : {},
       }
     : null;
 }

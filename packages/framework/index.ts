@@ -7,3 +7,4 @@ export {
 export { parseItem } from "../../src/parser";
 
 export * from "./client";
+export { paymentTotal } from "../../src/sessions";

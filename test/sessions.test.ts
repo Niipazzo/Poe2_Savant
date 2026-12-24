@@ -1,6 +1,7 @@
 import { release, resolveContext } from "../src/gameContext";
 import { it, expect } from "vitest";
 import {
+  paymentRates,
   validSession,
   start,
   apply,
@@ -15,6 +16,32 @@ import { parseItem } from "../src/parser";
 import { analyse } from "../src/catalogue";
 import { guide } from "../src/strategies";
 import { presets } from "../src/financial";
+import { legacyUnits } from "../src/currencyDefaults";
+import type { Ledger } from "../src/currencyService";
+it("limits indicative exchange costs to the session scope and last day", () => {
+  const now = Date.now(),
+    ex = legacyUnits.reference,
+    pending = stage(start(first), fast);
+  const l: Ledger = {
+    league: "Test",
+    patch: "0.5.5",
+    account: ex,
+    names: { Ex: ex, Aug: "aug" },
+    labels: {},
+    manual: [],
+    provider: {
+      league: "Test",
+      patch: "0.5.5",
+      at: now - 5 * 3600000,
+      pairs: [["aug", ex, 33452, 11625]],
+    },
+  };
+  expect(paymentRates(pending, l, now).aug?.price).toBeCloseTo(11625 / 33452);
+  expect(
+    paymentRates(pending, { ...l, league: "other" }, now).aug,
+  ).toBeUndefined();
+  expect(paymentRates(pending, l, now + 86400000).aug).toBeUndefined();
+});
 function snap(text: string) {
   const item = parseItem(text);
   if (item.status !== "Item") throw Error();

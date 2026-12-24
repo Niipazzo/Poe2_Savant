@@ -30,6 +30,8 @@ import {
   activeKey,
   compatible,
   sessionRows,
+  paymentRates,
+  type StepRates,
   type Session,
 } from "../../src/sessions";
 import {
@@ -41,7 +43,7 @@ import {
 } from "../../src/quickScan";
 
 import type { TradeScan } from "../../src/scanPrice";
-import { currencyService } from "../../src/currencyService";
+import { currencyService, paymentTotal } from "../../src/currencyService";
 import { loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
 import { evaluateEvidence, evidenceJournal } from "../../src/evidence";
@@ -172,15 +174,21 @@ export async function createRuntime(
   let valuation: ValuationPolicy = "gross";
   let fee = 0;
   let activating = false;
+  let stepRates: StepRates = {};
   let exchangeList: ClientState["exchangeUnits"] = [];
   async function loadExchange() {
     const book = market;
+    stepRates = {};
     exchangeList = [];
     if (!exchangeAvailable(game)) return;
     const ledger = await book
       .exchangeLedger(currentMarket(), aliases)
       .catch(() => null);
-    if (book === market && ledger) exchangeList = exchangeUnits(ledger);
+    if (book === market && ledger) {
+      exchangeList = exchangeUnits(ledger);
+      if (marketAvailable(game))
+        stepRates = paymentRates(session, ledger, Date.now());
+    }
   }
   let quote: ClientState["quote"] = null;
   const cached = exchangeAvailable(game)
@@ -302,6 +310,7 @@ export async function createRuntime(
               session = result.session;
               if (!current()) return;
             }
+            stepRates = paymentRates(session, data.ledger, Date.now());
             observations = data.items.map((o) => ({
               id: o.id,
               purpose: o.type,
@@ -430,7 +439,7 @@ export async function createRuntime(
       history,
       historyOffset,
       ...(capture ? { capture } : {}),
-      session: sessionInfo(session),
+      session: sessionInfo(session, stepRates),
     };
   }
 
@@ -518,6 +527,7 @@ export async function createRuntime(
           feed = null;
           leagues = [];
           market = createMarket();
+          stepRates = {};
           exchangeList = [];
           refresh = loadPrices(evidence);
           if (prior !== storage && prior !== store) await prior.close();
@@ -679,7 +689,13 @@ export async function createRuntime(
           feed = { at: row.at, next: row.next, failed: !!row.failed };
           leagues = row.leagues ?? leagues;
         }
-        if (cmd.op === "league" || cmd.op === "refresh") await loadExchange();
+        if (
+          cmd.op === "league" ||
+          cmd.op === "refresh" ||
+          cmd.op === "rates" ||
+          cmd.op === "reference"
+        )
+          await loadExchange();
         refreshEstimate();
       });
     } else if (cmd.op === "check") {
@@ -790,6 +806,17 @@ export async function createRuntime(
               "These scans no longer match the active item, build or league. Check the session before confirming.",
             );
           // Logging an explicit payment does not approve any gameplay rule.
+          if (cmd.command.estimated) {
+            const rate = stepRates[currency.id];
+            if (
+              cmd.command.cost === null ||
+              cmd.command.cost !==
+                paymentTotal(rate, cmd.command.quantity, Date.now())
+            )
+              return reject(
+                "The estimate changed. Review the current price or enter the actual total.",
+              );
+          }
           const observed = session.pending.item;
           const recordingOnly =
             compatibility(game) === "market" &&
@@ -858,7 +885,7 @@ export async function createRuntime(
       refreshEstimate();
     }
   }
-  if (cached) await loadExchange();
+  if (cached || session?.pending) await loadExchange();
   const buildTimer = setInterval(() => {
     void recheckBuild();
   }, 30000);

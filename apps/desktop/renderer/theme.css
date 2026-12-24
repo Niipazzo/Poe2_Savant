@@ -377,6 +377,24 @@ kbd {
 .coin-select[aria-expanded="true"] {
   border-color: var(--gold);
 }
+.session-result {
+  background: var(--base);
+  border-left: 2px solid var(--gold);
+  padding: 14px;
+}
+.session-result > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+  padding: 5px 0;
+}
+.step-gain {
+  color: var(--mint);
+}
+.step-loss {
+  color: #efa38f;
+}
 .currency-combo {
   position: relative;
   display: grid;

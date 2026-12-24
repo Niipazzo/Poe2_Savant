@@ -1,12 +1,20 @@
 import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
-import type { Request } from "../../../packages/framework";
+import { paymentTotal, type Request } from "../../../packages/framework";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-function UsedCurrency({ units }: { units: ScreenProps["state"]["units"] }) {
+function UsedCurrency({
+  units,
+  query,
+  type,
+}: {
+  units: ScreenProps["state"]["units"];
+  query: string;
+  type: (q: string) => void;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [query, type] = useState("");
+
   const [open, expand] = useState(false);
   const [index, highlight] = useState(0);
   const ordered = useMemo(
@@ -117,6 +125,85 @@ function UsedCurrency({ units }: { units: ScreenProps["state"]["units"] }) {
   );
 }
 
+function PaymentFields({ state: s }: Pick<ScreenProps, "state">) {
+  const x = s.session!;
+  const [query, type] = useState("");
+  const [qty, setQuantity] = useState("1");
+  const [override, edit] = useState<string | null>(null);
+  const unit = s.units.find(
+    (u) => u.label.toLowerCase() === query.trim().toLowerCase(),
+  );
+  const rate = unit && x.rates[unit.id];
+  const amount = Number(qty);
+  const total = paymentTotal(rate, amount, Date.now());
+  const currency =
+    s.units.find((u) => u.id === x.currency)?.label ?? x.currency;
+  const automatic = override === null && total !== null;
+  return (
+    <>
+      <div className="grid">
+        <UsedCurrency
+          units={s.units}
+          query={query}
+          type={(value) => {
+            type(value);
+            edit(null);
+          }}
+        />
+        <label>
+          Quantity
+          <input
+            type="number"
+            name="qty"
+            value={qty}
+            min="1"
+            max="100000"
+            required
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              edit(null);
+            }}
+          />
+        </label>
+        <label>
+          Total cost in {currency}
+          <input
+            name="cost"
+            type="number"
+            min="0"
+            max="1000000000000"
+            step="any"
+            value={override ?? total ?? ""}
+            onChange={(e) => edit(e.target.value)}
+            placeholder="Unknown"
+          />
+        </label>
+      </div>
+      <input type="hidden" name="estimated" value={automatic ? "yes" : "no"} />
+      {unit && (
+        <div className="row">
+          {rate && total !== null ? (
+            <small>
+              {automatic ? "Estimated" : "Manual override"} · {rate.source} ·{" "}
+              {Number(rate.price.toPrecision(6))} {currency} each{" "}
+              {rate.at > 0 ? "· " + new Date(rate.at).toLocaleString() : ""}
+            </small>
+          ) : (
+            <small>
+              No usable exchange rate. Enter a total or leave it unknown.
+            </small>
+          )}
+          {override !== null && total !== null && (
+            <button type="button" onClick={() => edit(null)}>
+              Use estimate
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 type Step = Extract<Request, { op: "step" }>["command"];
 type Receipt = ScreenProps["state"]["history"][number];
 function Timeline({
@@ -146,6 +233,27 @@ function Timeline({
           {new Date(v.at).toLocaleString()}
         </p>
       ))}
+      <section className="session-result">
+        <h3>
+          {x.closed ? "Final item" : "Current item"} · {x.rarity} {x.base}
+        </h3>
+        {x.modifiers.map((m, i) => {
+          const event = x.events.find((e) => e.step === m.step);
+          return (
+            <div key={i}>
+              <span>{m.text}</span>
+              <small>
+                {m.step === 0
+                  ? "Original"
+                  : "#" +
+                    m.step +
+                    " · " +
+                    (event?.currency ?? "Observed change")}
+              </small>
+            </div>
+          );
+        })}
+      </section>
       {x.events.map((a) => (
         <article key={a.step}>
           <p>
@@ -158,6 +266,16 @@ function Timeline({
                 {a.quantity} {a.currency} · {a.cost ?? "Unknown"} {x.currency}{" "}
                 {a.estimated && "estimated"}
               </strong>
+              {a.changes.map((change, i) => (
+                <div
+                  key={i}
+                  className={
+                    change.startsWith("Lost ") ? "step-loss" : "step-gain"
+                  }
+                >
+                  {change.startsWith("Lost ") ? change : "Added " + change}
+                </div>
+              ))}
               {step && a.kind !== "correction" && (
                 <details>
                   <summary>Correct cost</summary>
@@ -241,26 +359,11 @@ export function Sessions({ state: s, send }: ScreenProps) {
                       quantity: Number(f.get("qty")),
                       cost: f.get("cost") ? Number(f.get("cost")) : null,
                       explicit: true,
+                      estimated: f.get("estimated") === "yes",
                     });
                   }}
                 >
-                  <div className="grid">
-                    <UsedCurrency units={s.units} />
-                    <label>
-                      Quantity
-                      <input
-                        type="number"
-                        name="qty"
-                        min="1"
-                        defaultValue="1"
-                        required
-                      />
-                    </label>
-                    <label>
-                      Total cost in {x.currency} · blank if unknown
-                      <input type="number" name="cost" min="0" step="any" />
-                    </label>
-                  </div>
+                  <PaymentFields state={s} />
                   <div className="row">
                     <button className="primary">Confirm payment</button>
                     <button type="button" onClick={() => action("ignore")}>

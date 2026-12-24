@@ -1,4 +1,22 @@
 import { currencyBook, exchangeAmount, fresh, type Pair } from "./conversion";
+export function paymentTotal(
+  rate: { price: number; expires: number } | undefined,
+  quantity: number,
+  now: number,
+) {
+  if (
+    !rate ||
+    now >= rate.expires ||
+    !Number.isSafeInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 100000
+  )
+    return null;
+  const total = rate.price * quantity;
+  return Number.isFinite(total) && total > 0
+    ? Number(total.toPrecision(8))
+    : null;
+}
 export type Money = { currencyId: string; amount: number };
 export type ProviderSnapshot = {
   league: string;

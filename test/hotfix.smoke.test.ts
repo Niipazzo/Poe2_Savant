@@ -70,6 +70,15 @@ it.runIf(process.platform === "win32")(
       });
       expect(runtime.read().knowledge.detail).toContain("1.0.1");
       const app = runtime;
+      await runtime.dispatch(
+        {
+          version: 1,
+          op: "rates",
+          token: runtime.read().token,
+          raw: "Greater Orb of Augmentation,2,Exalted Orb",
+        },
+        () => true,
+      );
       const inspect = async (changed: boolean) => {
         const text = [
           "Item Class: Amulets",
@@ -115,7 +124,11 @@ it.runIf(process.platform === "win32")(
       const state = app.read(),
         pending = state.session!;
       expect(pending.pending).toBe(true);
-      const confirm = (currency: string) =>
+      const confirm = (
+        currency: string,
+        cost: number | null = null,
+        estimated = false,
+      ) =>
         app.dispatch(
           {
             version: 1,
@@ -128,7 +141,8 @@ it.runIf(process.platform === "win32")(
               currency,
               quantity: 1,
               explicit: true,
-              cost: null,
+              cost,
+              estimated,
             },
           },
           () => true,
@@ -137,13 +151,26 @@ it.runIf(process.platform === "win32")(
       const currency = state.units.find(
         (u) => u.label === "Greater Orb of Augmentation",
       )!.id;
-      expect((await confirm(currency)).ok).toBe(true);
+      expect(pending.rates[currency]?.price).toBe(2);
+      expect((await confirm(currency, 3, true)).ok).toBe(false);
+      expect((await confirm(currency, 2, true)).ok).toBe(true);
+      expect(
+        app
+          .read()
+          .session?.modifiers.find((m) => m.text.includes("maximum Life"))
+          ?.step,
+      ).toBe(1);
       expect((await confirm(currency)).ok).toBe(false);
       expect(app.read().session).toMatchObject({
         pending: false,
         steps: 1,
         events: [
-          { currency: "Greater Orb of Augmentation", quantity: 1, cost: null },
+          {
+            currency: "Greater Orb of Augmentation",
+            quantity: 1,
+            cost: 2,
+            estimated: true,
+          },
         ],
       });
       expect(app.read().knowledge.blocked).toBe(true);

@@ -138,6 +138,16 @@ test("workspace activation and isolation @e2e", async () => {
             a.localeCompare(b, "en", { sensitivity: "base" }),
           ),
         );
+        await combo.fill("Divine Orb");
+        await combo.press("Enter");
+        const cost = page.locator('input[name="cost"]');
+        await expect(cost).toHaveValue("200");
+        await page.locator('input[name="qty"]').fill("2");
+        await expect(cost).toHaveValue("400");
+        await cost.fill("7");
+        await expect(cost).toHaveValue("7");
+        await page.getByRole("button", { name: "Use estimate" }).click();
+        await expect(cost).toHaveValue("400");
         await combo.fill("greater aug");
         await combo.press("Enter");
         await expect(combo).toHaveValue("Greater Orb of Augmentation");

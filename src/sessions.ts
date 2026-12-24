@@ -1,4 +1,5 @@
 import { historicalAccount, legacyUnits } from "./currencyDefaults";
+import { currencyService, type Ledger } from "./currencyService";
 import { exchangeAmount } from "./conversion";
 import type { Equipment } from "./crafting";
 import type { Limits } from "./financial";
@@ -115,7 +116,7 @@ export type Command =
       quantity: number;
       cost: number | null;
       explicit?: boolean;
-      estimated?: boolean;
+      estimated?: boolean | undefined;
     }
   | { op: "gap"; reason: string; cost: number | null };
 type StepAction = Extract<Command, { op: "confirm" | "gap" | "reveal" }>;
@@ -260,6 +261,81 @@ export function sessionRates(
     } else rates[name] = q.price;
   }
   return { rates, indicative };
+}
+export { paymentTotal } from "./currencyService";
+export type StepRate = {
+  price: number;
+  at: number;
+  expires: number;
+  source: string;
+};
+export type StepRates = Record<string, StepRate>;
+export function paymentRates(
+  s: Session | null,
+  l: Ledger | null,
+  now: number,
+): StepRates {
+  const rates: StepRates = Object.create(null) as StepRates;
+  if (
+    !s?.pending ||
+    !l ||
+    s.closed ||
+    s.initial.scope.league !== l.league ||
+    s.initial.scope.patch !== l.patch
+  )
+    return rates;
+  const account = s.initial.scope.accounting ?? legacyUnits.reference;
+  if (l.account !== account) return rates;
+  const fx = currencyService(l);
+  const direct = currencyService({ ...l, manual: [], maxHops: 1 });
+  for (const id of new Set(Object.values(l.names))) {
+    if (id === account) {
+      rates[id] = {
+        price: 1,
+        source: "Session currency",
+        at: 0,
+        expires: Number.MAX_SAFE_INTEGER,
+      };
+      continue;
+    }
+    let q = direct.quote(1, id, account, now);
+    const observed = q.amount !== null;
+    if (!observed) q = fx.quote(1, id, account, now);
+    if (
+      q.amount === null ||
+      q.amount <= 0 ||
+      q.at > now ||
+      (!observed && !q.trusted)
+    )
+      continue;
+    const expires = q.at + (observed ? 24 : 1) * 3600000;
+    if (now >= expires) continue;
+    rates[id] = {
+      price: q.amount,
+      at: q.at,
+      expires,
+      source: observed
+        ? q.trusted
+          ? "Exchange"
+          : "Indicative exchange"
+        : "Converted rate",
+    };
+  }
+  return rates;
+}
+export function finalModifiers(s: Session) {
+  const lines = (item: Equipment) =>
+    item.mods.map((m) => m.text.replace(/\([-+.\d–—% ]+\)/g, ""));
+  let mods = lines(s.initial.item).map((text) => ({ text, step: 0 }));
+  for (const event of s.events) {
+    if (!event.after) continue;
+    const prior = mods.slice();
+    mods = lines(event.after.item).map((text) => {
+      const i = prior.findIndex((m) => m.text === text);
+      return i < 0 ? { text, step: event.step } : prior.splice(i, 1)[0]!;
+    });
+  }
+  return mods;
 }
 export function stepChanges(e: EventRow) {
   if (!e.after) return [];
