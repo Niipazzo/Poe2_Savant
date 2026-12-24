@@ -69,6 +69,84 @@ it.runIf(process.platform === "win32")(
         build: "27643583",
       });
       expect(runtime.read().knowledge.detail).toContain("1.0.1");
+      const app = runtime;
+      const inspect = async (changed: boolean) => {
+        const text = [
+          "Item Class: Amulets",
+          "Rarity: Magic",
+          (changed ? "Optimistic " : "") + "Solar Amulet of Tzteosh",
+          "--------",
+          "Item Level: 82",
+          "--------",
+          "{ Implicit Modifier }",
+          "+15(10-15) to Spirit",
+          "--------",
+          ...(changed
+            ? [
+                '{ Prefix Modifier "Optimistic" (Tier: 2) — Life }',
+                "5(5-6)% increased maximum Life",
+              ]
+            : []),
+          '{ Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }',
+          "+41(41-45)% to Fire Resistance",
+        ].join("\n");
+        await app.dispatch(
+          { version: 1, op: "inspect", text },
+          () => true,
+          "game",
+        );
+        await expect
+          .poll(() => app.read().result?.verdict)
+          .toBe("Manual Review");
+      };
+      await inspect(false);
+      await app.dispatch(
+        {
+          version: 1,
+          op: "session",
+          action: "start",
+          token: app.read().token,
+          id: null,
+          revision: 0,
+        },
+        () => true,
+      );
+      await inspect(true);
+      const state = app.read(),
+        pending = state.session!;
+      expect(pending.pending).toBe(true);
+      const confirm = (currency: string) =>
+        app.dispatch(
+          {
+            version: 1,
+            op: "step",
+            token: state.token,
+            id: pending.id,
+            revision: pending.revision,
+            command: {
+              op: "confirm",
+              currency,
+              quantity: 1,
+              explicit: true,
+              cost: null,
+            },
+          },
+          () => true,
+        );
+      expect((await confirm("invalid")).ok).toBe(false);
+      const currency = state.units.find(
+        (u) => u.label === "Greater Orb of Augmentation",
+      )!.id;
+      expect((await confirm(currency)).ok).toBe(true);
+      expect((await confirm(currency)).ok).toBe(false);
+      expect(app.read().session).toMatchObject({
+        pending: false,
+        steps: 1,
+        events: [
+          { currency: "Greater Orb of Augmentation", quantity: 1, cost: null },
+        ],
+      });
+      expect(app.read().knowledge.blocked).toBe(true);
       await writeFile(log, marker(release.version) + marker("1.1.0"));
       expect((await runtime.captureContext()).patch).toBe("build:27643583");
       expect(runtime.read().knowledge.blocked).toBe(true);

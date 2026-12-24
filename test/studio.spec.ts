@@ -95,6 +95,19 @@ test("workspace activation and isolation @e2e", async () => {
     );
     await expect(page.getByText("Quiet Step", { exact: true })).toBeVisible();
     await expect(page.locator("[data-verdict]")).toBeVisible();
+    await box.fill(route.fast);
+    await inspect.click();
+    await page
+      .getByRole("button", { name: "Start session", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Stop session", exact: true }),
+    ).toBeVisible();
+    await box.fill(route.pair);
+    await inspect.click();
+    await expect(
+      page.getByRole("button", { name: "Ignore pending scan" }),
+    ).toBeVisible();
     await box.fill("unsupported");
     await inspect.click();
     await expect(page.getByText(/Paste a supported/)).toBeVisible();
@@ -115,6 +128,23 @@ test("workspace activation and isolation @e2e", async () => {
       await expect(
         page.getByRole("heading", { name, exact: true }),
       ).toBeVisible();
+      if (name === "Sessions") {
+        const combo = page.getByRole("combobox", { name: "Used currency" });
+        await combo.click();
+        const labels = await page.getByRole("option").allTextContents();
+        expect(labels.length).toBeGreaterThan(5);
+        expect(labels).toEqual(
+          [...labels].sort((a, b) =>
+            a.localeCompare(b, "en", { sensitivity: "base" }),
+          ),
+        );
+        await combo.fill("greater aug");
+        await combo.press("Enter");
+        await expect(combo).toHaveValue("Greater Orb of Augmentation");
+        await expect(page.locator("input[name=currency]")).toHaveValue(
+          "Metadata/Items/Currency/CurrencyAddModToMagic2",
+        );
+      }
       if (name === "Capture") {
         await expect(page.getByText("Disabled", { exact: true })).toBeVisible();
         await page.getByText("Enable Alt+5").click();

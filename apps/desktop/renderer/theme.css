@@ -377,6 +377,36 @@ kbd {
 .coin-select[aria-expanded="true"] {
   border-color: var(--gold);
 }
+.currency-combo {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  align-content: start;
+}
+.currency-combo [role="listbox"] {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  width: 100%;
+  max-height: min(230px, 32vh);
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 6px 15px #0008;
+}
+.currency-combo [role="option"] {
+  padding: 7px 9px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.currency-combo [role="option"]:hover,
+.currency-combo [role="option"][aria-selected="true"] {
+  color: var(--gold);
+  background: #393327;
+}
 .coin-grid {
   display: grid;
   align-content: start;

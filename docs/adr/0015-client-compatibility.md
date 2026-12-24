@@ -17,6 +17,8 @@ For a new Steam ID require a single stable installation, a completed update and 
 
 Full version equality is a compatibility assumption for same-tag hotfixes. It cannot detect silent server changes. A confirmed removal, invalidation, blocked package, retired entity, league mismatch or unsupported revision still overrides eligibility. For a changed version, review dependencies and retire affected content in the knowledge release. Do not infer which rules survived from version numbering. Require reviewed coverage before enabling those gameplay decisions. Do not change the pinned build or rewrite historical evidence to match an installation.
 
+A player can record an explicit manual payment during same-family market-only compatibility. Require matching before and after scans, current installation and league, an active currency and base, and no pinned route. Keep the outcome unverified and block recommendations as before. Reject stale or duplicate requests.
+
 Re-evaluate on installation changes. Reject stale evaluations, worker results and session steps. Workers obtain installation identity from their creator, never from a result key. Preserve independent approval, provenance and anti-rollback checks for release packages.
 
 See [regression cases](../quality.md#client-compatibility).

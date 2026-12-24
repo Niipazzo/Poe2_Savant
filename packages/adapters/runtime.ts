@@ -26,7 +26,12 @@ import { release, type ContextSource } from "../../src/gameContext";
 import { reference as bundledPool, selectPool } from "../../src/pools";
 import { parseItem } from "../../src/parser";
 import type { Equipment } from "../../src/crafting";
-import { activeKey, sessionRows, type Session } from "../../src/sessions";
+import {
+  activeKey,
+  compatible,
+  sessionRows,
+  type Session,
+} from "../../src/sessions";
 import {
   groupUnits,
   exchangeUnits,
@@ -748,27 +753,67 @@ export async function createRuntime(
       history = rows;
       historyOffset = cmd.offset;
     } else if (cmd.op === "session" || cmd.op === "step") {
+      let problem = "";
+      if (cmd.op === "step" && cmd.command.op === "confirm")
+        await recheckBuild();
       await serial(async () => {
         if (
           !live() ||
           cmd.token !== publicToken() ||
           cmd.id !== (session && !session.closed ? session.id : null) ||
           cmd.revision !== (session && !session.closed ? session.revision : 0)
-        )
-          throw Error("Stale");
+        ) {
+          problem =
+            "This session has changed. Check the latest step before retrying.";
+          return;
+        }
         if (cmd.op === "step" && cmd.command.op === "confirm") {
-          const currency = cmd.command.currency;
+          const currency = active.resources.get(cmd.command.currency);
+          const ctx = inspectionContext(environment(), session?.pending?.item);
+          const reject = (message: string) => {
+            problem = message;
+          };
           if (
-            !active.currencies.has(active.resources.get(currency)?.id ?? "") ||
-            session?.current.context?.key !== inspectionScope().key ||
-            session?.pending?.context?.key !== inspectionScope().key ||
-            inspectionScope().error ||
-            (session?.routePin &&
-              !clientState().result?.routes.some(
-                (r) => r.key === session?.routePin,
-              ))
+            !currency ||
+            !active.currencies.has(currency.id) ||
+            active.blocked.has(currency.name)
           )
-            throw Error("Review scope, pin and currency");
+            return reject("Choose an active currency from the list.");
+          if (
+            !session?.pending ||
+            !compatible(session.current, session.pending) ||
+            session.current.context?.key !== ctx.key ||
+            session.pending.context?.key !== ctx.key ||
+            ctx.key !== inspectionScope().key
+          )
+            return reject(
+              "These scans no longer match the active item, build or league. Check the session before confirming.",
+            );
+          // Logging an explicit payment does not approve any gameplay rule.
+          const observed = session.pending.item;
+          const recordingOnly =
+            compatibility(game) === "market" &&
+            ctx.league === release.league &&
+            (!observed.league || observed.league === ctx.league) &&
+            (!observed.patch || observed.patch === ctx.patch) &&
+            !active.blockedBases.has(observed.category + ":" + observed.base) &&
+            !session.routePin &&
+            cmd.command.explicit;
+          if (ctx.error && !recordingOnly) return reject(ctx.error);
+          if (
+            session.routePin &&
+            !clientState().result?.routes.some(
+              (r) => r.key === session?.routePin,
+            )
+          )
+            return reject(
+              "The pinned route is unavailable. Review the route before confirming.",
+            );
+          if (
+            cmd.command.quantity > 100000 ||
+            (cmd.command.cost !== null && cmd.command.cost > 1e12)
+          )
+            return reject("Check the quantity and total cost.");
         }
         await persist(
           sessionCommand(
@@ -787,6 +832,7 @@ export async function createRuntime(
         );
         refreshEstimate();
       });
+      if (problem) return { ok: false, code: "invalid", message: problem };
     } else if (cmd.op !== "read")
       return { ok: false, code: "invalid", message: "Unavailable command." };
     return { ok: true, state: clientState() };
