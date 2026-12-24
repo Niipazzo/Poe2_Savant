@@ -1,0 +1,71 @@
+import { it, expect, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createRuntime } from "../packages/adapters/runtime";
+import { exchangeLeague } from "../src/prices";
+vi.mock("../src/gameVersion", () => ({
+  detectGame: () =>
+    Promise.resolve({ build: "unreviewed", version: "", patch: "" }),
+}));
+it("refreshes and reloads GGG quotes after a Steam update without approving crafting @smoke", async () => {
+  const root = await mkdtemp(join(tmpdir(), "savant-exchange-"));
+  const start = () => createRuntime(root, resolve("dist"), undefined, () => {});
+  const from = "Metadata/Items/Currency/CurrencyModValues",
+    to = "Metadata/Items/Currency/CurrencyAddModToRare";
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+    if (typeof url !== "string") throw Error("Expected URL string");
+    return Promise.resolve(
+      Response.json({
+        next_change_id: Number(url.split("/").at(-1)) + 3600,
+        markets: [
+          {
+            league: exchangeLeague,
+            market_pair: [from, to],
+            volume_traded: { [from]: 100, [to]: 20000 },
+          },
+        ],
+      }),
+    );
+  });
+  let runtime: Awaited<ReturnType<typeof start>> | undefined;
+  try {
+    runtime = await start();
+    expect(request).not.toHaveBeenCalled();
+    const reply = await runtime.dispatch(
+      { version: 1, op: "refresh", token: runtime.read().token },
+      () => true,
+    );
+    expect(reply.ok).toBe(true);
+    expect(runtime.read().feed?.failed).toBe(false);
+    expect(runtime.read().knowledge.blocked).toBe(true);
+    await runtime.close();
+    runtime = undefined;
+    runtime = await start();
+    expect(runtime.read().knowledge.league).toBe(exchangeLeague);
+    const quote = await runtime.dispatch(
+      {
+        version: 1,
+        op: "quote",
+        token: runtime.read().token,
+        amount: 2,
+        from,
+        to,
+      },
+      () => true,
+    );
+    expect(quote.ok && quote.state.quote?.amount).toBe(400);
+    expect(
+      await runtime.quickTrade({
+        status: "Trade",
+        name: "Divine Orb",
+        level: null,
+      }),
+    ).toBe("200 Exalted Orb");
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    request.mockRestore();
+    await runtime?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

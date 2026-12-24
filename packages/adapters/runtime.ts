@@ -36,7 +36,7 @@ import { openCaptures } from "../../src/captureStore";
 import { captureProjection, completedReceipts } from "./records";
 import { type CaptureView } from "../../src/capture";
 import { captureRates } from "../../src/captureRates";
-import { marketAvailable } from "../../src/market";
+import { exchangeAvailable, marketAvailable } from "../../src/market";
 import { legacyUnits, historicalAccount } from "../../src/currencyDefaults";
 import { randomInt } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
@@ -163,14 +163,14 @@ export async function createRuntime(
   async function loadExchange() {
     const book = market;
     exchangeList = [];
-    if (!marketAvailable(game)) return;
+    if (!exchangeAvailable(game)) return;
     const ledger = await book
       .exchangeLedger(currentMarket(), aliases)
       .catch(() => null);
     if (book === market && ledger) exchangeList = exchangeUnits(ledger);
   }
   let quote: ClientState["quote"] = null;
-  const cached = marketAvailable(game)
+  const cached = exchangeAvailable(game)
     ? await savedPrices(evidence)
     : undefined;
   let feed: ClientState["feed"] = cached
@@ -629,7 +629,7 @@ export async function createRuntime(
             source: "manual",
           });
         else {
-          if (replay || supplied || !marketAvailable(game))
+          if (replay || supplied || !exchangeAvailable(game))
             throw Error("Refresh unavailable");
           const row = await refresh();
           feed = { at: row.at, next: row.next, failed: !!row.failed };
@@ -755,7 +755,7 @@ export async function createRuntime(
     async quickTrade(scan: TradeScan) {
       await recheckBuild();
       const token = publicToken();
-      if (!permits("quote") || !marketAvailable(game))
+      if (!permits("quote") || !exchangeAvailable(game))
         return "Price unavailable";
       const scope = currentMarket();
       const ledger = await market.exchangeLedger(scope, aliases);

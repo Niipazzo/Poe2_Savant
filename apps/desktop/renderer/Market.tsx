@@ -73,6 +73,12 @@ export function Market({ state: s, send }: ScreenProps) {
   return (
     <>
       <Panel title="Convert currency">
+        {s.knowledge.blocked && (
+          <p role="status">
+            Game knowledge unverified · Exchange rates do not verify crafting
+            advice.
+          </p>
+        )}
         <div className="stack">
           <div className="converter">
             {["From", "To"].map((label, i) => (

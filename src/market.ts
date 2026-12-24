@@ -124,6 +124,18 @@ export function marketAvailable(
     (game ? matchesBuild(game) : !selection.sequence)
   );
 }
+// A public exchange hour is identified by league and timestamp. Only the
+// bundled profile can browse it independently of verified game mechanics.
+export function exchangeAvailable(
+  game: import("./gameContext").GameVersion | undefined,
+) {
+  return (
+    marketAvailable(game) ||
+    (!selection.sequence &&
+      !selection.blocked &&
+      selection.capabilities.includes("market"))
+  );
+}
 export function marketBook(
   db: Awaited<ReturnType<typeof openStorage>>,
   game?: import("./gameContext").GameVersion,
@@ -612,13 +624,50 @@ export function marketBook(
         feed && (feed.items || feed.prices.length) ? feedStatus(feed) : null,
     };
   }
+  async function publicLedger(scope: Scope): Promise<Ledger | null> {
+    if (
+      !exchangeAvailable(game) ||
+      selection.sequence ||
+      adapter ||
+      (db.revision !== undefined && db.revision !== revision)
+    )
+      return null;
+    const primary = await savedPrices(db);
+    const feed =
+      primary?.league === scope.league
+        ? primary
+        : primary?.leagues?.includes(scope.league)
+          ? await savedPrices(db, scope.league)
+          : undefined;
+    const provider =
+      feed && primary && feed.at === primary.at && feed.items
+        ? {
+            league: scope.league,
+            patch: "",
+            at: feed.at,
+            pairs: (await snapshot(scope.league, feed.at)).pairs,
+            failed: primary.failed,
+            expiresAt: feedStatus(feed).staleAt,
+          }
+        : null;
+    return {
+      league: scope.league,
+      patch: "",
+      account: scope.accounting || lookup(scope.unit) || scope.unit,
+      names: resourceIds,
+      labels,
+      manual: [],
+      provider,
+    };
+  }
   // Exchange-only IDs never become crafting resources or accounting units.
   async function exchangeLedger(
     scope: Scope,
     aliases: ReadonlyMap<string, string> = new Map(),
   ) {
-    const data = await read(scope, null);
-    const l = data.ledger;
+    const l = marketAvailable(game)
+      ? (await read(scope, null)).ledger
+      : await publicLedger(scope);
     if (!l || adapter || selection.sequence || !l.provider) return l;
     const { pairs } = await snapshot(scope.league, l.provider.at);
     const known = new Set(Object.values(l.names));

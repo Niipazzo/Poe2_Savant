@@ -584,6 +584,32 @@ Item Level: 80
         new Map([[extra, "Fixture Rune"]]),
       );
       if (!ledger) throw Error("Missing ledger");
+      const updated = marketBook(db, {
+        build: "new-steam-build",
+        patch: "",
+        version: "",
+      });
+      const unverified = { ...scope, patch: "" };
+      expect((await updated.read(unverified, null)).ledger).toBeNull();
+      const exchange = await updated.exchangeLedger(
+        unverified,
+        new Map([[extra, "Fixture Rune"]]),
+      );
+      if (!exchange)
+        throw Error("Steam update blocked the public league exchange");
+      expect(exchange.manual).toEqual([]);
+      expect(
+        tradePrice(
+          { status: "Trade", name: "Fixture Rune", level: null },
+          exchange,
+          ex,
+          at,
+        ),
+      ).toBe("5 Exalted Orb");
+      expect(
+        (await updated.exchangeLedger({ ...unverified, league: "other" }))
+          ?.provider,
+      ).toBeFalsy();
       expect(
         tradePrice(
           { status: "Trade", name: "Fixture Rune", level: null },
