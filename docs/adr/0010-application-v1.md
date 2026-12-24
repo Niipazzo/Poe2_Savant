@@ -15,7 +15,7 @@ The [v4 replay](../framework-v4-transition.md) demonstrates agreement on scoped 
 - The framework owns game knowledge, mechanical legality, conversion, valuation, planning, preferences validation and session transitions. Its public contracts must work in Node without Electron, a browser or a live provider.
 - The desktop host composes the framework with adapters for Windows, clipboard, approved providers and local persistence. Domain code depends on interfaces. Adapters translate observations and execute authorised I/O. Shared UI components own visual behaviour.
 - The renderer consumes a typed bridge and serializable public results. Keep internal engine views, SQLite handles, credentials, Node primitives and raw IPC outside the renderer. Check imports, re-exports, dependency cycles and forbidden deep imports automatically. Keep packages local to this repository.
-- New framework capabilities follow ADR 0009 and must be justified by a concrete workflow. Keep routine evaluation offline, refresh manual and private evidence local.
+- New framework capabilities follow ADR 0009 and must be justified by a concrete workflow. Keep routine evaluation offline, refresh manual except for the saved GGG exchange feed under R73 and private evidence local.
 
 ### Public workflow and trust boundary
 

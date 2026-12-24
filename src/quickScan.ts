@@ -89,7 +89,8 @@ export function scanPrice(
     const to = units.find((u) => u.id === target);
     if (!to) continue;
     let q = fx.quote(amount, from, target, now);
-    let prefix = "";
+    let prefix = "",
+      age = "";
     if (!q.trusted) {
       if (
         !allowHistorical ||
@@ -107,10 +108,14 @@ export function scanPrice(
         q = indirect.quote(amount, from, target, now);
         if (q.confidence === "Conflict") continue;
       }
-      prefix =
-        (q.reason === "Stale"
-          ? "Last " + Math.floor((now - feed.at) / 60000) + "m · "
-          : "") + "≈";
+      prefix = "≈";
+      if (q.reason === "Stale") {
+        const minutes = Math.floor((now - feed.at) / 60000);
+        age =
+          " · " +
+          (minutes >= 60 ? Math.floor(minutes / 60) + "h" : minutes + "m") +
+          " ago";
+      }
     }
     if (q.amount === null) continue;
     const label = compact ? (symbols.get(to.label) ?? to.label) : to.label;
@@ -120,7 +125,8 @@ export function scanPrice(
         q.amount,
       ) +
       " " +
-      label;
+      label +
+      age;
     if (q.amount >= 1) return value;
     fallback = value;
   }

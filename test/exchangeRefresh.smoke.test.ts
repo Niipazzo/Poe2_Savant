@@ -108,6 +108,31 @@ it("refreshes and reloads GGG quotes after a Steam update without approving craf
       db.close();
     }
     expect(request).toHaveBeenCalledTimes(1);
+    const due = runtime.read().feed!.next;
+    await runtime.close();
+    runtime = undefined;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(due + 1);
+    try {
+      request.mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { "Retry-After": "7200" } }),
+      );
+      runtime = await start();
+      await vi.waitFor(() => expect(runtime?.read().feed?.failed).toBe(true), {
+        timeout: 5000,
+      });
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(runtime.read().feed?.next).toBe(due + 1 + 7200000);
+      await runtime.close();
+      clock.mockReturnValue(due + 3600001);
+      runtime = await start();
+      await runtime.dispatch(
+        { version: 1, op: "refresh", token: runtime.read().token },
+        () => true,
+      );
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
   } finally {
     request.mockRestore();
     await runtime?.close();

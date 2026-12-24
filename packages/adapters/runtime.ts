@@ -46,7 +46,7 @@ import {
 
 import type { TradeScan } from "../../src/scanPrice";
 import { currencyService, combinedTotal } from "../../src/currencyService";
-import { loadPrices, savedPrices } from "../../src/exchange";
+import { feedStatus, loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
 import { evaluateEvidence, evidenceJournal } from "../../src/evidence";
 import { openCaptures } from "../../src/captureStore";
@@ -197,9 +197,57 @@ export async function createRuntime(
     ? await savedPrices(evidence)
     : undefined;
   let feed: ClientState["feed"] = cached
-    ? { at: cached.at, next: cached.next, failed: !!cached.failed }
+    ? { at: cached.at, next: feedStatus(cached).next, failed: !!cached.failed }
     : null;
   let leagues = cached?.leagues ?? [];
+  let enabled = !!cached?.id.startsWith("ggg:");
+  let background: ReturnType<typeof refresh> | undefined;
+  let retryAfter = 0;
+  function acceptFeed(row: Awaited<ReturnType<typeof refresh>>) {
+    feed = { at: row.at, next: feedStatus(row).next, failed: !!row.failed };
+    leagues = row.leagues ?? leagues;
+    enabled = true;
+  }
+  function canRefresh() {
+    return (
+      !quitting &&
+      !activating &&
+      !replay &&
+      !supplied &&
+      permits("refresh") &&
+      exchangeAvailable(game)
+    );
+  }
+  function refreshDue() {
+    if (
+      !enabled ||
+      !feed ||
+      background ||
+      Date.now() < Math.max(feed.next, retryAfter) ||
+      !canRefresh()
+    )
+      return;
+    const source = refresh;
+    // Keep network latency out of the scan queue. The manual path shares this request.
+    const request = source();
+    background = request;
+    void request
+      .then((row) =>
+        serial(async () => {
+          if (source !== refresh || !canRefresh()) return;
+          acceptFeed(row);
+          await loadExchange();
+          if (scan && priced) refreshEstimate();
+          else publish();
+        }),
+      )
+      .catch(() => {
+        retryAfter = Date.now() + 300000;
+      })
+      .finally(() => {
+        if (background === request) background = undefined;
+      });
+  }
   function chooseLeague(selected: string) {
     return selected || (leagues.includes(exchangeLeague) ? exchangeLeague : "");
   }
@@ -535,7 +583,9 @@ export async function createRuntime(
           market = createMarket();
           stepRates = {};
           exchangeList = [];
+          enabled = false;
           refresh = loadPrices(evidence);
+          await background?.catch(() => undefined);
           if (prior !== storage && prior !== store) await prior.close();
           history = await completed(0);
           historyOffset = 0;
@@ -692,8 +742,7 @@ export async function createRuntime(
           if (replay || supplied || !exchangeAvailable(game))
             throw Error("Refresh unavailable");
           const row = await refresh();
-          feed = { at: row.at, next: row.next, failed: !!row.failed };
-          leagues = row.leagues ?? leagues;
+          acceptFeed(row);
         }
         if (
           cmd.op === "league" ||
@@ -929,6 +978,8 @@ export async function createRuntime(
     }
   }
   if (cached || session?.pending) await loadExchange();
+  refreshDue();
+  const exchangeTimer = setInterval(refreshDue, 30000);
   const buildTimer = setInterval(() => {
     void recheckBuild();
   }, 30000);
@@ -1028,7 +1079,9 @@ export async function createRuntime(
     dispatch,
     async close() {
       quitting = true;
+      clearInterval(exchangeTimer);
       clearInterval(buildTimer);
+      await background?.catch(() => undefined);
       clearTimeout(ageTimer);
       await queue;
       prefs.close();

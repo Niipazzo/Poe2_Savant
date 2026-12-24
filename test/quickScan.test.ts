@@ -15,10 +15,13 @@ it("shows a labelled last direct exchange price for an older digest only in scop
     manual: [],
     provider: { league: "L", patch: "P", at: now, pairs: [["a", "b", 10, 40]] },
   };
-  expect(tradePrice(scan, book, "b", now + 3900000)).toBe("Last 65m · ≈4 Coin");
+  expect(tradePrice(scan, book, "b", now + 3900000)).toBe("≈4 Coin · 1h ago");
   expect(
     tradePrice(scan, { ...book, league: "other" }, "b", now + 3900000),
   ).toBe("Price unavailable");
+  expect(tradePrice(scan, book, "b", now + 348 * 60000)).toBe(
+    "≈4 Coin · 5h ago",
+  );
   expect(tradePrice(scan, book, "b", now + 86400000)).toBe("Price unavailable");
 });
 const ledger: Ledger = {

@@ -54,7 +54,7 @@ Overview starts in Summary. Show the item, rolled values, affix tiers, verdict a
 
 Choose Ex / Div or Chaos / Div in Overlay settings. Use PriceDisplay for user-facing amounts. Switch at one Divine using the unrounded amount and local league rates. Retain the source amount when the required rate is missing. Keep financial comparisons in Ex, and keep explicit input units, exchange ratios and diagnostic data identifiable. The currency list defaults to Auto and allows temporary single-unit comparisons.
 
-GGG refresh stays manual. The next hourly digest has its own URL. Allow another manual request one hour after a successful check, subject to explicit Retry-After instructions. Preserve older quotes on failure and mark them stale.
+The first GGG exchange request is manual. Once a GGG feed is saved, refresh it in the background when due, including after restart. Manual and automatic refresh share one request and the same persisted cooldown. Wait at least one hour after success and five minutes after failure. Honor longer Retry-After instructions. Scans only read local data. Show stale prices first, followed by age (≈12.5 C · 5h ago).
 
 ## Application v1 interaction review
 
