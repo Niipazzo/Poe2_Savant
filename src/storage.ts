@@ -67,6 +67,11 @@ export async function openStorage(
     sales: (keys: string[]) => query({ op: "sales", keys }),
     rates: (league: string, patch: string) =>
       query({ op: "rates", league, patch }),
+    gameScans: (
+      league: string,
+      patch: string,
+      variant: [string, string] | null,
+    ) => query({ op: "gameScans", league, patch, variant }),
     recheck: (patch: string, revision: string) =>
       query({ op: "recheck", patch, revision }),
     page: async (mode: string, offset: number) => {

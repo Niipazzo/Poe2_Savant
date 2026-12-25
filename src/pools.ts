@@ -35,6 +35,7 @@ export function weight(w: Weight) {
   }
 }
 export type Tier = {
+  local?: import("./reconciliation").Reconciliation;
   label?: string;
   id: string;
   side: Side;

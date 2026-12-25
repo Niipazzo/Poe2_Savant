@@ -2,129 +2,8 @@ import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
 import { combinedTotal, type Request } from "../../../packages/framework";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-function UsedCurrency({
-  units,
-  query,
-  type,
-}: {
-  units: ScreenProps["state"]["units"];
-  query: string;
-  type: (q: string) => void;
-}) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-
-  const [open, expand] = useState(false);
-  const [index, highlight] = useState(0);
-  const ordered = useMemo(
-    () =>
-      [...units].sort((a, b) =>
-        a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
-      ),
-    [units],
-  );
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const matches = ordered.filter((u) =>
-    words.every((word) => u.label.toLowerCase().includes(word)),
-  );
-  const choice = matches.find(
-    (u) => u.label.toLowerCase() === query.trim().toLowerCase(),
-  );
-  const current = matches[index];
-  useEffect(() => {
-    input.current?.setCustomValidity(
-      choice ? "" : "Choose a currency from the list.",
-    );
-  }, [choice, query]);
-  useEffect(() => {
-    if (open)
-      document
-        .getElementById(id + "-" + index)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [open, index, id]);
-  const choose = (unit: typeof current) => {
-    if (!unit) return;
-    type(unit.label);
-    highlight(0);
-    expand(false);
-  };
-  return (
-    <div className="currency-combo">
-      <label htmlFor={id}>Used currency</label>
-      <input type="hidden" name="currency" value={choice?.id ?? ""} />
-      <input
-        ref={input}
-        id={id}
-        role="combobox"
-        required
-        autoComplete="off"
-        placeholder="Search currencies"
-        aria-expanded={open}
-        aria-controls={id + "-list"}
-        aria-autocomplete="list"
-        aria-activedescendant={open && current ? id + "-" + index : undefined}
-        value={query}
-        onChange={(e) => {
-          type(e.target.value);
-          highlight(0);
-          expand(true);
-        }}
-        onFocus={(e) => {
-          e.target.select();
-          expand(true);
-        }}
-        onClick={() => expand(true)}
-        onBlur={() => expand(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            e.stopPropagation();
-            expand(false);
-          }
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault();
-            expand(true);
-            highlight(
-              Math.max(
-                0,
-                Math.min(
-                  matches.length - 1,
-                  index + (open ? (e.key === "ArrowDown" ? 1 : -1) : 0),
-                ),
-              ),
-            );
-          }
-          if (e.key === "Enter" && open) {
-            e.preventDefault();
-            choose(current);
-          }
-        }}
-      />
-      {open && (
-        <div
-          id={id + "-list"}
-          role="listbox"
-          aria-label="Currencies"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {matches.map((unit, i) => (
-            <div
-              key={unit.id}
-              id={id + "-" + i}
-              role="option"
-              aria-selected={i === index}
-              onClick={() => choose(unit)}
-            >
-              {unit.label}
-            </div>
-          ))}
-          {!matches.length && <small>No matching currency</small>}
-        </div>
-      )}
-    </div>
-  );
-}
-
+import { useState } from "react";
+import { CurrencyCombo } from "./CurrencyCombo";
 function PaymentFields({ state: s }: Pick<ScreenProps, "state">) {
   const x = s.session!;
   const [rows, setRows] = useState([{ query: "", qty: "1" }]);
@@ -178,7 +57,7 @@ function PaymentFields({ state: s }: Pick<ScreenProps, "state">) {
         <>
           {rows.map(({ query, qty }, i) => (
             <div className="grid" key={i}>
-              <UsedCurrency
+              <CurrencyCombo
                 units={s.units}
                 query={query}
                 type={(value) =>

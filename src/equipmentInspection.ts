@@ -9,24 +9,39 @@ import {
 import type { ActiveKnowledge } from "./knowledge";
 import { resolvePool, selectPool } from "./pools";
 import { analyse } from "./catalogue";
-import { evaluateEvidence } from "./evidence";
+import {
+  factsFor,
+  effectivePool,
+  reconcileModifiers,
+  variant,
+  type Sample,
+} from "./reconciliation";
+import type { Pool } from "./pools";
+import {
+  evidenceId,
+  type Evidence,
+  revised,
+  evaluateEvidence,
+} from "./evidence";
 import { guide } from "./strategies";
 import { parseItem } from "./parser";
 import type { Equipment } from "./crafting";
 import type { Scope } from "./prices";
 
 export type Environment = {
+  overlays?: ReadonlyMap<string, Pool>;
   profile?: import("./decisions").BuildSelection | null;
   personal?: Personal | null;
   active: ActiveKnowledge & { diagnostic?: string };
   game: GameVersion | undefined;
   scope: Scope;
 };
-export function inspectionContext(
-  { active, game, scope }: Environment,
-  scan?: Equipment,
-) {
-  const pool = selectPool([active.pool], knowledgeScope(game, scope));
+export function inspectionContext(env: Environment, scan?: Equipment) {
+  const { active, game, scope, overlays } = env;
+  const pool = selectPool(
+    [effectivePool(active.pool, scan, scanScope(env), overlays)],
+    knowledgeScope(game, scope),
+  );
   const context = resolveContext(game, scope, pool?.revision ?? "", scan ?? {});
   const blocked =
     scan && active.blockedBases.has(scan.category + ":" + scan.base);
@@ -51,10 +66,69 @@ export function journalReport(item: Equipment, env: Environment) {
       ? { ...item, patch: rules.patch }
       : item,
     supported ? rules : env.scope,
-    supported ? [env.active.pool] : [],
+    supported
+      ? [effectivePool(env.active.pool, item, scanScope(env), env.overlays)]
+      : [],
     false,
     scanScope(env),
   );
+}
+// The immutable game copies are the durable observation log. Rebuild projections
+// from originals, never from earlier reconciled checks or pasted inspections.
+export function reconcileScans(
+  env: Environment,
+  rows: Evidence[],
+  only?: Equipment,
+) {
+  const scope = scanScope(env);
+  const overlays = new Map(only ? env.overlays : undefined);
+  const updates: Evidence[] = [];
+  if (!env.game || inspectionContext(env).error || env.active.diagnostic)
+    return { overlays: new Map<string, Pool>(), updates };
+  if (only) overlays.delete(variant(only));
+  const groups = new Map<string, (Sample & { row: Evidence })[]>();
+  for (const row of rows) {
+    if (
+      row.trustedScan ||
+      row.scope.patch !== scope.patch ||
+      row.scope.league !== scope.league ||
+      row.id !== evidenceId(row.text, scope)
+    )
+      continue;
+    const item = parseItem(row.text, env.active.acquisition);
+    if (
+      item.status !== "Item" ||
+      inspectionContext(env, item).error ||
+      (only && variant(item) !== variant(only))
+    )
+      continue;
+    const key = variant(item),
+      list = groups.get(key) ?? [];
+    list.push({ item, id: row.id, at: row.at, row });
+    groups.set(key, list);
+  }
+  for (const [key, items] of groups) {
+    const book = reconcileModifiers(env.active.pool, scope, items);
+    if (book !== env.active.pool) overlays.set(key, book);
+    const current = { ...env, overlays };
+    for (const { item, row } of items) {
+      const report = journalReport(item, current);
+      if (
+        report.id !== row.id ||
+        !report.checks.length ||
+        report.revision === "none"
+      )
+        continue;
+      const next = revised(row, report);
+      const facts = factsFor(book, row.id, env.active.pool.revision);
+      if (
+        next !== row ||
+        JSON.stringify(row.facts ?? []) !== JSON.stringify(facts)
+      )
+        updates.push({ ...next, facts });
+    }
+  }
+  return { overlays, updates };
 }
 export function inspectText(text: string, env: Environment) {
   const parsed = parseItem(text, env.active.acquisition);
@@ -64,20 +138,22 @@ export function inspectText(text: string, env: Environment) {
 }
 export function inspectEquipment(result: Equipment, env: Environment) {
   const { active } = env;
-  const pools = [active.pool];
+  const book = effectivePool(active.pool, result, scanScope(env), env.overlays);
+  const pools = [book];
   const scope = inspectionContext(env, result);
   const rules = knowledgeScope(env.game, scope);
   const ruleItem =
     rules.patch !== scope.patch && result.patch === scope.patch
       ? { ...result, patch: rules.patch }
       : result;
-  const summary = analyse(result, active.book);
+  const summary = analyse(result, active.book, book.mods);
   const evidenceReport = evaluateEvidence(
     ruleItem,
     rules,
     scope.error ? [] : pools,
   );
   const modifierConflict =
+    book.mods.some((m) => m.local?.status === "Conflicting") ||
     summary.lines.some((l) => l.conflict || l.ambiguous) ||
     evidenceReport.checks.some(
       (c) => c.state === "Conflict" || c.reason === "Ambiguous definition",
@@ -143,7 +219,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
   const explanation =
     result.itemText +
     "\n\nSavant · " +
-    active.pool.revision +
+    book.revision +
     "\n" +
     JSON.stringify({
       pool: {

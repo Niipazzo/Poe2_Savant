@@ -1,3 +1,4 @@
+import { CurrencyCombo } from "./CurrencyCombo";
 import { useRef, useState } from "react";
 import type { ScreenProps } from "./main";
 import { Panel } from "../../../packages/ui";
@@ -59,8 +60,11 @@ export function Market({ state: s, send }: ScreenProps) {
     [raw, type] = useState("1");
   const [term, search] = useState(""),
     [category, filter] = useState("Favourites");
+  const [adding, manage] = useState(false),
+    [query, change] = useState("");
   const trigger = useRef<HTMLButtonElement | null>(null);
   function closePicker() {
+    manage(false);
     open(null);
     trigger.current?.focus();
   }
@@ -204,7 +208,10 @@ export function Market({ state: s, send }: ScreenProps) {
                   aria-label="Search currencies"
                   placeholder="Search all currencies"
                   value={term}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => {
+                    manage(false);
+                    search(e.target.value);
+                  }}
                 />
                 <button
                   aria-label="Close currency picker"
@@ -213,6 +220,28 @@ export function Market({ state: s, send }: ScreenProps) {
                   Close
                 </button>
               </div>
+              {adding && !term && group === "Favourites" && (
+                <div className="favourite-editor">
+                  <CurrencyCombo
+                    label="Add or remove favourite"
+                    units={units}
+                    query={query}
+                    type={change}
+                    favourites={s.favourites}
+                    chooseId={(id) => {
+                      void send({
+                        ...base,
+                        op: "favourite",
+                        id,
+                        enabled: !s.favourites.includes(id),
+                      }).then((ok) => {
+                        if (ok) manage(false);
+                      });
+                    }}
+                  />
+                  <button onClick={() => manage(false)}>Cancel</button>
+                </div>
+              )}
               <div className="currency-browser">
                 <div>
                   {["Favourites", ...categories].map((c) => (
@@ -221,6 +250,7 @@ export function Market({ state: s, send }: ScreenProps) {
                       aria-label={c}
                       aria-pressed={!term && group === c}
                       onClick={() => {
+                        manage(false);
                         filter(c);
                         search("");
                       }}
@@ -237,13 +267,28 @@ export function Market({ state: s, send }: ScreenProps) {
                   ))}
                 </div>
                 <div key={group + ":" + term} className="coin-grid">
+                  {!term && group === "Favourites" && (
+                    <button
+                      className="coin-pick add-coin"
+                      title="Manage favourites"
+                      aria-label="Manage favourites"
+                      aria-expanded={adding}
+                      onClick={() => {
+                        change("");
+                        manage(!adding);
+                      }}
+                    >
+                      +
+                    </button>
+                  )}
                   {!visible.length && (
                     <p style={{ gridColumn: "1 / -1" }}>
-                      Choose a category and star currencies to pin them here.
+                      {term
+                        ? "No matching currencies."
+                        : "Use + to add a currency."}
                     </p>
                   )}
                   {visible.map((u) => {
-                    const fav = s.favourites.includes(u.id);
                     return (
                       <div key={u.id} className="coin-card">
                         <button
@@ -259,25 +304,6 @@ export function Market({ state: s, send }: ScreenProps) {
                         >
                           <Art unit={u} />
                         </button>
-                        {s.units.some((v) => v.id === u.id) && (
-                          <button
-                            className="pin-coin"
-                            aria-label={
-                              (fav ? "Unpin " : "Favourite ") + u.label
-                            }
-                            aria-pressed={fav}
-                            onClick={() =>
-                              void send({
-                                ...base,
-                                op: "favourite",
-                                id: u.id,
-                                enabled: !fav,
-                              })
-                            }
-                          >
-                            {fav ? "★" : "☆"}
-                          </button>
-                        )}
                       </div>
                     );
                   })}

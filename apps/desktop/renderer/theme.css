@@ -428,48 +428,47 @@ kbd {
 .coin-grid {
   display: grid;
   align-content: start;
-  grid-template-columns: repeat(auto-fill, 64px);
+  grid-template-columns: repeat(auto-fill, 32px);
   gap: 4px;
   padding: 4px;
 }
 .coin-card {
-  position: relative;
   display: grid;
 }
 .coin-pick {
   background: var(--base);
   padding: 0;
-  width: 64px;
-  height: 64px;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
   justify-content: center;
   align-items: center;
 }
-.coin-pick .coin {
-  width: 44px;
-  height: 44px;
-}
+.coin-pick .coin,
 .coin-pick .coin-fallback {
-  margin: 7px 0;
+  width: 30px;
+  height: 30px;
 }
-.pin-coin {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  font-size: 15px;
-  padding: 1px 5px;
-  background: none;
-  border: 0;
-  color: var(--quiet);
+.add-coin {
+  font-size: 22px;
+  color: var(--gold);
+}
+.favourite-editor {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin: 8px 0;
+}
+.favourite-editor .currency-combo {
+  flex: 1;
+}
+.favourite-editor input {
+  max-width: 100%;
 }
 .currency-browser button:hover {
   background: #302c24;
   border-color: var(--gold);
 }
-.currency-browser .pin-coin[aria-pressed="true"] {
-  color: var(--gold);
-  background: transparent;
-}
-
 @media (max-width: 850px) {
   .converter {
     grid-template-columns: 1fr;

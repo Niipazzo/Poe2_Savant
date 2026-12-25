@@ -108,6 +108,45 @@ Item Level: 80
         build: "27643583",
       });
       expect(runtime.read().knowledge.detail).toContain("1.0.1");
+      const sample = (value: string) => `Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+--------
+{ Suffix Modifier "of Convalescence" (Tier: 2) — Life }
+${value} Life Regeneration per second`;
+      const inspectRoll = async (value: string, source: "paste" | "game") => {
+        const reply = await runtime!.dispatch(
+          { version: 1, op: "inspect", text: sample(value) },
+          () => true,
+          source,
+        );
+        expect(reply.ok).toBe(true);
+      };
+      const stored = () => {
+        const saved = new DatabaseSync(path, { readOnly: true });
+        try {
+          return saved
+            .prepare(
+              "select status from scans where name='Quiet Step' order by id",
+            )
+            .all()
+            .map((row) => row.status);
+        } finally {
+          saved.close();
+        }
+      };
+      await inspectRoll("16(14-20)", "paste");
+      expect(stored()).toEqual(["Verified"]);
+      await inspectRoll("16(14-20)", "game");
+      expect(stored()).toEqual(["Verified", "Verified"]);
+      await runtime.close();
+      runtime = await createRuntime(root, resolve("dist"), root, () => {});
+      expect(stored()).toEqual(["Verified", "Verified"]);
+      await inspectRoll("17(15-21)", "game");
+      expect(stored()).toEqual(["Verified", "Conflict", "Conflict"]);
       const app = runtime;
       await runtime.dispatch(
         {

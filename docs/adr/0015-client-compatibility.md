@@ -19,7 +19,16 @@ Full version equality is a compatibility assumption for same-tag hotfixes. It ca
 
 Only the framework projects the confirmed client scope to the reviewed family. A forward patch number or later production suffix requires a newer verified Steam build. Custom releases retain their strict checks. The reuse assumption does not verify new mechanics or prove that unchanged definitions remain correct.
 
-Check new game scans against the active definitions. Replay pending observations for the same Steam build and league at startup, after build recovery and on knowledge or league changes. Preserve original IDs, text, timestamps, review notes and previous findings. Verification describes a definition match. Never promote a clipboard observation to trusted game data or infer a new rule from a mismatch.
+## Local modifier reconciliation
+
+The framework owns the effective modifier definitions. Use `reconcileScans` to project the active reviewed pool for a confirmed installation. Journal checks, item analysis, simulations and crafting advice must consume that same projection. Keep the approved release immutable. Keep market and profile identities separate from the revision used to invalidate item evaluations.
+
+- Use advanced game scans from the local inspection journal. A manual paste, listing, OCR result or unknown installation cannot supply a correction. The game capture path provides local evidence, without authenticating clipboard contents.
+- Match the Steam build, league, item class, exact base, side, named modifier, ordered stat lines, applicable tags and eligibility. Require one matching definition, a displayed tier and a legal item. Exclude ambiguous, quality-modified, catalyst-influenced and special items from automatic corrections.
+- Use explicit complete ranges for variable rolls. A fixed value can confirm a tier only when the imported line matches exactly. Keep weights, level requirements, exclusive groups, tags and pool membership unchanged.
+- Record each accepted observation with its scan ID, time, source, scope, definition ID, reference revision, tags, tier, lines, bounds and decision in local storage. Preserve originals and prior check history. Reconstruct the projection from original evidence on restart. Never treat a previous correction as independent evidence.
+- Reconcile the affected base on every new game scan. Replay the current build and league on startup, client recovery, league change and knowledge activation. Include previously verified and conflicting scans. On disagreement with another eligible game observation withdraw the local correction and require Manual Review. Preserve unknown modifiers for later coverage.
+- Keep corrections local. Never export them as reviewed rules or promote a scan to trusted input for generation statistics.
 
 To resume a previously blocked session, rescan the identical item on the same installation, version, account, source and league. Preserve the step history. Do not rebind pending payments or pinned routes.
 

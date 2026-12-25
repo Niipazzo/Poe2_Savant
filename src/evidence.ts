@@ -1,3 +1,4 @@
+import { isReconciled, ranks } from "./reconciliation";
 import { slots } from "./identities";
 import { reviewedSource, isActivated } from "./poolTrust";
 import { createHash } from "node:crypto";
@@ -31,20 +32,14 @@ export type Evidence = {
   checks: Check[];
   at: number;
   notes: string[];
+  facts?: import("./reconciliation").ObservedFact[];
   trustedScan?: boolean;
   previous?: { revision: string; checks: Check[] }[];
 };
 const hash = (x: unknown) =>
   createHash("sha256").update(JSON.stringify(x)).digest("hex");
-// Explicit advanced headers from the reviewed Blood Span and Gazelle's sandals examples.
-// Never infer a displayed rank from the source identifier or the number of eligible tiers.
-const ranks = new Map([
-  ["Cheetah's", 2],
-  ["Gazelle's", 3],
-  ["of the Walrus", 4],
-]);
 function reviewed(book: Pool) {
-  return isActivated(book) || reviewedSource(book);
+  return isReconciled(book) || isActivated(book) || reviewedSource(book);
 }
 function invalidRange(lines: Item["mods"]) {
   for (const line of lines)
@@ -57,6 +52,15 @@ function invalidRange(lines: Item["mods"]) {
       if (value < Math.min(a, b) || value > Math.max(a, b)) return true;
     }
   return false;
+}
+export function evidenceId(text: string, scope: Scope) {
+  return (
+    "evidence:1:" +
+    hash([
+      text.replaceAll("\r", ""),
+      { patch: scope.patch, league: scope.league },
+    ])
+  );
 }
 export function evaluateEvidence(
   item: Item,
@@ -142,17 +146,25 @@ export function evaluateEvidence(
     }
     matched.set(c, t);
     c.definition = t.id;
+    if (t.local)
+      c.source = "Game observation · " + t.local.observations[0]!.scan;
+    if (t.local?.status === "Conflicting") {
+      c.state = "Conflict";
+      c.reason = "Contradictory game observations";
+      continue;
+    }
     if (!exact.length) {
       c.state = "Conflict";
       c.reason = "Unexpected roll or lines · expected " + t.lines.join(" / ");
       continue;
     }
     const rank =
-      item.category === "Boots" &&
+      t.local?.observations[0]?.tier ??
+      (item.category === "Boots" &&
       book.patch === reference.patch &&
       reviewed(book)
         ? ranks.get(name)
-        : undefined;
+        : undefined);
     if (rank && first.tier !== null && rank !== first.tier) {
       c.state = "Conflict";
       c.reason = "Expected T" + rank + " · observed T" + first.tier;
@@ -174,7 +186,9 @@ export function evaluateEvidence(
     }
     c.state = "Verified";
     c.reason =
-      "PoB definition and roll match · " +
+      (t.local
+        ? "Game observation and roll match · "
+        : "PoB definition and roll match · ") +
       (first.tier === null
         ? "Rank not supplied"
         : rank
@@ -234,8 +248,7 @@ export function evaluateEvidence(
     patch: journalScope?.patch ?? (scope.patch || patch),
     league: journalScope?.league ?? (scope.league || league),
   };
-  const id =
-    "evidence:1:" + hash([item.itemText.replaceAll("\r", ""), context]);
+  const id = evidenceId(item.itemText, context);
   return {
     id,
     ...(trustedScan ? { trustedScan: true } : {}),
@@ -284,7 +297,7 @@ export function decode(row: Knowledge | undefined) {
 function withoutInstance(key: string, value: unknown) {
   return key === "instance" ? undefined : value;
 }
-function revised(row: Evidence, report: Report) {
+export function revised(row: Evidence, report: Report) {
   if (
     row.trustedScan === report.trustedScan &&
     row.revision === report.revision &&

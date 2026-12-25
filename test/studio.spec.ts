@@ -68,7 +68,28 @@ test("workspace activation and isolation @e2e", async () => {
     await page
       .getByRole("button", { name: "From currency", exact: true })
       .click();
+    const plus = page.getByRole("button", { name: "Manage favourites" });
+    await expect(plus).toHaveCSS("width", "32px");
+    await plus.click();
+    const pin = page.getByRole("combobox", { name: "Add or remove favourite" });
+    await pin.fill("Divine Orb");
+    await pin.press("Enter");
+    const divine = page.getByRole("button", {
+      name: "Select Divine Orb",
+      exact: true,
+    });
+    await expect(divine).toHaveCSS("height", "32px");
+    await plus.click();
+    await pin.fill("Divine Orb");
+    await page
+      .getByRole("option", {
+        name: "Divine Orb · Remove from favourites",
+        exact: true,
+      })
+      .click();
+    await expect(divine).toHaveCount(0);
     await page.getByLabel("Search currencies").fill("Divine Orb");
+    await expect(plus).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Select Divine Orb", exact: true }),
     ).toBeVisible();

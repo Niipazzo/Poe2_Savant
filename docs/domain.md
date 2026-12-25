@@ -6,7 +6,7 @@
 - **Observed modifier** — A modifier encountered during inspection whose existence has been recorded.
 - **Verified modifier** — A modifier definition supported by sufficient trusted evidence.
 - **Observed range** — The minimum and maximum values encountered in collected observations.
-- **Confirmed range** — An established roll range for a particular modifier tier.
+- **Confirmed range** — An established roll range for a particular modifier tier. A matching advanced game scan may supply explicit endpoints under [local reconciliation](adr/0015-client-compatibility.md#local-modifier-reconciliation). Sample extrema alone cannot establish those endpoints.
 - **Strategy** — A sequence of crafting actions with prerequisites, alternative outcomes and stopping conditions.
 - **Opportunity cost** — The estimated value forgone by crafting an item that could otherwise be sold immediately.
 - **Expected additional profit** — Probability-weighted resulting value minus expected crafting expenditure and immediate sale value.

@@ -107,6 +107,12 @@ export type EvidencePage = {
 };
 export type Request =
   | { op: "completed"; offset: number }
+  | {
+      op: "gameScans";
+      league: string;
+      patch: string;
+      variant: [string, string] | null;
+    }
   | { op: "recheck"; patch: string; revision: string }
   | { op: "page"; mode: string; offset: number }
   | { op: "sales"; keys: string[] }

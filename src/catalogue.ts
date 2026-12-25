@@ -5,6 +5,9 @@ import type { parseItem } from "./parser";
 type Item = Extract<ReturnType<typeof parseItem>, { status: "Item" }>;
 type Mod = Item["mods"][number];
 const range = /\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g;
+function signatureForTemplate(line: string) {
+  return line.replace(range, "#").replace(/\d+(?:\.\d+)?/g, "#");
+}
 function signature(line: string) {
   return line.replace(range, "").replace(/\d+(?:\.\d+)?/g, "#");
 }
@@ -26,7 +29,11 @@ function match(lines: Mod[], definitions: Definition[]) {
   );
   return matches;
 }
-export function analyse(item: Item, book: typeof catalogue) {
+export function analyse(
+  item: Item,
+  book: typeof catalogue,
+  tiers: import("./pools").Tier[] = [],
+) {
   const base = book.bases.find(
     (b) => b.category === item.category && b.name === item.base,
   );
@@ -59,7 +66,18 @@ export function analyse(item: Item, book: typeof catalogue) {
     if (["Implicit", "Enchant", "Rune"].includes(first.type ?? "")) continue;
     const matches = match(lines, definitions);
     if (matches.length > 1) ambiguous.add(id);
-    const definition = matches.length === 1 ? matches[0] : undefined;
+    let definition = matches.length === 1 ? matches[0] : undefined;
+    if (definition && first.evidence) {
+      const corrected = tiers.filter(
+        (t) =>
+          t.local?.status === "Confirmed" &&
+          t.name === definition?.name &&
+          t.side === definition.side &&
+          t.lines.map(signatureForTemplate).join("|") === definition.pattern,
+      );
+      if (corrected.length === 1)
+        definition = { ...definition, ranges: corrected[0]!.bounds };
+    }
     const side = first.type ?? definition?.side;
     if (side === "Prefix" || side === "Suffix") {
       if (

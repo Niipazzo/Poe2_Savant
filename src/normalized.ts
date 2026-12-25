@@ -183,8 +183,14 @@ export function normalized(db: DatabaseSync) {
     }
     const blocks = [...groups.values()];
     const history =
-      e.previous || e.notes.length
-        ? compress(JSON.stringify({ notes: e.notes, previous: e.previous }))
+      e.previous || e.notes.length || e.facts?.length
+        ? compress(
+            JSON.stringify({
+              notes: e.notes,
+              previous: e.previous,
+              facts: e.facts,
+            }),
+          )
         : null;
     const status = e.checks.some((c) => c.state === "Conflict")
       ? "Conflict"
@@ -305,7 +311,7 @@ export function normalized(db: DatabaseSync) {
     const history = row.history
       ? (JSON.parse(unpack(row.history)) as Pick<
           Evidence,
-          "notes" | "previous"
+          "notes" | "previous" | "facts"
         >)
       : { notes: [] };
     return record({
@@ -412,7 +418,33 @@ export function normalized(db: DatabaseSync) {
       .all(patch, revision)
       .map(report);
   }
-  return { get, save, find, observed, saveObservation, page, recheck };
+  function gameScans(
+    league: string,
+    patch: string,
+    variant: [string, string] | null,
+  ) {
+    const sql =
+      "SELECT s.* FROM scans s JOIN scopes p ON s.scope=p.id JOIN terms l ON l.id=p.league JOIN terms t ON t.id=p.patch JOIN bases b ON b.id=s.base WHERE l.value=? AND t.value=? AND s.trusted=0";
+    const rows = variant
+      ? db
+          .prepare(
+            sql +
+              " AND b.category=(SELECT id FROM terms WHERE value=?) AND b.name=(SELECT id FROM terms WHERE value=?) ORDER BY s.id",
+          )
+          .all(league, patch, ...variant)
+      : db.prepare(sql + " ORDER BY s.id").all(league, patch);
+    return rows.map(report);
+  }
+  return {
+    get,
+    save,
+    find,
+    observed,
+    saveObservation,
+    page,
+    recheck,
+    gameScans,
+  };
 }
 export function normalizeDatabase(
   db: DatabaseSync,

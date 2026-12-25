@@ -166,6 +166,8 @@ function storage(path: string) {
           .map(decode);
       case "rates":
         return rates.all(request.league, request.patch).map(decode);
+      case "gameScans":
+        return tables.gameScans(request.league, request.patch, request.variant);
       case "recheck":
         return tables.recheck(request.patch, request.revision);
       case "page":
