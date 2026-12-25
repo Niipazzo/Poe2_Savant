@@ -148,7 +148,30 @@ function reconcile(
   newScan: boolean,
 ) {
   if (!session || session.closed) return session;
-  if (newScan) return stage(session, candidate);
+  if (newScan) {
+    // A session opened before family support can resume on the identical item.
+    // Keep every historical snapshot and require the same installation and source.
+    const old = session.current.context;
+    if (
+      old?.error &&
+      !old.revision &&
+      !context.error &&
+      context.revision &&
+      !session.pending &&
+      !session.routePin &&
+      old.build === context.build &&
+      old.version === context.version &&
+      sameScope(old, context) &&
+      same({ ...session.current, context }, candidate)
+    ) {
+      return {
+        ...session,
+        current: { ...candidate, at: session.current.at },
+        revision: session.revision + 1,
+      };
+    }
+    return stage(session, candidate);
+  }
   if (context.error) return session;
   const prior = session.pending ?? session.current;
   if (
@@ -311,7 +334,7 @@ export function priceInspection(
       now,
     );
   const display = PriceDisplay.from(data, request.small);
-  const value = assessMarket(data, currentGuide, policy, now, display);
+  const value = assessMarket(data, currentGuide, policy, now, display, game);
   if (session && !session.closed && compatible(session.current, current())) {
     const budget = balance(session);
     if (budget.remaining === null)
@@ -331,6 +354,8 @@ export function priceInspection(
           ),
         },
         now,
+        undefined,
+        game,
       ).decision;
   }
   if (

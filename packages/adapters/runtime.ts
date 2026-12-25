@@ -48,7 +48,8 @@ import type { TradeScan } from "../../src/scanPrice";
 import { currencyService, combinedTotal } from "../../src/currencyService";
 import { feedStatus, loadPrices, savedPrices } from "../../src/exchange";
 import { exchangeLeague } from "../../src/prices";
-import { evaluateEvidence, evidenceJournal } from "../../src/evidence";
+import { scanScope, journalReport } from "../../src/equipmentInspection";
+import { evidenceJournal } from "../../src/evidence";
 import { openCaptures } from "../../src/captureStore";
 import { captureProjection, completedReceipts } from "./records";
 import { type CaptureView } from "../../src/capture";
@@ -270,6 +271,29 @@ export async function createRuntime(
   function environment() {
     return { active, game, scope: currentMarket(), profile };
   }
+  async function replayPending() {
+    const env = environment(),
+      store = evidence;
+    if (
+      !permits("inspect") ||
+      inspectionContext(env).error ||
+      env.active.diagnostic
+    )
+      return;
+    const stopped = () =>
+      quitting ||
+      store !== evidence ||
+      env.game !== game ||
+      env.active !== active;
+    await evidenceJournal(store, () => [env.active.pool]).replayPending(
+      scanScope(env),
+      (text) => {
+        const item = parseItem(text, env.active.acquisition);
+        return item.status === "Item" ? journalReport(item, env) : undefined;
+      },
+      stopped,
+    );
+  }
   function inspectionScope() {
     return inspectionContext(environment(), scan);
   }
@@ -343,7 +367,15 @@ export async function createRuntime(
                 comparison: () => comparison,
                 signals: () =>
                   marketAvailable(game) && rollView?.input
-                    ? askSignals(file, rollView.input, now)
+                    ? askSignals(
+                        file,
+                        {
+                          base: rollView.input.base,
+                          league: scope.league,
+                          patch: scope.patch,
+                        },
+                        now,
+                      )
                     : [],
               },
             );
@@ -458,7 +490,7 @@ export async function createRuntime(
       pending: !failure && !priced && scan ? scan.name : null,
       result: priced ? inspectionCard(priced) : null,
       knowledge: {
-        version: release.version,
+        version: game?.version || release.version,
         build: game?.build ?? "Unknown",
         patch: scope.patch,
         league: scope.league,
@@ -470,9 +502,15 @@ export async function createRuntime(
         detail:
           active.diagnostic ||
           ctx.error ||
-          (compatibility(game) === "hotfix"
-            ? "Client " + game?.version + " confirmed after Steam update."
-            : ""),
+          (compatibility(game) === "family"
+            ? "Client " +
+              game?.version +
+              " · using reviewed " +
+              release.patch +
+              " family definitions. Unmatched modifiers require Manual Review."
+            : compatibility(game) === "hotfix"
+              ? "Client " + game?.version + " confirmed after Steam update."
+              : ""),
       },
       profile: profiles.active,
       profiles,
@@ -587,6 +625,7 @@ export async function createRuntime(
           refresh = loadPrices(evidence);
           await background?.catch(() => undefined);
           if (prior !== storage && prior !== store) await prior.close();
+          await replayPending();
           history = await completed(0);
           historyOffset = 0;
           const parsed = item && parseItem(item, active.acquisition);
@@ -751,6 +790,7 @@ export async function createRuntime(
           cmd.op === "reference"
         )
           await loadExchange();
+        if (cmd.op === "league" || cmd.op === "refresh") await replayPending();
         refreshEstimate();
       });
     } else if (cmd.op === "check") {
@@ -780,19 +820,18 @@ export async function createRuntime(
           message: "Inspection superseded.",
         };
       if (origin === "game" && ["Amulets", "Rings"].includes(parsed.category)) {
-        const scope = currentMarket();
-        const build = game?.build;
         const store = evidence;
-        const report = evaluateEvidence(
-          parsed,
-          {
-            league: scope.league,
-            patch: build ? "build:" + build : scope.patch,
-          },
-          [],
-        );
-        // Local observations only. Never promote a clipboard sample into a rule.
-        await serial(() => evidenceJournal(store, () => []).save(report));
+        await serial(async () => {
+          if (
+            !live() ||
+            quitting ||
+            ticket !== inspectionId ||
+            store !== evidence
+          )
+            return;
+          const report = journalReport(parsed, environment());
+          await evidenceJournal(evidence, () => [active.pool]).save(report);
+        });
         if (
           !live() ||
           quitting ||
@@ -909,16 +948,7 @@ export async function createRuntime(
                 "The estimate changed. Review the current price or enter the actual total.",
               );
           }
-          const observed = session.pending.item;
-          const recordingOnly =
-            compatibility(game) === "market" &&
-            ctx.league === release.league &&
-            (!observed.league || observed.league === ctx.league) &&
-            (!observed.patch || observed.patch === ctx.patch) &&
-            !active.blockedBases.has(observed.category + ":" + observed.base) &&
-            !session.routePin &&
-            (c.op === "reveal" || c.explicit);
-          if (ctx.error && !recordingOnly) return reject(ctx.error);
+          if (ctx.error) return reject(ctx.error);
           if (
             session.routePin &&
             !clientState().result?.routes.some(
@@ -973,10 +1003,12 @@ export async function createRuntime(
     ) {
       game = detected;
       market = createMarket();
+      await serial(replayPending);
       await loadExchange();
       refreshEstimate();
     }
   }
+  await replayPending();
   if (cached || session?.pending) await loadExchange();
   refreshDue();
   const exchangeTimer = setInterval(refreshDue, 30000);

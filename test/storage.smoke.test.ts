@@ -103,6 +103,66 @@ describe("knowledge @smoke", () => {
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
+  it("replays pending pages once in the confirmed build, preserving evidence and review history", async () => {
+    const db = await open();
+    const scope = { league: "Test", patch: "build:123" };
+    const other = { ...scope, patch: "build:122" };
+    try {
+      const journal = evidenceJournal(db, () => [reference]);
+      const text = (n: number) => `Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: ${n}
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 2) }
+30% increased Movement Speed`;
+      for (let n = 65; n < 81; n++) {
+        const item = parseItem(text(n));
+        if (item.status !== "Item") throw Error("fixture");
+        const report = evaluateEvidence(item, n === 65 ? other : scope, []);
+        await journal.save(report);
+        if (n === 77) await journal.review(report.id, "sample");
+      }
+      const before = await journal.list();
+      const run = () =>
+        journal.replayPending(
+          scope,
+          (raw) => {
+            const item = parseItem(raw);
+            if (item.status === "Item")
+              return evaluateEvidence(
+                item,
+                { ...scope, patch: reference.patch },
+                [reference],
+                false,
+                scope,
+              );
+          },
+          () => false,
+        );
+      await run();
+      const after = await journal.list();
+      expect(after).toHaveLength(16);
+      for (const row of after) {
+        const prior = before.find((a) => a.id === row.id)!;
+        expect(row.text).toBe(prior.text);
+        expect(row.at).toBe(prior.at);
+        expect(row.notes).toEqual(prior.notes);
+        expect(row.trustedScan).toBeUndefined();
+        if (row.scope.patch === other.patch) expect(row).toEqual(prior);
+        else {
+          expect(row.checks[0]?.state).toBe("Verified");
+          expect(row.previous?.[0]?.revision).toBe("none");
+        }
+      }
+      await run();
+      expect(await journal.list()).toEqual(after);
+    } finally {
+      await db.close();
+    }
+  });
   it("retains raw evidence and rejects unsupported review after restart", async () => {
     const text = `Item Class: Boots
 Rarity: Rare

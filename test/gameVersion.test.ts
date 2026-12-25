@@ -53,7 +53,22 @@ it("separates changed client versions from compatible hotfixes", () => {
     startup.replace("1.0.0c", "1.0.1"),
     update + 6000,
   )!;
-  expect(compatibility(game)).toBe("market");
+  expect(compatibility(game)).toBe("family");
+  const scope = { ...release, patch: game.patch };
+  const ctx = resolveContext(game, scope, "rev", {});
+  expect(ctx.error).toBeNull();
+  expect(
+    workerScope(
+      { key: ctx.key, token: 1 },
+      { revision: "rev", input: release },
+      game,
+    ),
+  ).toBe(true);
+  expect(
+    resolveContext(game, scope, "rev", { patch: release.patch }).error,
+  ).toBeTruthy();
+  for (const version of ["1.0.0a", "1.0.01", "1.0.2-dev", "1.0.2.3"])
+    expect(compatibility({ ...game, version, patch: version })).toBe("unknown");
   expect(game.patch).toBe("1.0.1");
   expect(resolveContext(game, release, "rev", {}).error).toContain("1.0.1");
   expect(

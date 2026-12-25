@@ -4,6 +4,10 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { openPreferences } from "../src/preferences";
 import { release } from "../src/gameContext";
+import { DatabaseSync } from "node:sqlite";
+import { openStorage } from "../src/storage";
+import { parseItem } from "../src/parser";
+import { evidenceJournal, evaluateEvidence } from "../src/evidence";
 import { createRuntime } from "../packages/adapters/runtime";
 it.runIf(process.platform === "win32")(
   "rechecks the installed client and isolates a changed tag without restarting @smoke",
@@ -40,11 +44,46 @@ it.runIf(process.platform === "win32")(
         "2025/01/01 01:00:10 100 aabbccdd [INFO Client 123] [HTTP2] User agent: PoE poe2_production/tags/" +
         tag +
         " Windows x64\r\n";
+      const path = join(home, "knowledge.sqlite");
+      const db = await openStorage(path, resolve("dist/storage-worker.js"));
+      try {
+        const boots = parseItem(`Item Class: Boots
+Rarity: Rare
+Quiet Step
+Rough Greaves
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Cheetah's" (Tier: 2) }
+30% increased Movement Speed`);
+        if (boots.status !== "Item") throw Error("fixture");
+        await evidenceJournal(db, () => []).save(
+          evaluateEvidence(
+            boots,
+            { patch: "build:27643583", league: release.league },
+            [],
+          ),
+        );
+      } finally {
+        await db.close();
+      }
+      const status = () => {
+        const saved = new DatabaseSync(path, { readOnly: true });
+        try {
+          return saved
+            .prepare("select status from scans where name='Quiet Step'")
+            .get()?.status;
+        } finally {
+          saved.close();
+        }
+      };
       runtime = await createRuntime(root, resolve("dist"), root, () => {});
       expect(runtime.read().knowledge.blocked).toBe(true);
+      expect(status()).toBe("Pending");
       await writeFile(log, marker(release.version) + "x".repeat(300000) + "\n");
       expect((await runtime.captureContext()).patch).toBe(release.patch);
       expect(runtime.read().knowledge.blocked).toBe(false);
+      expect(status()).toBe("Verified");
       const rate = await runtime.dispatch(
         {
           version: 1,
@@ -65,7 +104,7 @@ it.runIf(process.platform === "win32")(
       expect(changed.ledger?.manual).toEqual([]);
       expect(runtime.read().token).not.toBe(token);
       expect(runtime.read().knowledge).toMatchObject({
-        blocked: true,
+        blocked: false,
         build: "27643583",
       });
       expect(runtime.read().knowledge.detail).toContain("1.0.1");
@@ -173,7 +212,7 @@ it.runIf(process.platform === "win32")(
           },
         ],
       });
-      expect(app.read().knowledge.blocked).toBe(true);
+      expect(app.read().knowledge.blocked).toBe(false);
       await writeFile(log, marker(release.version) + marker("1.1.0"));
       expect((await runtime.captureContext()).patch).toBe("build:27643583");
       expect(runtime.read().knowledge.blocked).toBe(true);

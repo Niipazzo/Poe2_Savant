@@ -4,6 +4,7 @@
 
 - Run `test/gameVersion.test.ts` for current production tags, update state, invalid timestamps, downgrade, different versions, league isolation and worker identity.
 - Run `test/hotfix.smoke.test.ts` on Windows for missing evidence, live recovery without restart, invalidated tokens, manual rate isolation and a changed version family. Run `test/exchangeRefresh.smoke.test.ts` to preserve exchange access and raw capture when compatibility is unknown.
+- Test a newer production tag against the same reviewed family and verify that rates and market signals stay version-specific. Exercise multi-page replay, history preservation, unchanged repeats, unrelated builds and unresolved modifiers in `test/storage.smoke.test.ts` and `test/hotfix.smoke.test.ts`.
 - Check [ADR 0015](adr/0015-client-compatibility.md) before changing any build gate.
 
 ## General checks

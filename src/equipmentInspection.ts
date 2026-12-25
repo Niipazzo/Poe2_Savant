@@ -1,7 +1,11 @@
 import { resolveGoals, type Personal } from "./goals";
 import { buildFit } from "./buildKnowledge";
 import { guidanceActions } from "./actionPools";
-import { resolveContext, type GameVersion } from "./gameContext";
+import {
+  knowledgeScope,
+  resolveContext,
+  type GameVersion,
+} from "./gameContext";
 import type { ActiveKnowledge } from "./knowledge";
 import { resolvePool, selectPool } from "./pools";
 import { analyse } from "./catalogue";
@@ -14,7 +18,7 @@ import type { Scope } from "./prices";
 export type Environment = {
   profile?: import("./decisions").BuildSelection | null;
   personal?: Personal | null;
-  active: ActiveKnowledge;
+  active: ActiveKnowledge & { diagnostic?: string };
   game: GameVersion | undefined;
   scope: Scope;
 };
@@ -22,7 +26,7 @@ export function inspectionContext(
   { active, game, scope }: Environment,
   scan?: Equipment,
 ) {
-  const pool = selectPool([active.pool], scope);
+  const pool = selectPool([active.pool], knowledgeScope(game, scope));
   const context = resolveContext(game, scope, pool?.revision ?? "", scan ?? {});
   const blocked =
     scan && active.blockedBases.has(scan.category + ":" + scan.base);
@@ -31,6 +35,26 @@ export function inspectionContext(
     unavailable: [...active.blocked],
     error: blocked ? "Retired equipment base. Manual Review." : context.error,
   };
+}
+export function scanScope(env: Environment) {
+  return {
+    league: env.scope.league,
+    patch: env.game?.build ? "build:" + env.game.build : env.scope.patch,
+  };
+}
+export function journalReport(item: Equipment, env: Environment) {
+  const context = inspectionContext(env, item);
+  const rules = knowledgeScope(env.game, env.scope);
+  const supported = !context.error && !env.active.diagnostic;
+  return evaluateEvidence(
+    supported && item.patch === env.scope.patch
+      ? { ...item, patch: rules.patch }
+      : item,
+    supported ? rules : env.scope,
+    supported ? [env.active.pool] : [],
+    false,
+    scanScope(env),
+  );
 }
 export function inspectText(text: string, env: Environment) {
   const parsed = parseItem(text, env.active.acquisition);
@@ -42,10 +66,15 @@ export function inspectEquipment(result: Equipment, env: Environment) {
   const { active } = env;
   const pools = [active.pool];
   const scope = inspectionContext(env, result);
+  const rules = knowledgeScope(env.game, scope);
+  const ruleItem =
+    rules.patch !== scope.patch && result.patch === scope.patch
+      ? { ...result, patch: rules.patch }
+      : result;
   const summary = analyse(result, active.book);
   const evidenceReport = evaluateEvidence(
-    result,
-    scope,
+    ruleItem,
+    rules,
     scope.error ? [] : pools,
   );
   const modifierConflict =
@@ -56,21 +85,22 @@ export function inspectEquipment(result: Equipment, env: Environment) {
   const missingEvidence = evidenceReport.checks.some(
     (c) =>
       c.state === "Pending" &&
-      result.mods.some(
-        (m, i) => m.instance === c.instance && !summary.lines[i]?.group,
-      ),
+      (rules.patch !== scope.patch ||
+        result.mods.some(
+          (m, i) => m.instance === c.instance && !summary.lines[i]?.group,
+        )),
   );
   const preview = !!scope.error;
   const pool = resolvePool(
     preview ? [] : pools,
-    result,
-    scope,
+    ruleItem,
+    rules,
     modifierConflict,
   );
   const baseView = {
     techniques:
       active.acquisition.classes.get(result.category)?.techniques ?? [],
-    fit: buildFit(active.builds, pool, scope, env.profile),
+    fit: buildFit(active.builds, pool, { ...scope, ...rules }, env.profile),
     recipes: active.recipes,
     actions: active.actions,
     ...pool,
@@ -85,7 +115,7 @@ export function inspectEquipment(result: Equipment, env: Environment) {
   const rollView = { ...baseView, goals };
   const mechanics = scope.error
     ? scope
-    : { ...scope, legalActions: guidanceActions(rollView) };
+    : { ...scope, ...rules, legalActions: guidanceActions(rollView) };
   const score = (s: (typeof active.strategies)[number]) =>
     goals.targets.reduce(
       (n, t) =>
@@ -96,13 +126,13 @@ export function inspectEquipment(result: Equipment, env: Environment) {
     .slice()
     .sort((a, b) => score(b) - score(a))
     .map((strategy) =>
-      guide(result, summary, mechanics, modifierConflict, strategy),
+      guide(ruleItem, summary, mechanics, modifierConflict, strategy),
     );
   const guidance =
     candidates.find((g) => g.strategy && g.outcome !== "unknown") ??
     candidates.find((g) => g.strategy) ??
     candidates[0] ??
-    guide(result, summary, mechanics, modifierConflict, null);
+    guide(ruleItem, summary, mechanics, modifierConflict, null);
   const item = {
     ...result,
     pool: rollView,

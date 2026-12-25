@@ -147,7 +147,7 @@ export function marketBook(
   function check(scope: { league: string; patch?: string }) {
     if (
       !marketAvailable(game) ||
-      (compatibility(game) === "market" && scope.patch !== game?.patch) ||
+      (compatibility(game) === "family" && scope.patch !== game?.patch) ||
       (db.revision !== undefined && revision !== db.revision) ||
       (selection.sequence &&
         (!db.revision ||

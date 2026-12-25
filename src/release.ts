@@ -65,20 +65,29 @@ export function compatibility(game: Installed | undefined) {
   if (!exact && !newer) return "unknown";
   if (game.patch === release.patch && game.version === release.version)
     return exact ? "exact" : "hotfix";
-  // A changed production tag within the league family gets its own price
-  // namespace. It cannot inherit the prior tag's mechanics or equipment history.
+  // Only the bundled, family-scoped reference permits forward production tags.
+  // Never project prices or history into the reference patch.
+  const tag = /^(\d+\.\d+)\.(0|[1-9]\d{0,8})([a-z]*)$/;
+  const base = tag.exec(release.version),
+    client = tag.exec(game.version);
   if (
     newer &&
     !selection.sequence &&
-    game.version.startsWith(release.patch + ".") &&
+    !selection.blocked &&
+    base &&
+    client &&
+    base[1] === release.patch &&
+    client[1] === release.patch &&
+    (Number(client[2]) > Number(base[2]) ||
+      (client[2] === base[2] && client[3]! > base[3]!)) &&
     game.patch === game.version
   )
-    return "market";
+    return "family";
   return "unknown";
 }
 export function matchesBuild(game: Installed | undefined) {
   const result = compatibility(game);
-  return result === "exact" || result === "hotfix";
+  return result === "exact" || result === "hotfix" || result === "family";
 }
 // An unconfirmed custom release must not advance the profile's sequence.
 export function blockRelease() {

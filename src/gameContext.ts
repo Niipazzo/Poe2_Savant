@@ -2,6 +2,7 @@ import {
   release,
   selection,
   matchesBuild,
+  compatibility,
   workerInstallation,
 } from "./release";
 export { release };
@@ -17,11 +18,12 @@ export function gameContext(
   scope: ScopeIdentity,
   item: Partial<ScopeIdentity> = {},
 ) {
-  const selected = source.select(scope);
+  const rules = knowledgeScope(game, scope);
+  const selected = source.select(rules);
   return resolveContext(
     game,
     scope,
-    selected && sameScope(selected, scope) ? selected.id : "",
+    selected && sameScope(selected, rules) ? selected.id : "",
     item,
   );
 }
@@ -71,6 +73,18 @@ export function scopeError(
     return league ? "Unverified league " + league + "." : "League unconfirmed.";
   return null;
 }
+export function knowledgeScope(
+  game: GameVersion | undefined,
+  scope: ScopeIdentity,
+): ScopeIdentity {
+  if (
+    compatibility(game) === "family" &&
+    game?.patch === scope.patch &&
+    scope.league === release.league
+  )
+    return { patch: release.patch, league: scope.league };
+  return scope;
+}
 export function resolveContext(
   game: GameVersion | undefined,
   scope: ScopeIdentity,
@@ -79,16 +93,22 @@ export function resolveContext(
 ): GameContext {
   const { patch, league } = scope;
   const { build = "", version = "" } = game ?? {};
-  const error = !matchesBuild(game)
-    ? game?.source === "client"
-      ? "Client " +
-        version +
-        " detected. Crafting rules cover " +
-        release.version +
-        ". Manual Review."
-      : "Game build unverified. Finish the Steam update and launch the game."
-    : (scopeError(scope, item) ??
-      (!revision.trim() ? "No unique compatible knowledge revision." : null));
+  const rules = knowledgeScope(game, scope);
+  const error =
+    !matchesBuild(game) || (game?.source === "client" && patch !== game.patch)
+      ? game?.source === "client"
+        ? "Client " +
+          version +
+          " detected. Crafting rules cover " +
+          release.version +
+          ". Manual Review."
+        : "Game build unverified. Finish the Steam update and launch the game."
+      : ((item.patch && item.patch !== patch
+          ? "Scanned item and active market disagree."
+          : scopeError(rules, {
+              ...(item.league ? { league: item.league } : {}),
+            })) ??
+        (!revision.trim() ? "No unique compatible knowledge revision." : null));
   return {
     build,
     version,
@@ -121,7 +141,13 @@ export function workerScope(
     !!view.input &&
     sameScope(view.input, release) &&
     matchesBuild(expected) &&
-    id.key === resolveContext(expected, release, view.revision, {}).key &&
+    id.key ===
+      resolveContext(
+        expected,
+        { patch: expected.patch, league: release.league },
+        view.revision,
+        {},
+      ).key &&
     !selection.blocked
   );
 }

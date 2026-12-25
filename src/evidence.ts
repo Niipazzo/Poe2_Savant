@@ -63,6 +63,7 @@ export function evaluateEvidence(
   scope: Scope,
   books: Pool[],
   trustedScan = false,
+  journalScope?: Scope,
 ) {
   const patch = item.patch || scope.patch,
     league = item.league || scope.league;
@@ -230,8 +231,8 @@ export function evaluateEvidence(
   }
   const revision = book?.revision ?? "none";
   const context = {
-    patch: scope.patch || patch,
-    league: scope.league || league,
+    patch: journalScope?.patch ?? (scope.patch || patch),
+    league: journalScope?.league ?? (scope.league || league),
   };
   const id =
     "evidence:1:" + hash([item.itemText.replaceAll("\r", ""), context]);
@@ -279,11 +280,16 @@ export function decode(row: Knowledge | undefined) {
     throw Error("Invalid evidence");
   return parsed;
 }
+// SQLite reconstructs instances from line positions, not the parser's temporary ids.
+function withoutInstance(key: string, value: unknown) {
+  return key === "instance" ? undefined : value;
+}
 function revised(row: Evidence, report: Report) {
   if (
     row.trustedScan === report.trustedScan &&
     row.revision === report.revision &&
-    JSON.stringify(row.checks) === JSON.stringify(report.checks)
+    JSON.stringify(row.checks, withoutInstance) ===
+      JSON.stringify(report.checks, withoutInstance)
   )
     return row;
   return {
@@ -309,6 +315,46 @@ export function evidenceJournal(db: Store, books: () => Pool[]) {
   }
   return {
     flush: () => tail,
+    replayPending: (
+      scope: Scope,
+      evaluate: (text: string) => Report | undefined,
+      stopped: () => boolean,
+    ) =>
+      serial(async () => {
+        // Walk from oldest to newest so removing resolved rows cannot shift an unread page.
+        const first = await db.page("Pending", 0);
+        const size = first.items.length;
+        if (!size) return;
+        for (
+          let offset =
+            Math.floor(((first.counts.Pending ?? size) - 1) / size) * size;
+          offset >= 0 && !stopped();
+          offset -= size
+        ) {
+          const { items } = offset ? await db.page("Pending", offset) : first;
+          const batch: Knowledge[] = [];
+          for (const raw of items) {
+            const row = decode(raw);
+            if (
+              row.scope.patch !== scope.patch ||
+              row.scope.league !== scope.league
+            )
+              continue;
+            const report = evaluate(row.text);
+            if (
+              !report ||
+              report.id !== row.id ||
+              !report.checks.length ||
+              report.revision === "none" ||
+              (row.trustedScan && !report.trustedScan)
+            )
+              continue;
+            const next = revised(row, report);
+            if (next !== row) batch.push(record(next));
+          }
+          if (batch.length && !stopped()) await db.save(batch);
+        }
+      }),
     recheck: async (active: Pool[], stopped: () => boolean) => {
       for (const book of active) {
         if (

@@ -4,7 +4,12 @@ import { PriceDisplay, type DisplayRates } from "./priceDisplay";
 import { eligibility, type Limits } from "./financial";
 import type { Guidance } from "./strategies";
 import type { MarketEvidence as MarketData } from "./marketEvidence";
-import { release, scopeError } from "./gameContext";
+import {
+  knowledgeScope,
+  type GameVersion,
+  release,
+  scopeError,
+} from "./gameContext";
 
 type Path = {
   name: string;
@@ -201,13 +206,15 @@ export function assessMarket(
   policy: Limits,
   now: number,
   display = PriceDisplay.from(data),
+  game?: GameVersion,
 ): Assessment {
   const row = data.items.find((r) => r.type === "As-is");
   const estimate = row
     ? { price: row.original, currency: row.currency, at: row.at }
     : null;
   const check = (reason: string) => ({ estimate, decision: review(reason) });
-  const issue = scopeError(data.scope, g?.context);
+  const rules = knowledgeScope(game, data.scope);
+  const issue = scopeError(rules, g?.context);
   if (issue) return check(issue);
   if (!data.compatible || (!data.ledger && data.scope.unit !== "Ex"))
     return check("Match the market league and patch to this item.");
@@ -222,7 +229,7 @@ export function assessMarket(
     policy,
     data.values,
     data.costs,
-    data.scope.patch,
+    rules.patch,
     display,
   );
   if (decision.verdict === "Manual Review" || !row) {
@@ -322,14 +329,7 @@ export function assessMarket(
         return check(
           "Exchange paths disagree on the best action. Confirm prices in Currencies.",
         );
-      const other = assess(
-        g,
-        policy,
-        values,
-        data.costs,
-        data.scope.patch,
-        display,
-      );
+      const other = assess(g, policy, values, data.costs, rules.patch, display);
       if (
         other.verdict !== decision.verdict ||
         other.action !== decision.action
